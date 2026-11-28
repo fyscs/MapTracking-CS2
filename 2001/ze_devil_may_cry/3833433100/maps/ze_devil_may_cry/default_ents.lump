@@ -354832,6 +354832,14 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act5_BGM",
+        "input": "UnPauseSound",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -378361,6 +378369,22 @@
         "param": "",
         "delay": 25,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZM_butmyleftballitch",
+        "input": "Enable",
+        "param": "",
+        "delay": 206,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZM_butmyleftballitch",
+        "input": "Disable",
+        "param": "",
+        "delay": 207,
+        "limit": 1
       }
     ]
   },
@@ -380589,6 +380613,14 @@
       {
         "output": "OnStartTouch",
         "target": "[PR#]LIYUU",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 1,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]POLAB",
         "input": "TestActivator",
         "param": "",
         "delay": 1,
@@ -404646,5 +404678,55 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "21947"
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "[PR#]Filter_Human",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]ZM_butmyleftballitch",
+    "classname": "trigger_multiple",
+    "origin": "10196.000000 -13916.000000 -11194.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21948",
+    "model": "maps/ze_devil_may_cry/entities/zm_butmyleftballitch_21948.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "gravity 1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "absvelocity 0 0 0",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   }
 ]
