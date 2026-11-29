@@ -5,6 +5,7 @@ import { Instance } from "cs_script/point_script";
 
 let remaining = 0; // 总时间
 let isCounting = false; // 防止重复启动
+let nextTickTime = 0; // 绝对步进时间，避免累积漂移
 
 function tickCountdown() {
     if (!isCounting) return;
@@ -12,10 +13,11 @@ function tickCountdown() {
     if (remaining <= 0) {
         Instance.Msg("Countdown finished!");
         isCounting = false;
+        Instance.SetThink(() => {});
         return;
     }
 
-    const text = "TIME UNTIL GHOST ARMY ARRIVAL:" + remaining + " SECONDS";
+    const text = "TIME UNTIL GHOST ARMY ARRIVAL: " + remaining + " SECONDS";
     Instance.EntFireAtName({
         name: "counter",
         input: "SetMessage",
@@ -30,11 +32,16 @@ function tickCountdown() {
     });
 
     remaining--;
-    
-    Instance.SetNextThink(Instance.GetGameTime() + 1.0);
+
+    nextTickTime += 1.0;
+    const now = Instance.GetGameTime();
+    if (nextTickTime <= now) {
+        nextTickTime = now + 1.0;
+    }
+    Instance.SetNextThink(nextTickTime);
 }
 
-Instance.OnScriptInput("globalHUD", (inputData) => {
+Instance.OnScriptInput("globalHUD", () => {
     if (isCounting) {
         Instance.Msg("Countdown is already running.");
         return;
@@ -42,14 +49,16 @@ Instance.OnScriptInput("globalHUD", (inputData) => {
 
     remaining = 150;
     isCounting = true;
+    nextTickTime = Instance.GetGameTime();
 
     Instance.SetThink(tickCountdown);
-    tickCountdown(); // 立即显示首帧
-    Instance.SetNextThink(Instance.GetGameTime() + 1.0);
+    tickCountdown(); // 立即显示首帧并设置下一次 Think
 });
 
 Instance.OnRoundStart(() => {
     isCounting = false;
     remaining = 0;
+    nextTickTime = 0;
+    Instance.SetThink(() => {});
     Instance.Msg("[HUD] 回合开始");
 });

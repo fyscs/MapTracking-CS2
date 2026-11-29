@@ -36,9 +36,27 @@ Instance.OnBeforePlayerDamage((event) => {
 });
 
 Instance.OnPlayerKill((event) => {
-    // 当玩家死亡时，从受保护集合中移除该玩家
-    if (event.player && event.player.IsValid()) {
-        protectedPlayers.delete(event.player);
+    // 当玩家死亡时，无条件从受保护集合中移除该玩家
+    protectedPlayers.delete(event.player);
+});
+
+Instance.OnPlayerReset((event) => {
+    // 当玩家重生、换边或重置时，移除减伤保护
+    protectedPlayers.delete(event.player);
+});
+
+Instance.OnPlayerDisconnect((event) => {
+    // 当玩家断线时，清理对应玩家或已失效的实体引用
+    for (const player of protectedPlayers) {
+        if (!player || !player.IsValid()) {
+            protectedPlayers.delete(player);
+            continue;
+        }
+        const pawn = /** @type {import("cs_script/point_script").CSPlayerPawn} */ (player);
+        const controller = pawn.GetPlayerController?.() ?? pawn.GetOriginalPlayerController?.();
+        if (controller && controller.IsValid() && controller.GetPlayerSlot() === event.playerSlot) {
+            protectedPlayers.delete(player);
+        }
     }
 });
 

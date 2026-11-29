@@ -75,6 +75,7 @@ Instance.OnScriptInput("LaunchTNT", (inputData) => {
 });
 
 Instance.OnRoundStart(() => {
+    TNT_Phys = null;
     const target = Instance.FindEntityByName("stage_1_teleport_x");
     target?.Teleport({ position: newOrigin });
     Instance.Msg("[TNT] 回合开始");
