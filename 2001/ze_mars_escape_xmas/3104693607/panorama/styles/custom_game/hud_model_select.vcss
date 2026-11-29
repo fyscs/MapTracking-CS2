@@ -259,3 +259,155 @@
 .Confirm:active Label {
     sound: "xmas.sfx.modelmenu.confirm";
 }
+.AdminOpen {
+    horizontal-align: right;
+    vertical-align: top;
+    margin-top: 58px;
+    margin-right: 64px;
+    width: 56px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid #ffffff40;
+    background-color: #2a1c1c;
+    visibility: collapse;
+    z-index: 20;
+}
+.Menu.Mapper .AdminOpen {
+    visibility: visible;
+}
+.AdminOpen Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 14px;
+    font-weight: bold;
+    color: #bbbbbb;
+}
+.AdminOpen:hover {
+    border: 1px solid #ffd700;
+}
+.Menu.ShowAdmin .AdminOpen {
+    visibility: collapse;
+}
+.Admin {
+    width: 100%;
+    height: fill-parent-flow(1.0);
+    flow-children: down;
+    visibility: collapse;
+}
+.Menu.ShowAdmin .Admin {
+    visibility: visible;
+}
+.Menu.ShowAdmin .Tabs,.Menu.ShowAdmin .Grid,.Menu.ShowAdmin .HumanGrid,.Menu.ShowAdmin .ZombieGrid,.Menu.ShowAdmin .Confirm {
+    visibility: collapse;
+}
+.AdminHeader {
+    horizontal-align: center;
+    flow-children: right;
+    margin-bottom: 8px;
+}
+.AdminTab {
+    width: 220px;
+    height: 46px;
+    margin: 0px 6px;
+    border-radius: 8px;
+    border: 2px solid #ffffff30;
+    background-color: #2a1c1c;
+}
+.AdminTab Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 20px;
+    font-weight: bold;
+    color: #bbbbbb;
+}
+.AdminTab:hover {
+    border: 2px solid #ffd700;
+}
+.AdminBack {
+    width: 140px;
+    background-color: #3a2c2c;
+}
+.Menu .AdminTabGame,.Menu.AdminMusic .AdminTabMusic,.Menu.AdminItems .AdminTabItems {
+    background-color: #c8202a;
+    border: 2px solid #ffffff;
+}
+.Menu.AdminMusic .AdminTabGame,.Menu.AdminItems .AdminTabGame {
+    background-color: #2a1c1c;
+    border: 2px solid #ffffff30;
+}
+.AdminStatus {
+    horizontal-align: center;
+    margin-bottom: 6px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #ffd700;
+}
+.AdminPage {
+    width: 100%;
+    height: fill-parent-flow(1.0);
+    flow-children: down;
+    overflow: squish scroll;
+    visibility: collapse;
+}
+.Menu.ShowAdmin .AdminPageGame,.Menu.ShowAdmin.AdminMusic .AdminPageMusic,.Menu.ShowAdmin.AdminItems .AdminPageItems {
+    visibility: visible;
+}
+.Menu.ShowAdmin.AdminMusic .AdminPageGame,.Menu.ShowAdmin.AdminItems .AdminPageGame {
+    visibility: collapse;
+}
+.AdminHeading {
+    margin: 8px 0px 2px 6px;
+    font-size: 16px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: #c8202a;
+}
+.AdminButtons {
+    width: 100%;
+    flow-children: right-wrap;
+}
+.AdminBtn {
+    width: 244px;
+    height: 38px;
+    margin: 4px;
+    border-radius: 6px;
+    border: 1px solid #ffffff25;
+    background-color: #1e1414;
+}
+.AdminBtn Label {
+    width: 100%;
+    horizontal-align: center;
+    vertical-align: center;
+    text-align: center;
+    font-size: 15px;
+    text-overflow: shrink;
+    color: #ffffff;
+    margin: 0px 6px;
+}
+.AdminBtn:hover {
+    border: 1px solid #ffd700;
+    background-color: #2a1c1c;
+}
+.AdminBtn:active {
+    background-color: #ffffff40;
+}
+.AdminClear {
+    background-color: #3a2c2c;
+}
+.AdminBtn.Queued {
+    background-color: #1f7a2e;
+    border: 1px solid #2bd157;
+}
+.AdminTab:hover Label,.AdminBtn:hover Label,.AdminOpen:hover Label {
+    sound: "xmas.sfx.modelmenu.hover";
+}
+.AdminTab:active Label,.AdminBtn:active Label,.AdminOpen:active Label {
+    sound: "xmas.sfx.modelmenu.select";
+}
+.AdminBtn.Unavailable,.AdminBtn.Unavailable:hover,.AdminBtn.Unavailable:active {
+    background-color: #141010;
+    border: 1px solid #ffffff10;
+}
+.AdminBtn.Unavailable Label {
+    color: #555555;
+}

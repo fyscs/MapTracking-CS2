@@ -569,7 +569,15 @@ Instance.OnScriptInput("input_mapper_remove", (stuff) => {
         player.mapper = false;
     }
 });
-const SFX_COOLDOWN = 10;
+const SFX_COOLDOWN = 5;
+/** The player's !xmas sound, if they're off cooldown. */
+function play_xmas_sfx(player) {
+    if (!player.sfx_ent?.IsValid() || (player.sfx_cd ?? 0) >= Instance.GetGameTime()) {
+        return;
+    }
+    player.sfx_cd = Instance.GetGameTime() + SFX_COOLDOWN;
+    ent_fire_target({ target: player.sfx_ent, input: "StartSound" });
+}
 Instance.OnScriptInput("input_level_1", () => {
     LEVEL = 1;
 });
@@ -855,7 +863,8 @@ const RADIO_SONGS = [
 ];
 // Extra music soundevents only the mapper override can play (same shape as RADIO_SONGS; not in the random playlist).
 const RADIO_EXTRA_SONGS = [
-    ["xmas.music.truth", 222.4], // truth.mp3
+    ["xmas.music.truth_new", 231.48], // truth_new.mp3
+    ["xmas.music.truth_fake", 131.68], // truth_fake.mp3
     ["xmas.music.the_fountain", 143.2], // 5i_2b_pendulum_the_fountain.mp3
     ["xmas.music.self_vs_self", 243.5], // 5i_3_pendulum_self_vs_self.mp3
     ["xmas.music.the_tempest", 158.0], // 5i_4_pendulum_the_tempest.mp3
@@ -1013,11 +1022,54 @@ Instance.OnScriptInput("input_music_truth_stop", () => {
     truth_music_stop();
 });
 let MODE = "";
+// ---- item pistols at round end ----
+// Weapons survive the round when humans win, and an item's weapon keeps its OnPlayerPickup hooks, so at round end
+// every item_wep pistol is destroyed and the player gets back the last normal pistol they were seen with.
+const LAST_SECONDARY_TICK = 1;
+const PISTOL_SLOT = 1; // gear slot (point_script CSGearSlot.PISTOL)
+const LAST_SECONDARY_DEFAULT = "weapon_usp_silencer";
+let last_secondary_next = 0;
+function mark_item_wep(wep) { if (wep?.IsValid()) {
+    wep.item_wep = true;
+} }
+function record_last_secondaries() {
+    for (const player of find_ents_by_class("player")) {
+        if (!player?.IsValid() || !player.IsAlive()) {
+            continue;
+        }
+        const wep = player.FindWeaponBySlot(PISTOL_SLOT);
+        if (wep?.IsValid() && !wep.item_wep) {
+            player.last_secondary = wep.GetData().GetName();
+        }
+    }
+}
+function strip_item_pistols() {
+    for (const player of find_ents_by_class("player")) {
+        if (!player?.IsValid() || !player.IsAlive()) {
+            continue;
+        }
+        const wep = player.FindWeaponBySlot(PISTOL_SLOT);
+        if (!wep?.IsValid() || !wep.item_wep) {
+            continue;
+        }
+        player.DestroyWeapon(wep);
+        player.GiveNamedItem(player.last_secondary ?? LAST_SECONDARY_DEFAULT, false);
+    }
+}
 //MAP THINK
 Instance.SetThink(() => {
     // This has to run every tick
     Instance.SetNextThink(Instance.GetGameTime());
     runSchedulerTick();
+    if (Instance.GetGameTime() >= last_secondary_next) {
+        last_secondary_next = Instance.GetGameTime() + LAST_SECONDARY_TICK;
+        try {
+            record_last_secondaries();
+        }
+        catch (e) {
+            Console.Log("record_last_secondaries error: " + e);
+        }
+    }
     if (ddr_song) {
         try {
             ddr_tick();
@@ -1029,6 +1081,7 @@ Instance.SetThink(() => {
 });
 Instance.SetNextThink(Instance.GetGameTime());
 const LASERSLOP_DIST = 2049;
+const LASERSLOP_DMG = 49;
 let SNOWBALL_NADES = false;
 // ---- ultima drop: replaces the hmm_ultima logic_case (1 in 6 PickRandomShuffle) ----
 const ULTIMA_TEMPLATE = "Item_Ultima_Template";
@@ -1056,13 +1109,23 @@ function HmmUltima() {
 }
 // modifiers a level can never roll (they stay in the bag for the next level that can)
 const LEVEL_BANNED_MODES = {
-    4: ["Truth"], // rebirth
+    4: ["Truth", "DDR"], // rebirth
 };
 // first round after the map loads is always mars + Classic (debug overrides still win)
 let FIRST_ROUND = true; // cleared by the first level pick
 let FIRST_ROUND_CLASSIC = false; // set by the level pick for this round only
 const FIRST_ROUND_MODE = "Classic";
 function map_modifier() {
+    // mapper admin pick (queued last round): taken out of the bag like a normal roll
+    if (ADMIN_NEXT_MODE !== undefined) {
+        MODE = ADMIN_NEXT_MODE;
+        ADMIN_NEXT_MODE = undefined;
+        if (MODES.includes(MODE)) {
+            MODES.splice(MODES.indexOf(MODE), 1);
+        }
+        map_modifier_apply();
+        return;
+    }
     if (FIRST_ROUND_CLASSIC && MODES.includes(FIRST_ROUND_MODE)) {
         MODES.splice(MODES.indexOf(FIRST_ROUND_MODE), 1);
         MODE = FIRST_ROUND_MODE;
@@ -1131,8 +1194,19 @@ function map_modifier_apply() {
         const temp = find_ent("temp_artorias_ring");
         const dest = find_ent("spawn_artorias_ring");
         if (temp?.IsValid() && dest?.IsValid()) {
-            temp.ForceSpawn(dest.GetAbsOrigin());
+            admin_track("temp_artorias_ring", temp.ForceSpawn(dest.GetAbsOrigin()) ?? []);
         }
+        FunctionDelay(() => {
+            const fix = find_ent("truth_socrates3");
+            if (fix?.IsValid()) {
+                connect_output(fix, "OnBreak", (() => { ent_fire_name({ name: "LevelLayer_Truth_2", input: "ShowWorldLayer" }); }));
+            }
+            const fix2 = find_ent("bosss_start2");
+            if (fix2?.IsValid()) {
+                connect_output(fix2, "OnUser1", (() => { ent_fire_name({ name: "fog_truth", input: "SetFarZ", value: 5120 }); }));
+                connect_output(fix2, "OnUser1", (() => { ent_fire_name({ name: "fog_truth", input: "SetFogEndDistance", value: 5120 }); }));
+            }
+        }, 1);
     }
     else if (MODE == "Laser Slop") {
         xmas_presents_default();
@@ -1159,7 +1233,7 @@ function map_modifier_apply() {
                 flash_laser(ents, "EX2LaserTemp"); // same red/green flashing as the mako lasers
                 for (const ent of ents) {
                     if (ent?.IsValid() && ent.GetClassName() == "trigger_hurt") {
-                        ent_fire_target({ target: ent, input: "SetDamage", value: 49 });
+                        ent_fire_target({ target: ent, input: "SetDamage", value: LASERSLOP_DMG });
                         // low damage, so make it look like it hurt
                         connect_output(ent, "OnStartTouch", (data) => {
                             const victim = data.activator;
@@ -1464,6 +1538,9 @@ Instance.OnRoundStart(() => {
     earth_owned_slots.clear();
     cannon_slow_until.clear();
     REBIRTH_STOP_INTERVAL = false;
+    REBIRTH_SACRIFICE = false;
+    admin_tracked.clear();
+    admin_fetch_interval = undefined;
     BAHAMUT_FIGHT = false;
     SOCRATES_FIGHT = false;
     mother_zm_found = false;
@@ -1477,6 +1554,7 @@ Instance.OnRoundStart(() => {
     REBIRTH_COUNTER = 0;
     REBIRTH_COUNTER_2 = 0;
     TRUTH_MATH = 0;
+    TRUTH_ONCE = false;
     ARTORISAS = false; // the ring's drop-check interval dies with clearTasks, so don't let it carry over
     artorias_interval = undefined;
     ent_fire_name({ name: "text_lenny_counter", input: "SetMessage", value: "LENNY COUNTER: " + LENNY_COUNT.toString() });
@@ -1495,7 +1573,7 @@ Instance.OnRoundStart(() => {
     ent_fire_name({ name: "LevelLayer_Gris_Boss", input: "HideWorldLayer", delay: 1 });
     ent_fire_name({ name: "LevelLayer_Truth_1", input: "HideWorldLayer", delay: 1 });
     ent_fire_name({ name: "LevelLayer_Truth_2", input: "HideWorldLayer", delay: 1 });
-    ent_fire_name({ name: "command", input: "Command", value: "say *** !xmas plays a sound (" + SFX_COOLDOWN.toString() + " sec cooldown) || !genderswap/!modelmenu to select a player model ***", delay: 15 });
+    ent_fire_name({ name: "command", input: "Command", value: "say *** !xmas plays a sound (" + SFX_COOLDOWN.toString() + " sec cooldown) || !xmastoggle to spam sounds on reload LMAO || !genderswap/!modelmenu to select a player model ***", delay: 15 });
     const interval = setInterval(() => {
         if (mother_zm_found || CLEAR_ALL_INTERVAL) {
             clearInterval(interval);
@@ -1513,9 +1591,14 @@ Instance.OnRoundStart(() => {
             }
         }
     }, .1 * 1000);
-    FIRST_ROUND_CLASSIC = FIRST_ROUND;
+    // a mapper's queued admin level/modifier beats the first-round mars + classic
+    FIRST_ROUND_CLASSIC = FIRST_ROUND && ADMIN_NEXT_LEVEL === undefined && ADMIN_NEXT_MODE === undefined;
     FIRST_ROUND = false;
-    if (FIRST_ROUND_CLASSIC) {
+    if (ADMIN_NEXT_LEVEL !== undefined) {
+        LEVEL = ADMIN_NEXT_LEVEL; // forced: skips the level bag and the max-wins check
+        ADMIN_NEXT_LEVEL = undefined;
+    }
+    else if (FIRST_ROUND_CLASSIC) {
         LEVEL = 1; // mars, and map_modifier picks Classic
     }
     else if (FORCE_NEW_LEVEL) {
@@ -1580,6 +1663,8 @@ Instance.OnRoundStart(() => {
         ent_fire_name({ name: "command", input: "Command", value: "say Level: Grismas", delay: 13 });
         set_level_hud("Grismas");
         ent_fire_name({ name: "epstein_button_gris", input: "Enable" });
+        hide_gris_stuff();
+        show_gris_stuff_fix();
     }
     else if (LEVEL == 4) {
         spawn_rebirth_triggers();
@@ -1593,6 +1678,8 @@ Instance.OnRoundStart(() => {
         show_rebirth_hud();
         ent_fire_name({ name: "epstein_button_gris", input: "Enable" });
         map_modifier();
+        hide_gris_stuff();
+        show_gris_stuff_fix();
     }
     else if (LEVEL == 5) {
         ent_fire_name({ name: "fade", input: "fade" });
@@ -1608,6 +1695,7 @@ Instance.OnRoundStart(() => {
         ent_fire_name({ name: "ending_gris", input: "Enable" });
         ent_fire_name({ name: "epstein_button_deadcore", input: "Enable" });
         // map_modifier();  
+        ent_fire_name({ name: "truth_heal", input: "Trigger" });
     }
     // DDR brings its own music
     if (MODE != "DDR") {
@@ -1659,7 +1747,7 @@ Instance.OnModifyPlayerDamage((stuff) => {
             return { damage: 0, abort: true };
         }
         reflected_snowball_hit(reflected, player);
-        return { damage: SNOWBALL_DMG };
+        return { damage: SNOWBALL_DMG_CT };
     }
     if (inflictor?.GetClassName() == "prop_physics" || inflictor?.GetClassName() == "prop_physics_override") {
         let damage = 0;
@@ -1677,7 +1765,7 @@ Instance.OnModifyPlayerDamage((stuff) => {
     }
     if (attacker?.IsValid() && player?.IsValid() && player.effect_immortal) ;
     // knife party + snowball fight: zombie hits human = no infection, the human just dies and the kill feed credits the zombie
-    if (KNIFE_PARTY || SNOWBALL_NADES) {
+    if (KNIFE_PARTY || SNOWBALL_NADES || WET_ANUS || BOOMSTICKS) {
         if (attacker?.IsValid() && player?.IsValid() && attacker.GetTeamNumber() == 2 && player.GetTeamNumber() == 3) {
             if (player.IsAlive()) {
                 setTimeout(() => { kill_credited(player, attacker); }, ONE_TICK * 1000);
@@ -1706,11 +1794,12 @@ Instance.OnModifyPlayerDamage((stuff) => {
     }
     if (SNOWBALL_NADES) {
         if (attacker?.IsValid() && attacker.GetTeamNumber() == 3 && stuff.inflictor?.GetClassName() == "hegrenade_projectile") {
-            return { damage: SNOWBALL_DMG * 2 };
+            return { damage: SNOWBALL_DMG_ZM };
         }
     }
 });
-const SNOWBALL_DMG = 25;
+const SNOWBALL_DMG_CT = 10;
+const SNOWBALL_DMG_ZM = 200;
 const MM_TICK = .5;
 function knife_party() {
     const taxmen = find_ents_by_name("taxman");
@@ -1878,7 +1967,7 @@ const PARRY_CONE = 0.5; // snowball must be in front of the zombie (dot of aim v
 const PARRY_SPEED = 2000; // returned snowball speed (same as the thrown ones)
 const PARRY_LIFETIME = 1.95; // returned snowball is removed after this many seconds (same as the thrown ones)
 const PARRY_HIT_RADIUS = 40; // how close the returned snowball has to get to a human to count as a hit
-const PARRY_SLOW_TIME = 3;
+const PARRY_SLOW_TIME = 1;
 const PARRY_SLOW_SPEED = 0.5;
 const PARRY_TICK = 0.05;
 const PARRY_HUD_TICK = 0.1;
@@ -1968,7 +2057,7 @@ function reflect_snowball(nade, parrier, aim) {
             const center = Vector3Utils.add(player.GetAbsOrigin(), { x: 0, y: 0, z: 36 });
             if (Vector3Utils.distance(center, pos) < PARRY_HIT_RADIUS) {
                 player.TakeDamage({
-                    damage: SNOWBALL_DMG,
+                    damage: SNOWBALL_DMG_CT,
                     inflictor: prop,
                     attacker: undefined,
                 });
@@ -2449,6 +2538,10 @@ function scaleValue(value, min, max, baseMin, baseMax) {
     return baseMin + (baseMax - baseMin) * t;
 }
 Instance.OnGunReload((stuff) => {
+    const player = stuff.weapon?.GetOwner();
+    if (player?.IsValid() && player.sfx_reload) {
+        play_xmas_sfx(player);
+    }
     if (!LIMITED_AMMO) {
         return;
     }
@@ -2650,7 +2743,12 @@ function show_rebirth_hud() {
 function hide_rebirth_hud() {
     xmas_hud()?.SetHasClass(XMAS_HUD_PANEL, "ShowRebirth", false);
 }
-/** Rebirth done: show the completion message, then hide the label. */
+/** Offerings done: break the epsteins (broken/total). */
+function update_rebirth_sacrifice_hud() {
+    const broken = Math.max(0, Math.min(EPSTEIN_TOTAL - EPSTEIN_COUNTER, EPSTEIN_TOTAL));
+    set_rebirth_hud("SACRIFICE OF SIN: " + broken + "/" + EPSTEIN_TOTAL);
+}
+/** Rebirth done (every epstein broken): show the completion message, then hide the label. */
 function complete_rebirth_hud() {
     set_rebirth_hud("Ritual Completed. Your dead wife is reborn anew.");
     setTimeout(() => { hide_rebirth_hud(); }, REBIRTH_HIDE_DELAY * 1000);
@@ -2674,7 +2772,8 @@ function update_truth_huds() {
     }
     hud.SetDialogVariableString(XMAS_HUD_PANEL, "artorias_count", (ARTORISAS ? 1 : 0) + "/1");
     hud.SetDialogVariableString(XMAS_HUD_PANEL, "truth_count", Math.min(TRUTH_MATH, TRUTH_SEEK_TOTAL) + "/" + TRUTH_SEEK_TOTAL);
-    if (TRUTH_MATH == 3) {
+    if (TRUTH_MATH == 3 && !TRUTH_ONCE) {
+        TRUTH_ONCE = true;
         ent_fire_name({ name: "command", input: "Command", value: "say ***THE TRUE PATH IS CLEAR NOW***", delay: 2 });
         ent_fire_name({ name: "command", input: "Command", value: "say ***YOU SUDDENLY FEEL UNEASY ABOUT FACING SANTA...***", delay: 4 });
         ent_fire_name({ name: "command", input: "Command", value: "say ***YOU FEEL LIKE THE WORLD IS GOING TO BREAK APART SOON...***", delay: 6 });
@@ -2932,6 +3031,7 @@ function award_six_seven_scores() {
     }
 }
 Instance.OnRoundEnd((stuff) => {
+    strip_item_pistols();
     close_model_menu_all();
     hide_round_huds();
     KNIFE_PARTY = false;
@@ -3051,6 +3151,7 @@ Instance.OnScriptInput("input_connect_heal_1", (stuff) => {
     if (wep?.IsValid()) {
         wep.rebirth_wep = true;
     }
+    mark_item_wep(wep);
 });
 Instance.OnScriptInput("input_toggle_heal", () => {
     if (!HEAL) {
@@ -3153,9 +3254,13 @@ Instance.OnPlayerChat((stuff) => {
         if (is_lenny(text)) {
             add_lenny_count(player);
         }
-        if (text.includes("!xmas") && player.sfx_ent?.IsValid() && (player.sfx_cd ?? 0) < Instance.GetGameTime()) {
-            player.sfx_cd = Instance.GetGameTime() + SFX_COOLDOWN;
-            ent_fire_target({ target: player.sfx_ent, input: "StartSound" });
+        if (text.includes("!xmastoggle")) {
+            player.sfx_reload = !player.sfx_reload;
+            ent_fire_name({ name: "hh_materia_aim", input: "SetMessage", value: "Xmas sound on reload: " + (player.sfx_reload ? "ON" : "OFF") });
+            ent_fire_name({ name: "hh_materia_aim", input: "ShowHudHint", activator: player });
+        }
+        else if (text.includes("!xmas")) {
+            play_xmas_sfx(player);
         }
         //!text,targetnam||name||slot,text
         if (text.includes("!text") && player.mapper) {
@@ -3320,6 +3425,7 @@ const MATERIA_SPECS = [
     { kind: "trolltima", item: "Item_Trolltima_ZM_", team: 2, input: "input_connect_trolltima_zm" },
 ];
 let materia_items = [];
+const MATERIA_REMOVE_RADIUS = 256; // parts this close to the gun belong to it (only used when the template keeps its names)
 function other_team(team) { return team == 3 ? 2 : 3; }
 function same_player(a, b) {
     const sa = player_slot(a);
@@ -3343,6 +3449,7 @@ class Materia {
         this.pre = at >= 0 ? connect_name.slice(0, at) : "";
         this.post = at >= 0 ? connect_name.slice(at + connector.length) : "";
         this.wep = this.part("Gun");
+        mark_item_wep(this.wep);
         this.button = this.part("Button");
         this.aim = this.part("EyePositionMeasure");
         this.align = this.part("EyePositionAlign");
@@ -3361,6 +3468,27 @@ class Materia {
             return false;
         }
         return this.spec.team == 2 || !name.slice(head.length).startsWith("ZM_");
+    }
+    /** Kill this copy entirely (gun, button, relays, particles...): every ent named like one of its parts. */
+    remove() {
+        const gun_at = this.wep?.IsValid() ? this.wep.GetAbsOrigin() : undefined;
+        for (const ent of find_ents_by_name(this.pre + this.spec.item + "*")) {
+            if (!ent?.IsValid() || !this.owns(ent.GetEntityName())) {
+                continue;
+            }
+            // names preserved (no fixup) -> every copy shares names, so only take the parts riding on this gun
+            if (this.post == "" && gun_at && Vector3Utils.distance(ent.GetAbsOrigin(), gun_at) > MATERIA_REMOVE_RADIUS) {
+                continue;
+            }
+            if (ent.GetEntityName().endsWith("Template")) {
+                continue;
+            } // never the point_template itself
+            ent_fire_target({ target: ent, input: "Kill" });
+        }
+        if (this.wep?.IsValid()) {
+            ent_fire_target({ target: this.wep, input: "Kill" });
+        }
+        materia_items = materia_items.filter(m => m !== this);
     }
     holder() {
         const owner = this.wep?.IsValid() ? this.wep.GetOwner() : undefined;
@@ -3580,6 +3708,8 @@ const HEAL_LEVELS = [
     { radius: HEAL_LV3_RADIUS, rate: HEAL_LV3_RATE, max: HEAL_LV3_MAX, duration: HEAL_LV3_DURATION, immortal: true },
 ];
 const HEAL_ZM_SCALE = 6767;
+// slot -> game time this player was last healed by a heal materia (an ultima spares anyone healed after its cast)
+const materia_last_healed = new Map();
 class HealMateria extends Materia {
     on_cast(level) {
         const lv = HEAL_LEVELS[level - 1];
@@ -3608,6 +3738,10 @@ class HealMateria extends Materia {
                     continue;
                 }
                 player.SetHealth(Math.min(player.GetHealth() + Math.ceil(lv.rate * scale * HEAL_TICK), lv.max * scale));
+                const healed_slot = player_slot(player);
+                if (healed_slot !== undefined) {
+                    materia_last_healed.set(healed_slot, Instance.GetGameTime());
+                }
                 if (lv.immortal) {
                     ent_fire_name({ name: "Item_Heal_ImmortalMsg", input: "ShowHudHint", activator: player });
                     if (!player.effect_immortal) {
@@ -3621,9 +3755,10 @@ class HealMateria extends Materia {
     }
 }
 /** Ultima / trolltima: one use, then everyone on the other team near the gun dies 20s later. */
-const TROLLTIMA_DIST = 1024 / 2;
+const TROLLTIMA_DIST = 2118 / 2;
 const ULTIMA_DIST = 2118 / 2;
 const ULTIMA_DELAY = 20;
+const ULTIMA_NPC_NAME = "npc_phys2gg"; // santa npc physboxes (npc_phys2gg, npc_phys2gg1..3, + any template fixup)
 class UltimaMateria extends Materia {
     used = false;
     press_output;
@@ -3649,17 +3784,59 @@ class UltimaMateria extends Materia {
         }
         const dist = this.kind == "trolltima" ? TROLLTIMA_DIST : ULTIMA_DIST;
         const victims = other_team(this.spec.team);
+        const cast_time = Instance.GetGameTime();
         setTimeout(() => {
             if (!this.wep?.IsValid()) {
                 return;
             }
             const at = this.wep.GetAbsOrigin();
             for (const target of find_ents_by_class("player")) {
-                if (target?.IsValid() && target.GetTeamNumber() == victims && Vector3Utils.distance(at, target.GetAbsOrigin()) < dist) {
-                    ent_fire_target({ target, input: "sethealth", value: 0 });
+                if (!target?.IsValid() || target.GetTeamNumber() != victims) {
+                    continue;
+                }
+                // real ultima only: anyone healed by their team's heal materia during the countdown is spared
+                const slot = player_slot(target);
+                if (this.kind == "ultima" && slot !== undefined && (materia_last_healed.get(slot) ?? -1) >= cast_time) {
+                    continue;
+                }
+                if (Vector3Utils.distance(at, target.GetAbsOrigin()) >= dist) {
+                    continue;
+                }
+                // trolltima: only players the gun particle can see (walls / props save you)
+                if (this.kind == "trolltima" && !this.particle_sees(target)) {
+                    continue;
+                }
+                ent_fire_target({ target, input: "sethealth", value: 0 });
+            }
+            // human ultima / trolltima also break the santa npcs (func_physbox npc_phys2gg*), same range + same trace rule
+            if (this.spec.team == 3) {
+                for (const npc of find_ents_by_class("func_physbox")) {
+                    if (!npc?.IsValid() || !npc.GetEntityName().includes(ULTIMA_NPC_NAME)) {
+                        continue;
+                    }
+                    if (Vector3Utils.distance(at, npc.GetAbsOrigin()) >= dist) {
+                        continue;
+                    }
+                    if (this.kind == "trolltima" && !this.particle_sees([npc.GetAbsOrigin()], npc)) {
+                        continue;
+                    }
+                    ent_fire_target({ target: npc, input: "Break" });
                 }
             }
         }, ULTIMA_DELAY * 1000);
+    }
+    /** Clear trace from this copy's GunParticle (or the gun) to any of the points. Players (and `target`) never block it. */
+    particle_sees(target, target_ent) {
+        const particle = this.part("GunParticle");
+        const src = particle?.IsValid() ? particle : this.wep;
+        if (!src?.IsValid()) {
+            return false;
+        }
+        const start = src.GetAbsOrigin();
+        const ignore = [src, this.wep, particle, target_ent].filter(e => e?.IsValid());
+        const ends = Array.isArray(target) ? target
+            : [player_head(target), Vector3Utils.add(target.GetAbsOrigin(), { x: 0, y: 0, z: 36 })];
+        return ends.some(end => !Instance.TraceLine({ start, end, ignoreEntity: ignore, ignorePlayers: true }).didHit);
     }
 }
 function make_materia(spec, connect_name) {
@@ -4290,6 +4467,9 @@ function open_model_menu(controller) {
     refresh_model_cards(hud, slot, player);
     // open on the tab for the player's team
     hud.SetHasClassForPlayer(slot, MODEL_HUD_PANEL, "ShowZombie", player.GetTeamNumber() == 2);
+    // mapper only: the small XXX admin button (always opens on the cards, not the admin page)
+    hud.SetHasClassForPlayer(slot, MODEL_HUD_PANEL, "Mapper", !!player.mapper);
+    hud.SetHasClassForPlayer(slot, MODEL_HUD_PANEL, "ShowAdmin", false);
     hud.SetHasClassForPlayer(slot, MODEL_HUD_PANEL, "Open", true);
     hud.SetInputCaptureEnabled(slot, true);
 }
@@ -4299,6 +4479,7 @@ function close_model_menu(slot) {
         // explicitly turn the classes off (a reset may leave the per-player Open override in place); open_model_menu resets the rest
         hud.SetHasClassForPlayer(slot, MODEL_HUD_PANEL, "Open", false);
         hud.SetHasClassForPlayer(slot, MODEL_HUD_PANEL, "ShowZombie", false);
+        hud.SetHasClassForPlayer(slot, MODEL_HUD_PANEL, "ShowAdmin", false);
     }
     // release the mouse on EVERY custom_hud_layout: movement only comes back once all of them have released input capture
     for (const layout of find_ents_by_class("custom_hud_layout")) {
@@ -4326,6 +4507,9 @@ Instance.OnCustomHudClicked((event) => {
         return;
     const slot = controller.GetPlayerSlot();
     const id = event.buttonId;
+    if (admin_clicked(hud, slot, player, id)) {
+        return;
+    }
     if (id == "tab_human" || id == "tab_zombie") {
         hud.SetHasClassForPlayer(slot, MODEL_HUD_PANEL, "ShowZombie", id == "tab_zombie");
     }
@@ -4415,6 +4599,279 @@ Instance.OnScriptInput("input_toggle_vip", (stuff) => {
     Console.Log("toggle_vip: " + player.name + " mapper/friend " + (on ? "ON" : "OFF"));
     refresh_open_model_menus();
 });
+// ---- mapper admin page (hud_model_select: small XXX button top right, mapper only) ----
+// Level / modifier picks are queued for the NEXT round (OnRoundStart level pick + map_modifier read them first).
+// Songs play right away, items spawn on the mapper. Every admin_* click is re-checked against player.mapper.
+// ---- ADMIN GEN BEGIN (scratchpad admin_gen.py; ids match hud_model_select.xml) ----
+const ADMIN_LEVELS = [[1, "Mars"], [2, "Extreme 2"], [3, "Grismas"], [4, "Rebirth"], [5, "Insane D"]];
+const ADMIN_MODES = [
+    "Classic",
+    "Materia Madness",
+    "Knife Party",
+    "Truth",
+    "Laser Slop",
+    "Last Martian Standing",
+    "Boomsticks",
+    "All I Want for Christmas is Trolltima",
+    "Wet Anus",
+    "VIP",
+    "Snowball Fight",
+    "Pizzatime",
+    "DDR",
+];
+// admin_item_i -> [label, point_template]
+const ADMIN_ITEMS = [
+    ["Wind", "Item_Wind_Template"],
+    ["Earth", "Item_Earth_Template"],
+    ["Ice", "Item_Ice_Template"],
+    ["Fire", "Item_Fire_Template"],
+    ["Elec", "Item_Elec_Template"],
+    ["Gravity", "Item_Grav_Template"],
+    ["Heal", "Item_Heal_Template"],
+    ["Ultima", "Item_Ultima_Template"],
+    ["Trolltima", "Item_Trolltima_CT_Template"],
+    ["Wind", "Item_Wind_ZM_Template"],
+    ["Earth", "Item_Earth_ZM_Template"],
+    ["Ice", "Item_Ice_ZM_Template"],
+    ["Fire", "Item_Fire_ZM_Template"],
+    ["Elec", "Item_Elec_ZM_Template"],
+    ["Gravity", "Item_Grav_ZM_Template"],
+    ["Heal", "Item_Heal_ZM_Template"],
+    ["Ultima", "Item_Ultima_ZM_Template"],
+    ["Trolltima", "Item_Trolltima_ZM_Template"],
+    ["Cannon", "cannon_item_temp"],
+    ["Rocket Launcher", "s_item_rocketlauncher"],
+    ["Laser", "s_item_laser"],
+    ["Minigun", "s_item_minigun"],
+    ["Herder", "s_item_herder"],
+    ["Healthkit", "s_item_healthkit"],
+    ["Speeder", "s_item_speeder"],
+    ["Artorias Ring", "temp_artorias_ring"],
+    ["Gris ZM Item 1", "temp_item1"],
+    ["Gris ZM Item 2", "temp_item2"],
+    ["Gris ZM Item 3", "temp_item3"],
+    ["Crimson Ceremony", "temp_crimson_ceremony"],
+    ["Lost Memories", "temp_lost_memories"],
+    ["Obsidian Goblet", "temp_obsidian_goblet"],
+    ["White Chrism", "temp_white_chrism"],
+    ["Remilia", "temp_fumo_remilia"],
+    ["Sanae", "temp_fumo_sanae"],
+    ["Nitori", "temp_fumo_nitori"],
+    ["Mokou", "temp_fumo_mokou"],
+    ["Yuuka", "temp_fumo_yuuka"],
+    ["Elf", "temp_npc_elf"],
+    ["Bender", "temp_npc_bender"],
+    ["Beaver", "temp_npc_beaver"],
+    ["Present NPC", "temp_npc_present"],
+    ["Deadcore Enemy 1", "enemy1_temp1"],
+    ["Deadcore Enemy 2", "enemy2_temp1"],
+    ["Deadcore Enemy 3", "enemy3_temp1"],
+    ["Xmas Present", "present_template"],
+];
+// ---- ADMIN GEN END ----
+const ADMIN_SONGS = [...RADIO_SONGS, ...RADIO_EXTRA_SONGS];
+let ADMIN_NEXT_LEVEL;
+let ADMIN_NEXT_MODE;
+function admin_level_name(level) {
+    return level === undefined ? "random" : (ADMIN_LEVELS.find(l => l[0] == level)?.[1] ?? "level " + level);
+}
+function admin_status_text() {
+    let s = "NEXT ROUND  -  LEVEL: " + admin_level_name(ADMIN_NEXT_LEVEL) + "   |   MODIFIER: " + (ADMIN_NEXT_MODE ?? "random");
+    if (ADMIN_NEXT_MODE !== undefined && ADMIN_NEXT_LEVEL !== undefined && ADMIN_NEXT_LEVEL != 1 && ADMIN_NEXT_LEVEL != 4) {
+        s += "   (modifier waits for Mars / Rebirth)";
+    }
+    return s;
+}
+/** Status line + Queued highlight on the picked level / modifier, for one mapper. */
+function admin_refresh(hud, slot) {
+    hud.SetDialogVariableStringForPlayer(slot, "admin_status", "admin_status", admin_status_text());
+    for (const [n] of ADMIN_LEVELS) {
+        hud.SetHasClassForPlayer(slot, "admin_level_" + n, "Queued", ADMIN_NEXT_LEVEL == n);
+    }
+    ADMIN_MODES.forEach((m, i) => hud.SetHasClassForPlayer(slot, "admin_mode_" + i, "Queued", ADMIN_NEXT_MODE == m));
+}
+/** Every mapper with the menu open sees the same queue. */
+function admin_refresh_all() {
+    const hud = model_hud();
+    if (!hud) {
+        return;
+    }
+    for (const controller of Instance.GetAllPlayerControllers()) {
+        const pawn = controller?.IsValid() ? controller.GetPlayerPawn() : undefined;
+        if (pawn?.IsValid() && pawn.mapper && hud.IsInputCaptureEnabled(controller.GetPlayerSlot())) {
+            admin_refresh(hud, controller.GetPlayerSlot());
+        }
+    }
+}
+const admin_tracked = new Map();
+const ADMIN_FETCH_ITEMS = {
+    temp_crimson_ceremony: () => LEVEL == 4,
+    temp_lost_memories: () => LEVEL == 4,
+    temp_obsidian_goblet: () => LEVEL == 4,
+    temp_white_chrism: () => LEVEL == 4,
+    temp_artorias_ring: () => MODE == "Truth",
+};
+const ADMIN_FETCH_CHEST = 48; // units above the mapper's origin
+const ADMIN_FETCH_TICK = 0.5; // grayed state refresh while the admin page is open
+let admin_fetch_interval;
+/** Remember the weapon (+ prop, for the offerings) out of a template's ForceSpawn result. */
+function admin_track(template, ents) {
+    const wep = ents.find(e => e?.IsValid() && e.GetClassName().startsWith("weapon_"));
+    const prop = ents.find(e => e?.IsValid() && e.GetClassName().includes("prop"));
+    admin_tracked.set(template, { wep, prop });
+    mark_item_wep(wep); // rebirth offerings + artorias ring
+}
+/** The tracked weapon, if it can be fetched by this player right now. */
+function admin_fetchable(template, player) {
+    if (!ADMIN_FETCH_ITEMS[template]?.()) {
+        return undefined;
+    }
+    if (!player.IsValid() || !player.IsAlive() || player.GetTeamNumber() != 3) {
+        return undefined;
+    }
+    const t = admin_tracked.get(template);
+    if (!t?.wep?.IsValid()) {
+        return undefined;
+    }
+    if (template != "temp_artorias_ring" && !t.prop?.IsValid()) {
+        return undefined;
+    } // already offered
+    const owner = t.wep.GetOwner();
+    return owner?.IsValid() ? undefined : t.wep;
+}
+function admin_refresh_fetch(hud, slot, player) {
+    ADMIN_ITEMS.forEach(([, template], i) => {
+        if (ADMIN_FETCH_ITEMS[template]) {
+            hud.SetHasClassForPlayer(slot, "admin_item_" + i, "Unavailable", !admin_fetchable(template, player));
+        }
+    });
+}
+/** Keep the fetch buttons' grayed state live while any mapper has the admin page open. */
+function admin_fetch_watch() {
+    if (admin_fetch_interval !== undefined) {
+        return;
+    }
+    admin_fetch_interval = setInterval(() => {
+        const hud = model_hud();
+        let any = false;
+        for (const controller of Instance.GetAllPlayerControllers()) {
+            const pawn = controller?.IsValid() ? controller.GetPlayerPawn() : undefined;
+            const slot = controller?.IsValid() ? controller.GetPlayerSlot() : -1;
+            if (!hud || !pawn?.IsValid() || !pawn.mapper || !hud.IsInputCaptureEnabled(slot)) {
+                continue;
+            }
+            any = true;
+            admin_refresh_fetch(hud, slot, pawn);
+        }
+        if (!any && admin_fetch_interval !== undefined) {
+            clearInterval(admin_fetch_interval);
+            admin_fetch_interval = undefined;
+        }
+    }, ADMIN_FETCH_TICK * 1000);
+}
+function admin_show(hud, slot, on) {
+    hud.SetHasClassForPlayer(slot, MODEL_HUD_PANEL, "ShowAdmin", on);
+    if (on) {
+        admin_refresh(hud, slot);
+        const pawn = Instance.GetPlayerController(slot)?.GetPlayerPawn();
+        if (pawn?.IsValid()) {
+            admin_refresh_fetch(hud, slot, pawn);
+        }
+        admin_fetch_watch();
+    }
+}
+function admin_tab(hud, slot, tab) {
+    hud.SetHasClassForPlayer(slot, MODEL_HUD_PANEL, "AdminMusic", tab == "music");
+    hud.SetHasClassForPlayer(slot, MODEL_HUD_PANEL, "AdminItems", tab == "items");
+}
+function admin_say(player, text) {
+    Console.Log("[admin] " + player.name + ": " + text);
+    ent_fire_name({ name: "command", input: "Command", value: "say [mapper] " + text });
+}
+/** An admin_* button. Returns true if it was one (handled or refused). */
+function admin_clicked(hud, slot, player, id) {
+    if (!id.startsWith("admin_")) {
+        return false;
+    }
+    if (!player.mapper) {
+        return true;
+    } // the button is hidden for everyone else, but clicks still arrive server side
+    let m;
+    if (id == "admin_open") {
+        admin_show(hud, slot, true);
+    }
+    else if (id == "admin_back") {
+        admin_show(hud, slot, false);
+    }
+    else if (id == "admin_close") {
+        close_model_menu(slot);
+    }
+    else if (id == "admin_tab_game") {
+        admin_tab(hud, slot, "game");
+    }
+    else if (id == "admin_tab_music") {
+        admin_tab(hud, slot, "music");
+    }
+    else if (id == "admin_tab_items") {
+        admin_tab(hud, slot, "items");
+    }
+    else if (id == "admin_level_clear") {
+        ADMIN_NEXT_LEVEL = undefined;
+        admin_refresh_all();
+    }
+    else if (id == "admin_mode_clear") {
+        ADMIN_NEXT_MODE = undefined;
+        admin_refresh_all();
+    }
+    else if ((m = /^admin_level_(\d+)$/.exec(id))) {
+        const level = Number(m[1]);
+        ADMIN_NEXT_LEVEL = ADMIN_NEXT_LEVEL == level ? undefined : level; // click again = back to random
+        admin_say(player, "next level: " + admin_level_name(ADMIN_NEXT_LEVEL));
+        admin_refresh_all();
+    }
+    else if ((m = /^admin_mode_(\d+)$/.exec(id))) {
+        const mode = ADMIN_MODES[Number(m[1])];
+        if (mode !== undefined) {
+            ADMIN_NEXT_MODE = ADMIN_NEXT_MODE == mode ? undefined : mode;
+            admin_say(player, "next modifier: " + (ADMIN_NEXT_MODE ?? "random"));
+            admin_refresh_all();
+        }
+    }
+    else if (id == "admin_song_skip") {
+        radio_stopped = false;
+        radio_new_song();
+    }
+    else if (id == "admin_song_stop") {
+        radio_stop_all();
+    }
+    else if ((m = /^admin_song_(\d+)$/.exec(id))) {
+        const song = ADMIN_SONGS[Number(m[1])];
+        if (song) {
+            radio_stopped = false;
+            radio_play(song[0], song[1]);
+            Console.Log("[admin] song " + song[0]);
+        }
+    }
+    else if ((m = /^admin_item_(\d+)$/.exec(id))) {
+        const item = ADMIN_ITEMS[Number(m[1])];
+        if (item && ADMIN_FETCH_ITEMS[item[1]]) {
+            // map-spawned item: bring the existing one to the mapper's chest (grayed = not fetchable right now)
+            const wep = admin_fetchable(item[1], player);
+            if (wep) {
+                wep.Teleport({ position: Vector3Utils.add(player.GetAbsOrigin(), { x: 0, y: 0, z: ADMIN_FETCH_CHEST }), velocity: { x: 0, y: 0, z: 0 } });
+                Console.Log("[admin] fetched " + item[0] + " to " + player.name);
+            }
+            admin_refresh_fetch(hud, slot, player);
+        }
+        else if (item && player.IsAlive()) {
+            const yaw = player.GetAbsAngles().yaw;
+            if (force_spawn_template(item[1], player.GetAbsOrigin(), { pitch: 0, yaw, roll: 0 }).length > 0) {
+                Console.Log("[admin] spawned " + item[1] + " on " + player.name);
+            }
+        }
+    }
+    return true;
+}
 Instance.OnPlayerReset((stuff) => {
     print("RESET");
     const player = stuff.player;
@@ -4621,6 +5078,8 @@ function spawn_rebirth_triggers() {
     const temp_white_chrism = find_ent("temp_white_chrism");
     const epsteins = find_ents_by_name("maker_epstein");
     EPSTEIN_COUNTER = epsteins.length;
+    EPSTEIN_TOTAL = epsteins.length;
+    REBIRTH_SACRIFICE = false;
     const cc_ents = temp_crimson_ceremony.ForceSpawn(crimson_ceremony[randomIntArray(0, crimson_ceremony.length)].GetAbsOrigin());
     const lm_ents = temp_lost_memories.ForceSpawn(lost_memories[randomIntArray(0, lost_memories.length)].GetAbsOrigin());
     const og_ents = temp_obsidian_goblet.ForceSpawn(obsidian_goblet[randomIntArray(0, obsidian_goblet.length)].GetAbsOrigin());
@@ -4629,6 +5088,10 @@ function spawn_rebirth_triggers() {
     rebirth_ents(lm_ents);
     rebirth_ents(og_ents);
     rebirth_ents(wc_ents);
+    admin_track("temp_crimson_ceremony", cc_ents);
+    admin_track("temp_lost_memories", lm_ents);
+    admin_track("temp_obsidian_goblet", og_ents);
+    admin_track("temp_white_chrism", wc_ents);
     setTimeout(() => {
         const weapons = find_ents_by_class("weapon_glock");
         for (const wep of weapons) {
@@ -4665,8 +5128,19 @@ function rebirth_ents(ents) {
     }
 }
 let EPSTEIN_COUNTER = 0;
+let EPSTEIN_TOTAL = 0;
+let REBIRTH_SACRIFICE = false; // rebirth hud is on the "SACRIFICE OF SIN" step
 Instance.OnScriptInput("input_epstein_kill", () => {
     EPSTEIN_COUNTER--;
+    if (REBIRTH_SACRIFICE) {
+        if (EPSTEIN_COUNTER <= 0) {
+            REBIRTH_SACRIFICE = false;
+            complete_rebirth_hud();
+        }
+        else {
+            update_rebirth_sacrifice_hud();
+        }
+    }
     if (EPSTEIN_COUNTER == 0) {
         Console.ServerCommand("say We saved Christmas! Time to reap our beautiful gifts from Santard!");
         const doors = find_ents_by_name("ei_temple_door");
@@ -4753,14 +5227,27 @@ Instance.OnScriptInput("input_rebirth_go", (stuff) => {
                         }
                         update_rebirth_offered_hud();
                         if (REBIRTH_COUNTER_2 == 4) {
-                            complete_rebirth_hud();
+                            REBIRTH_SACRIFICE = true;
+                            update_rebirth_sacrifice_hud();
                             Console.ServerCommand("say We have unlocked the Rebirth Ending!");
-                            ent_fire_name({ name: "maker_epstein", input: "ForceSpawn" });
-                            ent_fire_name({ name: "sfx_stinger", input: "StartSound" });
+                            const temp = find_ent("temp_epstein");
+                            const dests = find_ents_by_name("maker_epstein");
+                            for (const dest of dests) {
+                                if (dest?.IsValid() && temp?.IsValid()) {
+                                    const ents = temp.ForceSpawn(dest.GetAbsOrigin(), dest.GetAbsAngles());
+                                    for (const ent of ents) {
+                                        if (ent?.GetClassName().includes("func_breakable")) {
+                                            ent.SetHealth(1);
+                                        }
+                                        else if (ent.GetClassName().includes("prop_dynamic")) {
+                                            const bme = ent;
+                                            bme.Glow({ r: 255, g: 0, b: 0 });
+                                        }
+                                    }
+                                }
+                            }
                             if (MODE == "Knife Party" || MODE == "Snowball Fight") {
-                                setTimeout(() => {
-                                    ent_fire_name({ name: "epstein_hp*", input: "Break" });
-                                }, 5 * 1000);
+                                ent_fire_name({ name: "epstein_hp*", input: "Break", delay: 5 });
                             }
                             clearInterval(interval);
                             return;
@@ -4806,6 +5293,26 @@ function isWithinBox(playerOrigin, boxOrigin, size) {
 function kill_gris_rtv_stuff() {
     ent_fire_name({ name: "rot_rtv2_last_laser", input: "Kill" });
     ent_fire_name({ name: "rot_con_last_asiba", input: "Kill" });
+}
+function hide_gris_stuff() {
+    ent_fire_name({ name: "break_st4_boss_asiba", input: "Alpha", value: 0 });
+    const black = find_ent("ilu_st4_boss_ato_black");
+    if (black?.IsValid()) {
+        black.Teleport({ position: new Vec3(-12928, 5888, 2312) });
+    }
+}
+function show_gris_stuff_fix() {
+    const door = find_ent("l4_door_1");
+    if (door?.IsValid()) {
+        connect_output(door, "OnFullyOpen", show_gris_stuff);
+    }
+}
+function show_gris_stuff() {
+    ent_fire_name({ name: "break_st4_boss_asiba", input: "Alpha", value: 255 });
+    const black = find_ent("ilu_st4_boss_ato_black");
+    if (black?.IsValid()) {
+        black.Teleport({ position: new Vec3(-12928, 5888, 10164) });
+    }
 }
 function kill_gris_stuff() {
     ent_fire_name({ name: "move_st12_ba_under*", input: "Kill" });
@@ -5019,7 +5526,7 @@ const TRUTH_PRESENT_ITEMS = [
     { template: "s_item_healthkit", max: 8 },
     { template: "s_item_speeder", max: 16 },
 ];
-const TRUTH_PRESENT_NPC_CHANCE = 25; // % (1/4)
+const TRUTH_PRESENT_NPC_CHANCE = 20; // %
 const TRUTH_PRESENT_ITEM_CHANCE = 33; // % (1/3), rolled after the npc chance so the two never overlap
 function xmas_presents_truth() {
     const presents = find_ents_by_name("xmas_present");
@@ -5672,6 +6179,14 @@ Instance.OnScriptInput("input_remove_cannon", () => {
     for (const player of find_ents_by_class("player")) {
         if (player?.GetTeamNumber() == 3 && player.IsAlive()) {
             cannon_held_by(player)?.remove(); // the cannon doesn't survive the radiation: back to a plain pistol
+            // materias don't either (Insane D heal): the whole item goes
+            for (const m of materia_items.filter(m => same_player(m.holder(), player))) {
+                m.remove();
+            }
+            // santa items too (rocket / laser / minigun / herder / heal / speeder), in case one ends up here
+            for (const s of santa_items.filter(s => same_player(s.owner(), player))) {
+                s.remove();
+            }
         }
     }
 });
@@ -6010,6 +6525,7 @@ const ATTACHMENT_KNIFE_OUT_OFFSET_FWD = 16;
 const ATTACHMENT_KNIFE_OUT_OFFSET_UP = 48;
 const SANTA_ITEM_REPICKUP_DELAY = 0.69;
 let santa_items = []; // every connected santa item this round
+const SANTA_ITEM_REMOVE_RADIUS = 256; // parts this close to the holder belong to it (only when the template keeps its names)
 class SantaItem {
     type;
     wep;
@@ -6027,6 +6543,7 @@ class SantaItem {
         const rel = (part) => find_ent(relay_name.replace(connector, part + "_" + n));
         this.type = type;
         this.wep = wep;
+        mark_item_wep(wep);
         this.button = rel("item_button");
         this.relay = rel("item_relay");
         this.visual = rel("item_visual");
@@ -6049,7 +6566,39 @@ class SantaItem {
             Console.Log("SantaItem: no holder for " + type + " (" + relay_name + ")");
             return;
         }
-        santa_items.push(new SantaItem(type, relay_name, connector, wep));
+        const item = new SantaItem(type, relay_name, connector, wep);
+        const at = relay_name.indexOf(connector);
+        item.name_pre = at >= 0 ? relay_name.slice(0, at) : "";
+        item.name_post = at >= 0 ? relay_name.slice(at + connector.length) : "";
+        santa_items.push(item);
+    }
+    // template fixup around connect_<type> (e.g. "" / "&0003"), so remove() finds every item_*_N part of this copy
+    name_pre = "";
+    name_post = "";
+    /** Kill the whole item (holder + every item_*_N part of this copy). */
+    remove() {
+        if (this.interval !== undefined) {
+            clearInterval(this.interval);
+            this.interval = undefined;
+        }
+        const n = SANTA_ITEM_INDEX[this.type];
+        const gun_at = this.wep.IsValid() ? this.wep.GetAbsOrigin() : undefined;
+        for (const ent of find_ents_by_name(this.name_pre + "item_*")) {
+            if (!ent?.IsValid() || !ent.GetEntityName().endsWith("_" + n + this.name_post)) {
+                continue;
+            }
+            // no fixup -> every copy shares names, so only take the parts on this holder
+            if (this.name_post == "" && gun_at && Vector3Utils.distance(ent.GetAbsOrigin(), gun_at) > SANTA_ITEM_REMOVE_RADIUS) {
+                continue;
+            }
+            ent_fire_target({ target: ent, input: "Kill" });
+        }
+        for (const ent of [this.helper, this.visual, this.button, this.relay, this.wep]) {
+            if (ent?.IsValid()) {
+                ent_fire_target({ target: ent, input: "Kill" });
+            }
+        }
+        santa_items = santa_items.filter(s => s !== this);
     }
     owner() {
         const owner = this.wep.IsValid() ? this.wep.GetOwner() : undefined;
@@ -6196,6 +6745,7 @@ class CannonItem {
     constructor(relay_name, wep) {
         const rel = (part) => find_ent(relay_name.replace("cannon_connect", part));
         this.wep = wep;
+        mark_item_wep(wep);
         this.button = rel("cannon_button");
         this.charge = rel("cannon_charge");
         this.ready = rel("cannon_part_ready");
@@ -6927,6 +7477,7 @@ Instance.OnScriptInput("input_hide_truth_huds", () => {
     ent_fire_name({ name: "fog_truth", input: "SetFarZ", value: 1024, delay: 10 });
 });
 let TRUTH_MATH = 0;
+let TRUTH_ONCE = false;
 Instance.OnScriptInput("input_truth_math_add", () => {
     TRUTH_MATH++;
     new AnySFX("xmas.sfx.stinger_gow_long");
@@ -6945,6 +7496,7 @@ Instance.OnScriptInput("input_artorias_ring", (stuff) => {
     if (!wep?.IsValid()) {
         return;
     }
+    mark_item_wep(wep);
     const player = wep.GetOwner();
     ARTORISAS = true;
     update_truth_huds();
@@ -7001,19 +7553,12 @@ Instance.OnScriptInput("input_ragdoll_death", (stuff) => {
 });
 Instance.OnScriptInput("input_reset_ex2_rewards", (stuff) => {
     const player = stuff.activator;
-    if (player?.GetTeamNumber() != 3) {
+    // fired by ex2_winner_speed_reset after Bahamut's fire/ice/elec hits ANY human - only past Extreme 2 winners get rewards back
+    if (!player?.IsValid() || player.GetTeamNumber() != 3 || !player.ex2_winner) {
         return;
     }
-    ex2_rewards(player);
+    // ex2_rewards(player);
 });
-const EX2_REWARDS_HP = 30000;
-function ex2_rewards(player) {
-    if (player?.GetMaxHealth() < EX2_REWARDS_HP) {
-        player.SetMaxHealth(EX2_REWARDS_HP);
-        player.SetHealth(EX2_REWARDS_HP);
-    }
-    ent_fire_target({ target: player, input: "KeyValues", value: "runspeed 1.3" });
-}
 Instance.OnScriptInput("input_give_kelvar", (stuff) => {
     const player = stuff.activator;
     if (player?.GetTeamNumber() == 3) {
@@ -7601,31 +8146,31 @@ function ddr_tick() {
     }
 }
 // ---------------------------------------------------------------- Gris ZM items
-// knife_itemN = the c4, ui_itemN = game_ui, connect_itemN fires input_connect_itemN.
+// knife_itemN = the c4, ui_itemN = game_ui, connect_itemN fires input_connect_itemN (OnSpawn).
+// Template name fixup: connect_item3_3606 -> knife_item3_3606 / ui_item3_3606. One instance per spawned copy.
 // Same pickup lock as materia: the map spawns the c4 locked, connect unlocks it, pickup locks it (nobody can swap it
 // off the holder), and the drop check unlocks it again once nobody owns it.
 const GRIS_ZM_ITEM_TICK = 0.5;
 class GrisZMItem {
     n; // item number: 1, 2 or 3
+    suffix; // template fixup, e.g. "_3606" ("" if names are preserved)
     player; // current holder, undefined when on the ground
     wep; // knife_itemN (the c4)
     ui; // ui_itemN (game_ui)
     pickup_output;
     drop_interval;
-    constructor(n) {
+    constructor(n, suffix) {
         this.n = n;
+        this.suffix = suffix;
     }
-    /** input_connect_itemN (every round the level spawns them): grab the ents, hook the pickup, unlock the c4. */
+    /** input_connect_itemN (each time a copy spawns): grab this copy's ents, hook the pickup, unlock the c4. */
     connect() {
-        // last round's state is stale (clearTasks already killed the old interval)
-        disconnect_output(this.pickup_output);
-        this.pickup_output = undefined;
-        this.drop_interval = undefined;
-        this.player = undefined;
-        this.wep = find_ent("knife_item" + this.n);
-        this.ui = find_ent("ui_item" + this.n);
+        const knife = "knife_item" + this.n + this.suffix;
+        const ui = "ui_item" + this.n + this.suffix;
+        this.wep = find_ent(knife);
+        this.ui = find_ent(ui);
         if (!this.wep?.IsValid() || !this.ui?.IsValid()) {
-            Console.Log("GrisZMItem " + this.n + ": missing knife_item" + this.n + " or ui_item" + this.n);
+            Console.Log("GrisZMItem: missing " + knife + " or " + ui);
             return;
         }
         this.pickup_output = connect_output(this.wep, "OnPlayerPickup", (stuff) => { this.on_pickup(stuff.activator); });
@@ -7672,7 +8217,11 @@ class GrisZMItem {
         }
     }
 }
-const GRIS_ZM_ITEMS = [1, 2, 3].map(n => new GrisZMItem(n));
-for (const item of GRIS_ZM_ITEMS) {
-    Instance.OnScriptInput("input_connect_item" + item.n, () => { item.connect(); });
+for (const n of [1, 2, 3]) {
+    Instance.OnScriptInput("input_connect_item" + n, (stuff) => {
+        const name = stuff.caller?.GetEntityName() ?? "";
+        const head = "connect_item" + n;
+        const suffix = name.startsWith(head) ? name.slice(head.length) : "";
+        new GrisZMItem(n, suffix).connect();
+    });
 }
