@@ -265,10 +265,15 @@ async function PlayTimeline(timeline, setKey = null) {
 function StopLyrics() {
     playbackToken++;
     shownCue++;
-    // 停止是一次轨道边界：顺手全清一次，把任何残留的亮图在这里自愈掉。
+    // ⚠ 这个入口在 vmap 里接了 4 个 OnNewGame（回合重启）+ 5 个按钮。
+    // 原版无论有没有歌在播都全清 83 图 x 2 class x 65 人 = 10,790 次调用；
+    // 4 个来源同帧触发就是 43,160 次 —— 那正是"回合重启 / 玩家死光时全服卡一下"的量级。
+    // 现在只在"确实有歌被打断"（lastShown 还指着某张图）时才全清，否则什么都不用清。
     const layout = GetLyricLayout();
-    if (layout) ClearAllImageSets(layout, GetAllPlayerSlots());
-    lastShown = { setKey: null, lyric: -1 };
+    if (layout && lastShown.setKey) {
+        ClearAllImageSets(layout, GetAllPlayerSlots());
+        lastShown = { setKey: null, lyric: -1 };
+    }
     HideLyrics();
 }
 
