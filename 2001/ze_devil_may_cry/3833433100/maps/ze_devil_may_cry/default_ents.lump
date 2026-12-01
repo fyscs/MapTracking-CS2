@@ -6974,7 +6974,7 @@
     "add_modifier": "",
     "add_attribute": "",
     "ResponseContext": "",
-    "targetname": "",
+    "targetname": "[PR#]thisshltgone",
     "vscripts": "",
     "animgraph2_identifier": "",
     "bodygroups": "",
@@ -74704,7 +74704,7 @@
         "target": "[PR#]Item_Zombie_Queen_Tri",
         "input": "Enable",
         "param": "",
-        "delay": 2,
+        "delay": 2.009999990463257,
         "limit": -1
       },
       {
@@ -87123,6 +87123,30 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnBreak",
+        "target": "[PR#]Item_Skin_Nero_Model",
+        "input": "Alpha",
+        "param": "0",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnBreak",
+        "target": "[PR#]Item_Skin_Nero_Model_Sper2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnBreak",
+        "target": "[PR#]Item_Skin_Nero_Model_Sper",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
       }
     ]
   },
@@ -220402,7 +220426,7 @@
         "output": "OnStartTouch",
         "target": "[PR#]Item_Skin_Dante_Counter_SDT",
         "input": "Add",
-        "param": "0.04",
+        "param": "0.01",
         "delay": 0,
         "limit": -1
       },
@@ -331647,7 +331671,7 @@
         "output": "OnStartTouch",
         "target": "[PR#]BossHp_Counter_2",
         "input": "Add",
-        "param": "1.5",
+        "param": "1.4",
         "delay": 0,
         "limit": -1
       }
@@ -345743,7 +345767,7 @@
         "target": "[PR#]Item_Zombie_Vergil_R_Rapid",
         "input": "Enable",
         "param": "",
-        "delay": 11,
+        "delay": 10,
         "limit": -1
       },
       {
@@ -345767,7 +345791,23 @@
         "target": "[PR#]Item_Zombie_Vergil_Hint2",
         "input": "ShowHudHint",
         "param": "",
-        "delay": 11,
+        "delay": 10,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "SetDamageFilter",
+        "param": "[PR#]Filter_No_Human",
+        "delay": 0.20000000298023224,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "SetDamageFilter",
+        "param": "",
+        "delay": 0.550000011920929,
         "limit": -1
       }
     ]
@@ -360618,7 +360658,7 @@
         "limit": -1
       },
       {
-        "output": "OnTrigger",
+        "output": "X",
         "target": "[PR#]Item_Zombie_Hellbat_Water",
         "input": "Kill",
         "param": "",
@@ -380340,7 +380380,7 @@
         "target": "!activator",
         "input": "Keyvalue",
         "param": "speed 1.3",
-        "delay": 5,
+        "delay": 0,
         "limit": -1
       }
     ]
@@ -380621,6 +380661,14 @@
       {
         "output": "OnStartTouch",
         "target": "[PR#]POLAB",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 1,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]KOKO",
         "input": "TestActivator",
         "param": "",
         "delay": 1,
@@ -387359,30 +387407,6 @@
     "angles": "0.000000 30.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "21266"
-  },
-  {
-    "PostSpawnInheritAngles": "0",
-    "PostSpawnDirectionVariance": "0.150000",
-    "PostSpawnDirection": "0.000000 0.000000 0.000000",
-    "PostSpawnSpeed": "0.000000",
-    "EntityTemplate": "[PR#]Act1_VSpawn_Temp",
-    "spawnflags": "0",
-    "local.scales": "0.000000 0.000000 0.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "",
-    "add_modifier": "",
-    "add_attribute": "",
-    "ResponseContext": "",
-    "vscripts": "",
-    "targetname": "[PR#]Act5_VSpawn_Maker",
-    "classname": "env_entity_maker",
-    "origin": "-4907.390625 10724.766602 7377.614258",
-    "angles": "0.000000 15.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "21269"
   },
   {
     "_minlight": "",
@@ -404728,5 +404752,56 @@
         "limit": -1
       }
     ]
+  },
+  {
+    "PostSpawnInheritAngles": "0",
+    "PostSpawnDirectionVariance": "0.150000",
+    "PostSpawnDirection": "0.000000 0.000000 0.000000",
+    "PostSpawnSpeed": "0.000000",
+    "EntityTemplate": "[PR#]Act1_VSpawn_Temp",
+    "spawnflags": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Act5_VSpawn_Maker",
+    "classname": "env_entity_maker",
+    "origin": "-4111.930176 8438.195312 7350.558594",
+    "angles": "0.000000 255.000015 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21954"
+  },
+  {
+    "_minlight": "",
+    "spawnflags": "0",
+    "disableshadows": "0",
+    "globalname": "",
+    "lightmapstatic": "0",
+    "rendertocubemaps": "0",
+    "object_culling": "0",
+    "fademaxdist": "0.000000",
+    "fademindist": "-1.000000",
+    "disablereceiveshadows": "0",
+    "rendercolor": "255 255 255",
+    "renderamt": "255",
+    "rendermode": "kRenderNormal",
+    "renderfx": "kRenderFxNone",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "",
+    "vscripts": "",
+    "classname": "func_wall_toggle",
+    "origin": "-1449.019531 -10562.852539 -14152.000000",
+    "angles": "0.000000 300.000000 15.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21957",
+    "model": "maps/ze_devil_may_cry/entities/unnamed_21957.vmdl"
   }
 ]
