@@ -1615,10 +1615,10 @@
       },
       {
         "output": "OnStartTouch",
-        "target": "[PR#]st3_cipher_talk",
-        "input": "StartSound",
+        "target": "[PR#]antidelay_relay",
+        "input": "CancelPending",
         "param": "",
-        "delay": 19,
+        "delay": 0,
         "limit": 1
       }
     ]
@@ -1751,6 +1751,14 @@
         "input": "StartSound",
         "param": "",
         "delay": 15,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]antidelay_relay",
+        "input": "CancelPending",
+        "param": "",
+        "delay": 0,
         "limit": 1
       }
     ]

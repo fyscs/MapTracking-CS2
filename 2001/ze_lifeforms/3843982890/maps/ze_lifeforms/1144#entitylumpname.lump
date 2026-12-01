@@ -1641,6 +1641,22 @@
         "param": "",
         "delay": 36,
         "limit": 1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]antidelay_relay",
+        "input": "CancelPending",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]antidelay_relay",
+        "input": "Trigger",
+        "param": "",
+        "delay": 35,
+        "limit": 1
       }
     ]
   },
@@ -1736,6 +1752,14 @@
         "input": "Break",
         "param": "",
         "delay": 33,
+        "limit": 1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]antidelay_relay",
+        "input": "CancelPending",
+        "param": "",
+        "delay": 0,
         "limit": 1
       }
     ]
@@ -1872,6 +1896,14 @@
         "input": "SetFloatValue",
         "param": "0.8",
         "delay": 13,
+        "limit": 1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]antidelay_relay",
+        "input": "CancelPending",
+        "param": "",
+        "delay": 0,
         "limit": 1
       }
     ]
@@ -7020,13 +7052,21 @@
         "target": "[PR#]s2_toggle_before_water",
         "input": "Disable",
         "param": "",
-        "delay": 77,
+        "delay": 84,
         "limit": 1
       },
       {
         "output": "OnStartTouch",
         "target": "[PR#]s2_notif_sound",
         "input": "StartSound",
+        "param": "",
+        "delay": 70,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]antidelay_relay",
+        "input": "Trigger",
         "param": "",
         "delay": 70,
         "limit": 1

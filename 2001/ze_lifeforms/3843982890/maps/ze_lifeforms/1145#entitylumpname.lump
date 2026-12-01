@@ -4256,6 +4256,22 @@
         "param": "",
         "delay": 31,
         "limit": 1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]antidelay_relay",
+        "input": "CancelPending",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]antidelay_relay",
+        "input": "Trigger",
+        "param": "",
+        "delay": 15,
+        "limit": 1
       }
     ]
   },
@@ -4328,6 +4344,22 @@
         "param": "",
         "delay": 35,
         "limit": 1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]antidelay_relay",
+        "input": "CancelPending",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]antidelay_relay",
+        "input": "Trigger",
+        "param": "",
+        "delay": 15,
+        "limit": 1
       }
     ]
   },
@@ -4389,6 +4421,14 @@
         "output": "OnHitMax",
         "target": "[PR#]s1_music_01",
         "input": "StopSound",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]antidelay_relay",
+        "input": "CancelPending",
         "param": "",
         "delay": 0,
         "limit": 1

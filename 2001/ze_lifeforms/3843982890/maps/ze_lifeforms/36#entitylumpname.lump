@@ -222,6 +222,14 @@
         "param": "",
         "delay": 15,
         "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]antidelay_relay",
+        "input": "CancelPending",
+        "param": "",
+        "delay": 0,
+        "limit": 1
       }
     ]
   },
@@ -356,6 +364,22 @@
         "input": "Enable",
         "param": "",
         "delay": 28,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]antidelay_relay",
+        "input": "CancelPending",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]antidelay_relay",
+        "input": "Trigger",
+        "param": "",
+        "delay": 10,
         "limit": 1
       }
     ]
@@ -563,6 +587,14 @@
         "input": "Trigger",
         "param": "",
         "delay": 37,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]antidelay_relay",
+        "input": "CancelPending",
+        "param": "",
+        "delay": 0,
         "limit": 1
       }
     ]

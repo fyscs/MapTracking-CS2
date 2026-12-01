@@ -1165,36 +1165,21 @@
     ]
   },
   {
-    "filtername": "[PR#]filter_humans",
-    "spawnflags": "1",
-    "globalname": "",
-    "StartDisabled": "1",
-    "local.scales": "1.000000 1.000000 1.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
+    "targetname": "[PR#]p2_s4_relay_after_blocks",
     "vscripts": "",
-    "targetname": "[PR#]p2_s4_once_after_blocks",
-    "classname": "trigger_once",
-    "origin": "-2056.000000 -12456.000000 9032.000000",
+    "classname": "logic_relay",
+    "origin": "-1704.000000 -12216.000000 8528.000000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "1929",
-    "model": "maps/ze_lifeforms/entities/p2_s4_once_after_blocks_1929.vmdl",
+    "hammerUniqueId": "10863",
     "_template_lump_ent_index": "29",
     "connections": [
       {
-        "output": "OnStartTouch",
-        "target": "[PR#]p2_s4_end_move_circular",
-        "input": "Open",
-        "param": "",
-        "delay": 8,
-        "limit": 1
-      },
-      {
-        "output": "OnStartTouch",
+        "output": "OnTrigger",
         "target": "[PR#]template_ending_dodge",
         "input": "ForceSpawn",
         "param": "",
@@ -1202,7 +1187,7 @@
         "limit": 1
       },
       {
-        "output": "OnStartTouch",
+        "output": "OnTrigger",
         "target": "[PR#]p2_s4_green_laser_timer",
         "input": "Kill",
         "param": "",
@@ -1210,7 +1195,7 @@
         "limit": 1
       },
       {
-        "output": "OnStartTouch",
+        "output": "OnTrigger",
         "target": "[PR#]p2_s4_green_laser_case",
         "input": "Kill",
         "param": "",
@@ -1218,19 +1203,27 @@
         "limit": 1
       },
       {
-        "output": "OnStartTouch",
+        "output": "OnTrigger",
         "target": "[PR#]cmd",
         "input": "Command",
-        "param": "say { LAST PLATFORM LEAVING SOON }",
+        "param": "say { LAST PLATFORM LEAVING IN 15 SECONDS }",
         "delay": 0,
         "limit": 1
       },
       {
-        "output": "OnStartTouch",
+        "output": "OnTrigger",
+        "target": "[PR#]p2_s4_end_move_circular",
+        "input": "Open",
+        "param": "",
+        "delay": 15,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
         "target": "[PR#]w_z_a_q_relay",
         "input": "Trigger",
         "param": "",
-        "delay": 8.5,
+        "delay": 15.5,
         "limit": 1
       }
     ]
@@ -1381,7 +1374,7 @@
         "target": "[PR#]p2_s4_break_sc_zm2",
         "input": "Break",
         "param": "",
-        "delay": 2,
+        "delay": 0,
         "limit": 1
       },
       {

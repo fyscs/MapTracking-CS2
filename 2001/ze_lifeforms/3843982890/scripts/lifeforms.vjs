@@ -19,14 +19,31 @@ let DISABLE_ZM_ITEM = false;
 
 const REGISTERED_ITEMS = [];
 
+function V(x, y, z)
+{
+	return { x: Number(x), y: Number(y), z: Number(z) };
+}
+
+// Workaround fix for players getting stuck in elevator
+Instance.OnScriptInput("FixupPosition", ({ activator }) =>
+{
+	if (!activator?.IsValid())
+		return;
+
+	const currentPosiion = activator.GetAbsOrigin();
+	activator.Teleport({ position: V(currentPosiion.x, currentPosiion.y, currentPosiion.z + 10) });
+})
+
 // logic_relay: OnSpawn > (weapon_*) > FireUser1
 // weapon_*: OnUser1 > Map_Script > RunScriptInput > RegisterItem
 // Script registers the activator (logic_relay) and caller (weapon_*) for further activation
-Instance.OnScriptInput("RegisterItem", ({ caller, activator }) => {
+Instance.OnScriptInput("RegisterItem", ({ caller, activator }) =>
+{
 	if (!caller?.IsValid() || !activator?.IsValid())
 		return;
 
-	if (!caller.GetClassName().startsWith("weapon_") || activator.GetClassName() !== "logic_relay") {
+	if (!caller.GetClassName().startsWith("weapon_") || activator.GetClassName() !== "logic_relay")
+	{
 		Console.Log("[Lifeforms] RegisterItem expects the weapon as caller and its relay as activator");
 		return;
 	}
@@ -37,25 +54,29 @@ Instance.OnScriptInput("RegisterItem", ({ caller, activator }) => {
 	REGISTERED_ITEMS.push({ weapon: caller, relay: activator });
 });
 
-Instance.OnScriptInput("EnableZombieItems", () => {
+Instance.OnScriptInput("EnableZombieItems", () =>
+{
 	DISABLE_ZM_ITEM = false;
 });
 
-Instance.OnScriptInput("DisableZombieItems", () => {
+Instance.OnScriptInput("DisableZombieItems", () =>
+{
 	DISABLE_ZM_ITEM = true;
 })
 
-Instance.SetThink(() => {
+Instance.SetThink(() =>
+{
 	Instance.SetNextThink(Instance.GetGameTime() + 0.01);
 
-	for (let index = REGISTERED_ITEMS.length - 1; index >= 0; index--) {
+	for (let index = REGISTERED_ITEMS.length - 1; index >= 0; index--)
+	{
 		const item = REGISTERED_ITEMS[index];
-		if (!item.weapon.IsValid() || !item.relay.IsValid()) {
+		if (!item.weapon.IsValid() || !item.relay.IsValid())
 			REGISTERED_ITEMS.splice(index, 1);
-		}
 	}
 
-	for (const item of REGISTERED_ITEMS) {
+	for (const item of REGISTERED_ITEMS)
+	{
 		const owner = item.weapon.GetOwner();
 		if (!(owner instanceof CSPlayerPawn) || !owner.IsValid() || !owner.IsAlive())
 			continue;
@@ -73,63 +94,77 @@ Instance.SetThink(() => {
 
 Instance.SetNextThink(Instance.GetGameTime() + 0.01);
 
-Instance.OnScriptInput("WARMUP = false", () => {
+Instance.OnScriptInput("WARMUP = false", () =>
+{
 	WARMUP = false;
 });
 
-Instance.OnScriptInput("WonStage1", () => {
+Instance.OnScriptInput("WonStage1", () =>
+{
 	WON_STAGE1 = true;
 });
 
-Instance.OnScriptInput("WonStage2", () => {
+Instance.OnScriptInput("WonStage2", () =>
+{
 	WON_STAGE2 = true;
 });
 
-Instance.OnScriptInput("WonStage3", () => {
+Instance.OnScriptInput("WonStage3", () =>
+{
 	WON_STAGE3 = true;
 });
 
-Instance.OnScriptInput("SetStage1", () => {
+Instance.OnScriptInput("SetStage1", () =>
+{
 	ADMIN = true;
 	ADMIN_STAGE = 1;
 });
 
-Instance.OnScriptInput("SetStage2", () => {
+Instance.OnScriptInput("SetStage2", () =>
+{
 	ADMIN = true;
 	ADMIN_STAGE = 2;
 });
 
-Instance.OnScriptInput("SetStage3", () => {
+Instance.OnScriptInput("SetStage3", () =>
+{
 	ADMIN = true;
 	ADMIN_STAGE = 3;
 });
 
-Instance.OnScriptInput("SetStage4", () => {
+Instance.OnScriptInput("SetStage4", () =>
+{
 	ADMIN = true;
 	ADMIN_STAGE = 4;
 });
 
-Instance.OnScriptInput("SetPractice", () => {
+Instance.OnScriptInput("SetPractice", () =>
+{
 	ADMIN = true;
 	ADMIN_STAGE = 5;
 });
 
-Instance.OnScriptInput("ResetStage", () => {
+Instance.OnScriptInput("ResetStage", () =>
+{
 	ADMIN = false;
 	WON_STAGE1 = false;
 	WON_STAGE2 = false;
 	WON_STAGE3 = false;
 });
 
-Instance.OnScriptInput("ApplyScore200", ({ caller, activator }) => {
-	if (activator?.IsValid() && activator.GetTeamNumber() === 3) {
+Instance.OnScriptInput("ApplyScore200", ({ caller, activator }) =>
+{
+	if (activator?.IsValid() && activator.GetTeamNumber() === 3)
+	{
 		const player_controller = activator.GetPlayerController();
 		player_controller.AddScore(200);
 	}
 });
 
-Instance.OnScriptInput("ApplyScore1000", ({ caller, activator }) => {
-	if (activator?.IsValid() && activator.GetTeamNumber() === 3) {
+Instance.OnScriptInput("ApplyScore1000", ({ caller, activator }) =>
+{
+	if (activator?.IsValid() && activator.GetTeamNumber() === 3)
+	{
 		const player_controller = activator.GetPlayerController();
 		player_controller.AddScore(1000);
 	}
@@ -145,8 +180,10 @@ const mapCreditsText = {
 	fadeOutTime: 1,
 };
 
-function displayMapCredits() {
-	if (!getHudLayout()) {
+function displayMapCredits()
+{
+	if (!getHudLayout())
+	{
 		Console.Log("[Lifeforms] Missing custom_hud_layout: Map_Hud");
 		return;
 	}
@@ -166,45 +203,55 @@ const stageNameText = {
 	fadeOutTime: 1,
 };
 
-Instance.OnScriptInput("HudShowStageOrigin", () => {
-	if (!getHudLayout()) {
+Instance.OnScriptInput("HudShowStageOrigin", () =>
+{
+	if (!getHudLayout())
+	{
 		Console.Log("[Lifeforms] Missing custom_hud_layout: Map_Hud");
 		return;
 	}
 	setText(" T H E      O R I G I N ", stageNameText);
 });
 
-Instance.OnScriptInput("HudShowStageFlood", () => {
-	if (!getHudLayout()) {
+Instance.OnScriptInput("HudShowStageFlood", () =>
+{
+	if (!getHudLayout())
+	{
 		Console.Log("[Lifeforms] Missing custom_hud_layout: Map_Hud");
 		return;
 	}
 	setText(" T H E      F L O O D ", stageNameText);
 });
 
-Instance.OnScriptInput("HudShowStagePresence", () => {
-	if (!getHudLayout()) {
+Instance.OnScriptInput("HudShowStagePresence", () =>
+{
+	if (!getHudLayout())
+	{
 		Console.Log("[Lifeforms] Missing custom_hud_layout: Map_Hud");
 		return;
 	}
 	setText(" T H E      P R E S E N C E ", stageNameText);
 });
 
-Instance.OnScriptInput("HudShowStageAscent", () => {
-	if (!getHudLayout()) {
+Instance.OnScriptInput("HudShowStageAscent", () =>
+{
+	if (!getHudLayout())
+	{
 		Console.Log("[Lifeforms] Missing custom_hud_layout: Map_Hud");
 		return;
 	}
 	setText(" T H E      A S C E N T ", stageNameText);
 });
 
-Instance.OnRoundStart(() => {
+Instance.OnRoundStart(() =>
+{
 	SCRIPT = undefined;
 	HUD = undefined;
 	resetTextHud();
 	ResetScript();
 
-	if (WARMUP) {
+	if (WARMUP)
+	{
 		Entities.FireInput({ name: "Map_Warmup_Relay", input: "Trigger", delay: 0.02 });
 		SCRIPT.FireInput({ input: "RunScriptInput", value: "WARMUP = false", delay: 30.00 });
 		return;
@@ -213,7 +260,8 @@ Instance.OnRoundStart(() => {
 	StartStage(PickStage());
 });
 
-function PickStage() {
+function PickStage()
+{
 	if (ADMIN)
 		return ADMIN_STAGE;
 
@@ -233,7 +281,8 @@ function PickStage() {
 	return stages[Math.floor(Math.random() * stages.length)];
 }
 
-function StartStage(stage) {
+function StartStage(stage)
+{
 	Console.Log("[Lifeforms] Stage " + stage);
 
 	if (stage === 1)
@@ -245,31 +294,36 @@ function StartStage(stage) {
 	if (stage === 3)
 		Entities.FireInput({ name: "Relay_Start_Stage3", input: "Trigger", delay: 1.20 });
 
-	if (stage === 4) {
+	if (stage === 4)
+	{
 		Entities.FireInput({ name: "Relay_Pick_Final_Stage", input: "Enable", delay: 1.19 });
 		Entities.FireInput({ name: "Relay_Pick_Final_Stage", input: "Trigger", delay: 1.20 });
 	}
 
-	if (stage === 5) {
+	if (stage === 5)
+	{
 		Entities.FireInput({ name: "Relay_Pick_Practice", input: "Enable", delay: 1.19 });
 		Entities.FireInput({ name: "Relay_Pick_Practice", input: "Trigger", delay: 1.20 });
 	}
 }
 
-function ResetScript() {
+function ResetScript()
+{
 	SCRIPT = Entities.FindByName("Map_Script")[0];
 	DISABLE_ZM_ITEM = false;
 }
 
 // Fix players getting crushed by zombie bomb
-Instance.OnModifyPlayerDamage((event) => {
+Instance.OnModifyPlayerDamage((event) =>
+{
 	const player = event.player;
 	const inflictor = event.inflictor;
 
 	if (!player?.IsValid())
 		return;
 
-	if (inflictor?.GetClassName() == "func_physbox") {
+	if (inflictor?.GetClassName() == "func_physbox")
+	{
 		let damage = 0;
 		return { damage };
 	}
@@ -332,11 +386,12 @@ const COLOR_CLASSES = {
 	'fff46a': 'ColorFFF46A',
 };
 
-function setText(text, options) {
+function setText(text, options)
+{
 	const { channel, size, posX, posY, duration, color = 'white', fadeInTime = 0.25, fadeOutTime = 0.25, } = options;
-	if (!Number.isFinite(duration)) {
+	if (!Number.isFinite(duration))
 		throw new TypeError('Text display duration must be a finite number.');
-	}
+
 	const normalizedFadeInTime = normalizeFadeDuration(fadeInTime);
 	const normalizedFadeOutTime = normalizeFadeDuration(fadeOutTime);
 	const state = channelStates[channel];
@@ -353,14 +408,15 @@ function setText(text, options) {
 	void runTextSequence(channel, requestId, duration, normalizedFadeInTime, normalizedFadeOutTime);
 }
 
-function setTextPlayer(text, player, options) {
+function setTextPlayer(text, player, options)
+{
 	const { channel, size, posX, posY, duration, color = 'white', fadeInTime = 0.25, fadeOutTime = 0.25, } = options;
-	if (!isPlayerTextChannel(channel)) {
+	if (!isPlayerTextChannel(channel))
 		throw new RangeError('Player HUD text channel must be 5 or 6.');
-	}
-	if (!Number.isFinite(duration)) {
+
+	if (!Number.isFinite(duration))
 		throw new TypeError('Text display duration must be a finite number.');
-	}
+
 	const normalizedFadeInTime = normalizeFadeDuration(fadeInTime);
 	const normalizedFadeOutTime = normalizeFadeDuration(fadeOutTime);
 	const playerSlot = player.GetPlayerSlot();
@@ -379,7 +435,8 @@ function setTextPlayer(text, player, options) {
 	void runTextSequenceForPlayer(playerSlot, channel, state, requestId, duration, normalizedFadeInTime, normalizedFadeOutTime);
 }
 
-function clearText(channel) {
+function clearText(channel)
+{
 	const state = channelStates[channel];
 	const panelId = getChannelPanelIds(channel).text;
 	++state.textRequestId;
@@ -389,23 +446,25 @@ function clearText(channel) {
 	getHudLayout().SetHasClass(panelId, FADED_OUT_CLASS, true);
 }
 
-function clearAllText() {
-	for (const channel of TEXT_CHANNELS) {
+function clearAllText()
+{
+	for (const channel of TEXT_CHANNELS)
 		clearText(channel);
-	}
+
 	const playerSlots = new Set([
 		...playerChannelStates.keys(),
 		...playerClassOverrides.keys(),
 	]);
-	for (const playerSlot of playerSlots) {
+
+	for (const playerSlot of playerSlots)
 		resetPlayerHudOverrides(playerSlot);
-	}
 }
 
-function clearTextPlayer(player, channel = 5) {
-	if (!isPlayerTextChannel(channel)) {
+function clearTextPlayer(player, channel = 5)
+{
+	if (!isPlayerTextChannel(channel))
 		throw new RangeError('Player HUD text channel must be 5 or 6.');
-	}
+
 	const playerSlot = player.GetPlayerSlot();
 	const state = getPlayerChannelState(playerSlot, channel);
 	const panelId = getChannelPanelIds(channel).text;
@@ -417,7 +476,8 @@ function clearTextPlayer(player, channel = 5) {
 	setPlayerClassOverride(getHudLayout(), playerSlot, panelId, FADED_OUT_CLASS, true);
 }
 
-function createChannelState() {
+function createChannelState()
+{
 	return {
 		xPositionClass: getPositionClass('X', DEFAULT_X_POSITION),
 		yPositionClass: getPositionClass('Y', DEFAULT_Y_POSITION),
@@ -430,7 +490,8 @@ function createChannelState() {
 	};
 }
 
-function createChannelStates() {
+function createChannelStates()
+{
 	return {
 		1: createChannelState(),
 		2: createChannelState(),
@@ -441,75 +502,93 @@ function createChannelStates() {
 		7: createChannelState(),
 	};
 }
+
 const channelStates = createChannelStates();
 const playerChannelStates = new Map();
 const playerClassOverrides = new Map();
-function setPlayerClassOverride(hud, playerSlot, panelId, className, hasClass) {
+
+function setPlayerClassOverride(hud, playerSlot, panelId, className, hasClass)
+{
 	hud.SetHasClassForPlayer(playerSlot, panelId, className, hasClass);
 	let panelOverrides = playerClassOverrides.get(playerSlot);
-	if (!panelOverrides) {
+	if (!panelOverrides)
+	{
 		panelOverrides = new Map();
 		playerClassOverrides.set(playerSlot, panelOverrides);
 	}
+
 	let classNames = panelOverrides.get(panelId);
-	if (!classNames) {
+	if (!classNames)
+	{
 		classNames = new Set();
 		panelOverrides.set(panelId, classNames);
 	}
+
 	classNames.add(className);
 }
 
-function cancelTextRequests(states) {
-	for (const channel of TEXT_CHANNELS) {
+function cancelTextRequests(states)
+{
+	for (const channel of TEXT_CHANNELS)
+	{
 		++states[channel].textRequestId;
 		++states[channel].fadeRequestId;
 	}
 }
 
-function resetTextHud() {
+function resetTextHud()
+{
 	cancelTextRequests(channelStates);
 	Object.assign(channelStates, createChannelStates());
-	for (const states of playerChannelStates.values()) {
+	for (const states of playerChannelStates.values())
 		cancelTextRequests(states);
-	}
+
 	playerChannelStates.clear();
 	playerClassOverrides.clear();
 	getHudLayout()?.Reset();
 }
 
-function resetPlayerHudOverrides(playerSlot) {
+function resetPlayerHudOverrides(playerSlot)
+{
 	const states = playerChannelStates.get(playerSlot);
-	if (!states) {
+	if (!states)
 		return;
-	}
+
 	cancelTextRequests(states);
 	const hud = getHudLayout();
 	const panelOverrides = playerClassOverrides.get(playerSlot);
-	if (hud && panelOverrides) {
-		for (const [panelId, classNames] of panelOverrides) {
-			for (const className of classNames) {
+	if (hud && panelOverrides)
+	{
+		for (const [panelId, classNames] of panelOverrides)
+		{
+			for (const className of classNames)
 				hud.SetHasClassForPlayer(playerSlot, panelId, className);
-			}
 		}
 	}
-	for (const channel of PLAYER_TEXT_CHANNELS) {
+
+	for (const channel of PLAYER_TEXT_CHANNELS)
 		hud?.SetDialogVariableStringForPlayer(playerSlot, getChannelPanelIds(channel).text, TEXT_VARIABLE_NAME);
-	}
+
 	playerClassOverrides.delete(playerSlot);
 	playerChannelStates.delete(playerSlot);
 }
 
-function getPlayerChannelState(playerSlot, channel) {
-	let states = playerChannelStates.get(playerSlot);D
-	if (!states) {
+function getPlayerChannelState(playerSlot, channel)
+{
+	let states = playerChannelStates.get(playerSlot);
+	if (!states)
+	{
 		states = createChannelStates();
 		playerChannelStates.set(playerSlot, states);
 	}
+
 	return states[channel];
 }
 
-function getHudLayout() {
-	if (!HUD?.IsValid()) {
+function getHudLayout()
+{
+	if (!HUD?.IsValid())
+	{
 		const entity = Entities.FindByName(HUD_ENTITY_NAME)
 			.find(entity => entity.GetClassName() === 'custom_hud_layout');
 		HUD = /** @type {import('cs_script/point_script').CustomHudLayout | undefined} */ (entity);
@@ -517,7 +596,8 @@ function getHudLayout() {
 	return HUD;
 }
 
-function getChannelPanelIds(channel) {
+function getChannelPanelIds(channel)
+{
 	const prefix = `channel_${channel}`;
 	return {
 		text: `${prefix}_text`,
@@ -532,304 +612,347 @@ function getChannelPanelIds(channel) {
 	};
 }
 
-function isPlayerTextChannel(value) {
+function isPlayerTextChannel(value)
+{
 	return PLAYER_TEXT_CHANNELS.includes(value);
 }
 
-function setHudText(text, channel = 1) {
+function setHudText(text, channel = 1)
+{
 	const panelIds = getChannelPanelIds(channel);
 	getHudLayout().SetDialogVariableString(panelIds.text, TEXT_VARIABLE_NAME, text);
 }
 
-function getPositionClass(axis, value) {
-	if (!Number.isFinite(value)) {
+function getPositionClass(axis, value)
+{
+	if (!Number.isFinite(value))
 		throw new TypeError(`HUD text ${axis.toLowerCase()} position must be a finite number.`);
-	}
+
 	const step = Math.round(Math.max(0, Math.min(1, value)) * 100);
 	return `Position${axis}${step.toString().padStart(3, '0')}`;
 }
 
-function normalizeFontSize(fontSize) {
-	if (!Number.isFinite(fontSize)) {
+function normalizeFontSize(fontSize)
+{
+	if (!Number.isFinite(fontSize))
 		throw new TypeError('HUD text font size must be a finite number.');
-	}
+
 	return Math.round(Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, fontSize)));
 }
 
-function getSizeClass(fontSize) {
+function getSizeClass(fontSize)
+{
 	return `Size${normalizeFontSize(fontSize).toString().padStart(3, '0')}`;
 }
 
-function normalizeFadeDuration(seconds) {
-	if (!Number.isFinite(seconds)) {
+function normalizeFadeDuration(seconds)
+{
+	if (!Number.isFinite(seconds))
 		throw new TypeError('HUD text fade duration must be a finite number.');
-	}
+
 	const clampedSeconds = Math.max(MIN_FADE_DURATION, Math.min(MAX_FADE_DURATION, seconds));
 	return Math.round(clampedSeconds * 100) / 100;
 }
 
-function getFadeDurationClass(seconds) {
+function getFadeDurationClass(seconds)
+{
 	const step = Math.round(normalizeFadeDuration(seconds) * 100);
 	return `FadeDuration${step.toString().padStart(3, '0')}`;
 }
 
-function setHudTextPosition(x, y, channel = 1) {
+function setHudTextPosition(x, y, channel = 1)
+{
 	const hud = getHudLayout();
 	const panelIds = getChannelPanelIds(channel);
 	const state = channelStates[channel];
 	const nextXClass = getPositionClass('X', x);
 	const nextYClass = getPositionClass('Y', y);
-	if (nextXClass !== state.xPositionClass) {
-		for (const panelId of panelIds.horizontalSpacers) {
+	if (nextXClass !== state.xPositionClass)
+	{
+		for (const panelId of panelIds.horizontalSpacers)
+		{
 			hud.SetHasClass(panelId, state.xPositionClass, false);
 			hud.SetHasClass(panelId, nextXClass, true);
 		}
+
 		state.xPositionClass = nextXClass;
-		for (const [playerSlot, states] of playerChannelStates) {
+		for (const [playerSlot, states] of playerChannelStates)
+		{
 			const playerState = states[channel];
-			if (!playerState.hasPlayerOverride) {
+			if (!playerState.hasPlayerOverride)
 				continue;
-			}
-			for (const panelId of panelIds.horizontalSpacers) {
-				if (playerState.xPositionClass !== nextXClass) {
+
+			for (const panelId of panelIds.horizontalSpacers)
+			{
+				if (playerState.xPositionClass !== nextXClass)
 					setPlayerClassOverride(hud, playerSlot, panelId, nextXClass, false);
-				}
+
 				setPlayerClassOverride(hud, playerSlot, panelId, playerState.xPositionClass, true);
 			}
 		}
 	}
-	if (nextYClass !== state.yPositionClass) {
-		for (const panelId of panelIds.verticalSpacers) {
+	if (nextYClass !== state.yPositionClass)
+	{
+		for (const panelId of panelIds.verticalSpacers)
+		{
 			hud.SetHasClass(panelId, state.yPositionClass, false);
 			hud.SetHasClass(panelId, nextYClass, true);
 		}
+
 		state.yPositionClass = nextYClass;
 		for (const [playerSlot, states] of playerChannelStates) {
 			const playerState = states[channel];
 			if (!playerState.hasPlayerOverride) {
 				continue;
 			}
-			for (const panelId of panelIds.verticalSpacers) {
-				if (playerState.yPositionClass !== nextYClass) {
+			for (const panelId of panelIds.verticalSpacers)
+			{
+				if (playerState.yPositionClass !== nextYClass)
 					setPlayerClassOverride(hud, playerSlot, panelId, nextYClass, false);
-				}
+
 				setPlayerClassOverride(hud, playerSlot, panelId, playerState.yPositionClass, true);
 			}
 		}
 	}
 }
 
-function setHudTextSize(fontSize, channel = 1) {
+function setHudTextSize(fontSize, channel = 1)
+{
 	const hud = getHudLayout();
 	const panelId = getChannelPanelIds(channel).text;
 	const state = channelStates[channel];
 	const nextSizeClass = getSizeClass(fontSize);
-	if (nextSizeClass !== state.sizeClass) {
+	if (nextSizeClass !== state.sizeClass)
+	{
 		hud.SetHasClass(panelId, state.sizeClass, false);
 		hud.SetHasClass(panelId, nextSizeClass, true);
 		state.sizeClass = nextSizeClass;
-		for (const [playerSlot, states] of playerChannelStates) {
+		for (const [playerSlot, states] of playerChannelStates)
+		{
 			const playerState = states[channel];
-			if (!playerState.hasPlayerOverride) {
+			if (!playerState.hasPlayerOverride)
 				continue;
-			}
-			if (playerState.sizeClass !== nextSizeClass) {
+
+			if (playerState.sizeClass !== nextSizeClass)
 				setPlayerClassOverride(hud, playerSlot, panelId, nextSizeClass, false);
-			}
+
 			setPlayerClassOverride(hud, playerSlot, panelId, playerState.sizeClass, true);
 		}
 	}
 }
 
-function setHudTextColor(color, channel = 1) {
+function setHudTextColor(color, channel = 1)
+{
 	const hud = getHudLayout();
 	const panelId = getChannelPanelIds(channel).text;
 	const state = channelStates[channel];
 	const nextColorClass = COLOR_CLASSES[color];
-	if (nextColorClass !== state.colorClass) {
+
+	if (nextColorClass !== state.colorClass)
+	{
 		hud.SetHasClass(panelId, state.colorClass, false);
 		hud.SetHasClass(panelId, nextColorClass, true);
 		state.colorClass = nextColorClass;
-		for (const [playerSlot, states] of playerChannelStates) {
+		for (const [playerSlot, states] of playerChannelStates)
+		{
 			const playerState = states[channel];
-			if (!playerState.hasPlayerOverride) {
+			if (!playerState.hasPlayerOverride)
 				continue;
-			}
-			if (playerState.colorClass !== nextColorClass) {
+
+			if (playerState.colorClass !== nextColorClass)
 				setPlayerClassOverride(hud, playerSlot, panelId, nextColorClass, false);
-			}
+
 			setPlayerClassOverride(hud, playerSlot, panelId, playerState.colorClass, true);
 		}
 	}
 }
 
-function setHudTextFadeDuration(seconds, channel = 1) {
+function setHudTextFadeDuration(seconds, channel = 1)
+{
 	const hud = getHudLayout();
 	const panelId = getChannelPanelIds(channel).text;
 	const state = channelStates[channel];
 	const nextDurationClass = getFadeDurationClass(seconds);
-	if (nextDurationClass !== state.fadeDurationClass) {
+
+	if (nextDurationClass !== state.fadeDurationClass)
+	{
 		hud.SetHasClass(panelId, state.fadeDurationClass, false);
 		hud.SetHasClass(panelId, nextDurationClass, true);
 		state.fadeDurationClass = nextDurationClass;
-		for (const [playerSlot, states] of playerChannelStates) {
+		for (const [playerSlot, states] of playerChannelStates)
+		{
 			const playerState = states[channel];
-			if (!playerState.hasPlayerOverride) {
+			if (!playerState.hasPlayerOverride)
 				continue;
-			}
-			if (playerState.fadeDurationClass !== nextDurationClass) {
+
+			if (playerState.fadeDurationClass !== nextDurationClass)
 				setPlayerClassOverride(hud, playerSlot, panelId, nextDurationClass, false);
-			}
+
 			setPlayerClassOverride(hud, playerSlot, panelId, playerState.fadeDurationClass, true);
 		}
 	}
 }
 
-function setHudTextForPlayer(text, playerSlot, channel) {
+function setHudTextForPlayer(text, playerSlot, channel)
+{
 	const panelId = getChannelPanelIds(channel).text;
 	getHudLayout().SetDialogVariableStringForPlayer(playerSlot, panelId, TEXT_VARIABLE_NAME, text);
 }
 
-function setHudTextPositionForPlayer(x, y, playerSlot, channel) {
+function setHudTextPositionForPlayer(x, y, playerSlot, channel)
+{
 	const hud = getHudLayout();
 	const panelIds = getChannelPanelIds(channel);
 	const state = getPlayerChannelState(playerSlot, channel);
 	const globalState = channelStates[channel];
 	const nextXClass = getPositionClass('X', x);
 	const nextYClass = getPositionClass('Y', y);
-	for (const panelId of panelIds.horizontalSpacers) {
+	for (const panelId of panelIds.horizontalSpacers)
+	{
 		setPlayerClassOverride(hud, playerSlot, panelId, state.xPositionClass, false);
-		if (globalState.xPositionClass !== nextXClass) {
+		if (globalState.xPositionClass !== nextXClass)
 			setPlayerClassOverride(hud, playerSlot, panelId, globalState.xPositionClass, false);
-		}
+		
 		setPlayerClassOverride(hud, playerSlot, panelId, nextXClass, true);
 	}
+
 	state.xPositionClass = nextXClass;
-	for (const panelId of panelIds.verticalSpacers) {
+	for (const panelId of panelIds.verticalSpacers)
+	{
 		setPlayerClassOverride(hud, playerSlot, panelId, state.yPositionClass, false);
-		if (globalState.yPositionClass !== nextYClass) {
+		if (globalState.yPositionClass !== nextYClass)
 			setPlayerClassOverride(hud, playerSlot, panelId, globalState.yPositionClass, false);
-		}
+		
 		setPlayerClassOverride(hud, playerSlot, panelId, nextYClass, true);
 	}
+
 	state.yPositionClass = nextYClass;
 }
 
-function setHudTextSizeForPlayer(fontSize, playerSlot, channel) {
+function setHudTextSizeForPlayer(fontSize, playerSlot, channel)
+{
 	const hud = getHudLayout();
 	const panelId = getChannelPanelIds(channel).text;
 	const state = getPlayerChannelState(playerSlot, channel);
 	const globalClass = channelStates[channel].sizeClass;
 	const nextClass = getSizeClass(fontSize);
 	setPlayerClassOverride(hud, playerSlot, panelId, state.sizeClass, false);
-	if (globalClass !== nextClass) {
+	if (globalClass !== nextClass)
 		setPlayerClassOverride(hud, playerSlot, panelId, globalClass, false);
-	}
+
 	setPlayerClassOverride(hud, playerSlot, panelId, nextClass, true);
 	state.sizeClass = nextClass;
 }
 
-function setHudTextColorForPlayer(color, playerSlot, channel) {
+function setHudTextColorForPlayer(color, playerSlot, channel)
+{
 	const hud = getHudLayout();
 	const panelId = getChannelPanelIds(channel).text;
 	const state = getPlayerChannelState(playerSlot, channel);
 	const globalClass = channelStates[channel].colorClass;
 	const nextClass = COLOR_CLASSES[color];
 	setPlayerClassOverride(hud, playerSlot, panelId, state.colorClass, false);
-	if (globalClass !== nextClass) {
+	if (globalClass !== nextClass)
 		setPlayerClassOverride(hud, playerSlot, panelId, globalClass, false);
-	}
+
 	setPlayerClassOverride(hud, playerSlot, panelId, nextClass, true);
 	state.colorClass = nextClass;
 }
 
-function setHudTextFadeDurationForPlayer(seconds, playerSlot, channel) {
+function setHudTextFadeDurationForPlayer(seconds, playerSlot, channel)
+{
 	const hud = getHudLayout();
 	const panelId = getChannelPanelIds(channel).text;
 	const state = getPlayerChannelState(playerSlot, channel);
 	const globalClass = channelStates[channel].fadeDurationClass;
 	const nextClass = getFadeDurationClass(seconds);
 	setPlayerClassOverride(hud, playerSlot, panelId, state.fadeDurationClass, false);
-	if (globalClass !== nextClass) {
+	if (globalClass !== nextClass)
 		setPlayerClassOverride(hud, playerSlot, panelId, globalClass, false);
-	}
+	
 	setPlayerClassOverride(hud, playerSlot, panelId, nextClass, true);
 	state.fadeDurationClass = nextClass;
 }
 
-async function fadeHudText(visible, seconds, channel) {
+async function fadeHudText(visible, seconds, channel)
+{
 	const state = channelStates[channel];
 	const requestId = ++state.fadeRequestId;
 	setHudTextFadeDuration(seconds, channel);
 	// Let Panorama apply the duration class before changing opacity.
 	await Instance.Delay(FADE_START_DELAY);
-	if (requestId !== state.fadeRequestId) {
+	if (requestId !== state.fadeRequestId)
 		return;
-	}
+
 	const panelId = getChannelPanelIds(channel).text;
 	getHudLayout().SetHasClass(panelId, FADED_OUT_CLASS, !visible);
 }
 
-function fadeHudTextIn(seconds, channel = 1) {
+function fadeHudTextIn(seconds, channel = 1)
+{
 	return fadeHudText(true, seconds, channel);
 }
 
-function fadeHudTextOut(seconds, channel = 1) {
+function fadeHudTextOut(seconds, channel = 1)
+{
 	return fadeHudText(false, seconds, channel);
 }
 
-async function runTextSequence(channel, requestId, duration, fadeInTime, fadeOutTime) {
+async function runTextSequence(channel, requestId, duration, fadeInTime, fadeOutTime)
+{
 	const state = channelStates[channel];
 	// Let Panorama apply the initial hidden state before fading in.
 	await Instance.Delay(FADE_START_DELAY);
-	if (requestId !== state.textRequestId) {
+	if (requestId !== state.textRequestId)
 		return;
-	}
+	
 	await fadeHudTextIn(fadeInTime, channel);
 	await Instance.Delay(fadeInTime);
-	if (requestId !== state.textRequestId || duration <= 0) {
+	if (requestId !== state.textRequestId || duration <= 0)
 		return;
-	}
+	
 	await Instance.Delay(duration);
-	if (requestId === state.textRequestId) {
+	if (requestId === state.textRequestId)
 		await fadeHudTextOut(fadeOutTime, channel);
-	}
 }
 
-async function fadeHudTextForPlayer(visible, seconds, playerSlot, channel, state) {
+async function fadeHudTextForPlayer(visible, seconds, playerSlot, channel, state)
+{
 	const requestId = ++state.fadeRequestId;
 	setHudTextFadeDurationForPlayer(seconds, playerSlot, channel);
 	// Let Panorama apply the duration class before changing opacity.
 	await Instance.Delay(FADE_START_DELAY);
-	if (requestId !== state.fadeRequestId) {
+	if (requestId !== state.fadeRequestId)
 		return;
-	}
+
 	const panelId = getChannelPanelIds(channel).text;
 	setPlayerClassOverride(getHudLayout(), playerSlot, panelId, FADED_OUT_CLASS, !visible);
 }
 
-async function runTextSequenceForPlayer(playerSlot, channel, state, requestId, duration, fadeInTime, fadeOutTime) {
+async function runTextSequenceForPlayer(playerSlot, channel, state, requestId, duration, fadeInTime, fadeOutTime)
+{
 	// Let Panorama apply the initial hidden state before fading in.
 	await Instance.Delay(FADE_START_DELAY);
-	if (requestId !== state.textRequestId) {
+	if (requestId !== state.textRequestId)
 		return;
-	}
+	
 	await fadeHudTextForPlayer(true, fadeInTime, playerSlot, channel, state);
 	await Instance.Delay(fadeInTime);
-	if (requestId !== state.textRequestId || duration <= 0) {
+	if (requestId !== state.textRequestId || duration <= 0)
 		return;
-	}
+	
 	await Instance.Delay(duration);
-	if (requestId === state.textRequestId) {
+	if (requestId === state.textRequestId)
 		await fadeHudTextForPlayer(false, fadeOutTime, playerSlot, channel, state);
-	}
 }
 
-Instance.OnPlayerActivate(({ player }) => {
+Instance.OnPlayerActivate(({ player }) =>
+{
 	resetPlayerHudOverrides(player.GetPlayerSlot());
 });
 
-Instance.OnPlayerDisconnect(({ playerSlot }) => {
+Instance.OnPlayerDisconnect(({ playerSlot }) =>
+{
 	resetPlayerHudOverrides(playerSlot);
 });
 
