@@ -288,7 +288,7 @@
     "damagecap": "1000",
     "damage": "400",
     "master": "",
-    "filtername": "[PR#]witch_int",
+    "filtername": "[PR#]witch_filter",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "1",
@@ -355,6 +355,14 @@
         "param": "",
         "delay": 7,
         "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "removecontext",
+        "param": "witch:1",
+        "delay": 0.009999999776482582,
+        "limit": -1
       }
     ]
   },
@@ -368,7 +376,7 @@
     "damagecap": "1000",
     "damage": "400",
     "master": "",
-    "filtername": "[PR#]llk_int",
+    "filtername": "[PR#]llk_filter",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "1",
@@ -602,7 +610,7 @@
     "damagecap": "1000",
     "damage": "400",
     "master": "",
-    "filtername": "[PR#]witch_int",
+    "filtername": "[PR#]witch_filter",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "1",
@@ -669,6 +677,14 @@
         "param": "",
         "delay": 7,
         "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "removecontext",
+        "param": "witch:1",
+        "delay": 0.009999999776482582,
+        "limit": -1
       }
     ]
   },
@@ -682,7 +698,7 @@
     "damagecap": "1000",
     "damage": "400",
     "master": "",
-    "filtername": "[PR#]llk_int",
+    "filtername": "[PR#]llk_filter",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "1",
