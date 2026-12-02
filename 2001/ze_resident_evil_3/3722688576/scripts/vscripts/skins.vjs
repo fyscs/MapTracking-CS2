@@ -4,7 +4,8 @@
 import { Instance } from "cs_script/point_script";
 
 const model_jill = "characters/models/microrost/jill_val.vmdl";
-const model_claire = "characters/models/microrost/claire_redfild.vmdl";
+const model_claire = "agents/models/lacri/ashley/ashley_ag2.vmdl";
+const model_clairered = "characters/models/microrost/claire_redfild.vmdl";
 
 
 Instance.OnScriptInput("ChangeSkinJill", ({ activator }) => {
@@ -28,6 +29,17 @@ Instance.OnScriptInput("ChangeSkinClaire", ({ activator }) => {
         const player_p = player_c?.GetPlayerPawn();
 
         player_p?.SetModel(model_claire);
+    }
+
+});
+Instance.OnScriptInput("ChangeSkinClairered", ({ activator }) => {
+
+    if (activator?.IsValid()) {
+
+        const player_c = activator.GetPlayerController();
+        const player_p = player_c?.GetPlayerPawn();
+
+        player_p?.SetModel(model_clairered);
     }
 
 });

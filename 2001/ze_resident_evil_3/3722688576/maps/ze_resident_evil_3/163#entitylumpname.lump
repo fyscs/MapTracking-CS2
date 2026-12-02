@@ -734,34 +734,18 @@
     "connections": [
       {
         "output": "OnHitMin",
-        "target": "[PR#]flame_close_relay",
-        "input": "Trigger",
-        "param": "",
-        "delay": 0.009999999776482582,
-        "limit": -1
-      },
-      {
-        "output": "OnHitMin",
-        "target": "[PR#]flame_open_relay",
-        "input": "CancelPending",
-        "param": "",
-        "delay": 1.5499999523162842,
-        "limit": -1
-      },
-      {
-        "output": "OnHitMin",
-        "target": "[PR#]flame_close_relay",
-        "input": "CancelPending",
-        "param": "",
-        "delay": 1.5499999523162842,
-        "limit": -1
-      },
-      {
-        "output": "OnHitMin",
         "target": "[PR#]flame_button",
         "input": "Lock",
         "param": "",
-        "delay": 0.009999999776482582,
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OutValue",
+        "target": "[PR#]flame_counter_check",
+        "input": "InValue",
+        "param": "",
+        "delay": 0,
         "limit": -1
       }
     ]
@@ -1252,10 +1236,10 @@
     "vscripts": "",
     "targetname": "[PR#]flame_close_relay",
     "classname": "logic_relay",
-    "origin": "-19.000122 42.000000 11.000000",
+    "origin": "-22.000122 41.448334 11.894615",
     "angles": "-0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "192495",
+    "hammerUniqueId": "192537",
     "_template_lump_ent_index": "25",
     "connections": [
       {
@@ -1327,7 +1311,7 @@
         "target": "[PR#]flame_button",
         "input": "Unlock",
         "param": "",
-        "delay": 1.600000023841858,
+        "delay": 1.649999976158142,
         "limit": -1
       },
       {
@@ -1361,13 +1345,13 @@
     "FastRetrigger": "0",
     "TriggerOnce": "0",
     "StartDisabled": "0",
-    "targetname": "[PR#]flame_open_relay",
     "vscripts": "",
+    "targetname": "[PR#]flame_open_relay",
     "classname": "logic_relay",
-    "origin": "-47.000122 42.000000 11.000000",
+    "origin": "-38.000122 41.448334 11.894615",
     "angles": "-0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "192494",
+    "hammerUniqueId": "192538",
     "_template_lump_ent_index": "26",
     "connections": [
       {
@@ -1431,7 +1415,7 @@
         "target": "[PR#]flame_button",
         "input": "Unlock",
         "param": "",
-        "delay": 1.600000023841858,
+        "delay": 1.649999976158142,
         "limit": -1
       },
       {
@@ -1456,6 +1440,98 @@
         "input": "Enable",
         "param": "",
         "delay": 1.5299999713897705,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "Case32": "",
+    "Case31": "",
+    "Case30": "",
+    "Case29": "",
+    "Case28": "",
+    "Case27": "",
+    "Case26": "",
+    "Case25": "",
+    "Case24": "",
+    "Case23": "",
+    "Case22": "",
+    "Case21": "",
+    "Case20": "20.0",
+    "Case19": "19.0",
+    "Case18": "18.0",
+    "Case17": "17.0",
+    "Case16": "16.0",
+    "Case15": "15.0",
+    "Case14": "14.0",
+    "Case13": "13.0",
+    "Case12": "12.0",
+    "Case11": "11.0",
+    "Case10": "10.0",
+    "Case09": "9.0",
+    "Case08": "8.0",
+    "Case07": "7.0",
+    "Case06": "6.0",
+    "Case05": "5.0",
+    "Case04": "4.0",
+    "Case03": "3.0",
+    "Case02": "2.0",
+    "Case01": "1.0",
+    "vscripts": "",
+    "targetname": "[PR#]flame_counter_check",
+    "classname": "logic_case",
+    "origin": "16.000000 -3.000000 12.000000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "192677",
+    "_template_lump_ent_index": "27",
+    "connections": [
+      {
+        "output": "OnCase02",
+        "target": "[PR#]flame_close_relay",
+        "input": "Trigger",
+        "param": "",
+        "delay": 0.009999999776482582,
+        "limit": -1
+      },
+      {
+        "output": "OnCase02",
+        "target": "[PR#]flame_button",
+        "input": "Lock",
+        "param": "",
+        "delay": 0.009999999776482582,
+        "limit": -1
+      },
+      {
+        "output": "OnCase02",
+        "target": "[PR#]flame_open_relay",
+        "input": "CancelPending",
+        "param": "",
+        "delay": 1.5499999523162842,
+        "limit": -1
+      },
+      {
+        "output": "OnCase02",
+        "target": "[PR#]flame_close_relay",
+        "input": "CancelPending",
+        "param": "",
+        "delay": 1.5499999523162842,
+        "limit": -1
+      },
+      {
+        "output": "OnCase01",
+        "target": "[PR#]flame_button",
+        "input": "Lock",
+        "param": "",
+        "delay": 0.009999999776482582,
+        "limit": -1
+      },
+      {
+        "output": "OnCase03",
+        "target": "[PR#]flame_button",
+        "input": "Lock",
+        "param": "",
+        "delay": 0.009999999776482582,
         "limit": -1
       }
     ]

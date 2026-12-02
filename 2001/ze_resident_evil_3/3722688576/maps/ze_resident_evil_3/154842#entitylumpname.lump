@@ -280,7 +280,17 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "829",
     "model": "maps/ze_resident_evil_3/entities/firstaid_healer_829.vmdl",
-    "_template_lump_ent_index": "4"
+    "_template_lump_ent_index": "4",
+    "connections": [
+      {
+        "output": "OnHurtPlayer",
+        "target": "[PR#]ivy.script",
+        "input": "RunScriptInput",
+        "param": "CleanseSlime",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   },
   {
     "filtername": "[PR#]guy_medkit",
