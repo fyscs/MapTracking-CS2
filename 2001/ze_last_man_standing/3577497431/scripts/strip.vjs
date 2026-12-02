@@ -7,6 +7,29 @@ const TEAM_T  = 2;
 const TEAM_CT = 3;
 const HUMAN_SKIP_PREFIX  = "Human_Item_";
 const ZOMBIE_SKIP_PREFIX = "Zombie_Item_";
+const RECHECK_ZOMBIE_MARKERS = new Set(["Zombie_Item_summoner", "Zombie_Item_jumper", "Zombie_Item_0001"]);
+const ZOMBIE_ARTIFACT_ROLES = ["alma", "tank", "predator", "summoner", "freezer", "vortigaunt", "jumper", "antlion", "shockwave"];
+const ZOMBIE_ARTIFACT_KNIVES = new Set([...ZOMBIE_ARTIFACT_ROLES, "boss"].map(role => `zombie_item_${role}_knife`));
+const ZOMBIE_ARTIFACT_MODELS = new Set([...ZOMBIE_ARTIFACT_ROLES, "boss_normal", "boss_morphed"].map(role => `zombie_item_${role}_model`));
+
+function ArtifactEntityName(entity)
+{
+    return entity.GetEntityName().replace(/^\[PR#\]/i, "").replace(/(?:&\d+|_\d+)+$/, "").toLowerCase();
+}
+
+function HoldsZombieArtifact(pawn)
+{
+    const knife = pawn.FindWeaponBySlot(CSGearSlot.KNIFE);
+    if (!knife?.IsValid() || knife.GetClassName() !== "weapon_knife" || knife.GetOwner() !== pawn)
+        return false;
+    if (ZOMBIE_ARTIFACT_KNIVES.has(ArtifactEntityName(knife)))
+        return true;
+
+    // CS2 can clear the knife's name on pickup. The live artifact model remains parented to it.
+    return ["Zombie_Item_*", "[PR#]Zombie_Item_*"].some(pattern => Instance.FindEntitiesByName(pattern).some(model =>
+        model.IsValid() && model.GetClassName() === "prop_dynamic" &&
+        ZOMBIE_ARTIFACT_MODELS.has(ArtifactEntityName(model)) && model.GetParent() === knife));
+}
 
 function ResolvePawn(entity)
 {
@@ -93,10 +116,14 @@ function ProcessStrip(inputName, activator, expectTeam, skipPrefix)
     Instance.Msg(`[Strip] ${inputName}: 玩家 targetname = "${playerName}"`);
     if (playerName.includes(skipPrefix))
     {
-        Instance.Msg(`[Strip] ${inputName}: targetname 含有 "${skipPrefix}", 视为已通过检测, 跳过剥离`);
-        return;
+        if (expectTeam !== TEAM_T || !RECHECK_ZOMBIE_MARKERS.has(playerName) || HoldsZombieArtifact(pawn))
+        {
+            Instance.Msg(`[Strip] ${inputName}: targetname 含有 "${skipPrefix}", 跳过剥离`);
+            return;
+        }
+        pawn.SetEntityName("none");
+        Instance.Msg(`[Strip] ${inputName}: 已清除失效标记 "${playerName}"`);
     }
-    Instance.Msg(`[Strip] ${inputName}: targetname 不含 "${skipPrefix}", 继续剥离`);
 
     StripKnife(pawn);
 }

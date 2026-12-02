@@ -1527,8 +1527,9 @@ class TankDefense247 {
       const template=this.engine.FindEntityByName(name);
       if(!template?.IsValid())return;
       for(const entity of template.ForceSpawn(position,{pitch:0,yaw:0,roll:0})??[]){
-        if(!entity.IsValid()||entity.GetClassName()!==classname)continue;
+        if(!entity.IsValid())continue;
         this.effects.set(entity,time+duration);
+        if(entity.GetClassName()!==classname)continue;
         this.fire(entity,input,undefined,delay);
       }
     }catch(error){this.engine.Msg('[TANK247_DEFENSE_FX] '+String(error));}
@@ -1548,15 +1549,18 @@ class TankDefense247 {
     const damage=DEFENSE247.damage[team];if(damage===undefined)return;
     const enemy=team===3?2:3,ignored=this.ignore.filter(e=>e.IsValid());
     const world=position=>add(origin,localToWorldDirection(position,angles));
+    // Place three evenly spaced effects at the centers of the three sections of each track.
     for(const {sign,a,b} of sideArmor247){
-      const center={x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,z:45};
-      const start=world({...center,y:center.y+2*sign});
-      const end=world({...center,y:center.y+115*sign});
-      const trace=this.engine.TraceLine({start,end,ignoreEntity:ignored,ignorePlayers:true});
-      if(!trace.startedInSolid)this.spawn('LMS247_TankDefenseImpact_Template','info_particle_system',
-        trace.didHit?addScaled247(trace.end,trace.normal,2):end,time,'Start',8,.04);
+      for(const t of [1/6,1/2,5/6]){
+        const center={x:a[0]+(b[0]-a[0])*t,y:a[1]+(b[1]-a[1])*t,z:45};
+        const start=world({...center,y:center.y+2*sign});
+        const end=world({...center,y:center.y+115*sign});
+        const trace=this.engine.TraceLine({start,end,ignoreEntity:ignored,ignorePlayers:true});
+        if(!trace.startedInSolid)this.spawn('LMS247_TankDefenseImpact_Template','info_particle_system',
+          trace.didHit?addScaled247(trace.end,trace.normal,2):end,time,'Start',8,.04);
+      }
     }
-    // Play each tank sound layer once for the pair of simultaneous explosions.
+    // Play each sound layer once per salvo. Damage is resolved by track area below.
     const center=world({x:0,y:0,z:45});
     this.sound('Impact40',center,time);this.sound('ImpactDistant',center,time);
     const left=basis({pitch:0,yaw:angles.yaw,roll:0})[1];
@@ -1671,6 +1675,29 @@ class SeatMarkers {
     }
   }
 }
+function isHumanMech283(pawn, api) {
+    if (pawn.GetEntityName()==='human_mech') return true;
+    // CS2 clears the knife's targetname on pickup. The live armor still follows it.
+    const armor=api.FindEntityByName?.('Human_Item_Mech_Model');
+    const knife=armor?.IsValid()===true ? armor.GetParent() : undefined;
+    return knife?.IsValid()===true && knife.GetClassName()==='weapon_knife' && knife.GetOwner()===pawn;
+}
+
+const BORE_RECOVERY_SECONDS = 0.15;
+const CAMERA_PLAYER_COLLISION_LIMIT = 8;
+
+function attachedToCameraPlayer(entity){
+  // Props parented to a pawn or its held weapon have their own collision shape.
+  for(let parent=entity, depth=0; depth<CAMERA_PLAYER_COLLISION_LIMIT&&parent?.IsValid(); depth++,parent=parent.GetParent()){
+    if(typeof parent.GetPlayerController==='function')return true;
+    if(parent.GetClassName().startsWith('weapon_')){
+      const holder=parent.GetOwner();
+      if(holder?.IsValid()&&typeof holder.GetPlayerController==='function')return true;
+    }
+  }
+  return false;
+}
+
 class CrewBinding {
   constructor(engine,api,tank,root,report=()=>{},hud=null,sightIgnoreEntities=[],frame=root,getBodyAngles=()=>root.GetAbsAngles()) {
     Object.assign(this,{engine,api,tank,root,report,hud,frame,getBodyAngles});this.mounted=new Map();this.edges=new Map();this.active=false;this.override=null;
@@ -1714,8 +1741,19 @@ class CrewBinding {
     // Limit only the mount position. Mouse look stays free beyond the gun's stops.
     return boreViewPose(this.root.GetAbsOrigin(),body,yaw,limitPitch ? limitPitch(yaw,pitch) : pitch);
   }
+  cameraTrace(s,start,end,radius){
+    const ignoreEntity=this.frame===this.root?[s.p,this.root]:[s.p,this.root,this.frame];
+    const limit=ignoreEntity.length+CAMERA_PLAYER_COLLISION_LIMIT;
+    for(;;){
+      const trace=this.engine.TraceSphere({start,end,radius,ignoreEntity,ignorePlayers:true,traceHitboxes:false});
+      const hit=trace.hitEntity;
+      if(!(trace.didHit||trace.startedInSolid)||ignoreEntity.length===limit||
+         ignoreEntity.includes(hit)||!attachedToCameraPlayer(hit))return trace;
+      ignoreEntity.push(hit);
+    }
+  }
   boreClear(s,pose){
-    const t=this.engine.TraceSphere({start:pose.pivot,end:pose.position,radius:BORE_VIEW.traceRadius,ignoreEntity:[s.p,this.root],ignorePlayers:true});
+    const t=this.cameraTrace(s,pose.pivot,pose.position,BORE_VIEW.traceRadius);
     return !t.startedInSolid&&!t.didHit;
   }
   chasePosition187(s){
@@ -1723,48 +1761,76 @@ class CrewBinding {
     const eye=s.p.GetEyeAngles(), aim=forward(eye);
     const up=forward({pitch:eye.pitch-90,yaw:eye.yaw,roll:0});
     const end={x:start.x-320*aim.x+80*up.x,y:start.y-320*aim.y+80*up.y,z:start.z-320*aim.z+80*up.z};
-    const trace=this.engine.TraceSphere({start,end,radius:6,ignoreEntity:[s.p,this.root,this.frame],ignorePlayers:true});
+    const trace=this.cameraTrace(s,start,end,6);
     return trace.startedInSolid?start:trace.didHit?trace.end:end;
+  }
+  moveView(s,position,snap=false){
+    if(stockGuard181.ownsView(s.p))stockGuard181.move(s.p,position);
+    else if(snap){
+      s.camera.Teleport({position});
+      if(s.camera.GetMode()!==this.api.CustomCameraMode.CONTROLLED_POSITION)
+        s.camera.SetMode(this.api.CustomCameraMode.CONTROLLED_POSITION);
+    }else s.camera.Move({position});
   }
   thirdPerson(s){
     this.reticle(s,false);
-    if(stockGuard181.ownsView(s.p)){
-      s.view='third_person';stockGuard181.move(s.p,this.chasePosition187(s));return;
-    }
-    s.camera.SetFollowConfig({followEntity:this.frame,followEyes:false,followOffset:{x:0,y:0,z:100},cameraOffset:{x:-320,y:0,z:80},clipCameraOffset:true,cameraOffsetReturnStrength:6});
-    s.camera.SetMode(this.api.CustomCameraMode.FOLLOW_POSITION);s.view='third_person';
+    this.moveView(s,this.chasePosition187(s),true);
+    s.view='third_person';
   }
   viewFailure(s,error){
+    s.boreRequested=false;
+    s.boreClearSince=null;
     this.log('view_error',s.role,String(error),s.p);
     try{this.thirdPerson(s);}catch{this.release(s.p,'camera_failed',true);}
   }
+  enterBore(s,pose){
+    this.moveView(s,pose.position,true);
+    s.view='bore';
+    s.boreClearSince=null;
+    this.reticle(s,true);
+  }
   changeView(s,bore){
     if(s.role!=='gunner')return;
+    s.boreRequested=bore;
+    s.boreClearSince=null;
     try{
       if(bore){
         const pose=this.precisionMount(s);
-        if(!this.boreClear(s,pose)){this.log('view_rejected',s.role,'bore_obstructed',s.p);return;}
-        if(stockGuard181.ownsView(s.p))stockGuard181.move(s.p,pose.position);
-        else{
-          s.camera.Teleport({position:pose.position});
-          s.camera.SetMode(this.api.CustomCameraMode.CONTROLLED_POSITION);
+        if(!this.boreClear(s,pose)){
+          this.log('view_waiting',s.role,'bore_obstructed',s.p);
+          return;
         }
-        s.view='bore';
-        this.reticle(s,true);
-      }else this.thirdPerson(s);
+        this.enterBore(s,pose);
+      }else if(s.view==='bore')this.thirdPerson(s);
       this.log('view_changed',s.role,s.view,s.p);
     }catch(error){this.viewFailure(s,error);}
   }
-  updateBore(s){
-    try{
-      const pose=this.precisionMount(s);
-      if(!this.boreClear(s,pose)){
-        this.log('view_obstructed',s.role,'return_to_third_person',s.p);this.changeView(s,false);return;
-      }
-      // Angles must remain player-controlled; CONTROLLED locks mouse look in CS2.
-      if(stockGuard181.ownsView(s.p))stockGuard181.move(s.p,pose.position);
-      else s.camera.Move({position:pose.position});
-    }catch(error){this.viewFailure(s,error);}
+  updateView(s,time){
+    if(s.boreRequested){
+      try{
+        const pose=this.precisionMount(s);
+        if(!this.boreClear(s,pose)){
+          s.boreClearSince=null;
+          if(s.view==='bore'){
+            this.thirdPerson(s);
+            this.log('view_obstructed',s.role,'return_to_third_person',s.p);
+            return;
+          }
+        }else if(s.view==='bore'){
+          // Preserve mouse look by moving the position without writing view angles.
+          this.moveView(s,pose.position);
+          return;
+        }else{
+          s.boreClearSince??=time;
+          if(time>=s.boreClearSince+BORE_RECOVERY_SECONDS){
+            this.enterBore(s,pose);
+            this.log('view_restored',s.role,s.view,s.p);
+            return;
+          }
+        }
+      }catch(error){this.viewFailure(s,error);return;}
+    }
+    this.moveView(s,this.chasePosition187(s));
   }
   fit(p,position){const t=this.engine.TracePlayer({start:position,player:p,isDucked:false});return !t.startedInSolid&&!t.didHit;}
   enter(role,p){
@@ -1772,6 +1838,7 @@ class CrewBinding {
     if(!CREW_SEATS[role]||!p?.IsValid())return reject('invalid_seat_or_pawn');
     if(!this.active||this.tank.destroyed)return reject('inactive');
     const a=this.actor(p);if(!a.alive||!a.connected||![2,3].includes(a.team))return reject('invalid_player');
+    if(isHumanMech283(p,this.engine))return reject('human_mech');
     if(this.mounted.has(p))return reject('already_seated');
     if(this.speed()>5)return reject('vehicle_moving');
     if(p.GetParent()||p.GetMoveType()!==this.api.CSMoveType.WALK)return reject('player_not_walking');
@@ -1785,7 +1852,7 @@ class CrewBinding {
     if(!guard147.admit(role,p))return reject('weapon_guard_pending');
     const admitted=this.tank.enter(role,a,{withinReach:true,clearPath:true,roundActive:this.active},this.engine.GetGameTime());
     if(!admitted.ok)return reject(admitted.reason);
-    const saved={p,role,camera,slot:p.GetPlayerController().GetPlayerSlot(),reticle:false,move:p.GetMoveType(),entry:{...p.GetAbsOrigin()},jumpHeld:this.held(p,'JUMP'),fireHeld:this.held(p,'ATTACK'),viewHeld:this.held(p,'ATTACK2'),view:'third_person'};
+    const saved={p,role,camera,slot:p.GetPlayerController().GetPlayerSlot(),reticle:false,move:p.GetMoveType(),entry:{...p.GetAbsOrigin()},jumpHeld:this.held(p,'JUMP'),fireHeld:this.held(p,'ATTACK'),viewHeld:this.held(p,'ATTACK2'),view:'third_person',boreRequested:false,boreClearSince:null};
     saved.lastExit=this.world(this.exitAnchor(role));
     this.mounted.set(p,saved);
     if(isFormal()){saved.entityName=p.GetEntityName();saved.crewName='lms_tank_crew147_'+role;p.SetEntityName(saved.crewName);}
@@ -1890,10 +1957,12 @@ class CrewBinding {
     attempt(()=>{if(this.hud)this.hud.ResetForPlayer(s.slot);this.repairBroadcast.invalidate(s.slot);s.reticle=false;});
     this.sight.forget(s.slot);
     if(!stockGuard181.ownsView(p))attempt(()=>s.camera.SetMode(this.api.CustomCameraMode.DISABLED));
-    if(valid&&s.filterApplied)attempt(()=>this.setSeatFilter(p,''));
-    if(valid&&s.alpha!==undefined)attempt(()=>this.restoreAlpha(s));
+    // Mech pickup can set its role and protection before the tank guard notices.
+    const mechRole=valid&&p.GetEntityName().toLowerCase()==='human_mech';
+    if(valid&&!mechRole&&s.filterApplied)attempt(()=>this.setSeatFilter(p,''));
+    if(valid&&!mechRole&&s.alpha!==undefined)attempt(()=>this.restoreAlpha(s));
     if(valid){attempt(()=>p.SetMoveType(s.move));if(destination)attempt(()=>p.Teleport({position:destination,velocity:zero()}));}
-    guard147.release(p);
+    attempt(()=>guard147.release(p));
     if(valid&&s.crewName&&p.GetEntityName()===s.crewName)attempt(()=>p.SetEntityName(s.entityName));
     this.tank.leave(s.role,reason,this.engine.GetGameTime());this.mounted.delete(p);this.edges.set(p,true);
     this.log('left',s.role,reason+(errors.length?':'+errors.join('|'):''),p);return {ok:true};
@@ -1912,6 +1981,7 @@ class CrewBinding {
         if(this.active&&use&&!previous){const role=distance(p.GetEyePosition(),this.world(CREW_ENTRY.driver))<=distance(p.GetEyePosition(),this.world(CREW_ENTRY.gunner))?'driver':'gunner';this.enter(role,p);}
         s=this.mounted.get(p);if(!s)continue;
       }
+      if(isHumanMech283(p,this.engine)){this.release(p,'human_mech',true);continue;}
       const actor=this.actor(p);
       if(!this.active||!actor.alive||!actor.connected||actor.team!==this.tank.seats[s.role]?.team||(!isFormal()&&this.weapons(p))||!guard147.valid(p)){
         this.release(p,'invalid_or_team_or_weapon_changed',true);continue;
@@ -1919,7 +1989,7 @@ class CrewBinding {
       const jump=this.held(p,'JUMP'),jumpPressed=jump&&!s.jumpHeld;s.jumpHeld=jump;
       if(jumpPressed){this.release(p,'exit');if(!this.mounted.has(p))continue;}
       const viewKey=this.held(p,'ATTACK2');
-      if(s.role==='gunner'&&viewKey&&!s.viewHeld)this.changeView(s,s.view!=='bore');
+      if(s.role==='gunner'&&viewKey&&!s.viewHeld)this.changeView(s,!s.boreRequested);
       s.viewHeld=viewKey;if(!this.mounted.has(p))continue;
       this.followSeat(s,time);
       const attack=this.held(p,'ATTACK');
@@ -1938,10 +2008,7 @@ class CrewBinding {
     }
     this.repairBroadcast.update(controllers,this.tank,time);
     for(const s of this.mounted.values())updateCrewStatus(this.hud,s,this.tank,time);
-    for(const s of this.mounted.values()){
-      if(s.view==='bore')this.updateBore(s);
-      else if(stockGuard181.ownsView(s.p))stockGuard181.move(s.p,this.chasePosition187(s));
-    }
+    for(const s of this.mounted.values())this.updateView(s,time);
     // A pawn admitted during this tick starts producing input on the following tick.
     return result;
   }
@@ -2593,29 +2660,56 @@ class CourseProbe {
 return {COURSE_PROBE,CourseProbe};
 })();
 const __axp_13 = (()=>{
-// Preserve the original BLAST64 trigger branches. Stage 5 overrides each spawned trigger to 4000.
+// Preserve the original BLAST64 trigger branches and collision volumes.
+// Stage 4 adjusts zombie hits. Stage 5 overrides native damage and slows survivors of CT shots only.
 // CT uses filter_zombies_or_physics; T also enables the original unfiltered H branch.
-// Native trigger timing/armor/filtering determine HP loss; this is not a fixed-HP script hit.
 // The repeatable env_explosion is visual/audio only (NoDamage|Repeatable=3).
 // Preserve the original short enable/kill window; do not extend it into repeated hits.
 const speed=4096, lifetime=8;
 const stageFiveDamage=4000;
+const stageFiveBlastRadius=800;
+const stageFourZombieDamage=7500, stageFourArtifactDamage=2500;
+const zombieArtifacts286=['alma','boss','tank','predator','summoner','freezer','vortigaunt','jumper','antlion','shockwave'];
+const artifactKnives286=new Set(zombieArtifacts286.map(name=>'zombie_item_'+name+'_knife'));
+const artifactModels286=new Set(zombieArtifacts286.filter(name=>name!=='boss').map(name=>'zombie_item_'+name+'_model'));
+artifactModels286.add('zombie_item_boss_normal_model');
+artifactModels286.add('zombie_item_boss_morphed_model');
+const artifactName286=entity=>entity.GetEntityName().replace(/^\[PR#\]/i,'').replace(/(?:&\d+|_\d+)+$/,'').toLowerCase();
+
+function hasZombieArtifact286(engine,pawn,stageFour){
+  const knife=pawn.FindWeaponBySlot(CSGearSlot.KNIFE);
+  if(!knife?.IsValid()||knife.GetClassName()!=='weapon_knife'||knife.GetOwner()!==pawn)return false;
+  if(artifactKnives286.has(artifactName286(knife)))return true;
+  // Some knives lose their targetname on pickup. Their models remain parented to the actual weapon.
+  stageFour.artifactModels??=[...engine.FindEntitiesByName('Zombie_Item_*'),...engine.FindEntitiesByName('[PR#]Zombie_Item_*')]
+    .filter(entity=>entity.IsValid()&&entity.GetClassName()==='prop_dynamic'&&artifactModels286.has(artifactName286(entity)));
+  return stageFour.artifactModels.some(model=>model.IsValid()&&model.GetParent()===knife);
+}
 const along=(p,d,s)=>({x:p.x+d.x*s,y:p.y+d.y*s,z:p.z+d.z*s});
 class TankShell {
   constructor(engine,blast,ignore,distant=null,impactTemplate=null,damageTemplate=null,
-    {isStageFive=()=>false,slowPlayer=()=>{}}={}){
+    {isStageFive=()=>false,isStageFour=()=>false,slowPlayer=()=>{},onTerroristBlast=()=>{},
+     stageFiveDamageTemplate=()=>undefined,stageFiveImpactTemplate=()=>undefined}={}){
     this.isStageFive=isStageFive;
+    this.stageFiveDamageTemplate=stageFiveDamageTemplate;
+    this.stageFiveImpactTemplate=stageFiveImpactTemplate;
+    this.isStageFour=isStageFour;
     this.slowPlayer=slowPlayer;
+    this.onTerroristBlast=onTerroristBlast;
     this.impactTemplate=impactTemplate;this.damageTemplate=damageTemplate;
     if(!damageTemplate?.IsValid()||typeof damageTemplate.ForceSpawn!=='function')throw Error('Missing native tank damage template203');
     this.damageZones=new Map();
+    this.impactEffects=new Set();
     this.engine=engine;this.blast=blast;this.ignore=ignore;this.distant=distant;this.active=null;
     this.pending=null;this.lastBlast=null;this.recent=[];this.diagnostics=false;
   }
   launch(shot,ray,breech,crew){
     if(this.active||this.pending)throw Error('Shell already in flight');
-    const shell={id:shot.id,shooter:shot.shooterId,team:shot.team,position:ray.origin,direction:ray.direction,
-      stageFive:this.isStageFive(),
+    const stageFive=this.isStageFive();
+    const shooter=shot.shooterId;
+    const credit=shot.team===3&&shooter?.IsValid()?{pawn:shooter,controller:shooter.GetPlayerController()}:undefined;
+    const shell={id:shot.id,shooter,credit,team:shot.team,position:ray.origin,direction:ray.direction,
+      stageFive,stageFour:!stageFive&&this.isStageFour(),
       ignore:[...this.ignore,...crew],time:shot.time,deadline:shot.time+lifetime};
     this.active=shell;
     // A protruding barrel may have crossed a thin obstruction.
@@ -2624,7 +2718,11 @@ class TankShell {
   }
   tick(time){
     this.finishObservation(time);
-    for(const [entity,state] of this.damageZones)if(time-state.spawnedAt>1)this.damageZones.delete(entity);
+    for(const [entity,state] of this.damageZones)if(time-state.spawnedAt>1){
+      if(entity.IsValid())entity.Remove();
+      this.damageZones.delete(entity);
+    }
+    for(const entity of this.impactEffects)if(!entity.IsValid())this.impactEffects.delete(entity);
     if(this.pending&&time>=this.pending.readyAt){
       const p=this.pending;this.pending=null;
       if(this.blast.IsValid()){
@@ -2635,7 +2733,11 @@ class TankShell {
         // NoDamage is compiled into this entity; only its original sound/visual runs.
         // No queued delayed I/O survives reset; this input is emitted once only.
         this.engine.EntFireAtTarget({target:this.blast,input:'Explode',activator:owner});
-        this.playImpact(p.position,p.record.id);
+        if(p.record.shotTeam===2 && p.record.stageFour){
+          try{this.onTerroristBlast(this.blast);}
+          catch(error){this.engine.Msg('[TANK299_APACHE_BLAST] '+String(error));}
+        }
+        this.playImpact(p.position,p.record.id,p.record.stageFive);
         if(this.distant?.IsValid()){
           this.distant.Teleport({position:p.position});
           this.engine.EntFireAtTarget({target:this.distant,input:'StartSound'});
@@ -2654,13 +2756,14 @@ class TankShell {
     const s=this.active;if(!s)return;this.active=null;
     const owner=s.shooter?.IsValid()?s.shooter:undefined;
     const time=this.engine.GetGameTime();
+    const stageFiveCT = s.stageFive && s.team===3;
     const record={id:s.id,position:{...position},scheduledAt:time,firedAt:null,
-      revision:238,damageSource:'trigger_hurt',stageFive:s.stageFive,
-      nativeTriggerDamage:s.stageFive?stageFiveDamage:200000,damageType:64,nativeRadius:1000,shotTeam:s.team,settleSeconds:0.02,damageEvents:[],nearby:[]};
+      revision:289,damageSource:'trigger_hurt',stageFive:s.stageFive,stageFiveCT,stageFour:s.stageFour,
+      nativeTriggerDamage:stageFiveCT?stageFiveDamage:200000,damageType:64,nativeRadius:s.stageFive?stageFiveBlastRadius:1000,shotTeam:s.team,settleSeconds:0.02,damageEvents:[],nearby:[]};
     this.recent.push(record);if(this.recent.length>8)this.recent.shift();
     if(!this.blast.IsValid()){record.cancelled='blast_entity_removed';return;}
     this.blast.Teleport({position});this.blast.SetOwner(owner);
-    this.pending={owner,position:{...position},readyAt:time+0.02,record};
+    this.pending={owner,credit:s.credit,position:{...position},readyAt:time+0.02,record};
     // This read-only snapshot does not decide damage or clear map filters.
     // Telemetry failure must never consume a shot or disable vehicle Think.
     try {
@@ -2681,26 +2784,31 @@ class TankShell {
   spawnNativeDamage(p,time){
     let spawned=[];
     try{
-      if(!this.damageTemplate.IsValid())throw Error('Native damage template was removed');
-      spawned=this.damageTemplate.ForceSpawn(p.position,{pitch:0,yaw:0,roll:0})||[];
+      const stageFive=p.record.stageFive;
+      const template=stageFive?this.stageFiveDamageTemplate():this.damageTemplate;
+      if(!template?.IsValid())throw Error(`Missing native tank damage template for ${stageFive?'Stage 5':'the current stage'}`);
+      spawned=template.ForceSpawn(p.position,{pitch:0,yaw:0,roll:0})||[];
       const zones=spawned.filter(e=>e.IsValid()&&e.GetClassName()==='trigger_hurt');
       // ForceSpawn uses _<spawn serial> in the current CS2 runtime (verified on 27028).
       const named=suffix=>zones.filter(e=>e.GetEntityName().replace(/^\[PR#\]/,'').split('&')[0].replace(/_\d+$/,'')===suffix);
-      const base=named('LMS203_TankDamage'),human=named('LMS203_TankDamageH');
+      const zoneName=stageFive?'LMS313_TankDamage':'LMS203_TankDamage';
+      const base=named(zoneName),human=named(zoneName+'H');
       if(zones.length!==2||base.length!==1||human.length!==1)throw Error('Expected exactly the two native damage branches');
       if(p.record.shotTeam!==2&&p.record.shotTeam!==3)throw Error('Invalid shot team snapshot');
       const owner=p.owner?.IsValid()?p.owner:undefined;
       p.record.branches=[];
-      if(p.record.stageFive){
+      if(p.record.stageFiveCT){
         for(const zone of zones)zone.FireInput({input:'SetDamage',value:p.record.nativeTriggerDamage});
       }
       const slowed=new Set();
+      const stageFour=p.record.stageFour?{hitVictims:new Set(),artifactModels:null}:null;
       // Original H Enable is hit+.05, while the small template is born at hit+.02.
       for(const [entity,branch,enableDelay] of [[base[0],'filtered',0.01],[human[0],'all',0.03]]){
         const enabled=branch==='filtered'||p.record.shotTeam===2;
-        // Original CS2 damage triggers have no shooter owner. Preserve that attribution.
         entity.SetOwner(undefined);
-        this.damageZones.set(entity,{record:p.record,branch,spawnedAt:time,slowed});
+        const credit=branch==='filtered'?p.credit:undefined;
+        this.damageZones.set(entity,{record:p.record,branch,spawnedAt:time,slowed,stageFour,
+          credit,creditedHits:credit?new Set():undefined});
         p.record.branches.push({branch,enabled,enableDelay:enabled?enableDelay:null,killDelay:0.15});
         // Register every inflictor before scheduling native Enable. No shared-name wildcard I/O.
         if(enabled)this.engine.EntFireAtTarget({target:entity,input:'Enable',activator:owner,delay:enableDelay});
@@ -2715,6 +2823,51 @@ class TankShell {
       try{this.engine.Msg('[TANK203_DAMAGE_ERROR] '+String(error));}catch(_){}
     }
   }
+  adjustPlayerDamage(event){
+    const zone=this.damageZones.get(event.inflictor);
+    const stageFour=zone?.stageFour, victim=event.player;
+    if(!stageFour||this.engine.GetGameTime()-zone.spawnedAt>1||!(event.damage>0)||
+      !victim.IsValid()||!victim.IsAlive()||victim.GetTeamNumber()!==2)return;
+    if(stageFour.hitVictims.has(victim))return {abort:true};
+    const damage=hasZombieArtifact286(this.engine,victim,stageFour)?stageFourArtifactDamage:stageFourZombieDamage;
+    return {damage,damageFlags:event.damageFlags|CSDamageFlags.IGNORE_ARMOR};
+  }
+  firingPawn(credit){
+    const {pawn,controller}=credit;
+    if(!pawn.IsValid()||pawn.GetTeamNumber()!==3||!controller?.IsValid()||!controller.IsConnected())return;
+    if(controller.GetPlayerPawn()===pawn&&pawn.GetPlayerController()===controller)return pawn;
+  }
+  applyPlayerDamage(event){
+    const {player:victim,inflictor}=event;
+    // TakeDamage enters this hook again. Its payload already includes the Stage 4 override.
+    if(this.reappliedHit?.victim===victim&&this.reappliedHit.inflictor===inflictor){
+      this.observeDamage(event,'before_armor');
+      return;
+    }
+    const adjustment=this.adjustPlayerDamage(event);
+    const zone=this.damageZones.get(inflictor);
+    if(zone?.credit&&this.engine.GetGameTime()-zone.spawnedAt<=1&&!adjustment?.abort&&
+      Number.isFinite(event.damage)&&event.damage>0&&victim.IsValid()&&victim.IsAlive()&&victim.GetTeamNumber()===2){
+      if(zone.creditedHits.has(victim))return {abort:true};
+      if(this.firingPawn(zone.credit)){
+        const damage={inflictor,damage:adjustment?.damage??event.damage,damageTypes:event.damageTypes,
+          damageFlags:adjustment?.damageFlags??event.damageFlags};
+        const originalAttacker=event.attacker;
+        // Leave the trigger's damage callback before applying its selected hit with the firing pawn.
+        this.engine.QueueAfterThinks(()=>{
+          if(this.damageZones.get(inflictor)!==zone||!inflictor.IsValid()||
+            !victim.IsValid()||!victim.IsAlive()||victim.GetTeamNumber()!==2)return;
+          damage.attacker=this.firingPawn(zone.credit)??(originalAttacker?.IsValid()?originalAttacker:undefined);
+          this.reappliedHit={victim,inflictor};
+          try{victim.TakeDamage(damage);}finally{this.reappliedHit=undefined;}
+        });
+        zone.creditedHits.add(victim);
+        return {abort:true};
+      }
+    }
+    this.observeDamage(event,'before_armor');
+    return adjustment;
+  }
   observeDamage(event,phase,crewProtected=false){
     const zone=this.damageZones.get(event.inflictor),r=zone?.record;
     if(!r||this.engine.GetGameTime()-zone.spawnedAt>1)return;
@@ -2723,8 +2876,14 @@ class TankShell {
         damage:event.damage,damageTypes:event.damageTypes,crewProtected,
         health:event.player.GetHealth(),armor:event.player.GetArmor?.()});
       const victim=event.player;
-      if(phase==='health_lost'&&r.stageFive&&event.damage>0&&victim.IsValid()&&
-        victim.IsAlive()&&victim.GetHealth()>0&&!zone.slowed.has(victim)){
+      if(phase!=='health_lost'||!(event.damage>0)||!victim.IsValid())return;
+      if(zone.stageFour&&victim.GetTeamNumber()===2){
+        const hits=zone.stageFour.hitVictims;
+        if(hits.has(victim))return;
+        hits.add(victim);
+        if(victim.IsAlive()&&victim.GetHealth()>0)this.slowPlayer(victim,event.inflictor,true);
+      }
+      if(r.stageFiveCT&&victim.IsAlive()&&victim.GetHealth()>0&&!zone.slowed.has(victim)){
         this.slowPlayer(victim,event.inflictor);
         zone.slowed.add(victim);
       }
@@ -2739,27 +2898,34 @@ class TankShell {
     if(this.diagnostics)try{this.engine.Msg('[TANK196_BLAST] '+JSON.stringify(r));}catch(error){}
   }
   cancel(reason){
-    for(const [entity,state] of this.damageZones){
-      state.record.cancelled=reason;
-      if(entity.IsValid()){
-        this.engine.EntFireAtTarget({target:entity,input:'Disable'});
-        this.engine.EntFireAtTarget({target:entity,input:'Kill'});
-      }
-    }
-    this.damageZones.clear();
+    const damageZones=[...this.damageZones],effects=[...this.impactEffects];
+    this.damageZones.clear();this.impactEffects.clear();
     this.active=null;
     if(this.pending)this.pending.record.cancelled=reason;
     this.pending=null;this.lastBlast=null;
+    const remove=entity=>{try{entity.Remove();}catch(error){this.engine.Msg('[TANK292_SHELL_CLEANUP] '+String(error));}};
+    for(const [entity,state] of damageZones){
+      state.record.cancelled=reason;
+      if(!entity.IsValid())continue;
+      try{entity.FireInput({input:'Disable'});}catch(error){this.engine.Msg('[TANK292_SHELL_CLEANUP] '+String(error));}
+      remove(entity);
+    }
+    for(const entity of effects)if(entity.IsValid())remove(entity);
   }
-  playImpact(position,id){
+  playImpact(position,id,stageFive){
     // The impact has its own networked particle entity. Delay Start by two ticks so
     // clients receive the new origin before the one-shot emitter fires.
     try {
-      const spawned=this.impactTemplate?.IsValid()?this.impactTemplate.ForceSpawn(position,{pitch:0,yaw:0,roll:0}):[];
-      const fx=(spawned||[]).filter(e=>e.IsValid()&&e.GetClassName()==='info_particle_system');
+      const template=stageFive?this.stageFiveImpactTemplate():this.impactTemplate;
+      const spawned=template?.IsValid()?template.ForceSpawn(position,{pitch:0,yaw:0,roll:0}):[];
+      const effects=(spawned||[]).filter(e=>e.IsValid());
+      for(const e of effects){
+        this.impactEffects.add(e);
+        this.engine.EntFireAtTarget({target:e,input:'Kill',delay:8});
+      }
+      const fx=effects.filter(e=>e.GetClassName()==='info_particle_system');
       for(const e of fx){
         this.engine.EntFireAtTarget({target:e,input:'Start',delay:0.04});
-        this.engine.EntFireAtTarget({target:e,input:'Kill',delay:8});
       }
       this.engine.Msg('[LMS173_IMPACT] '+JSON.stringify({id,position,emitters:fx.length}));
     } catch(error){this.engine.Msg('[LMS173_IMPACT] '+String(error));}
@@ -2874,14 +3040,67 @@ function isStageFiveTankShell(){
     entity=>entity.IsValid()&&entity.GetClassName()==='info_target');
   return markers.length===1;
 }
-function slowTankShellVictim(player,damageTrigger){
+function isStageFourTankShell(){
+  if(!isFormal())return false;
+  const markers=Instance.FindEntitiesByName('Stage_4_Spawn_Tank_Teleport_2').filter(
+    entity=>entity.IsValid()&&entity.GetClassName()==='info_target');
+  return markers.length===1;
+}
+function notifyApacheTankBlast299(blast){
+  const caller=Instance.FindEntityByName('lms_ax_manager');
+  if(!caller?.IsValid()||caller.GetClassName()!=='point_script')return;
+  const managers=[...new Set([...Instance.FindEntitiesByName('kou_script*'),
+    ...Instance.FindEntitiesByName('[PR#]kou_script*')])].filter(entity=>
+      entity.IsValid()&&entity.GetClassName()==='point_script'&&
+      /^(?:\[PR#\])?kou_script(?:(?:&|_)\d+)*$/i.test(entity.GetEntityName()));
+  if(managers.length!==1)return;
+  Instance.EntFireAtTarget({target:managers[0],input:'RunScriptInput',value:'ApacheTankShell299',
+    activator:blast,caller});
+}
+function slowTankShellVictim(player,damageTrigger,stageFour=false){
   const service=Instance.FindEntityByName('LMS_AC130_Weapons161');
   if(!service?.IsValid()||service.GetClassName()!=='point_script')return;
-  Instance.EntFireAtTarget({target:service,input:'RunScriptInput',value:'TankShellSlow238',
+  Instance.EntFireAtTarget({target:service,input:'RunScriptInput',value:stageFour?'TankStageFourShellSlow286':'TankShellSlow238',
     activator:player,caller:damageTrigger});
 }
 const isCrew=()=>isFormal()||['lms_abramsx_crew_lab','lms_abramsx_pickup_lab'].includes(mapName());
 const now=()=>Instance.GetGameTime();
+const tankContributionBindings316=new Map();
+const tankContributionTriggers316=[
+  [8,'stage_1_cargo_heli_trigger'],
+  [11,'stage_4_tank_trigger_end'],
+];
+function unbindTankContributions316(){
+  for(const {id} of tankContributionBindings316.values())Instance.DisconnectOutput(id);
+  tankContributionBindings316.clear();
+}
+function bindTankContributions316(){
+  if(!isFormal())return;
+  for(const [number,name] of tankContributionTriggers316){
+    const matches=Instance.FindEntitiesByName(name).filter(entity=>entity.IsValid()&&entity.GetClassName()==='trigger_once');
+    const trigger=matches.length===1?matches[0]:null;
+    const existing=tankContributionBindings316.get(number);
+    if(existing?.trigger===trigger)continue;
+    if(existing){
+      Instance.DisconnectOutput(existing.id);
+      tankContributionBindings316.delete(number);
+    }
+    if(!trigger)continue;
+    const id=Instance.ConnectOutput(trigger,'OnStartTouch',({activator})=>{
+      if(!ready||!roundActive||mapRetired||tank.destroyed||activator!==anchor||!anchor?.IsValid()||!crew?.mounted.size)return;
+      const receiver=Instance.FindEntityByName('LMS_AC130_Weapons161'),caller=scriptEntity164();
+      if(!receiver?.IsValid()||receiver.GetClassName()!=='point_script'||!caller)return;
+      for(const [pawn,seat] of crew.mounted){
+        if(!pawn.IsValid()||!pawn.IsAlive()||pawn.GetTeamNumber()!==3||tank.seats[seat.role]?.id!==pawn)continue;
+        const controller=pawn.GetPlayerController();
+        if(!controller?.IsValid()||!controller.IsConnected()||controller.IsBot()||controller.GetPlayerPawn()!==pawn)continue;
+        Instance.EntFireAtTarget({target:receiver,input:'RunScriptInput',value:'GunnerContribution'+number,activator:pawn,caller});
+      }
+    });
+    if(id!==undefined)tankContributionBindings316.set(number,{trigger,id});
+  }
+}
+
 // Formal-map bridge: stage movement never teleports only one constrained body.
 const story147=(()=>{
 // Rigid relocation of all nine physics bodies; parented visuals/seats follow the hull.
@@ -2911,6 +3130,7 @@ function relocationTransforms(poses,source,target){
 const poses={"MapStage1Extreme147": {"name": "Stage_x_Spawn_Tank_Teleport_2", "position": {"x": 2400.0, "y": 560.0, "z": -13392.0}, "angles": {"pitch": 0.0, "yaw": 10.0, "roll": 0.0}}, "MapStage1Spawn147": {"name": "Stage_x_Spawn_Tank_Teleport_1", "position": {"x": -181.71240234375, "y": 376.0, "z": -15192.0}, "angles": {"pitch": 0.0, "yaw": 270.0, "roll": 0.0}}, "MapStage4Spawn147": {"name": "Stage_4_Spawn_Tank_Teleport_2", "position": {"x": 2024.0, "y": 2624.0, "z": 3360.0}, "angles": {"pitch": 0.0, "yaw": 270.0, "roll": 0.0}}, "MapStage5Spawn147": {"name": "Spawn_Tank_Teleport_stage_5", "position": {"x": 8496.0, "y": -4600.0, "z": 9875.0}, "angles": {"pitch": 0.0, "yaw": 288.0, "roll": 0.0}}, "MapStage5Lift147": {"name": "stage5_tank_teleport_fix", "position": {"x": 8820.0, "y": -4626.0, "z": 12749.0}, "angles": {"pitch": 0.0, "yaw": 288.0, "roll": 0.0}}};
 const pending=[],ramps=new Set();
 let locked=false,closed=false,parked=false,carry=null;
+let accepting=true,generation=0;
 const pose=e=>({position:{...e.GetAbsOrigin()},angles:{...e.GetAbsAngles()}});
 function move(source,target,initial=null){
   const bodies=['root','front','rear'].map(k=>physics.entities[k]);
@@ -2920,14 +3140,16 @@ function move(source,target,initial=null){
   physics.sampleTime=null;physics.lastOrigin=null;
 }
 function entry(){if(crew)crew.active=roundActive&&!mapRetired&&!tank.destroyed&&!locked&&!closed&&!carry;}
-function run(action,data={}){
-  if(!ready){pending.push([action,data]);return;}
+function run(action,data={},round=generation){
+  if(!accepting||round!==generation)return;
+  if(!ready){pending.push([action,data,round]);return;}
   if(mapRetired)return;
   if(poses[action]){
     commands.clear();physics.stop();crew?.clear('map_teleport');carry=null;ramps.clear();
     physics.motion(false);move(pose(anchor),poses[action]);
     for(const k of ['root','front','rear'])physics.fire(k,'SetEnableCollisions','1');
     closed=false;parked=true;locked=false;tank.lockSpawn(now());entry();draw(now());
+    if(action==='MapStage1Spawn147'||action==='MapStage1Extreme147'||action==='MapStage4Spawn147')bindTankContributions316();
   } else if(action==='MapCarry147'){
     if(carry)return;
     const holder=Instance.FindEntityByName('stage_1_tank_holder');
@@ -2954,15 +3176,39 @@ function tick(){
   } else if(parked&&tank.seats.driver&&!locked&&!closed){parked=false;physics.motion(true);}
   entry();
 }
+function reset(){locked=false;closed=false;parked=false;carry=null;ramps.clear();}
+function endRound(){
+  accepting=false;
+  generation++;
+  pending.length=0;
+  reset();
+}
 return {
-  run,tick,blocked:()=>parked||!!carry,ramps:()=>ramps.size>0,
-  reset(){locked=false;closed=false;parked=false;carry=null;ramps.clear();},
-  flush(){for(const [a,d] of pending.splice(0))run(a,d);},
+  run,tick,reset,endRound,blocked:()=>parked||!!carry,ramps:()=>ramps.size>0,
+  canAccept:()=>accepting,
+  beginRound(){accepting=true;},
+  flush(){for(const job of pending.splice(0))run(...job);},
+  schedule(action,data,delay){
+    if(!accepting)return;
+    // Hammer invokes the scheduler when the output fires. The job keeps that round's identity.
+    const round=generation;
+    Instance.Delay(delay).then(()=>run(action,data,round)).catch(error=>{
+      if(accepting&&round===generation)stop(error);
+    });
+  },
   status:()=>({locked,closed,parked,carried:!!carry,ramps:ramps.size})
 };
 })();
 for(const name of ['MapStage1Spawn147','MapStage1Extreme147','MapStage4Spawn147','MapStage5Spawn147','MapStage5Lift147','MapCarry147','MapPark147','MapWake147','MapLock147','MapUnlock147','MapClose147','MapEject147','MapKillHumanCrew147','MapRampEnter147','MapRampLeave147'])
   Instance.OnScriptInput(name,data=>{try{story147.run(name,data);}catch(e){stop(e);}});
+for(const [name,ms] of [
+  ['MapCarry147',1000],['MapEject147',1000],['MapClose147',1000],
+  ['MapPark147',2000],['MapUnlock147',10000],['MapWake147',100],
+  ['MapClose147',3000],['MapEject147',2500],['MapStage1Extreme147',4000],
+  ['MapWake147',2100],['MapPark147',4000],['MapStage4Spawn147',2000],['MapUnlock147',3000]
+]) Instance.OnScriptInput(`TankStory331_${name}_${ms}`,data=>{
+  try{story147.schedule(name,data,ms/1000);}catch(error){stop(error);}
+});
 
 // A short lease and explicit acknowledgement keep armed admission fail-closed.
 
@@ -3112,6 +3358,7 @@ function reset(newRound=true){
   if(ready){tank.localPitch=2;previewPitch=2;physics.motion(roundActive);draw(now());}
 }
 function activate(){
+  if(!story147.canAccept())return;
   ac195VehiclePause.reset();
   resetBackend164();
   try{
@@ -3138,11 +3385,15 @@ function activate(){
     const distant=Instance.FindEntitiesByName('m1_145_shell_distant');
     if(distant.length!==1||!distant[0].IsValid())throw Error('Missing original distant shell sound');
     shells=new TankShell(Instance,blast[0],[...Object.values(binding.parts),...Object.values(physics.entities)],distant[0],Instance.FindEntityByName('LMS173_ShellFX_Template'),Instance.FindEntityByName('LMS203_TankDamageTemplate'),
-      {isStageFive:isStageFiveTankShell,slowPlayer:slowTankShellVictim});
+      {isStageFive:isStageFiveTankShell,isStageFour:isStageFourTankShell,slowPlayer:slowTankShellVictim,
+        stageFiveDamageTemplate:()=>Instance.FindEntityByName('LMS313_TankDamageTemplate'),
+        stageFiveImpactTemplate:()=>Instance.FindEntityByName('LMS314_TankImpactTemplate'),
+        onTerroristBlast:notifyApacheTankBlast299});
     anchor.SetHealth(1000000);
     ready=true;roundActive=true;reset();
     if(spawnRoot!==anchor){tank.lockSpawn(now());spawnRoot=anchor;}
     story147.flush();
+    bindTankContributions316();
     if(probe)probe.reset(now());Instance.SetNextThink(now());
     Instance.Msg('[M1A2 127] original drive bound');
   }catch(error){stop(error);}
@@ -3196,7 +3447,11 @@ const ac195VehiclePause=createVehicleCinemaPause195(Instance);
 // END AC195 VEHICLE CINEMA PATCH
 
 Instance.SetThink(()=>{
-    if(ac195VehiclePause.yield(ready&&anchor?.IsValid()&&!mapRetired?['root','front','rear'].map(k=>physics.entities[k]):[],()=>{commands.clear();physics.stop();},()=>{lastTime=now();physics.sampleTime=null;}))return;
+    if(ac195VehiclePause.yield(ready&&anchor?.IsValid()&&!mapRetired?['root','front','rear'].map(k=>physics.entities[k]):[],
+      ()=>{commands.clear();physics.stop();},()=>{
+        lastTime=now();physics.sampleTime=null;
+        for(const s of crew?.mounted.values()??[])s.boreClearSince=null;
+      }))return;
   if(!ready)return;
   try{
     const time=now();if(!anchor.IsValid()&&!mapRetired)retireForMap();
@@ -3216,10 +3471,74 @@ Instance.SetThink(()=>{
     lastTime=time;Instance.SetNextThink(time+(crew?1/128:1/60));
   }catch(error){stop(error);}
 });
+function cleanupTankRound292(reason){
+  roundActive=false;
+  ready=false;
+  story147.endRound();
+  const hadTank=!!(anchor||crew||shells);
+  const errors=[];
+  const attempt=(name,action)=>{
+    try{action();}catch(error){errors.push(name+': '+String(error));}
+  };
+  const remove=(entity,stopInput)=>{
+    if(!entity?.IsValid())return;
+    if(stopInput)attempt(stopInput,()=>entity.FireInput({input:stopInput}));
+    attempt('remove '+entity.GetEntityName(),()=>entity.Remove());
+  };
+  ac195VehiclePause.reset();
+  attempt('tank contribution listeners',unbindTankContributions316);
+  sweep=false;
+  pendingSamples.length=0;
+  commands.clear();
+  lastTime=null;
+  lastPose=null;
+  if(crew){
+    crew.active=false;
+    attempt('crew',()=>crew.clear(reason));
+    attempt('defense',()=>crew.defense.clear());
+  }
+  attempt('camera guard',()=>guard147.clear());
+  attempt('shells',()=>shells?.cancel(reason));
+  attempt('recoil',()=>visuals.recoil.cancel());
+  attempt('destruction',()=>visuals.death.cancelEffects());
+  attempt('wreck effects',()=>wreckFx.clear());
+  physics.stop();
+
+  for(const emitter of Object.values(entryMarkers?.entities??{}))remove(emitter,'DestroyImmediately');
+  for(const [key,entity] of Object.entries(wreckFx.entities)){
+    const input=key==='shake'?'StopShake':key==='near'||key==='sound'?'StopSound':'DestroyImmediately';
+    remove(entity,input);
+  }
+  remove(cannonSound,'StopSound');
+  remove(shells?.distant,'StopSound');
+  remove(shells?.blast);
+  for(const part of Object.values(binding.parts??{}))remove(part);
+  // Detach native controllers and constraints before removing their rigid bodies.
+  for(const key of ['thrust','turn','upright','hingeFront','hingeRear','front','rear','root'])remove(physics.entities[key]);
+  entryMarkers=null;
+  wreckFx.entities={};
+  cannonSound=null;
+  shells=null;
+  binding.parts=null;
+  physics.entities={};
+  crew=null;
+  anchor=null;
+  spawnRoot=null;
+  if(hadTank||errors.length)Instance.Msg('[TANK292_CLEANUP] '+JSON.stringify({reason,errors}));
+}
 // Round restart replaces prop entities while the point_script may survive.
-Instance.OnRoundStart(activate);
-Instance.OnRoundEnd(()=>{shells?.cancel('round_end');ac195VehiclePause.reset();guard147.clear();roundActive=false;entryMarkers?.sync(tank,false);wreckFx.clear();if(crew){crew.defense.clear();crew.active=false;crew.clear('round_end');}sweep=false;commands.clear();physics.stop();});
-Instance.OnScriptReload({before:()=>{ac195VehiclePause.reset();stop('script_reload');return {};},after:()=>activate()});
+Instance.OnRoundStart(()=>{story147.beginRound();activate();});
+Instance.OnRoundEnd(()=>cleanupTankRound292('round_end'));
+Instance.OnBeginRoundRestart(()=>cleanupTankRound292('round_restart'));
+Instance.OnScriptReload({before:()=>{
+  const accepting=story147.canAccept();
+  story147.endRound();
+  unbindTankContributions316();shells?.cancel('script_reload');ac195VehiclePause.reset();stop('script_reload');
+  return {accepting};
+},after:state=>{
+  if(state?.accepting===false)story147.endRound();
+  else activate();
+}});
 for(const name of ['DriveForward','DriveReverse','DriveLeft','DriveRight','DriveStop'])Instance.OnScriptInput(name,()=>lab(time=>{
   if(tank.destroyed)return;commands.request(name,time);if(name==='DriveStop')physics.stop();
   if(probe)Instance.Msg('[AX_INPUT] '+JSON.stringify({name,time}));
@@ -3294,8 +3613,11 @@ for(const event of ['OnPlayerReset','OnPlayerTeamChanged','OnPlayerKill'])Instan
 // The map I/O filter is queued. Cover the admission frame with the native pre-damage callback.
 Instance.OnModifyPlayerDamage(event=>{
   const protectedCrew=!!crew?.mounted.has(event.player);
-  shells?.observeDamage(event,'before_armor',protectedCrew);
-  if(protectedCrew)return {abort:true};
+  if(protectedCrew){
+    shells?.observeDamage(event,'before_armor',true);
+    return {abort:true};
+  }
+  return shells?.applyPlayerDamage(event);
 });
 Instance.OnPlayerDamage(event=>shells?.observeDamage(event,'health_lost'));
 Console.RegisterCheatCommand('ax_shell_diagnostics196',args=>{
@@ -3304,9 +3626,8 @@ Console.RegisterCheatCommand('ax_shell_diagnostics196',args=>{
 });
 Console.RegisterCheatCommand('ax_shell_status196',()=>Instance.Msg('[TANK196_STATUS] '+JSON.stringify({
   pending:shells?.pending?.record.id??null,recent:shells?.recent??[],
-  revision:238,note:'Native BLAST64 damage is 4000 in Stage 5 and 200000 elsewhere. Stage 5 survivors are slowed 30% for 4 seconds.'})));
+  revision:289,note:'Stage 4 zombies take 7500 HP or 2500 HP with an artifact and are slowed 50% for 3 seconds if they survive. Stage 5 CT shells use the 4000 native damage setting and slow survivors 30% for 4 seconds. Stage 5 T shells use the original native blast.'})));
 Instance.OnPlayerDisconnect(({playerSlot})=>crew?.disconnect(playerSlot));
-Instance.OnBeginRoundRestart(()=>{shells?.cancel('round_restart');guard147.clear();ready=false;roundActive=false;entryMarkers?.sync(tank,false);wreckFx.clear();if(crew){crew.active=false;crew.clear('round_restart');}commands.clear();physics.stop();});
 Instance.OnPlayerChat(({player,text})=>{
   if(!crew||!player)return;const p=player.GetPlayerPawn();
   if(text==='/tank driver')crew.enter('driver',p);

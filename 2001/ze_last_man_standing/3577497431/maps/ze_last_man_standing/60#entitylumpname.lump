@@ -106,65 +106,9 @@
     "connections": [
       {
         "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValues",
-        "param": "gravity 1",
-        "delay": 5,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValues",
-        "param": "speed 1",
-        "delay": 5,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]consolaCli",
-        "input": "Command",
-        "param": "slot3",
-        "delay": 1.5,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]consolaCli",
-        "input": "Command",
-        "param": "slot3",
-        "delay": 1,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]consolaCli",
-        "input": "Command",
-        "param": "slot3",
-        "delay": 0.5,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]consolaCli",
-        "input": "Command",
-        "param": "slot3",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValues",
-        "param": "gravity 0.00001",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValues",
-        "param": "speed 0.1",
+        "target": "[PR#]kou_script",
+        "input": "RunScriptInput",
+        "param": "AlmaLift331",
         "delay": 0,
         "limit": -1
       },
@@ -174,22 +118,6 @@
         "input": "Trigger",
         "param": "",
         "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValues",
-        "param": "basevelocity 0 0 500",
-        "delay": 0.05000000074505806,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]consolaCli",
-        "input": "Command",
-        "param": "slot3",
-        "delay": 2,
         "limit": -1
       }
     ]
@@ -228,6 +156,14 @@
         "output": "OnEndTouch",
         "target": "[PR#]Zombie_Item_Alma_Attack_Hurt_Relay",
         "input": "CancelPending",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEndTouch",
+        "target": "[PR#]Zombie_Item_Alma_Attack_Hurt_Relay",
+        "input": "FireUser2",
         "param": "",
         "delay": 0,
         "limit": -1

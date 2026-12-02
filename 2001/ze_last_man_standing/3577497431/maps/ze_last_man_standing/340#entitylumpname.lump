@@ -24,9 +24,9 @@
       },
       {
         "output": "OnNotEqualTo",
-        "target": "[PR#]Zombie_Item_Predator_Invisible",
-        "input": "Compare",
-        "param": "",
+        "target": "[PR#]LMS_Predator_Hud_Manager151",
+        "input": "RunScriptInput",
+        "param": "ToggleCloak252",
         "delay": 0,
         "limit": -1
       },
@@ -134,16 +134,16 @@
     "connections": [
       {
         "output": "OnHitMin",
-        "target": "[PR#]Zombie_Item_Predator_Invisible",
-        "input": "SetCompareValue",
-        "param": "2",
+        "target": "[PR#]LMS_Predator_Hud_Manager151",
+        "input": "RunScriptInput",
+        "param": "StopCloak252",
         "delay": 0,
         "limit": -1
       },
       {
         "output": "OnHitMin",
-        "target": "[PR#]Zombie_Item_Predator_Invisible",
-        "input": "Compare",
+        "target": "[PR#]Zombie_Item_Predator_Energy",
+        "input": "GetValue",
         "param": "",
         "delay": 0.009999999776482582,
         "limit": -1
@@ -848,7 +848,7 @@
         "output": "OnPlayerPickup",
         "target": "!activator",
         "input": "KeyValues",
-        "param": "health 5000",
+        "param": "health 6000",
         "delay": 0,
         "limit": -1
       },
@@ -872,7 +872,7 @@
         "output": "OnPlayerPickup",
         "target": "!activator",
         "input": "KeyValues",
-        "param": "max_health 5000",
+        "param": "max_health 6000",
         "delay": 0,
         "limit": -1
       },
@@ -894,9 +894,9 @@
       },
       {
         "output": "OnUser1",
-        "target": "[PR#]kou_script",
-        "input": "RunScriptInput",
-        "param": "HealZombieArtifactHolder243",
+        "target": "[PR#]Zombie_Item_predator",
+        "input": "KeyValues",
+        "param": "health 6000",
         "delay": 0,
         "limit": -1
       },

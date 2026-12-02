@@ -40,15 +40,19 @@ function relocateAssembly(entities,root,target){
 return {relocationTransforms,relocateAssembly};
 })();
 const __pickup_module_1 = (() => {
-function followOccupiedSeat(p,body,state,target,time,noneMoveType) {
+function followOccupiedSeat(p,body,state,target,time,noneMoveType,targetIsFeet=false) {
     const c=p.GetPlayerController();
     if(!p.IsValid()||!p.IsAlive()||!body.IsValid()||!c?.IsConnected()||c.GetPlayerPawn()!==p||
         c.GetPlayerSlot()!==state.slot||![2,3].includes(p.GetTeamNumber()))return false;
     const parent=p.GetParent();
     // Never reclaim a pawn taken by a different live vehicle/mechanic.
     if(parent?.IsValid()&&parent!==body)return false;
-    const origin=p.GetAbsOrigin(),eye=p.GetEyePosition();
-    const position={x:target.x-(eye.x-origin.x),y:target.y-(eye.y-origin.y),z:target.z-(eye.z-origin.z)};
+    const origin=p.GetAbsOrigin();
+    let position=target;
+    if(!targetIsFeet){
+        const eye=p.GetEyePosition();
+        position={x:target.x-(eye.x-origin.x),y:target.y-(eye.y-origin.y),z:target.z-(eye.z-origin.z)};
+    }
     if(!Object.values(position).every(Number.isFinite))return false;
     const gap=(position.x-origin.x)**2+(position.y-origin.y)**2+(position.z-origin.z)**2;
     const detached=parent!==body,wrongMove=p.GetMoveType()!==noneMoveType;
@@ -380,12 +384,15 @@ function exitCandidates({seat,center,angles}) {
     const region=EXIT_REGIONS[seat];
     if(!region||!finitePosition(center)||!angles||![angles.pitch,angles.yaw,angles.roll].every(Number.isFinite))return [];
     const candidates=[];
-    for(const distance of EXIT_POLICY.sideDistances)for(const offset of EXIT_POLICY.longitudinalOffsets) {
-        const local=region.side?{x:region.x+offset,y:region.side*distance,z:EXIT_POLICY.feetLocalZ}:
-            {x:region.x-(distance-88),y:offset,z:EXIT_POLICY.feetLocalZ};
-        const expected=transformExit(local,center,angles);
-        candidates.push({seat,local,expected,start:{...expected,z:expected.z+EXIT_POLICY.stepUp},
-            end:{...expected,z:expected.z-EXIT_POLICY.maxDrop}});
+    const regions=seat==='Mech'?[region,{x:-140,side:1},{x:-140,side:-1}]:[region];
+    for(const exit of regions){
+        for(const distance of EXIT_POLICY.sideDistances)for(const offset of EXIT_POLICY.longitudinalOffsets){
+            const local=exit.side?{x:exit.x+offset,y:exit.side*distance,z:EXIT_POLICY.feetLocalZ}:
+                {x:exit.x-(distance-88),y:offset,z:EXIT_POLICY.feetLocalZ};
+            const expected=transformExit(local,center,angles);
+            candidates.push({seat,local,expected,start:{...expected,z:expected.z+EXIT_POLICY.stepUp},
+                end:{...expected,z:expected.z-EXIT_POLICY.maxDrop}});
+        }
     }
     return candidates;
 }
@@ -577,6 +584,9 @@ class PickupPhysics164 {
   this.stop();this.remove(this.brakes);this.remove(this.joints);
   // Only handles retained from this generation, never a new vehicle with the same name.
   for(const e of this.original)this.send(e,'TurnOn');
+  this.clear();
+ }
+ clear(){
   this.body=undefined;this.bodies=[];this.brakes=[];this.joints=[];this.original=[];
   this.phase='idle';this.parked=false;
  }
@@ -848,9 +858,20 @@ function measureHull174(now) {
 let driverSeatLift89=0;
 function restoreOccupiedPose146(seat,p) {
     if(!ready||controller.destroyed||controller.seats.get(seat)!==p||!alive(p)||!body?.IsValid())return;
-    const state=saved.get(p),target=seatEyeTarget90(seat);
-    if(!state||state.parent!==body||!target)return;
-    followOccupiedSeat(p,body,state,target,Instance.GetGameTime(),CSMoveType.NONE);
+    const state=saved.get(p);
+    if(!state||state.parent!==body)return;
+    const mechFeet=seat==='Mech';
+    // The rear marker already gives the pawn's feet. A hull-tilted eye
+    // offset can drag the pawn away from that marker on ramps and turns.
+    const target=mechFeet?seatAnchor283(seat):seatEyeTarget90(seat);
+    if(mechFeet&&!isHumanMech283(p,Instance)){
+        if(!p.GetParent()?.IsValid()||target&&distanceSquared(p.GetAbsOrigin(),target)>96**2){
+            controller.leave(p,'mech_evacuated');
+            return;
+        }
+        if(requestMechRoleExit283(p,state,'mech_released'))return;
+    }
+    if(target)followOccupiedSeat(p,body,state,target,Instance.GetGameTime(),CSMoveType.NONE,mechFeet);
 }
 function queueOccupiedPose90(syncImmediately=true) {
     const token=generation;
@@ -875,10 +896,14 @@ function driverAnchor89() {
     const p=find('Entrance_Position_Driver').GetAbsOrigin(),u=seatUp89(driverSeatLift89);
     return {x:p.x+u.x,y:p.y+u.y,z:p.z+u.z};
 }
-function seatEyeTarget90(seat) {
+function seatAnchor283(seat) {
     const marker=cachedPickupPart236('Entrance_Position_'+seat);
-    if(!body?.IsValid()||!marker?.IsValid())return undefined;
-    const anchor=marker.GetAbsOrigin(),u=seatUp89(64+(seat==='Driver'?driverSeatLift89:0));
+    return marker?.IsValid()?marker.GetAbsOrigin():undefined;
+}
+function seatEyeTarget90(seat) {
+    const anchor=body?.IsValid()?seatAnchor283(seat):undefined;
+    if(!anchor)return undefined;
+    const u=seat==='Mech'?{x:0,y:0,z:64}:seatUp89(64+(seat==='Driver'?driverSeatLift89:0));
     return {x:anchor.x+u.x,y:anchor.y+u.y,z:anchor.z+u.z};
 }
 function driverEyeTarget89() {return seatEyeTarget90('Driver');}
@@ -1017,12 +1042,20 @@ function seatButtonIssues() {
     });
 }
 
+function isHumanMech283(pawn, api) {
+    if (pawn.GetEntityName()==='human_mech') return true;
+    // CS2 clears the knife's targetname on pickup. The live armor still follows it.
+    const armor=api.FindEntityByName?.('Human_Item_Mech_Model');
+    const knife=armor?.IsValid()===true ? armor.GetParent() : undefined;
+    return knife?.IsValid()===true && knife.GetClassName()==='weapon_knife' && knife.GetOwner()===pawn;
+}
+
 function clearPosition(player, position) {
     if(!finitePosition(position)) return false;
     const trace = Instance.TracePlayer({start:position, player, isDucked:false});
     return trace.startedInSolid===false && trace.didHit===false;
 }
-function probeExit(player, candidate) {
+function probeExit(player, candidate, ignoredPath) {
     const hull={mins:{x:-16,y:-16,z:0},maxs:{x:16,y:16,z:72},ignoreEntity:player};
     const trace=Instance.TraceBox({...hull,start:candidate.start,end:candidate.end});
     if(trace.startedInSolid!==false || trace.didHit!==true || !finitePosition(trace.end) ||
@@ -1032,7 +1065,7 @@ function probeExit(player, candidate) {
     const clearance=Instance.TraceBox({...hull,start:landing,end:landing});
     if(clearance.startedInSolid||clearance.didHit||!clearPosition(player,landing))return undefined;
     const from=seatEyeTarget90(candidate.seat)??player.GetEyePosition();
-    const ignore=[player,...Instance.FindEntitiesByName(PREFIX+'*')];
+    const ignore=ignoredPath??[player,...Instance.FindEntitiesByName(PREFIX+'*')];
     const path=Instance.TraceLine({start:from,end:{...landing,z:landing.z+64},ignoreEntity:ignore});
     return path.startedInSolid||path.didHit?undefined:landing;
 }
@@ -1060,7 +1093,7 @@ function retryExits() {
         if(position) {player.Teleport({position,velocity:{x:0,y:0,z:0}});pendingExits.delete(player);}
     }
 }
-function stopEffects() {
+function stopEffects(roundEnding=false) {
     lastHullPose=undefined;
     lostActiveHull=false;
     exitPoseTokens97.clear();
@@ -1068,6 +1101,7 @@ function stopEffects() {
     ++generation; // Invalidate pending script work before any round/reload cleanup.
     ++audioGeneration;
     engineGuids.clear();
+    if(roundEnding)return;
     emit('Explosion_Hurt','Disable');
     emit('Explosion_Particle','Stop');
     emit('Dust_*','DestroyImmediately'); // Lifecycle cleanup removes old particles without deleting emitters.
@@ -1076,6 +1110,8 @@ function stopEffects() {
     Instance.EntFireAtName({name:'LMS_Pickup_Explosion_Distant',input:'StopSound'});
 }
 let lastExit190=null;
+let pickupRoundClosed292=false;
+let pickupStageMove283=0;
 // Requested exits never wait for the truck to stop or for a grounded landing.
 // Prefer the existing exit region, then clear space on the other side/roof.
 // If every candidate is blocked, release in place; never keep the seat locked.
@@ -1097,9 +1133,17 @@ function chooseExit190(context,grounded,clear,current){
     }
     return {position:undefined,mode:'release_in_place'};
 }
-function requestedExit190(player,previous,seat){
+function requestedExit190(player,previous,seat,groundOnly=false){
     const context=exitContext(player,previous,seat);
     const ignore=[player,...Instance.FindEntitiesByName(PREFIX+'*')];
+    if(seat==='Mech'||groundOnly){
+        // Search rear and rear sides on the ground plane, including when the hull banks.
+        // A clear standing hull in midair is insufficient for the rear seat.
+        if(!context.angles)return {mode:'blocked'};
+        context.angles={pitch:0,yaw:context.angles.yaw,roll:0};
+        const position=selectExit(context,c=>probeExit(player,c,ignore));
+        return position?{position,mode:'grounded'}:{mode:'blocked'};
+    }
     const from=seatEyeTarget90(seat)??player.GetEyePosition();
     const clear=p=>{
         if(!clearPosition(player,p))return false;
@@ -1107,6 +1151,20 @@ function requestedExit190(player,previous,seat){
         return !path.startedInSolid&&!path.didHit;
     };
     return chooseExit190(context,c=>probeExit(player,c),clear,player.GetAbsOrigin());
+}
+function priorSeatGround283(player,previous){
+    const point=previous?.position;
+    if(previous?.stageMove283!==pickupStageMove283||!finitePosition(point)||
+        distanceSquared(player.GetAbsOrigin(),point)>384**2)return undefined;
+    return probeExit(player,{seat:previous.seat,start:{...point,z:point.z+EXIT_POLICY.stepUp},
+        end:{...point,z:point.z-EXIT_POLICY.maxDrop}});
+}
+function requestMechRoleExit283(player,state,reason){
+    if(!state||state.roleExit283)return false;
+    state.roleExit283=reason;
+    state.nextRoleExit283=Instance.GetGameTime()+.5;
+    if(state.seat==='Driver')adapter.drive(0,0,true,false);
+    return controller.leave(player,reason);
 }
 const adapter = {
     killOccupants:killPickupOccupants189,
@@ -1118,7 +1176,7 @@ const adapter = {
     guardFault(error) {Instance.Msg('LMS pickup driver admission failed; driving disabled for this request.');},
     eligible(player, seat) {
         if (!ready || !physics164.ready || !backend164alive() || !body?.IsValid() || !alive(player) || ![2,3].includes(player.GetTeamNumber())) return false;
-        if (seat === 'Mech' && (player.GetEntityName() !== 'human_mech' || mechReboard197.remaining(player,Instance.GetGameTime())>0)) return false;
+        if (seat==='Mech' ? player.GetEntityName()!=='human_mech' || mechReboard197.remaining(player,Instance.GetGameTime())>0 : isHumanMech283(player,Instance)) return false;
         const marker = find('Entrance_Position_' + seat);
         // 160 is a provisional sample admission distance, not a recovered p2 parameter.
         return marker?.IsValid() && distanceSquared(player.GetAbsOrigin(), marker.GetAbsOrigin()) <= 160**2;
@@ -1127,13 +1185,15 @@ const adapter = {
         const marker = find('Entrance_Position_' + seat);
         if (!marker?.IsValid() || !body?.IsValid()) return false;
         // Do not board a player already owned by another parent-based mechanic.
-        if (player.GetParent()?.IsValid()) return false;
+        if (player.GetParent()?.IsValid() || (seat==='Mech' ? player.GetEntityName()!=='human_mech' : isHumanMech283(player,Instance))) return false;
+        const position=seat==='Driver'?driverAnchor89():marker.GetAbsOrigin();
+        if(seat==='Mech'&&!clearPosition(player,position))return false;
         pendingExits.delete(player);
         exitPoseTokens97.delete(player);
-        saved.set(player, {moveType:player.GetMoveType(), position:player.GetAbsOrigin(),
+        saved.set(player, {moveType:player.GetMoveType(), position:player.GetAbsOrigin(),stageMove283:pickupStageMove283,
             slot:player.GetPlayerController()?.GetPlayerSlot(),parent:body,seat,jumpHeld:player.IsInputPressed(CSInputs.JUMP)});
         player.SetMoveType(CSMoveType.NONE);
-        player.Teleport({position:seat==='Driver'?driverAnchor89():marker.GetAbsOrigin(), velocity:{x:0,y:0,z:0}});
+        player.Teleport({position,velocity:{x:0,y:0,z:0}});
         player.SetParent(body);
         if(seat==='Driver'){
             const state=saved.get(player);state.stockName181=player.GetEntityName();
@@ -1156,14 +1216,21 @@ const adapter = {
             if(previous?.stockName181!==undefined&&player.GetEntityName()==='lms_pickup_driver186')player.SetEntityName(previous.stockName181);
             saved.delete(player);pendingExits.delete(player);return true;
         }
-        const relocate=alive(player) && ['requested','guard_lost'].includes(reason);
+        if(reason==='requested'&&previous?.roleExit283)reason=previous.roleExit283;
+        const roleExit=reason==='mech_acquired'||reason==='mech_released';
+        const relocate=alive(player) && (roleExit||['requested','guard_lost'].includes(reason));
         let position,exitMode='grounded';
         if(relocate){
-            if(reason==='requested'){
-                const choice=requestedExit190(player,previous,seat);
+            if(reason==='requested'||roleExit){
+                const choice=requestedExit190(player,previous,seat,roleExit);
                 position=choice.position;exitMode=choice.mode;
-                lastExit190={seat,slot:previous?.slot,speed:hullSpeed174,mode:exitMode,time:Instance.GetGameTime()};
-                Instance.Msg('[LMS_PICKUP_EXIT190] '+JSON.stringify(lastExit190));
+                if(!position&&roleExit)position=priorSeatGround283(player,previous);
+                if(!position&&roleExit)return false;
+                if(reason==='requested'){
+                    lastExit190={seat,slot:previous?.slot,speed:hullSpeed174,mode:exitMode,time:Instance.GetGameTime()};
+                    Instance.Msg('[LMS_PICKUP_EXIT190] '+JSON.stringify(lastExit190));
+                }
+                if(!position&&exitMode==='blocked')return false;
             }else position=selectExit(exitContext(player,previous,seat),p=>probeExit(player,p));
         }
         const restorePose=alive(player)&&previous&&(!parent?.IsValid()||parent===previous.parent)&&
@@ -1207,6 +1274,12 @@ const adapter = {
         const lab=labDrive.read(player,Instance.GetGameTime(),alive(player)&&player.GetPlayerController()?.IsBot()===true&&controller.seats.get('Driver')===player);
         if(lab)return lab;
         const state=saved.get(player);
+        if(state?.roleExit283){
+            const time=Instance.GetGameTime();
+            const exitPressed=time>=state.nextRoleExit283;
+            if(exitPressed)state.nextRoleExit283=time+.5;
+            return {brake:true,exitPressed};
+        }
         const jump=player.IsInputPressed(CSInputs.JUMP), exitPressed=!!state&&jump&&!state.jumpHeld;
         if(state)state.jumpHeld=jump;
         return {forward:player.IsInputPressed(CSInputs.FORWARD),back:player.IsInputPressed(CSInputs.BACK),
@@ -1215,6 +1288,7 @@ const adapter = {
             exitPressed};
     },
     drive(forward, sideways, brake, forwardHeld) {
+        if(pickupRoundClosed292)return;
         if(!physics164.ready||!backend164alive()){physics164.stop();lastDrive=undefined;return;}
         if(brake){forward=0;sideways=0;forwardHeld=false;}
         const next=[forward,sideways,brake,forwardHeld];
@@ -1240,6 +1314,7 @@ const adapter = {
             value:team===2?'team_filter_humans':'team_filter_zombies',activator:player});
     },
     seatChanged(seat, occupied, player) {
+        if(pickupRoundClosed292)return;
         if(seat==='Driver'&&!occupied)labDrive.clear();
         if (seat==='Mech') {
             emit('Entrance_Teleport_Mech',occupied?'Disable':'Enable');
@@ -1313,7 +1388,12 @@ class OfficialPickupController181 extends PickupController {
         mechReboard197.clear(); // reset/rebind/round/reload never inherit old gates
     }
     tick(){
-        for(const [seat,p] of [...this.seats])if(seat==='Driver'&&!stockGuard181.valid(p))this.leave(p,'guard_lost');
+        for(const [seat,p] of [...this.seats]){
+            const state=saved.get(p);
+            if(seat!=='Mech'&&alive(p)&&p.GetEntityName()==='human_mech')
+                requestMechRoleExit283(p,state,'mech_acquired');
+            else if(seat==='Driver'&&!state?.roleExit283&&!stockGuard181.valid(p))this.leave(p,'guard_lost');
+        }
         super.tick();
     }
 }
@@ -1322,6 +1402,7 @@ const controller=new OfficialPickupController181(adapter);
 // Connect each rebuilt button's OnPressed to RunScriptInput("Enter_<seat>").
 // Remove its old Source 1 AddContext/AddOutput/teleport output chain to avoid double activation.
 for (const seat of SEATS) Instance.OnScriptInput('Enter_'+seat,({activator})=>{
+    if(pickupRoundClosed292)return;
     const isPlayer=activator instanceof CSPlayerPawn;
     const marker=find('Entrance_Position_'+seat);
     const admission={destroyed:controller.destroyed,pending:!!controller.pending,occupied:controller.seats.has(seat),
@@ -1488,16 +1569,18 @@ for(const [branch,raw] of [['Low',8],['High',0.5]])
         if(ready && controller.seats.has('Driver')) engineVolume('Gas',raw);
     });
 function onHullBreak() {
+    if(pickupRoundClosed292)return;
     if(!ready && !lostActiveHull)return;
     retirePickupPhysics189();
     controller.destroy();
     adapter.wreck(true);
 }
 Instance.OnScriptInput('VehicleDestroyed',onHullBreak);
-Instance.OnScriptInput('ResetController',()=>{pendingExits.clear();stopEffects();controller.reset();managedBrake82(3);lastDrive=undefined;});
+Instance.OnScriptInput('ResetController',()=>{if(pickupRoundClosed292)return;pendingExits.clear();stopEffects();controller.reset();managedBrake82(3);lastDrive=undefined;});
 
 function bind() {
     resetPickupCache236();
+    if(pickupRoundClosed292)return;
     resetBackend164();
     // A P2 template intentionally has no vehicle until the stage's +2 second output.
     // Keep the controller and transport counters outside the vehicle template.
@@ -1571,6 +1654,7 @@ function bind() {
 // template use fixed entity names, so only one live assembly can be controlled.
 let spawnConfirmed188=false, spawnPendingUntil188=0;
 Instance.OnScriptInput('EnsurePickupSpawn188',()=>{
+    if(pickupRoundClosed292)return;
     const now=Instance.GetGameTime();
     if(spawnConfirmed188 || now<spawnPendingUntil188)return;
     if(Instance.FindEntitiesByName('Vehicle_Car1_Body').some(e=>e.IsValid())){
@@ -1773,10 +1857,13 @@ Console.RegisterCheatCommand('lms189_crew_probe',args=>{
 
 let awaitingBind146=false;
 Instance.OnScriptInput('PickupSpawned146',()=>{
+    if(pickupRoundClosed292){removeRoundPickupParts292();return;}
     spawnConfirmed188=true;
     if(awaitingBind146)return;
     awaitingBind146=true;
+    const bindGeneration=generation;
     Instance.QueueAfterThinks(()=>{
+        if(bindGeneration!==generation||pickupRoundClosed292)return;
         awaitingBind146=false;
         if(find('Body')?.IsValid() && (!ready || body!==find('Body')))bind();
     });
@@ -1796,11 +1883,12 @@ function tryStageMove171(){
     const assembly=PHYSICS_BODIES.map(find);
     if(anchors.length!==1||assembly.some(e=>!e?.IsValid())||new Set(assembly).size!==9)return;
     stageMove171=null;relocateAssembly(assembly,body,{position:anchors[0].GetAbsOrigin(),angles:anchors[0].GetAbsAngles()});
+    ++pickupStageMove283;
     rememberHullPose();queueOccupiedPose90();
     Instance.Msg('[LMS_PICKUP_SPAWN146] '+JSON.stringify({event:req.input,time:t,position:body.GetAbsOrigin(),bodies:assembly.length}));
 }
 for(const [input,target] of [['PickupStage1Extreme146','LMS_Pickup_Stage1_Anchor146'],['PickupStage4Teleport146','Stage_4_Spawn_Tank_Teleport_1']]){
-    Instance.OnScriptInput(input,()=>{const t=Instance.GetGameTime();stageMove171={input,target,next:t,until:t+10,body:ready?body:null};tryStageMove171();});
+    Instance.OnScriptInput(input,()=>{if(pickupRoundClosed292)return;const t=Instance.GetGameTime();stageMove171={input,target,next:t,until:t+10,body:ready?body:null};tryStageMove171();});
 }
 Instance.OnActivate(bind);
 // BEGIN AC195 VEHICLE CINEMA PATCH
@@ -1945,6 +2033,7 @@ function protectStage4Pickup227() {
 
 
 Instance.SetThink(()=>{
+    if(pickupRoundClosed292)return;
     if(ac195VehiclePause.yield(ready&&!controller.destroyed&&body?.IsValid()?pickupBodies236():[],()=>{physics164.stop();lastDrive=undefined;},()=>{steerTime189=null;steerRelease190=null;stall188=null;}))return;
     tryStageMove171();
     if(airSaved92.length&&Instance.GetGameTime()>=airUntil92)restoreAir92();
@@ -1975,6 +2064,15 @@ Instance.SetThink(()=>{
     physicsProbe.tick(Instance.GetGameTime());
     Instance.SetNextThink(Instance.GetGameTime());
 });
+Instance.OnWeaponPickup(({weapon})=>{
+    if(!weapon?.IsValid()||weapon.GetClassName()!=='weapon_knife')return;
+    const player=weapon.GetOwner(),state=saved.get(player);
+    if(!state||state.seat==='Mech')return;
+    Instance.QueueAfterThinks(()=>{
+        if(!alive(player)||saved.get(player)!==state||!isHumanMech283(player,Instance))return;
+        requestMechRoleExit283(player,state,'mech_acquired');
+    });
+});
 Instance.OnPlayerKill(({player})=>{exitPoseTokens97.delete(player);pendingExits.delete(player);controller.leave(player,'death');mechReboard197.forget(player);});
 Instance.OnPlayerReset(({player})=>{exitPoseTokens97.delete(player);pendingExits.delete(player);controller.leave(player,'reset');mechReboard197.forget(player);});
 Instance.OnPlayerTeamChanged(({player})=>controller.teamChanged(player));
@@ -1985,9 +2083,100 @@ Instance.OnPlayerDisconnect(({playerSlot})=>{
     for(const [player,state] of [...saved]) if(state.slot===playerSlot) controller.leave(player,'disconnect');
     for(const player of mechReboard197.deadlines.keys())if(!player.IsValid()||player.GetPlayerController()?.GetPlayerSlot()===playerSlot)mechReboard197.forget(player);
 });
-Instance.OnBeginRoundRestart(()=>{resetStage4Pickup227();ac195VehiclePause.reset();steerAssist189=true;steerTime189=null;steerRelease190=null;spawnConfirmed188=false;spawnPendingUntil188=0;stall188=null;stageMove171=null;pendingExits.clear();stopEffects();controller.destroy('round_restart');managedBrake82(3);guardTransport?.close();guardTransport=undefined;ready=false;});
-Instance.OnRoundStart(()=>{ac195VehiclePause.reset();controller.reset();bind();});
-Instance.OnRoundEnd(()=>{resetStage4Pickup227();ac195VehiclePause.reset();stageMove171=null;pendingExits.clear();stopEffects();controller.destroy('round_end');managedBrake82(3);guardTransport?.close();guardTransport=undefined;ready=false;});
+// Main and auxiliary pickup templates own these names. Keep the world-level
+// templates, stage anchors and reusable seat camera entities for the next round.
+const pickupRoundPartNames292=new Set([
+    ...PHYSICS_BODIES,'Model','Glass_Model','Hurt','Exit_Position','Entrance_Teleport_Mech',
+    'Brake','Thruster_X','Thruster_Y','Explosion_Hurt','Explosion_Particle',
+    ...SEATS.filter(seat=>seat!=='Mech').map(seat=>'Button_'+seat),
+    ...SEATS.map(seat=>'Entrance_Position_'+seat),
+    ...['Brake','Gas','Horn','Nogas','Start','Gas_High','Gas_Low'].map(sound=>'Sound_'+sound),
+    ...AXLES164.flatMap(({name})=>[
+        'Collision_'+name+'Wheel','Collision_'+name+'Wheel_Holder','Constrain_'+name+'Wheel',
+        'Hinge_'+name+'Wheel','Keep_'+name+'Wheel','Keepupright_'+name+'Wheel',
+        'Dust_'+name+'Wheel','HingeDirect164_'+name,'Brake164_'+name
+    ])
+]);
+const pickupWreckPartNames292=new Set([
+    'Particle','Shake','Logic','Sound','Damage','Damage_H','Damage_Phys'
+]);
+const pickupPhysicsLinks292=new Set([
+    'logic_collision_pair','phys_constraint','phys_constraintsystem',
+    'phys_hinge','phys_keepupright','phys_thruster'
+]);
+const pickupRetiredParts292=new WeakSet();
+
+function removeRoundPickupParts292(){
+    const parts=new Set();
+    for(const [prefix,names] of [[PREFIX,pickupRoundPartNames292],['LMS_Pickup_Small_',pickupWreckPartNames292]]){
+        for(const target of Instance.FindEntitiesByName(prefix+'*')){
+            if(!target.IsValid()||pickupRetiredParts292.has(target))continue;
+            const name=target.GetEntityName().replace(/^\[PR#\]/i,'').replace(/(?:&\d+|_\d+)+$/,'');
+            if(name.startsWith(prefix)&&names.has(name.slice(prefix.length)))parts.add(target);
+        }
+    }
+    const stopInput={
+        point_soundevent:'StopSound',info_particle_system:'DestroyImmediately',
+        logic_relay:'CancelPending',trigger_hurt:'Disable',trigger_push:'Disable',
+        phys_thruster:'Deactivate'
+    };
+    const removalOrder=[[],[],[]];
+    for(const target of parts){
+        if(!target.IsValid())continue;
+        const kind=target.GetClassName();
+        const input=stopInput[kind];
+        if(input)Instance.EntFireAtTarget({target,input});
+        const order=pickupPhysicsLinks292.has(kind)?0:kind==='func_physbox'?2:1;
+        removalOrder[order].push(target);
+    }
+    const distant=Instance.FindEntityByName('LMS_Pickup_Explosion_Distant');
+    if(distant?.IsValid())Instance.EntFireAtTarget({target:distant,input:'StopSound'});
+
+    // Remove links before bodies. All target handles belong to the old round.
+    for(const group of removalOrder){
+        for(const target of group){
+            if(!target.IsValid())continue;
+            pickupRetiredParts292.add(target);
+            target.Remove();
+        }
+    }
+}
+
+function cleanupPickupRound292(reason){
+    const firstCleanup=!pickupRoundClosed292;
+    pickupRoundClosed292=true;
+    if(firstCleanup){
+        resetStage4Pickup227();
+        ac195VehiclePause.reset();
+        steerAssist189=true;steerTime189=null;steerRelease190=null;stall188=null;stageMove171=null;
+        spawnConfirmed188=false;spawnPendingUntil188=0;awaitingBind146=false;
+        // Release the passengers and camera before destroying any parents.
+        controller.destroy(reason);
+        for(const [player,state] of saved)adapter.detach(player,state.seat,reason);
+        guardTransport?.close();
+        guardTransport=undefined;
+        pendingExits.clear();
+        stopEffects(true);
+        soundCadence.setOccupied(false,Instance.GetGameTime());
+        labDrive.clear();
+        for(const {id,owner} of outputConnections)if(owner?.IsValid())Instance.DisconnectOutput(id);
+        outputConnections.length=0;
+        body=undefined;ready=false;lastDrive=undefined;motionSample174=undefined;hullSpeed174=undefined;retiredRoot189=null;
+        resetPickupCache236();
+    }
+    removeRoundPickupParts292();
+    if(firstCleanup){
+        // A native template input queued just before the round ended may finish this tick.
+        physics164.clear();
+        const closeGeneration=generation;
+        Instance.QueueAfterThinks(()=>{
+            if(pickupRoundClosed292&&closeGeneration===generation)removeRoundPickupParts292();
+        });
+    }
+}
+Instance.OnBeginRoundRestart(()=>cleanupPickupRound292('round_restart'));
+Instance.OnRoundStart(()=>{pickupRoundClosed292=false;ac195VehiclePause.reset();controller.reset();bind();});
+Instance.OnRoundEnd(()=>cleanupPickupRound292('round_end'));
 Instance.OnScriptReload({before:()=>{
 resetStage4Pickup227();    ac195VehiclePause.reset();
     stageMove171=null;

@@ -4091,33 +4091,9 @@
       },
       {
         "output": "OnStartTouch",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapCarry147",
-        "delay": 1,
-        "limit": 1
-      },
-      {
-        "output": "OnStartTouch",
         "target": "[PR#]stage_x_cargo_heli_track_train",
         "input": "StartForward",
         "param": "",
-        "delay": 1,
-        "limit": 1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapEject147",
-        "delay": 1,
-        "limit": 1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapClose147",
         "delay": 1,
         "limit": 1
       },
@@ -4127,6 +4103,30 @@
         "input": "SetSpeedReal",
         "param": "100",
         "delay": 1.100000023841858,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapCarry147_1000",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapEject147_1000",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapClose147_1000",
+        "delay": 0,
         "limit": 1
       }
     ]

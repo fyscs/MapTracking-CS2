@@ -137,7 +137,7 @@ class Battery {
     let dir;try{dir=normalize(direction);}catch{return {ok:false,reason:'invalid_aim'};}
     const barrel=this.world.trace(origin,muzzle,actor,{phase:'barrel',kind,muzzle,origin});
     if(barrel.startedInSolid||barrel.didHit)return {ok:false,reason:'blocked_muzzle'};
-    const shot={id:`${this.epoch}:${++this.serial}`,kind,actor,position:{...muzzle},muzzle:{...muzzle},direction:dir,time,travel:0,closed:false};
+    const shot={id:`${this.epoch}:${++this.serial}`,kind,actor,creditController:actor.GetPlayerController?.(),position:{...muzzle},muzzle:{...muzzle},direction:dir,time,travel:0,closed:false};
     // Visual allocation must succeed before charging cooldown or accepting the shot.
     try{this.world.launch(shot,w);}catch(error){this.world.close(shot);return {ok:false,reason:'visual_spawn_failed',detail:String(error)};}
     this.ready[kind]=time+w.cooldown;this.last=time;this.consume(kind,time);
@@ -549,13 +549,16 @@ function stopFlightForWreck192(t){
 // Keep the separate ZE "speed" multiplier untouched.
 const gunSlows=new Map();
 const slowRules={...WEAPONS,
+  apacheRocket:{slowMultiplier:0.5,slowSeconds:3},
   tank:{slowMultiplier:0.7,slowSeconds:4},
+  tankStageFour:{slowMultiplier:0.5,slowSeconds:3},
   mechFlame:{slowMultiplier:0.7,slowSeconds:2},
   tankDefense:{slowMultiplier:0.7,slowSeconds:2}};
 const gunSlowKinds=Object.keys(slowRules).sort((a,b)=>slowRules[a].slowMultiplier-slowRules[b].slowMultiplier);
 const gunSlowInputs=new Map(gunSlowKinds.map(kind=>[kind,'runspeed '+slowRules[kind].slowMultiplier]));
 let batchingGunSlows=false;
 function applyGunSlow(p,kind,t){
+  if(roundRestarting)return;
   let state=gunSlows.get(p);
   if(!state){state={ends:{},kind:null,next:0};gunSlows.set(p,state);}
   if(kind==='tank')state.tankTeam=p.GetTeamNumber();
@@ -583,28 +586,44 @@ function releaseGunSlow(p){
   if(gunSlows.delete(p)&&valid(p))send(p,'KeyValues','runspeed 1',p);
 }
 function maintainGunSlows(t){for(const [p,s] of gunSlows)updateGunSlow(p,s,t);}
-function clearGunSlows(){for(const p of gunSlows.keys())releaseGunSlow(p);}
-// One award per connection per rotation, across rounds of this map session.
+function clearGunSlows(){
+  for(const p of gunSlows.keys()){
+    try{releaseGunSlow(p);}
+    catch(error){Instance.Msg('[AC331_SLOW_CLEANUP] '+error);}
+  }
+}
+// One successful award per connection for this map session.
 class GunnerRotation {
   constructor(saved){
     this.cycle=Number.isInteger(saved?.cycle)&&saved.cycle>0?saved.cycle:1;
     this.used=new Set(Array.isArray(saved?.used)?saved.used:[]);
   }
-  choose(candidates,random=Math.random){
+  pool(candidates){
     if(!candidates.length)return {ok:false,reason:'no_living_ct'};
-    // A candidate must still belong to a known connection at the time of the draw.
     if(candidates.some(c=>!c.id))return {ok:false,reason:'connection_unavailable'};
-    const unique=[...new Map(candidates.map(c=>[c.id,c])).values()];
-    let eligible=unique.filter(c=>!this.used.has(c.id));
-    const reset=eligible.length===0;
-    if(reset)eligible=unique;
+    const unique=new Map(candidates.map(candidate=>[candidate.id,candidate]));
+    const entries=[];
+    let total=0;
+    for(const candidate of unique.values()){
+      const weight=candidate.weight??20;
+      if(this.used.has(candidate.id)||!Number.isSafeInteger(weight)||weight<=0)continue;
+      entries.push({...candidate,weight});
+      total+=weight;
+    }
+    return total ? {ok:true,entries,total} : {ok:false,reason:'candidate_pool_exhausted'};
+  }
+  choose(candidates,random=Math.random){
+    const pool=this.pool(candidates);
+    if(!pool.ok)return pool;
     const value=random();
     if(!Number.isFinite(value)||value<0||value>=1)throw Error('invalid random draw');
-    return {ok:true,candidate:eligible[Math.floor(value*eligible.length)],reset,cycle:this.cycle};
+    const ticket=Math.floor(value*pool.total);
+    let upper=0;
+    const candidate=pool.entries.find(entry=>ticket<(upper+=entry.weight))??pool.entries.at(-1);
+    return {ok:true,candidate,cycle:this.cycle};
   }
   commit(draw){
-    if(!draw?.ok||draw.cycle!==this.cycle||(!draw.reset&&this.used.has(draw.candidate.id)))return false;
-    if(draw.reset){this.used.clear();this.cycle++;}
+    if(!draw?.ok||draw.cycle!==this.cycle||this.used.has(draw.candidate.id))return false;
     this.used.add(draw.candidate.id);return true;
   }
   snapshot(){return {cycle:this.cycle,used:[...this.used]};}
@@ -854,8 +873,8 @@ function trackPickedUpCTItem({weapon}){
           rememberCTItemWeapon(weapon,item);
   }
 }
-function scanGunnerExclusions(){
-  for(const item of CT_ITEMS){
+function scanGunnerExclusions(refresh=true){
+  if(refresh)for(const item of CT_ITEMS){
     for(const weapon of Instance.FindEntitiesByName(item.weapon+'*'))
       if(ctItemNameMatches(weapon,item.weapon))rememberCTItemWeapon(weapon,item);
     // Pickup may clear the weapon targetname. Parented controls/models retain
@@ -1238,7 +1257,7 @@ let departure={phase:'ready',reason:null,generation:0,victimSlot:null,killed:fal
 let departingCrew=null;
 let departingMotion192=null;
 let aircraftDeployed195=false;
-function canUseAircraft(){return departure.phase==='ready';}
+function canUseAircraft(){return !roundRestarting&&departure.phase==='ready';}
 function resetDepartureRound(){
   departingCrew=null;
   departingMotion192=null;
@@ -1342,6 +1361,487 @@ class GunnerConnectionIdentities {
     };
   }
 }
+let gunnerWeightHud316 = null;
+const gunnerWeightHudRows316 = new Map();
+
+function forgetGunnerWeightHud316(slot) {
+  if (!gunnerWeightHudRows316.delete(slot) || !valid(gunnerWeightHud316)) return;
+  try {
+    gunnerWeightHud316.SetHasClassForPlayer(slot, 'GunnerWeight316', 'Visible', false);
+  } catch {
+    // An already disconnected slot no longer has a client layout.
+  }
+}
+
+function setGunnerWeightHud316(rows) {
+  if (!rows.length && !gunnerWeightHudRows316.size) return;
+  if (!valid(gunnerWeightHud316)) {
+    gunnerWeightHudRows316.clear();
+    gunnerWeightHud316 = rows.length ? unique('AC179_HUD') : null;
+    if (!valid(gunnerWeightHud316)) return;
+  }
+
+  const present = new Set();
+  for (const {slot, text, identity, exhausted} of rows) {
+    present.add(slot);
+    const previous = gunnerWeightHudRows316.get(slot);
+    const newViewer = !previous || previous.identity !== identity;
+    if (!newViewer && previous.text === text && previous.exhausted === exhausted) continue;
+    try {
+      if (newViewer || previous.exhausted !== exhausted) {
+        gunnerWeightHud316.SetHasClassForPlayer(slot, 'GunnerWeight316', 'Exhausted', exhausted);
+      }
+      gunnerWeightHud316.SetDialogVariableStringForPlayer(slot, 'GunnerWeightValue316', 'chance', text);
+      if (newViewer) gunnerWeightHud316.SetHasClassForPlayer(slot, 'GunnerWeight316', 'Visible', true);
+      gunnerWeightHudRows316.set(slot, {identity, text, exhausted});
+    } catch {
+      // A client can disconnect between collecting the rows and updating the HUD.
+      gunnerWeightHudRows316.delete(slot);
+    }
+  }
+  for (const slot of gunnerWeightHudRows316.keys()) {
+    if (!present.has(slot)) forgetGunnerWeightHud316(slot);
+  }
+}
+const GUNNER_BASE_WEIGHT316 = 20;
+const GUNNER_HITS_PER_POINT316 = 50;
+const GUNNER_HIT_POINTS_PER_ROUND316 = 10;
+const GUNNER_EVENT_POINTS316 = Object.freeze({
+  1:5, 2:7, 3:12, 4:5, 5:3, 6:2, 7:2, 8:8, 9:4, 11:8, 12:3, 13:4,
+});
+const GUNNER_GROUP_EVENTS316 = new Set([4,8,11]);
+
+class GunnerWeightLedger316 {
+  constructor(saved) {
+    this.bonus = new Map(saved?.bonus);
+    this.hits = new Map(saved?.hits);
+    this.credited = new Set(saved?.credited);
+  }
+  weight(id) {
+    return GUNNER_BASE_WEIGHT316 + (this.bonus.get(id) ?? 0);
+  }
+  remainingHitAwards(id) {
+    if (!id || this.weight(id)===0) return 0;
+    const earned = Math.floor((this.hits.get(id) ?? 0)/GUNNER_HITS_PER_POINT316);
+    return Math.max(0,GUNNER_HIT_POINTS_PER_ROUND316-earned);
+  }
+  record(event,id) {
+    const points = GUNNER_EVENT_POINTS316[event];
+    if (!id || this.weight(id)===0 || !Number.isInteger(points)) return false;
+    const key = GUNNER_GROUP_EVENTS316.has(event) ? `${event}:${id}` : event;
+    if (this.credited.has(key)) return false;
+    this.credited.add(key);
+    this.bonus.set(id,this.weight(id)-GUNNER_BASE_WEIGHT316+points);
+    return true;
+  }
+  recordHit(id) {
+    if (!id || this.weight(id)===0) return;
+    const before = this.hits.get(id) ?? 0;
+    if (before >= GUNNER_HITS_PER_POINT316*GUNNER_HIT_POINTS_PER_ROUND316) return;
+    const total = before+1;
+    this.hits.set(id,total);
+    if (total % GUNNER_HITS_PER_POINT316 === 0) this.bonus.set(id,(this.bonus.get(id) ?? 0)+1);
+  }
+  exhaust(id) {
+    this.bonus.set(id,-GUNNER_BASE_WEIGHT316);
+    this.hits.delete(id);
+  }
+  forget(id) {
+    this.bonus.delete(id);
+    this.hits.delete(id);
+  }
+  resetRound() {
+    this.credited.clear();
+    this.hits.clear();
+  }
+  snapshot() {
+    return {bonus:[...this.bonus],hits:[...this.hits],credited:[...this.credited]};
+  }
+}
+
+let gunnerWeights316 = new GunnerWeightLedger316();
+let gunnerWeightsOpen316 = true;
+let gunnerAlexHitPhase317 = 'idle';
+let nextWeightHud316 = 0, nextWeightItemAudit316 = 0, weightHudStage316 = null;
+const knownFirearms316 = new WeakMap();
+
+function gunnerContributor316(pawn) {
+  if (!gunnerWeightsOpen316 || roundRestarting || !operator(pawn)) return;
+  const controller = pawn.GetPlayerController();
+  if (!valid(controller) || !controller.IsConnected() || controller.IsBot() || controller.IsControllingBot?.() ||
+      controller.GetPlayerPawn()!==pawn) return;
+  return candidateIdentity(controller);
+}
+function recordGunnerEvent316(event,pawn) {
+  return gunnerWeights316.record(event,gunnerContributor316(pawn));
+}
+function recordGunnerHit316({player,attacker,inflictor,weapon,damage,damageTypes}) {
+  // Use post-armor health lost and the original player firearm damage source.
+  if (gunnerAlexHitPhase317==='paused' || !gunnerWeightsOpen316 || roundRestarting ||
+      !(damage>0) || !(damageTypes&CSDamageTypes.BULLET) ||
+      attacker!==inflictor || !valid(weapon) || !valid(player) || player.GetTeamNumber()!==SETTINGS.enemyTeam) return;
+  if (!operator(attacker) || weapon.GetOwner()!==attacker) return;
+  let firearm = knownFirearms316.get(weapon);
+  if (firearm===undefined) {
+    const slot = weapon.GetData().GetGearSlot();
+    firearm = slot===CSGearSlot.RIFLE || slot===CSGearSlot.PISTOL;
+    knownFirearms316.set(weapon,firearm);
+  }
+  if (firearm) gunnerWeights316.recordHit(gunnerContributor316(attacker));
+}
+
+function weightedGunnerCandidate316(controller) {
+  const id = candidateIdentity(controller);
+  return {controller,id,weight:gunnerWeights316.weight(id)};
+}
+function clearGunnerWeightsRound316() {
+  gunnerWeights316.resetRound();
+  gunnerWeightsOpen316 = true;
+  closeGunnerWeightHud316();
+}
+function closeGunnerWeightHud316() {
+  nextWeightHud316 = 0;
+  nextWeightItemAudit316 = 0;
+  weightHudStage316 = null;
+  setGunnerWeightHud316([]);
+}
+function tickGunnerWeightHud316(time) {
+  if (time<nextWeightHud316) return;
+  nextWeightHud316 = time+.5;
+  if (!gunnerWeightsOpen316 || roundRestarting || !valid(selectionCore216) ||
+      selectionCore216.GetClassName()!=='logic_relay') {
+    if (weightHudStage316) setGunnerWeightHud316([]);
+    weightHudStage316 = null;
+    return;
+  }
+  const humans = connectedGunnerHumans();
+  const pending = deployment.pending;
+  const population = pending ? pending.roster.filter(liveCandidate) : humans.filter(liveCandidate);
+  const canDraw = canUseAircraft() && !seat && (pending || !deployment.attempted &&
+    (deploymentProfile206(population.length) || populationBypass212 && population.length));
+  const chances = new Map();
+  if (canDraw && pending?.draw?.ok) {
+    const selected = pending.draw.candidate;
+    const blocked = scanGunnerExclusions(false);
+    if (liveCandidate(selected.controller) && candidateIdentity(selected.controller)===selected.id &&
+        !gunnerExclusionReason(selected.controller.GetPlayerPawn(),blocked)) chances.set(selected.id,1);
+  } else if (canDraw) {
+    const refreshItems = weightHudStage316!==selectionCore216 || time>=nextWeightItemAudit316;
+    if (refreshItems) nextWeightItemAudit316 = time+5;
+    const blocked = scanGunnerExclusions(refreshItems);
+    const eligible = population.filter(c=>!gunnerExclusionReason(c.GetPlayerPawn(),blocked));
+    const pool = rotation.pool(eligible.map(weightedGunnerCandidate316));
+    if (pool.ok) for (const entry of pool.entries) chances.set(entry.id,entry.weight/pool.total);
+  }
+  weightHudStage316 = selectionCore216;
+  setGunnerWeightHud316(humans.map(controller=>{
+    const id = candidateIdentity(controller);
+    const chance = chances.get(id) ?? 0;
+    const exhausted = gunnerWeights316.weight(id)===0;
+    const text = exhausted ? '候选资格已耗尽' :
+      chance===0 ? '0%' : chance===1 ? '100%' : chance<.0005 ? '<0.1%' : `${(chance*100).toFixed(1)}%`;
+    return {slot:controller.GetPlayerSlot(),identity:id,text,exhausted};
+  }));
+}
+
+Instance.OnPlayerDamage(recordGunnerHit316);
+Instance.OnScriptInput('MapMenuGunnerScore322',({caller,activator:controller})=>{
+  if (!valid(caller) || caller!==unique('LMS_MapMenu318') || caller.GetClassName()!=='point_script') return;
+  if (!valid(controller) || controller.GetClassName()!=='cs_player_controller' ||
+      !controller.IsConnected() || controller.IsBot()) return;
+  const layout=unique('LMS_MapMenuHud318');
+  if (!valid(layout) || layout.GetClassName()!=='custom_hud_layout') return;
+  const id=candidateIdentity(controller);
+  if (!id) return;
+  const slot=controller.GetPlayerSlot();
+  const points=gunnerWeights316.weight(id);
+  const remaining=gunnerWeights316.remainingHitAwards(id);
+  layout.SetDialogVariableStringForPlayer(slot,'MenuWeightScore322','value',points+' 分');
+  layout.SetDialogVariableStringForPlayer(slot,'MenuWeightRemaining322','value',
+    remaining+' / '+GUNNER_HIT_POINTS_PER_ROUND316+' 次');
+});
+for (const event of [8,11]) Instance.OnScriptInput('GunnerContribution'+event,({caller,activator})=>{
+  if (valid(caller) && caller===unique('lms_ax_manager') && caller.GetClassName()==='point_script')
+    recordGunnerEvent316(event,activator);
+});
+// Observe the original Hammer outputs without changing how the objectives work.
+const gunnerButtonObjectives316 = {
+  1:[
+    [1,'stage_1_base_button_4','func_button','OnPressed'],
+    [2,'stage_x_btn_end','func_button','OnPressed'],
+    [13,'stage1cratefilter','filter_activator_team','OnPass'],
+  ],
+  2:[[3,'stage_2_button_core_generator','func_button','OnPressed']],
+  3:[
+    [5,'stage_3_buton_filter','filter_activator_team','OnPass'],
+    [6,'stage_3_button_core_left','func_button','OnPressed'],
+    [7,'stage_3_button_core_right','func_button','OnPressed'],
+    [12,'stage_3_core_button_filter','filter_activator_team','OnPass'],
+  ],
+};
+const gunnerObjectiveStageMarkers316 = [null,'stage_1_open_doors','stage_2_button_core_generator',
+  'stage_3_core_counter','stage_4_trigger_train_boom','stage_5_core_hit_relay'];
+const gunnerObjectiveRootOutputs316=new Map(),gunnerObjectiveStageOutputs316=new Map();
+let gunnerObjectiveStage316=0,gunnerObjectiveRecovery316=true,gunnerObjectiveExtreme316=false;
+let gunnerObjectiveStage1Finale316=false,gunnerObjectiveStage1DoorsOpened316=false;
+let gunnerObjectiveStage2BarrierOpen316=false,gunnerTrainCrashed316=false;
+let gunnerObjectiveConsumed316=new Set(),gunnerTrainPending316=null,gunnerTrainWeapon316=null;
+
+function disconnectGunnerObjectiveOutputs316(outputs) {
+  for(const binding of outputs.values())Entities.DisconnectOutput(binding.id);
+  outputs.clear();
+}
+
+function connectGunnerObjectiveOutput316(outputs,key,name,classname,output,callback) {
+  const current=outputs.get(key);
+  if(valid(current?.entity))return;
+  if(current){Entities.DisconnectOutput(current.id);outputs.delete(key);}
+  const entity=unique(name);
+  if(!valid(entity)||entity.GetClassName()!==classname)return;
+  const id=Entities.ConnectOutput({target:entity,output,callback});
+  if(id!==undefined)outputs.set(key,{entity,id});
+}
+
+function consumeGunnerObjective316(id,pawn) {
+  if(roundRestarting||gunnerObjectiveConsumed316.has(id))return;
+  // An objective may still fire its observational output after its one-use map
+  // inputs were consumed. The first real event owns that objective for the round.
+  gunnerObjectiveConsumed316.add(id);
+  if(operator(pawn))recordGunnerEvent316(id,pawn);
+}
+
+function resolveGunnerTrainOwner316() {
+  if(!valid(gunnerTrainWeapon316)) {
+    // Carried weapons can lose their target name. The original maker is parented
+    // to this exact delivery Glock for the lifetime of the item.
+    const maker=unique('NPC_Train_Driver_Maker');
+    gunnerTrainWeapon316=valid(maker)&&maker.GetClassName()==='env_entity_maker'?
+      maker.GetParent():unique('NPC_Train_Driver_Weapon');
+  }
+  const weapon=gunnerTrainWeapon316;
+  if(!valid(weapon)||weapon.GetClassName()!=='weapon_glock')return null;
+  const pawn=weapon.GetOwner();
+  return operator(pawn)&&pawn.FindWeaponBySlot(CSGearSlot.PISTOL)===weapon?pawn:null;
+}
+
+function disconnectGunnerTrainPending316() {
+  if(!gunnerTrainPending316)return;
+  Entities.DisconnectOutput(gunnerTrainPending316.id);
+  gunnerTrainPending316=null;
+}
+
+function observeGunnerTrainDelivery316({activator:proxy}) {
+  if(gunnerTrainCrashed316||gunnerObjectiveStage316!==4||gunnerObjectiveConsumed316.has(9)||!valid(proxy))return;
+  // The same volume also receives the pickup's body to destroy it. Only the
+  // driver proxy's OnUser3 actually confirms a successful driver handoff.
+  if(proxy.GetClassName()!=='func_button'||
+    !/^(?:\[PR#\])?CSGOFUCKFIX(?:(?:&|_)\d+)*$/i.test(proxy.GetEntityName()))return;
+  if(gunnerTrainPending316?.proxy===proxy)return;
+  const pawn=resolveGunnerTrainOwner316();
+  disconnectGunnerTrainPending316();
+  const id=Entities.ConnectOutput({target:proxy,output:'OnUser3',callback:()=>{
+    if(!gunnerTrainCrashed316&&gunnerObjectiveStage316===4)consumeGunnerObjective316(9,pawn);
+  }});
+  if(id!==undefined)gunnerTrainPending316={proxy,id};
+}
+
+function bindGunnerObjectiveStage316(stage) {
+  if(roundRestarting||stage!==gunnerObjectiveStage316)return;
+  for(const [id,name,classname,output] of gunnerButtonObjectives316[stage]??[]) {
+    if(gunnerObjectiveConsumed316.has(id))continue;
+    connectGunnerObjectiveOutput316(gunnerObjectiveStageOutputs316,id,name,classname,output,({activator})=>{
+      if(gunnerObjectiveStage316!==stage)return;
+      if((id===2&&(!gunnerObjectiveStage1Finale316||gunnerObjectiveStage1DoorsOpened316))||
+        (id===3&&!gunnerObjectiveStage2BarrierOpen316)||(id===5&&gunnerObjectiveExtreme316))return;
+      consumeGunnerObjective316(id,activator);
+    });
+  }
+  if(stage===1) {
+    connectGunnerObjectiveOutput316(gunnerObjectiveStageOutputs316,'finale','stage_1_end_trigger','trigger_multiple','OnStartTouch',()=>{
+      gunnerObjectiveStage1Finale316=true;
+    });
+    connectGunnerObjectiveOutput316(gunnerObjectiveStageOutputs316,'door','stage_1_open_doors','logic_relay','OnTrigger',()=>{
+      gunnerObjectiveStage1DoorsOpened316=true;
+    });
+  }
+  if(stage===2) {
+    if(!gunnerObjectiveStage2BarrierOpen316)connectGunnerObjectiveOutput316(
+      gunnerObjectiveStageOutputs316,'core_barrier','stage_2_core_barrier','func_breakable','OnBreak',()=>{
+        gunnerObjectiveStage2BarrierOpen316=true;
+      });
+    bindGunnerArtifactFinish316();
+  }
+  if(stage===3){
+    // Observe the same path passes that start Alex and signal actual truck arrival.
+    connectGunnerObjectiveOutput316(gunnerObjectiveStageOutputs316,'alex_start',
+      'stage_x_boss_track_7','path_track','OnPass',()=>{
+        if(!roundRestarting&&gunnerObjectiveStage316===3&&gunnerAlexHitPhase317==='idle')
+          gunnerAlexHitPhase317='paused';
+      });
+    connectGunnerObjectiveOutput316(gunnerObjectiveStageOutputs316,'alex_rescue',
+      'stage_x_end_vehicle_escape_track_1','path_track','OnPass',()=>{
+        if(!roundRestarting&&gunnerObjectiveStage316===3)gunnerAlexHitPhase317='rescued';
+      });
+  }
+  if(stage===4) {
+    if(gunnerTrainPending316&&(gunnerTrainCrashed316||gunnerObjectiveConsumed316.has(9)||
+      !valid(gunnerTrainPending316.proxy)))disconnectGunnerTrainPending316();
+    if(gunnerTrainCrashed316||gunnerObjectiveConsumed316.has(9))return;
+    connectGunnerObjectiveOutput316(gunnerObjectiveStageOutputs316,'crash','stage_4_trigger_train_boom','logic_relay','OnTrigger',()=>{
+      gunnerTrainCrashed316=true;
+      disconnectGunnerTrainPending316();
+    });
+    connectGunnerObjectiveOutput316(gunnerObjectiveStageOutputs316,'driver','NPC_Train_Driver_Area','trigger_multiple',
+      'OnStartTouch',observeGunnerTrainDelivery316);
+  }
+}
+
+function startGunnerObjectiveStage316(stage) {
+  if(roundRestarting)return;
+  gunnerObjectiveRecovery316=false;
+  if(gunnerObjectiveStage316!==stage) {
+    disconnectGunnerObjectiveOutputs316(gunnerObjectiveStageOutputs316);
+    disconnectGunnerTrainPending316();
+    gunnerTrainWeapon316=null;
+    gunnerObjectiveStage316=stage;
+    gunnerAlexHitPhase317='idle';
+    if(stage===2)gunnerObjectiveStage2BarrierOpen316=!valid(unique('stage_2_core_barrier'));
+  }
+  bindGunnerObjectiveStage316(stage);
+}
+
+function bindGunnerObjectives316() {
+  if(roundRestarting)return;
+  connectGunnerObjectiveOutput316(gunnerObjectiveRootOutputs316,'extreme3','Extreme_Stage_3','logic_relay',
+    'OnTrigger',()=>{gunnerObjectiveExtreme316=true;});
+  for(let stage=1;stage<gunnerObjectiveStageMarkers316.length;stage++)
+    connectGunnerObjectiveOutput316(gunnerObjectiveRootOutputs316,stage,`Stage_Start_Stage_${stage}`,'logic_relay',
+      'OnTrigger',()=>startGunnerObjectiveStage316(stage));
+  if(gunnerObjectiveRecovery316) {
+    gunnerObjectiveRecovery316=false;
+    // Cover attachment to an already running stage. Normal startup uses the
+    // authored stage relay after its spawn group is ready.
+    const loaded=gunnerObjectiveStageMarkers316.findLastIndex(name=>name&&valid(unique(name)));
+    if(loaded>0) {
+      if(loaded===1)gunnerObjectiveStage1DoorsOpened316=!valid(unique('stage_x_end_elevator_1_doors'));
+      if(loaded===3&&!valid(unique('stage_x_tube_elevator_1'))&&!valid(unique('stage_x_tube_elevator_2')))
+        gunnerObjectiveExtreme316=true;
+      if(loaded===4)gunnerTrainCrashed316=!valid(unique('NPC_Train_Driver_Area'));
+      startGunnerObjectiveStage316(loaded);
+    }
+  }
+  bindGunnerObjectiveStage316(gunnerObjectiveStage316);
+}
+
+function resetGunnerObjectives316() {
+  disconnectGunnerObjectiveOutputs316(gunnerObjectiveRootOutputs316);
+  disconnectGunnerObjectiveOutputs316(gunnerObjectiveStageOutputs316);
+  disconnectGunnerTrainPending316();
+  gunnerObjectiveStage316=0;gunnerObjectiveRecovery316=true;gunnerObjectiveExtreme316=false;
+  gunnerObjectiveStage1Finale316=false;gunnerObjectiveStage1DoorsOpened316=false;
+  gunnerObjectiveStage2BarrierOpen316=false;gunnerTrainCrashed316=false;
+  gunnerObjectiveConsumed316.clear();gunnerTrainWeapon316=null;gunnerAlexHitPhase317='idle';
+}
+
+function gunnerObjectivesSnapshot316() {
+  return {stage:gunnerObjectiveStage316,extreme:gunnerObjectiveExtreme316,
+    stage1Finale:gunnerObjectiveStage1Finale316,stage1DoorsOpened:gunnerObjectiveStage1DoorsOpened316,
+    stage2BarrierOpen:gunnerObjectiveStage2BarrierOpen316,trainCrashed:gunnerTrainCrashed316,
+    consumed:[...gunnerObjectiveConsumed316],alexHitPhase317:gunnerAlexHitPhase317};
+}
+
+function restoreGunnerObjectives316(saved) {
+  if(!saved)return;
+  gunnerObjectiveStage316=saved.stage;gunnerObjectiveRecovery316=!saved.stage;
+  gunnerAlexHitPhase317=saved.stage===3&&['paused','rescued'].includes(saved.alexHitPhase317)
+    ?saved.alexHitPhase317:'idle';
+  gunnerObjectiveExtreme316=saved.extreme;gunnerObjectiveStage1Finale316=saved.stage1Finale;
+  gunnerObjectiveStage1DoorsOpened316=saved.stage1DoorsOpened;
+  gunnerObjectiveStage2BarrierOpen316=saved.stage2BarrierOpen;
+  gunnerTrainCrashed316=saved.trainCrashed;gunnerObjectiveConsumed316=new Set(saved.consumed);
+}
+// Stage 2's own nuke-safe finish volume shares a name with the helicopter volumes.
+function isStageTwoFinishVolume316(entity) {
+  if (!valid(entity) || entity.GetClassName() !== 'trigger_multiple' || valid(entity.GetParent())) return false;
+  const {x,y,z} = entity.GetAbsOrigin();
+  return Math.abs(x-5102)<1 && Math.abs(y+14048)<1 && Math.abs(z+7434)<1;
+}
+
+const artifactFinish316 = {trigger:null, finish:null, links:[], inside:new Set(), delivered:[], done:false};
+
+function disconnectGunnerArtifactFinish316() {
+  for (const id of artifactFinish316.links) Instance.DisconnectOutput(id);
+  artifactFinish316.links.length = 0;
+  artifactFinish316.trigger = null;
+  artifactFinish316.finish = null;
+  artifactFinish316.inside.clear();
+}
+
+function resetGunnerArtifactFinish316() {
+  disconnectGunnerArtifactFinish316();
+  artifactFinish316.delivered.length = 0;
+  artifactFinish316.done = false;
+}
+
+function bindGunnerArtifactFinish316() {
+  if (artifactFinish316.done) return true;
+  if (valid(artifactFinish316.trigger) && valid(artifactFinish316.finish) && artifactFinish316.links.length===3) return true;
+  const [trigger, duplicate] = Instance.FindEntitiesByName('stage_nuke_inmuzer').filter(isStageTwoFinishVolume316);
+  const finish = unique('Stage_End_Stage_2');
+  if (!trigger || duplicate || !valid(finish) || finish.GetClassName()!=='logic_relay') return false;
+  disconnectGunnerArtifactFinish316();
+  artifactFinish316.trigger = trigger;
+  artifactFinish316.finish = finish;
+
+  const bind = (entity, output, callback) => {
+    const id = Instance.ConnectOutput(entity, output, callback);
+    if (id===undefined) return false;
+    artifactFinish316.links.push(id);
+    return true;
+  };
+  const registered = bind(trigger,'OnStartTouch',({activator})=>{
+    if (operator(activator)) artifactFinish316.inside.add(activator);
+  }) && bind(trigger,'OnEndTouch',({activator})=>{
+    artifactFinish316.inside.delete(activator);
+  }) && bind(finish,'OnTrigger',()=>{
+    if (artifactFinish316.done) return;
+    artifactFinish316.done = true;
+    const inside = new Set(artifactFinish316.inside);
+    disconnectGunnerArtifactFinish316();
+    if (!inside.size) return;
+    // The selection catalog also recognizes held artifacts whose pickup clears their names.
+    // Read all its tracked weapons so that an allowed gunner item still earns this reward.
+    scanGunnerExclusions();
+    const holders = new Map();
+    for (const [weapon, itemIds] of knownCTItemWeapons) {
+      if (!valid(weapon)) continue;
+      const owner = weapon.GetOwner();
+      if (!inside.has(owner) || !operator(owner)) continue;
+      if (!holders.has(owner)) holders.set(owner,new Set());
+      for (const id of itemIds) holders.get(owner).add(id);
+    }
+    for (const [holder, ids] of holders) {
+      if (!recordGunnerEvent316(4,holder)) continue;
+      const controller=holder.GetPlayerController();
+      artifactFinish316.delivered.push({id:candidateIdentity(controller), slot:controller.GetPlayerSlot(), artifacts:[...ids].sort()});
+    }
+  });
+  if (!registered) disconnectGunnerArtifactFinish316();
+  return registered;
+}
+
+function snapshotGunnerArtifactFinish316() {
+  return {inside:[...artifactFinish316.inside], delivered:[...artifactFinish316.delivered], done:artifactFinish316.done};
+}
+
+function restoreGunnerArtifactFinish316(saved) {
+  if (!saved) return;
+  artifactFinish316.delivered = saved.delivered ?? [];
+  artifactFinish316.done = Boolean(saved.done);
+  if (saved.inside?.length && bindGunnerArtifactFinish316()) {
+    for (const player of saved.inside) if (operator(player)) artifactFinish316.inside.add(player);
+  }
+}
 let rotation=new GunnerRotation(),connectionIdentities=new GunnerConnectionIdentities();
 let selectionBindings=[],selectionRelay=null;
 const minDeploymentCT=12;
@@ -1395,6 +1895,7 @@ function selectionMaintenance216(t){
   selectionRetry216=t+1;
   if(selectionBindError216||!selectionBindings.length||!valid(selectionRelay)||
     selectionRelay!==unique('AC180_Deploy')||selectionCore216!==unique('stage_5_core_hit_relay'))bindSelection();
+  bindGunnerObjectives316();
 }
 function liveCandidate(c){
   return valid(c)&&c.IsConnected()&&(!c.IsBot()||labSelectionBots)&&operator(c.GetPlayerPawn());
@@ -1419,6 +1920,7 @@ function populationStatus212(action,rearmed=false){
     revision:228,identity:gunnerConnectionStatus(),bindingError:selectionBindError216,connections:selectionBindings.length}));
 }
 function setPopulationBypass212(enabled){
+  if(roundRestarting){populationStatus212('deploy_blocked');return;}
   populationBypass212=enabled;
   // Re-arm recoverable admission failures. A completed sortie or core shutdown
   // cannot be reopened by enabling the override.
@@ -1434,7 +1936,25 @@ function selectionLog(result){
     eligibleCT:deployment.eligibleCT,excludedCT:deployment.excludedCT,profile:deployment.profile,
     populationBypassEnabled:populationBypass212,populationBypassed:!!deployment.populationBypassed}));
 }
-function requestDeployment(){
+const CORE_RETURN_WINDOW301=1;
+const CORE_RETURN_TICK301=1/64;
+Instance.OnScriptInput('CoreDeployAfterTeleport301',({caller})=>{
+  if(!valid(caller)||caller.GetClassName()!=='logic_compare'||caller!==unique('AC195_ChargeBelow50'))return;
+  const trigger=unique('stage_5_core_hit_push');
+  if(valid(trigger)&&trigger.GetClassName()==='trigger_teleport')requestDeployment(trigger);
+});
+Instance.OnScriptInput('CoreReturnWindowClosed301',({caller})=>{
+  const pending=deployment.pending,window=pending?.returnWindow301;
+  if(!window||window.closed||caller!==window.trigger||!valid(caller))return;
+  const t=now();
+  // The same brush is pulsed at every break. A previous pulse cannot release this request.
+  if(t+CORE_RETURN_TICK301<window.endsAt)return;
+  window.closed=true;
+  // Let the original native Disable and outstanding touch events finish before freezing.
+  pending.nextAdmission=Math.max(t,window.endsAt)+CORE_RETURN_TICK301;
+  pending.deadline=pending.nextAdmission+5;
+});
+function requestDeployment(returnTrigger=null){
   if(!canUseAircraft()||deployment.attempted||seat){populationStatus212('deploy_blocked');return;}
   deployment.attempted=true;
   // Snapshot the players alive when the map condition is met. Later joins do
@@ -1458,14 +1978,23 @@ function requestDeployment(){
     try{ensureAircraft195();}catch(error){selectionLog('aircraft_unavailable');Instance.Msg('[AC195] '+String(error));return;}
   }
   const t=now();
-  deployment.pending={roster,deadline:t+5,nextAdmission:t,draw:null,profile:deployment.profile};
+  const returnWindow301=returnTrigger ? {trigger:returnTrigger,endsAt:t+CORE_RETURN_WINDOW301,closed:false} : null;
+  deployment.pending={roster,deadline:(returnWindow301?.endsAt??t)+5,nextAdmission:t,draw:null,profile:deployment.profile,returnWindow301};
   selectionTick(t);
 }
 function selectionTick(t){
+  if(roundRestarting)return;
   selectionMaintenance216(t);
   const pending=deployment.pending;if(!pending)return;
   if(!canUseAircraft()||!active){deployment.pending=null;selectionLog('component_unavailable');return;}
-  // Try immediately and once more at the existing deadline. Between those
+  if(pending.returnWindow301&&!pending.returnWindow301.closed){
+    if(!valid(pending.returnWindow301.trigger)||t>=pending.deadline){
+      deployment.pending=null;selectionLog('component_unavailable');
+      Instance.Msg('[AC301] core return window did not close');
+    }
+    return;
+  }
+  // Try when admitted and once more at the existing deadline. Between those
   // points, avoid repeating the entity scans on every tick if the camera fails.
   if(t<pending.nextAdmission&&t<pending.deadline)return;
   const blocked=scanGunnerExclusions(),living=pending.roster.filter(liveCandidate);
@@ -1473,8 +2002,7 @@ function selectionTick(t){
   deployment.eligibleCT=eligible.length;deployment.excludedCT=living.length-eligible.length;
   if(!eligible.length){deployment.pending=null;selectionLog('no_eligible_ct');return;}
   if(!pending.draw){
-    // Rotation exhaustion is evaluated only over currently selectable players.
-    const candidates=eligible.map(c=>({controller:c,id:candidateIdentity(c)}));
+    const candidates=eligible.map(weightedGunnerCandidate316);
     const draw=rotation.choose(candidates);
     if(!draw.ok){
       deployment.pending=null;selectionLog(draw.reason);return;
@@ -1493,26 +2021,41 @@ function selectionTick(t){
   if(beginGunner(p,pending.profile??deployment.profile,blocked)){
     if(!rotation.commit(pending.draw)){
       leaveGunner('selection_commit_failed');selectionLog('selection_commit_failed');
-    }else selectionLog('awarded');
+    }else{
+      gunnerWeights316.exhaust(pending.draw.candidate.id);
+      selectionLog('awarded');
+    }
     deployment.pending=null;return;
   }
   if(t>=pending.deadline){deployment.pending=null;selectionLog('selected_camera_unavailable');}
   else pending.nextAdmission=t+.1;
 }
-function resetDeploymentRound(){selectionRetry216=0;populationBypass212=false;deployment=freshDeployment212();}
+function resetDeploymentRound(){
+  selectionRetry216=0;populationBypass212=false;deployment=freshDeployment212();
+  clearGunnerWeightsRound316();resetGunnerObjectives316();resetGunnerArtifactFinish316();
+}
 function selectionBeforeReload(){
-  return {rotation:rotation.snapshot(),connectionIdentities:connectionIdentities.snapshot(),deployment,departure,aircraftDeployed195};
+  return {rotation:rotation.snapshot(),connectionIdentities:connectionIdentities.snapshot(),deployment,departure,aircraftDeployed195,
+    gunnerWeights316:gunnerWeights316.snapshot(),gunnerWeightsOpen316,
+    gunnerObjectives316:gunnerObjectivesSnapshot316(),gunnerArtifactFinish316:snapshotGunnerArtifactFinish316()};
 }
 function selectionAfterReload(saved){
   populationBypass212=false;
   if(!saved)return;
   rotation=new GunnerRotation(saved.rotation);
   connectionIdentities=new GunnerConnectionIdentities(saved.connectionIdentities);
+  gunnerWeights316=new GunnerWeightLedger316(saved.gunnerWeights316);
+  gunnerWeightsOpen316=saved.gunnerWeightsOpen316!==false;
+  for(const id of rotation.used)gunnerWeights316.exhaust(id);
+  restoreGunnerObjectives316(saved.gunnerObjectives316);
+  restoreGunnerArtifactFinish316(saved.gunnerArtifactFinish316);
   deployment=saved.deployment;
   if(saved.departure)departure=saved.departure;
   aircraftDeployed195=!!saved.aircraftDeployed195;
 }
 Instance.OnPlayerDisconnect(({playerSlot})=>{
+  gunnerWeights316.forget(connectionIdentities.records.get(playerSlot)?.id);
+  forgetGunnerWeightHud316(playerSlot);
   connectionIdentities.disconnect(playerSlot);
   if(seat?.slot===playerSlot)leaveGunner('disconnect');
 });
@@ -1648,7 +2191,7 @@ function gunnerViewAngles195(s,recenter=false){
     correctionAt:correction.lastWriteAt??null,correctionRequested:correction.requested??null};
   return decision.angles;
 }
-// Official CS2Fixes v2.1 point_viewcontrol FOV flag (64), no freeze or disarm.
+// Official CS2Fixes v2.1 point_viewcontrol FOV and disarm flags (192), no freeze.
 // Its DisableCameraAll clears the actual view entity, even if the separate native
 // CustomPlayerCamera still reports CONTROLLED_POSITION. Keep one viewcontrol
 // attached for the entire active sortie and change only its FOV for RMB zoom.
@@ -1720,7 +2263,7 @@ Console.RegisterCheatCommand('ac195_camera_status',()=>{
     anchorAngles:s&&valid(s.zoomAnchor)?s.zoomAnchor.GetAbsAngles():null,eye:s?.p?.GetEyeAngles(),
     requestedFov:s?.zoomed?ZOOM187.fov:ZOOM187.normalFov,
     controllerHealth:s&&valid(s.zoomControl)?s.zoomControl.GetHealth():null,
-    expectedControllerSpawnflags:64,freeze:false,disarm:false,clientFovReadable:false,
+    expectedControllerSpawnflags:192,freeze:false,disarm:true,clientFovReadable:false,
     aimLimitState:s?.aimLimit195??null,aimLimits:GUNNER_AIM_LIMITS195,aimCorrection:GUNNER_AIM_CORRECTION195},
     (_,v)=>typeof v==='number'?Math.round(v*10000)/10000:v));
 });
@@ -1735,8 +2278,9 @@ const FLYBY188={"fps":60,"preFrames":6,"postFrames":8,"duration":3.0666666666666
 // Existing vehicle cameras are restored by their original proxy, without reboarding.
 let cinema188=null,lastCinema188={phase:'idle'},coreClock188=0,coreClockAt188=null;
 const coreDue188=[];
-let introSoundGuid188=null,coreValue188=null;
+let introSoundGuid188=null,coreValue188=null,pendingCinemaViews188=null;
 const cinemaLinks188=[];
+const restoredCinemaViews302=new Map();
 const ENGINE_SMOKE_OFFSETS188=[[7.77,-3.39,5.98],[14.89,-3.97,3.92],
   [-7.77,-3.39,5.98],[-14.89,-3.97,3.92]].map(([y,z,x])=>({
     x:x*FLYBY188.scale+FLYBY188.offset[0],y:y*FLYBY188.scale,z:z*FLYBY188.scale+FLYBY188.offset[2]
@@ -1746,7 +2290,7 @@ function stopEngineSmoke188(){
   const emitters=engineSmoke188;
   engineSmoke188=[];
   for(const entity of emitters){
-    try{send(entity,'StopPlayEndCap');}
+    try{send(entity,roundRestarting?'DestroyImmediately':'StopPlayEndCap');}
     catch(error){Instance.Msg('[AC188] engine smoke stop failed: '+error);}
   }
 }
@@ -1769,7 +2313,9 @@ function bindCinema188(){
     [unique('stage_5_core_counter'),'OnGetValue',({value})=>{coreValue188=Number(value);}],
     // Nuclear time keeps running by user request. If it expires during the shot,
     // release cinematic protection before the original end-of-stage kill outputs.
-    [unique('stage_end_explosion_working'),'OnTrigger',()=>{if(cinema188)leaveGunner('stage_nuclear_end');}]
+    [unique('stage_end_explosion_working'),'OnTrigger',()=>{
+      closeGunshipCameras302('stage_nuclear_end');
+    }]
   ])if(valid(target)){
     const link=Entities.ConnectOutput({target,output,callback});if(link!==undefined)cinemaLinks188.push(link);
   }
@@ -1780,10 +2326,11 @@ function coreTime188(t){
 }
 for(const [name,delay] of [['CoreTick188',0],['CoreDelayedTick188',.1]])
   Instance.OnScriptInput(name,({caller,activator})=>{
-    if(caller!==unique('stage_5_core_counter_timer'))return;
+    if(roundRestarting||!valid(caller)||caller!==unique('stage_5_core_counter_timer'))return;
     coreDue188.push({at:coreTime188(now())+delay,activator,caller});
   });
 function tickCore188(t){
+  if(roundRestarting)return;
   const clock=coreTime188(t);if(cinema188)return;
   for(let i=0;i<coreDue188.length;){
     const e=coreDue188[i];if(e.at>clock){i++;continue;}
@@ -1791,15 +2338,72 @@ function tickCore188(t){
     if(valid(e.caller))Instance.EntFireAtName({name:'stage_5_core_counter',input:'Subtract',value:1,caller:e.caller,activator:valid(e.activator)?e.activator:undefined});
   }
 }
-function resetCinemaClock188(){coreDue188.length=0;coreClock188=0;coreClockAt188=null;}
+function resetCinemaClock188(){
+  coreDue188.length=0;coreClock188=0;coreClockAt188=null;coreValue188=null;
+  retireCinemaViews302();
+}
+const ARTIFACT_VIEWS188=new Map([
+  ['human_mech',{model:'Human_Item_Mech_Model',proxy:'Human_Item_Mech_Cam'}],
+  ['zombie_boss',{model:'Zombie_Item_Boss_Normal_Model',proxy:'Zombie_Item_Boss_Cam'}]
+]);
 function priorView188(p){
-  const name=p.GetEntityName(),vehicle=unique('LMS_SeatDisarm186_'+name);
-  if(valid(vehicle))return vehicle;
-  // Verified original knife pickup I/O assigns these names and cameras.
-  const item=name==='human_mech'?'Human_Item_Mech':name==='zombie_boss'?'Zombie_Item_Boss':null;
-  if(!item)return null;
-  const knife=unique(item+'_Knife'),camera=unique(item+'_Cam');
-  return valid(knife)&&knife.GetOwner()===p&&valid(camera)?camera:null;
+  const role=p.GetEntityName();
+  if(TANK_CREW_NAMES.has(role)||role==='lms_pickup_driver186'){
+    if(p.GetMoveType()!==CSMoveType.NONE||unique(role)!==p)return null;
+    const proxy=unique('LMS_SeatDisarm186_'+role);
+    return valid(proxy)?{proxy}:null;
+  }
+  const artifact=ARTIFACT_VIEWS188.get(role);
+  if(!artifact)return null;
+  // A dropped or dismantled artifact may leave its camera and targetname in the map.
+  const knife=unique(artifact.model)?.GetParent(),proxy=unique(artifact.proxy);
+  return valid(knife)&&knife.GetClassName()==='weapon_knife'&&knife.GetOwner()===p&&valid(proxy)
+    ? {proxy,knife} : null;
+}
+function currentViewer188(s){
+  return valid(s.p)&&valid(s.c)&&s.c.IsConnected()&&s.c.GetPlayerPawn()===s.p&&s.c.GetPlayerSlot()===s.slot;
+}
+function restoreNativeCinemaView188(s,mode=s.mode,restorePose=mode===s.mode){
+  if(!valid(s.camera)||s.camera!==s.p.GetCustomCamera()||s.camera.GetMode()!==CustomCameraMode.CONTROLLED)
+    return false;
+  if(restorePose)s.camera.Teleport(s.cameraPose);
+  s.camera.SetMode(mode);
+  return true;
+}
+function tickCinemaViews188(t,restore=true){
+  const pending=pendingCinemaViews188;
+  if(!pending||t<pending.at)return;
+  pendingCinemaViews188=null;
+  for(const s of pending.watchers){
+    try{
+      if(!currentViewer188(s))continue;
+      let unchanged=restore&&s.p.IsAlive()&&s.p.GetTeamNumber()===s.team&&s.p.GetEntityName()===s.role;
+      const view=unchanged&&s.prior?priorView188(s.p):null;
+      if(s.prior&&(view?.proxy!==s.prior.proxy||view.knife!==s.prior.knife))unchanged=false;
+      const restored=restoreNativeCinemaView188(s,unchanged?s.mode:CustomCameraMode.DISABLED);
+      if(unchanged&&restored){
+        rememberRestoredCinemaView302(s);
+        if(view&&!s.c.IsBot())send(view.proxy,'EnableCamera',undefined,s.p);
+      }
+    }catch(error){Instance.Msg('[AC188_RESTORE_ERROR] '+error);}
+  }
+}
+function cancelCinemaViews188(){tickCinemaViews188(Infinity,false);}
+function rememberRestoredCinemaView302(s){
+  if(s.mode!==CustomCameraMode.DISABLED){
+    const {p,c,slot,camera,mode}=s;
+    restoredCinemaViews302.set(slot,{p,c,slot,camera,mode});
+  }
+}
+function retireCinemaViews302(){
+  cancelCinemaViews188();
+  for(const s of restoredCinemaViews302.values()){
+    try{
+      if(currentViewer188(s)&&valid(s.camera)&&s.p.GetCustomCamera()===s.camera&&s.camera.GetMode()===s.mode)
+        s.camera.SetMode(CustomCameraMode.DISABLED);
+    }catch(error){Instance.Msg('[AC188_RESTORE_ERROR] '+error);}
+  }
+  restoredCinemaViews302.clear();
 }
 function enrollCinema188(c){
   const p=c.GetPlayerPawn();if(!valid(p)||cinema188.watchers.has(p))return;
@@ -1811,11 +2415,11 @@ function enrollCinema188(c){
     if(valid(old.hud))old.hud.SetInputCaptureEnabled(slot,old.capture);
     cinema188.watchers.delete(old.p);
   }
-  const proxy=priorView188(p);
+  const prior=p.IsAlive()&&!c.IsBot()&&!cinema188.nativeOnly195&&p!==cinema188.owner.p?priorView188(p):null;
   const s={p,c,slot,camera,hud:cinema188.hud,cache:new Map(),intro:{},mode:camera.GetMode(),
     cameraPose:{position:camera.GetAbsOrigin(),angles:camera.GetAbsAngles()},eye:{...p.GetEyeAngles()},
-    position:p.GetAbsOrigin(),velocity:p.GetAbsVelocity(),move:p.GetMoveType(),
-    capture:cinema188.hud.IsInputCaptureEnabled(slot),proxy:valid(proxy)?proxy:null,alive:p.IsAlive()};
+    position:{...p.GetAbsOrigin()},velocity:{...p.GetAbsVelocity()},move:p.GetMoveType(),
+    capture:cinema188.hud.IsInputCaptureEnabled(slot),prior,alive:p.IsAlive(),role:name,team:p.GetTeamNumber()};
   cinema188.watchers.set(p,s);
   s.hud.SetInputCaptureEnabled(slot,true);
   if(cinema188.nativeOnly195&&p===cinema188.owner.p)camera.SetMode(CustomCameraMode.DISABLED);
@@ -1825,6 +2429,7 @@ function enrollCinema188(c){
 }
 function beginCinema188(owner){
   if(cinema188)throw Error('global cinematic already active');
+  cancelCinemaViews188();
   const control=unique('AC188_IntroControl'),marker=unique('AC188_CinemaActive'),engine=unique('AC188_Engine');
   if(!valid(control)||!valid(marker)||!valid(engine))throw Error('global cinematic entities unavailable');
   if(!valid(unique('AC188_CorePauseWired')))throw Error('core timer pause wiring missing; refusing an incomplete intro');
@@ -1850,7 +2455,8 @@ function updateCinema188(f){
     if(!valid(s.p)||!valid(s.c)||!s.c.IsConnected()||s.c.GetPlayerPawn()!==s.p)continue;
     s.camera.Teleport({position:f.position,angles:f.angles});
     if(s.alive&&s.p.IsAlive()){
-      s.p.SetMoveType(CSMoveType.NONE);s.p.Teleport({position:s.position,velocity:bodyZero()});
+      // The movement lock allows authored map teleports during the shot.
+      if(s.p.GetMoveType()!==CSMoveType.NONE)s.p.SetMoveType(CSMoveType.NONE);
       // Official point_viewcontrol owns a prop view entity, while its GetEyeAngles
       // hook reads the pawn's v_angle. Keep that angle on the same authored shot;
       // moving the native custom camera alone does not update this second path.
@@ -1862,27 +2468,43 @@ function updateCinema188(f){
 function cinemaProtects188(event){return !!cinema188&&(cinema188.watchers.has(event.player)||cinema188.watchers.has(event.attacker));}
 function releaseCinema188(reason){
   const c=cinema188;if(!c)return;
+  const errors=[],watchers=[];
+  const attempt=f=>{try{f();}catch(e){errors.push(String(e));}};
   // Stop plugin camera first; then restore the original vehicle view if present.
-  if(!c.nativeOnly195)send(c.control,'DisableCameraAll');send(c.engine,'StopSound');
+  if(!c.nativeOnly195)attempt(()=>send(c.control,'DisableCameraAll'));
+  attempt(()=>send(c.engine,'StopSound'));
   // The same four emitters keep running across the successful camera handoff.
   if(reason!=='complete')stopEngineSmoke188();
-  const errors=[];const attempt=f=>{try{f();}catch(e){errors.push(String(e));}};
+  const roundClosed=roundRestarting||['stage_nuclear_end','round_end','round_restart','round_start'].includes(reason);
+  const rebind=!c.nativeOnly195&&!roundClosed&&reason!=='script_reload';
   for(const s of c.watchers.values()){
     attempt(()=>{if(valid(s.hud)){s.hud.SetInputCaptureEnabled(s.slot,s.capture);showClass(s,'IntroShade','On',false);
       if(s.intro.shade!==undefined)showClass(s,'IntroShade','Shade'+s.intro.shade,false);}});
-    if(!valid(s.p)||!valid(s.c)||!s.c.IsConnected()||s.c.GetPlayerPawn()!==s.p)continue;
-    attempt(()=>{if(valid(s.camera)&&s.camera.GetMode()===CustomCameraMode.CONTROLLED){s.camera.Teleport(s.cameraPose);s.camera.SetMode(s.mode);}});
-    if(s.alive&&s.p.IsAlive()){
-      attempt(()=>{s.p.SetEyeAngles(s.eye);if(s.p.GetMoveType()===CSMoveType.NONE){s.p.SetMoveType(s.move);s.p.Teleport({velocity:s.velocity});}});
-      if(!['stage_nuclear_end','round_end','round_restart','round_start'].includes(reason)&&valid(s.proxy)&&!s.c.IsBot())
-        attempt(()=>send(s.proxy,'EnableCamera',undefined,s.p));
-    }
+    if(!currentViewer188(s))continue;
+    if(rebind&&s.p!==c.owner.p&&s.alive&&s.p.IsAlive()&&(s.prior||s.mode!==CustomCameraMode.DISABLED))
+      watchers.push(s);
+    else attempt(()=>{
+      if(roundClosed)restoreNativeCinemaView188(s,CustomCameraMode.DISABLED,false);
+      else if(restoreNativeCinemaView188(s)&&s.p!==c.owner.p)rememberRestoredCinemaView302(s);
+    });
+    if(s.alive&&s.p.IsAlive())
+      attempt(()=>{
+        s.p.SetEyeAngles(s.eye);
+        if(s.p.GetMoveType()!==CSMoveType.NONE)return;
+        const at=s.p.GetAbsOrigin(),before=s.position;
+        s.p.SetMoveType(s.move);
+        // Preserve the new motion of a pawn that the map moved during the shot.
+        if(at.x===before.x&&at.y===before.y&&at.z===before.z)s.p.Teleport({velocity:s.velocity});
+      });
   }
+  // Legacy DisableCameraAll can clear the view entity after native SetMode.
+  // Let both cinematic controls finish cleanup before restoring special views.
+  if(watchers.length)pendingCinemaViews188={at:now()+1/64,watchers};
   attempt(()=>{if(valid(c.marker))c.marker.SetHealth(0);});
   const elapsed=now()-c.start;coreTime188(now());cinema188=null;
   if(typeof clearIntroCameraProbe195==='function')clearIntroCameraProbe195(reason);
-  // Pausing an inactive timer never enables it; UnpauseTimer resumes its prior state.
-  attempt(()=>send(c.timer,'UnpauseTimer'));
+  // The core timer resumes only during the same live round.
+  if(!roundRestarting)attempt(()=>send(c.timer,'UnpauseTimer'));
   lastCinema188={phase:'released',reason,elapsed,watchers:c.watchers.size,errors,soundGuid:introSoundGuid188};
   if(errors.length)Instance.Msg('[AC188_RESTORE_ERROR] '+JSON.stringify(errors));
 }
@@ -2043,8 +2665,8 @@ Console.RegisterCheatCommand('ac188_intro_status',()=>{
   }
 });
 const gunSlots=[
-  {kind:'105',gear:CSGearSlot.RIFLE,item:'weapon_mp9'},
-  {kind:'40',gear:CSGearSlot.PISTOL,item:'weapon_hkp2000'},
+  {kind:'105',gear:CSGearSlot.RIFLE,item:'weapon_p90'},
+  {kind:'40',gear:CSGearSlot.PISTOL,item:'weapon_elite'},
   {kind:'25',gear:CSGearSlot.KNIFE,item:'weapon_knife'}
 ];
 const fuelCapacity=30;
@@ -2107,22 +2729,18 @@ function leaveGunner(reason){
   s.exiting=true;held=null;lastExit=reason;
   releaseZoom187(s);
   function clean(f){try{f();}catch(e){Instance.Msg('[AC179] release '+reason+' '+e);}}
-  clean(()=>{if(valid(s.hud))s.hud.ResetForPlayer(s.slot);});
+  clean(()=>{if(valid(s.hud))s.hud.ResetForPlayer(s.slot);forgetGunnerWeightHud316(s.slot);});
   clean(()=>{if(s.ownedCamera&&valid(s.camera)&&s.camera.GetMode()===s.ownedCameraMode){
     s.camera.SetMode(CustomCameraMode.DISABLED);
     if(operator(s.p))s.p.SetEyeAngles(s.oldAim);
   }});
-  for(const [weapon,ammo] of s.ammo)clean(()=>{
-    if(!valid(weapon))return;
-    if(weapon.GetClipAmmo()===0)weapon.SetClipAmmo(ammo.clip);
-    if(weapon.GetReserveAmmo()===0)weapon.SetReserveAmmo(ammo.reserve);
-  });
-  for(const w of s.loans)clean(()=>{if(valid(w))w.Remove();});
-  clean(()=>{if(operator(s.p)&&valid(s.original)&&s.original.GetOwner()===s.p)s.p.SwitchToWeapon(s.original);});
   // Damage protection remains until after the actual body teleport and restoration.
   try{restoreGunnerNativeHud195(s);returnGunnerBody(s,bodyPlan,reason);}catch(e){
     s.exiting=false;s.phase='return_pending';Instance.Msg('[AC184] body restoration pending: '+e);return false;
   }
+  for(const weapon of s.ammo.keys())clean(()=>unlockGunnerFirearm325(s,weapon));
+  for(const w of s.loans)clean(()=>{if(valid(w)&&w.GetOwner()===s.p)w.Remove();});
+  clean(()=>{if(operator(s.p)&&valid(s.original)&&s.original.GetOwner()===s.p)s.p.SwitchToWeapon(s.original);});
   seat=null;
   return true;
 }
@@ -2136,6 +2754,69 @@ function beginGunner(p,profile=null,blocked=null){
     nextDraw:0,ownedCamera:false,nativeHudHidden:false,
     sortieProfile:profile,fuelCapacity:profile?.durationSeconds??fuelCapacity};
   seat=s;activateGunner(s);return seat===s&&['intro','active'].includes(s.phase);
+}
+function lockGunnerFirearm325(s,weapon){
+  if(!valid(weapon)||weapon.GetOwner()!==s.p)return;
+  const gear=weapon.GetData().GetGearSlot();
+  if(gear!==CSGearSlot.RIFLE&&gear!==CSGearSlot.PISTOL)return;
+  const clip=weapon.GetClipAmmo(),reserve=weapon.GetReserveAmmo();
+  if(!s.ammo.has(weapon))s.ammo.set(weapon,{clip,reserve});
+  if(clip>0)weapon.SetClipAmmo(0);
+  if(reserve>0)weapon.SetReserveAmmo(0);
+}
+function lockGunnerFirearms325(s){
+  for(const {gear} of gunSlots.slice(0,2))lockGunnerFirearm325(s,s.p.FindWeaponBySlot(gear));
+}
+function unlockGunnerFirearm325(s,weapon){
+  const ammo=s.ammo.get(weapon);
+  if(!ammo)return;
+  s.ammo.delete(weapon);
+  if(!valid(weapon))return;
+  const owner=weapon.GetOwner();
+  if(valid(owner)&&owner!==s.p)return;
+  if(weapon.GetClipAmmo()===0)weapon.SetClipAmmo(ammo.clip);
+  if(weapon.GetReserveAmmo()===0)weapon.SetReserveAmmo(ammo.reserve);
+}
+function equipGunnerKit325(s){
+  const pawn=s.p;
+  for(const {gear,item} of gunSlots.slice(0,2)){
+    const current=pawn.FindWeaponBySlot(gear);
+    if(valid(current)){
+      trackPickedUpCTItem({weapon:current});
+      // Named weapons and artifact carriers may be referenced by map I/O.
+      if(knownCTItemWeapons.has(current)||current.GetEntityName())continue;
+      if(current.GetClassName()!==item){
+        const original={name:current.GetClassName(),...s.ammo.get(current)};
+        pawn.DestroyWeapon(current);
+        pawn.GiveNamedItem(item,false);
+        const issued=pawn.FindWeaponBySlot(gear);
+        if(!valid(issued)||issued.GetClassName()!==item){
+          if(!valid(issued)){
+            pawn.GiveNamedItem(original.name,false);
+            const restored=pawn.FindWeaponBySlot(gear);
+            if(valid(restored)&&restored.GetClassName()===original.name){
+              if(original.clip!==undefined)restored.SetClipAmmo(original.clip);
+              if(original.reserve!==undefined)restored.SetReserveAmmo(original.reserve);
+              if(s.original===current)s.original=restored;
+              lockGunnerFirearm325(s,restored);
+              continue;
+            }
+          }
+          throw Error('could not issue gunner weapon '+item);
+        }
+        s.ammo.delete(current);
+        if(s.original===current)s.original=issued;
+      }
+    }
+    const issued=pawn.FindWeaponBySlot(gear);
+    // The granted primary and secondary belong to the player after boarding.
+    const loan=s.loans.indexOf(issued);
+    if(loan>=0)s.loans.splice(loan,1);
+    lockGunnerFirearm325(s,issued);
+  }
+  if(!valid(pawn.FindWeapon('weapon_hegrenade')))pawn.GiveNamedItem('weapon_hegrenade',false);
+  const primary=pawn.FindWeaponBySlot(CSGearSlot.RIFLE);
+  if(valid(primary))pawn.SwitchToWeapon(primary);
 }
 function activateGunner(s){
   s.phase='fitting';
@@ -2152,12 +2833,7 @@ function activateGunner(s){
       if(!valid(w)||w.GetOwner()!==s.p)throw Error('missing gear slot '+slot.kind);
       s.loans.push(w);
     }
-    // Use the game's normal selectable gear slots without firing the carrier's guns.
-    for(const slot of gunSlots.slice(0,2)){
-      const w=s.p.FindWeaponBySlot(slot.gear);
-      s.ammo.set(w,{clip:w.GetClipAmmo(),reserve:w.GetReserveAmmo()});
-      w.SetClipAmmo(0);w.SetReserveAmmo(0);
-    }
+    lockGunnerFirearms325(s);
     hideGunnerInventory(s);
     s.p.SwitchToWeapon(s.p.FindWeaponBySlot(gunSlots[0].gear));
     prepareFlight192(s.sortieProfile??{});
@@ -2177,6 +2853,8 @@ function startActiveGunner188(s,t){
   s.phase='active';
   gunnerViewAngles195(s,true);
   if(!startGunnerView195(s))throw Error('gunner world camera unavailable');
+  equipGunnerKit325(s);
+  hideGunnerInventory(s);
   battery.select(s.kind,t);drawGunner(s,t);
 }
 Instance.OnScriptInput('EnterGunner',({activator,caller})=>{
@@ -2231,6 +2909,7 @@ function queueGunnerSlotSync195(s){
       !valid(s.controller)||s.controller.GetPlayerPawn()!==s.p)return;
     const t=now();if(fuelEnd===null||t>=fuelEnd)return;
     try{
+      lockGunnerFirearms325(s);
       const before=s.kind;syncGunnerWeapon195(s,t);
       if(s.kind!==before){drawGunner(s,t);s.nextDraw=t+.05;}
     }catch(error){Instance.Msg('[AC195] weapon visibility sync failed: '+error);leaveGunner('weapon_visibility_error');}
@@ -2240,6 +2919,7 @@ function seatCanShoot(kind,p){
   return canUseAircraft()&&seat?.phase==='active'&&seat.p===p&&seat.kind===kind&&now()<fuelEnd&&operator(p)&&selectedGear(seat)?.kind===kind;
 }
 function gunnerTick(t){
+  if(seat?.body&&!seat.exiting&&sameGunnerBody(seat)&&alive(seat.p))lockGunnerFirearms325(seat);
   if(departure.phase==='departing'){
     if(seat)maintainGunnerBody(seat,t);advanceDeparture();return;
   }
@@ -2268,10 +2948,14 @@ function gunnerTick(t){
 }
 for(const event of ['OnPlayerReset','OnPlayerKill','OnPlayerTeamChanged'])
   Instance[event](({player})=>{if(seat?.p===player)leaveGunner(event);});
-Instance.OnWeaponDrop(({weapon,dropper})=>{
-  if(seat?.p===dropper&&!seat.exiting&&gunSlots.some(g=>g.gear===weapon.GetData().GetGearSlot()))leaveGunner('weapon_dropped');
+Instance.OnGunReload(({weapon})=>{
+  if(seat?.body&&!seat.exiting)lockGunnerFirearm325(seat,weapon);
 });
-Instance.OnRoundEnd(()=>{stopEngineSmoke188();leaveGunner('round_end');});
+Instance.OnWeaponDrop(({weapon,dropper})=>{
+  if(seat?.p!==dropper||seat.exiting)return;
+  unlockGunnerFirearm325(seat,weapon);
+  if(gunSlots.some(g=>g.gear===weapon.GetData().GetGearSlot()))leaveGunner('weapon_dropped');
+});
 Console.RegisterCheatCommand('ac179_gunner_status',()=>{
   if(!valid(unique('AC176_Lab')))return;
   const s=seat;
@@ -2523,7 +3207,7 @@ function ensureAircraft195(){
   bind();if(!active)throw Error('aircraft rebinding failed');
 }
 function testDeploy195(input){
-  if(!testCaller195(input,'AC195_TestDeploy'))return false;
+  if(roundRestarting||!testCaller195(input,'AC195_TestDeploy'))return false;
   if(!testSceneReady195())return testLog195('upper_defense_not_ready',{scene:testSceneState195()});
   if(seat||cinema188||wreck185||departure.phase==='departing'||deployment.pending||
       (aircraftDeployed195&&departure.phase!=='departed'))return testLog195('sortie_or_cleanup_busy');
@@ -2944,6 +3628,666 @@ function launch25mmVisual195(shot, range, io) {
   io.start(parts[1]);
   return {start,end,direction,distance,didHit:!!ray.didHit};
 }
+// Stage 4 has its own trigger, hurt clock and sound voice. The combat rules,
+// victim sweep, tracer, hit/slow application and M60 loop timing come from the gunship.
+class ApacheCannon266 {
+  constructor() {
+    this.name = '30mm 机炮';
+    this.ignore = [];
+    this.sourceModel = null;
+    const sight = (start, end) => Instance.TraceLine({start, end, ignoreEntity:this.ignore, ignorePlayers:true});
+    this.battery = new Battery({
+      liveOperator:operator, liveEnemy:enemy, available:() => !roundRestarting,
+      trace:(start, end) => Instance.TraceLine({start, end, ignoreEntity:this.ignore, traceHitboxes:true}),
+      sight, center:world.center, damage:world.damage, slow:world.slow,
+      volumeTargets:(shot, weapon) => world.volumeTargets(shot, weapon, this.ignore),
+      launch:(shot, weapon) => world.launch(shot, weapon, sight, 'apache'),
+      // The hitscan tracer has already registered its own short lifetime. Its shot
+      // IDs are local and must never be used to close a gunship projectile.
+      close:() => {},
+    });
+    this.audio = new WeaponAudio({
+      start:(key, position) => {
+        const [sound] = instantiate('Audio186_'+key, position, {pitch:0,yaw:0,roll:0}, ['point_soundevent']);
+        try {
+          // Use the live Stage 4 entity name, including any template suffix.
+          send(sound, 'SetSourceEntity', this.sourceModel.GetEntityName());
+          send(sound, 'StartSound');
+        } catch (error) {
+          if (valid(sound)) sound.Remove();
+          throw error;
+        }
+        return sound;
+      },
+      stop:sound => {
+        if (valid(sound)) {
+          try { send(sound, 'StopSound'); }
+          finally { transient([sound],.05,null,'apache'); }
+        }
+      },
+      error:error => Instance.Msg('[LMS Apache] 30mm audio: '+String(error)),
+    });
+  }
+
+  fire({actor, model, origin, muzzle, direction, ignore}, time) {
+    if (!valid(model) || !operator(actor) || !finiteVec(origin)) return false;
+    if (this.sourceModel && this.sourceModel !== model) this.leave();
+    this.sourceModel = model;
+    this.ignore = [...new Set([actor, model, ...(ignore || [])].filter(valid))];
+    try {
+      const result = this.battery.fire('25', actor, muzzle, direction, time, origin);
+      if (result.ok && this.sourceModel === model && valid(model)) this.audio.fire('25', muzzle, time);
+      return result.ok;
+    } finally {
+      this.ignore = [];
+    }
+  }
+
+  tick(time, holding, model) {
+    if (this.audio.loop) {
+      const playing = !!holding && model === this.sourceModel && valid(model);
+      this.audio.tick(time, playing, playing ? model.GetAbsOrigin() : null);
+    }
+  }
+
+  leave() {
+    this.audio.stopLoop();
+    this.sourceModel = null;
+  }
+
+  reset() {
+    this.leave();
+    this.battery.reset();
+  }
+}
+// Stage 4 Apache. Only the flight model, smoke, blast particle and sound events
+// are spawned here. The legacy missile relay and its two trigger_hurts stay idle.
+const APACHE_ROCKET_ASSETS266 = [
+    'models/compressedshitv2/tianli/weapons/w_missile_closed.vmdl',
+    'particles/lms_particles_new/custom_particle_115.vpcf',
+    'particles/lms_particles_new/custom_particle_054.vpcf',
+];
+const apacheRocketRules266 = Object.freeze({
+    capacity:8, interval:0.4, reload:20, speed:4096, lifetime:5,
+    normalDamage:2500, artifactDamage:500,
+    // The original Spawn_Explosion_Small_Template origin is 24 units west of
+    // both 512-unit damage brushes (Hammer IDs 420, 421 and 427).
+    blastHalfSize:256, blastOffsetX:24,
+});
+const apacheRocketArtifactKnives266 = new Set([
+    'Zombie_Item_Alma_Knife', 'Zombie_Item_Boss_Knife', 'Zombie_Item_Tank_Knife',
+    'Zombie_Item_Predator_Knife', 'Zombie_Item_Summoner_Knife', 'Zombie_Item_Freezer_Knife',
+    'Zombie_Item_Vortigaunt_Knife', 'Zombie_Item_Jumper_Knife', 'Zombie_Item_Antlion_Knife',
+    'Zombie_Item_Shockwave_Knife',
+]);
+
+function apacheRocketArtifact266(pawn) {
+    const knife=pawn.FindWeaponBySlot(CSGearSlot.KNIFE);
+    if (!knife?.IsValid() || knife.GetClassName()!=='weapon_knife' || knife.GetOwner()!==pawn) return false;
+    const name=knife.GetEntityName().replace(/^\[PR#\]/,'').replace(/(?:&\d+|_\d+)+$/,'');
+    return apacheRocketArtifactKnives266.has(name);
+}
+
+function apacheRocketInBlast266(pawn, point) {
+    const feet=pawn.GetAbsOrigin(), half=apacheRocketRules266.blastHalfSize;
+    const height=pawn.IsDucked()?54:72;
+    return Math.abs(feet.x-point.x-apacheRocketRules266.blastOffsetX)<=half+16 &&
+        Math.abs(feet.y-point.y)<=half+16 && feet.z<=point.z+half && feet.z+height>=point.z-half;
+}
+
+function apacheRocketImpact266(io, shot, trace, time) {
+    const point=trace.end;
+    io.impactFx(point,time);
+    for (const victim of new Set(io.players())) {
+        if (!io.liveEnemy(victim) || victim!==trace.hitEntity && !apacheRocketInBlast266(victim,point)) continue;
+        const artifact=apacheRocketArtifact266(victim);
+        const damage=artifact?apacheRocketRules266.artifactDamage:apacheRocketRules266.normalDamage;
+        const dealt=io.damage(victim,damage,shot);
+        if (dealt>0 && io.liveEnemy(victim)) io.slow(victim,'apacheRocket',time);
+    }
+}
+
+// These two Stage 4 templates only contain passive visual and sound entities.
+// Native Entities.Spawn can create the model but rejects particles and sounds.
+function apacheRocketEffects273(name, position, angles) {
+    const target='LMS_Apache_Rocket'+name+'273';
+    const expected=[...new Set([
+        ...Instance.FindEntitiesByName(target+'*'),
+        ...Instance.FindEntitiesByName('[PR#]'+target+'*'),
+    ])].filter(e=>valid(e) && e.GetClassName()==='point_template' &&
+        e.GetEntityName().replace(/^\[PR#\]/i,'').replace(/(?:&\d+|_\d+)+$/,'').toLowerCase()===target.toLowerCase());
+    let parts=[];
+    try {
+        if (expected.length!==1) throw Error('missing '+target);
+        parts=expected[0].ForceSpawn(position,angles)||[];
+        const particle=parts.find(e=>valid(e) && e.GetClassName()==='info_particle_system');
+        const sound=parts.find(e=>valid(e) && e.GetClassName()==='point_soundevent');
+        if (parts.length!==2 || !particle || !sound) throw Error('incomplete '+target);
+        send(particle,'Start');
+        send(sound,'StartSound');
+        return {particle,sound};
+    } catch (error) {
+        remove(parts.filter(valid));
+        Instance.Msg('[LMS Apache] rocket '+name.toLowerCase()+' effects: '+error);
+        return null;
+    }
+}
+
+const apacheRocketWorld266 = {
+    trace:(start,end,ignore)=>Instance.TraceLine({start,end,ignoreEntity:ignore.filter(valid),traceHitboxes:true}),
+    spawnRocket(origin,direction) {
+        const angles=angle(direction);
+        let parts=[];
+        try {
+            parts=(Entities.Spawn([{classname:'prop_dynamic',origin,angles,model:APACHE_ROCKET_ASSETS266[0],solid:0,
+                StartingAnim:'shell',disableshadows:true}]) || []).filter(valid);
+            disableWeaponVisualCollision195(parts);
+        } catch (error) {
+            remove(parts);
+            Instance.Msg('[LMS Apache] rocket model: '+error);
+            parts=[];
+        }
+        if (effects.size<96) {
+            const fx=apacheRocketEffects273('Launch',origin,angles);
+            if (fx) {
+                parts.push(fx.particle);
+                transient([fx.sound],5,null,'apache');
+            }
+        }
+        return parts;
+    },
+    moveRocket(parts,position) {
+        for (const entity of parts) if (valid(entity)) entity.Teleport({position});
+    },
+    removeParts:parts=>remove(parts),
+    impactFx(point) {
+        if (effects.size<96) {
+            const fx=apacheRocketEffects273('Impact',point,{pitch:0,yaw:0,roll:0});
+            if (fx) {
+                transient([fx.particle],4.5,null,'apache');
+                transient([fx.sound],7,null,'apache');
+            }
+        }
+        const distant=Instance.FindEntityByName('Global_Explosion_Distant');
+        if (valid(distant)) send(distant,'StartSound');
+    },
+    players:()=>world.players(),
+    liveEnemy(pawn) {
+        if (!enemy(pawn)) return false;
+        const controller=pawn.GetPlayerController();
+        return valid(controller) && controller.IsConnected() && controller.GetPlayerPawn()===pawn;
+    },
+    damage(pawn,damage,shot) {
+        const actor=shot.actor;
+        const controller=operator(actor)?actor.GetPlayerController():null;
+        const attacker=valid(controller) && controller.IsConnected() && controller.GetPlayerPawn()===actor?actor:undefined;
+        const before=pawn.GetHealth();
+        const applied=pawn.TakeDamage({damage,damageTypes:CSDamageTypes.BLAST,
+            damageFlags:CSDamageFlags.IGNORE_ARMOR|CSDamageFlags.SUPPRESS_PHYSICS_FORCE,
+            attacker,inflictor:valid(shot.model)?shot.model:undefined});
+        const lost=valid(pawn)?before-pawn.GetHealth():0;
+        return Math.max(lost,Number.isFinite(applied)?applied:0);
+    },
+    slow:(pawn,kind,time)=>applyGunSlow(pawn,kind,time),
+};
+
+class ApacheRockets266 {
+    constructor(io=apacheRocketWorld266) {
+        this.io=io;
+        this.shots=new Set();
+        this.reset();
+    }
+    active() { return this.shots.size>0; }
+    reset() {
+        for (const shot of this.shots) this.io.removeParts(shot.parts);
+        this.shots.clear();
+        this.rounds=apacheRocketRules266.capacity;
+        this.next=-Infinity;
+        this.reloadAt=null;
+    }
+    refresh(time) {
+        if (this.reloadAt!==null && time+1e-8>=this.reloadAt) {
+            this.rounds=apacheRocketRules266.capacity;
+            this.reloadAt=null;
+        }
+    }
+    status(time) {
+        this.refresh(time);
+        return {rounds:this.rounds,reloadRemaining:this.reloadAt===null?0:Math.max(0,this.reloadAt-time)};
+    }
+    fire({actor,model,origin,muzzle,direction,ignore=[]},time) {
+        this.refresh(time);
+        if (!operator(actor) || !valid(model) || !this.rounds || !Number.isFinite(time) || time+1e-8<this.next ||
+            !finiteVec(origin) || !finiteVec(muzzle) || !finiteVec(direction)) return false;
+        const magnitude=Math.hypot(direction.x,direction.y,direction.z);
+        if (magnitude<1e-6) return false;
+        const unit={x:direction.x/magnitude,y:direction.y/magnitude,z:direction.z/magnitude};
+        const own=[...new Set([actor,model,...ignore])];
+        const clearance=this.io.trace(origin,muzzle,own);
+        if (clearance.startedInSolid || clearance.didHit) return false;
+        const parts=this.io.spawnRocket(muzzle,unit);
+        this.shots.add({actor,model,ignore:own,parts,position:{...muzzle},direction:unit,time,
+            expires:time+apacheRocketRules266.lifetime});
+        this.rounds--;
+        this.next=time+apacheRocketRules266.interval;
+        if (this.rounds===0) this.reloadAt=time+apacheRocketRules266.reload;
+        return true;
+    }
+    tick(time) {
+        this.refresh(time);
+        for (const shot of this.shots) {
+            const until=Math.min(shot.expires,time),elapsed=until-shot.time;
+            if (elapsed<=0) continue;
+            const end=add(shot.position,shot.direction,elapsed*apacheRocketRules266.speed);
+            const trace=this.io.trace(shot.position,end,shot.ignore.concat(shot.parts));
+            if (trace.startedInSolid || trace.didHit || until>=shot.expires) {
+                // Retire ownership before native damage can trigger another game event.
+                this.shots.delete(shot);
+                this.io.removeParts(shot.parts);
+                if (!trace.startedInSolid) apacheRocketImpact266(this.io,shot,trace.didHit?trace:{end},time);
+            } else {
+                shot.position=end;
+                shot.time=until;
+                this.io.moveRocket(shot.parts,end,shot.direction);
+            }
+        }
+    }
+}
+// Use the same 90-degree, 4:3 reference projection and height-relative CSS grid as the tank.
+function apacheSightPoint268(point,camera,eye) {
+  if (![point?.x,point?.y,point?.z,camera?.x,camera?.y,camera?.z,
+    eye?.pitch,eye?.yaw,eye?.roll??0].every(Number.isFinite)) return null;
+  const rad=Math.PI/180, pitch=eye.pitch*rad, yaw=eye.yaw*rad, roll=(eye.roll??0)*rad;
+  const dx=point.x-camera.x, dy=point.y-camera.y, dz=point.z-camera.z;
+  const horizontal=dx*Math.cos(yaw)+dy*Math.sin(yaw);
+  const depth=horizontal*Math.cos(pitch)-dz*Math.sin(pitch);
+  if (depth<=.01) return null;
+  const flatLeft=dy*Math.cos(yaw)-dx*Math.sin(yaw);
+  const flatUp=horizontal*Math.sin(pitch)+dz*Math.cos(pitch);
+  const left=flatLeft*Math.cos(roll)+flatUp*Math.sin(roll);
+  const up=flatUp*Math.cos(roll)-flatLeft*Math.sin(roll);
+  const x=-left/depth*2/3, y=-up/depth*2/3;
+  if (Math.abs(x)>1.5 || Math.abs(y)>.48) return null;
+  return {x,y};
+}
+
+class ApacheSight268 {
+  constructor() {
+    this.hud=null;
+    this.slot=null;
+    this.classes=new Map();
+  }
+
+  bind(hud,slot,force=false) {
+    if (!force && this.hud===hud && this.slot===slot) return;
+    this.clear();
+    if (hud && typeof hud.SetHasClassForPlayer==='function' && Number.isInteger(slot) && slot>=0) {
+      this.hud=hud;
+      this.slot=slot;
+    }
+  }
+
+  clear() {
+    try {
+      for (const [key,cls] of this.classes) {
+        if (cls) this.hud.SetHasClassForPlayer(this.slot,key.split(':')[0],cls,false);
+      }
+    } catch { /* A round reset may already have removed this layout. */ }
+    this.classes.clear();
+    this.hud=null;
+    this.slot=null;
+  }
+
+  replay() {
+    if (!this.hud) return;
+    for (const [key,cls] of this.classes)
+      this.hud.SetHasClassForPlayer(this.slot,key.split(':')[0],cls,true);
+  }
+
+  // Each coordinate layer owns one class. Visibility is independent for the two impacts.
+  set(panel,key,cls) {
+    const entry=panel+':'+key, old=this.classes.get(entry);
+    if (old===cls || !old && !cls) return;
+    if (old) this.hud.SetHasClassForPlayer(this.slot,panel,old,false);
+    if (cls) this.hud.SetHasClassForPlayer(this.slot,panel,cls,true);
+    if (cls) this.classes.set(entry,cls);
+    else this.classes.delete(entry);
+  }
+
+  coordinate(prefix,axis,value,offset) {
+    const index=Math.round((value+offset)*1024);
+    this.set(prefix+axis+'Coarse','position',axis+'C'+Math.floor(index/32));
+    this.set(prefix+axis+'Fine','position',axis+'F'+index%32);
+  }
+
+  impact(prefix,point,aim) {
+    const projection=apacheSightPoint268(point,aim?.camera,aim?.eye);
+    if (projection) {
+      this.coordinate(prefix,'X',projection.x,1.5);
+      this.coordinate(prefix,'Y',projection.y,.5);
+    }
+    const visible=prefix+'Visible';
+    this.set('ApacheSight280',visible,projection && visible);
+  }
+
+  update(aim) {
+    if (!this.hud) return;
+    try {
+      this.impact('ApacheCannon',aim?.cannonHit,aim);
+      this.impact('ApacheRocket',aim?.rocketHit,aim);
+    } catch { this.clear(); }
+  }
+}
+const apacheGunAssets268 = [
+  'models/lms_apache268/apache_pilot.vmdl',
+  'models/lms_apache268/apache_yaw.vmdl',
+  'models/lms_apache268/apache_gun.vmdl',
+];
+const apacheDot268=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const apacheDelta268=(to,from)=>({x:to.x-from.x,y:to.y-from.y,z:to.z-from.z});
+const apacheCone268=Math.PI/6;
+
+// The aircraft mesh uses +X starboard, +Y nose. The two gun props use
+// Source's conventional +X forward, +Y left, +Z up.
+function apacheFrame268(model) {
+  const at=model.GetAbsOrigin(), a=model.GetAbsAngles(), r=Math.PI/180;
+  const cy=Math.cos(a.yaw*r), sy=Math.sin(a.yaw*r), cp=Math.cos(a.pitch*r),
+    sp=Math.sin(a.pitch*r), cr=Math.cos(a.roll*r), sr=Math.sin(a.roll*r);
+  return {at, scale:model.GetModelScale?.()??1,
+    right:{x:cp*cy,y:cp*sy,z:-sp},
+    nose:{x:sr*sp*cy-cr*sy,y:sr*sp*sy+cr*cy,z:sr*cp},
+    up:{x:cr*sp*cy+sr*sy,y:cr*sp*sy-sr*cy,z:cr*cp}};
+}
+
+function apachePoint268(origin,x,y,z,a,b,c,scale) {
+  return add(add(add(origin,x,a*scale),y,b*scale),z,c*scale);
+}
+
+function apachePropAngles268(axis,left,up) {
+  const cp=Math.hypot(axis.x,axis.y),deg=180/Math.PI;
+  return {pitch:-Math.atan2(axis.z,cp)*deg,
+    yaw:(cp<1e-7?Math.atan2(-left.x,left.y):Math.atan2(axis.y,axis.x))*deg,
+    roll:cp<1e-7?0:Math.atan2(left.z,up.z)*deg};
+}
+
+// Project onto a circular cone. Clamping yaw and pitch separately would
+// incorrectly allow shots beyond the limit at the four diagonal corners.
+function apacheGunPose268(f,target) {
+  const seat=apachePoint268(f.at,f.right,f.nose,f.up,-22.88980,191.52429,-60.37117,f.scale);
+  let from=seat, pose;
+  // The lower hinge and bore are eccentric. Re-aim from the rotated bore line
+  // to remove chase-camera parallax, including on close foreground surfaces.
+  for(let i=0;i<6;i++) {
+    const look=target?apacheDelta268(target,from):f.nose;
+    const right=apacheDot268(look,f.right),up=apacheDot268(look,f.up),front=apacheDot268(look,f.nose);
+    const cross=Math.hypot(right,up), arc=Math.min(apacheCone268,Math.atan2(cross,front));
+    const radial=Math.sin(arc), sideways=cross>1e-6?radial*right/cross:radial;
+    const vertical=cross>1e-6?radial*up/cross:0;
+    const yaw=Math.atan2(sideways,Math.cos(arc)), pitch=Math.asin(vertical);
+    const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const flat={x:f.nose.x*cy+f.right.x*sy,y:f.nose.y*cy+f.right.y*sy,z:f.nose.z*cy+f.right.z*sy};
+    const left={x:f.nose.x*sy-f.right.x*cy,y:f.nose.y*sy-f.right.y*cy,z:f.nose.z*sy-f.right.z*cy};
+    const axis={x:flat.x*cp+f.up.x*sp,y:flat.y*cp+f.up.y*sp,z:flat.z*cp+f.up.z*sp};
+    const top={x:f.up.x*cp-flat.x*sp,y:f.up.y*cp-flat.y*sp,z:f.up.z*cp-flat.z*sp};
+    const hinge=apachePoint268(seat,flat,left,f.up,13.05836,-13.01779,-16.00212,f.scale);
+    const bore=apachePoint268(hinge,axis,left,top,0,-5.95695,-0.51510,f.scale);
+    pose={seat,hinge,yawAngles:apachePropAngles268(flat,left,f.up),gunAngles:apachePropAngles268(axis,left,top),
+      origin:add(bore,axis,15.08*f.scale),muzzle:add(bore,axis,73.49857*f.scale),direction:axis};
+    if(!target || distance(from,bore)<.002*f.scale) break;
+    from=bore;
+  }
+  return pose;
+}
+
+// The flight controller owns the seat. Only board/leave/reset and shared HUD
+// rebuilds cross the script boundary; held inputs are read from the current pawn.
+class ApacheWeapons266 {
+  constructor() {
+    this.cannon = new ApacheCannon266();
+    this.rockets = new ApacheRockets266();
+    this.model = null;
+    this.pilot = null;
+    this.gunParts = [];
+    this.sight = new ApacheSight268();
+    this.nextPose = 0;
+    this.nextSight = 0;
+    this.hud = null;
+    this.readout = null;
+    this.checkHudAt = 0;
+    this.nextAim = [0,0];
+    this.side = 1;
+  }
+
+  isApache(entity) {
+    return valid(entity) && entity.GetClassName()==='prop_dynamic' &&
+      /^(?:\[PR#\])?Vehicle_Fake_Apache_Model(?:(?:&|_)\d+)*$/i.test(entity.GetEntityName());
+  }
+
+  ownsCamera(pawn) {
+    if (!operator(pawn) || pawn.GetMoveType()!==CSMoveType.NONE) return false;
+    const controller = pawn.GetPlayerController();
+    return valid(controller) && controller.IsConnected() && !controller.IsBot() &&
+      !controller.IsControllingBot() && controller.GetPlayerPawn()===pawn &&
+      pawn.GetCustomCamera()?.GetMode()===CustomCameraMode.FOLLOW_POSITION;
+  }
+
+  board(model,pawn) {
+    if (roundRestarting || !this.isApache(model) || !this.ownsCamera(pawn)) return false;
+    if (this.model!==model) this.reset();
+    if (this.pilot===pawn) return true;
+    if (this.pilot) this.leave(this.model,this.pilot);
+    this.model=model;
+    this.pilot=pawn;
+    this.nextPose=this.nextSight=-Infinity;
+    const frame=apacheFrame268(model), pose=apacheGunPose268(frame,null);
+    try {
+      this.gunParts=Entities.Spawn(apacheGunAssets268.slice(1).map((asset,i)=>({
+        classname:'prop_dynamic',model:asset,origin:i?pose.hinge:pose.seat,
+        angles:i?pose.gunAngles:pose.yawAngles,modelscale:frame.scale,solid:0})))||[];
+      if(this.gunParts.length!==2 || !this.gunParts.every(valid)) throw Error('missing turret model');
+      for(const piece of this.gunParts) piece.SetParent(model);
+      this.presentGun(pose,true);
+      model.SetModel(apacheGunAssets268[0]);
+      send(model,'DisableCollision');
+      send(model,'SetIdleAnimationLooping','fly_fast');
+      send(model,'SetAnimationNotLooping','start_fly');
+    } catch(error) {
+      remove(this.gunParts);
+      this.gunParts=[];
+      Instance.Msg('[LMS Apache] turret setup: '+error);
+    }
+    this.redraw(model,pawn);
+    return true;
+  }
+
+  presentGun(pose,initial=false) {
+    const poses=[{position:pose.seat,angles:pose.yawAngles},{position:pose.hinge,angles:pose.gunAngles}];
+    for(let i=0;i<this.gunParts.length;i++) {
+      const piece=this.gunParts[i], next=poses[i], old=this.drawnPoses?.[i];
+      if(!initial && old && distance(old.position,next.position)<.001 &&
+        Math.abs(old.angles.pitch-next.angles.pitch)<.001 && Math.abs(old.angles.yaw-next.angles.yaw)<.001 &&
+        Math.abs(old.angles.roll-next.angles.roll)<.001) {
+        poses[i]=old;
+        continue;
+      }
+      if(!initial && typeof piece.Move==='function') piece.Move(next);
+      else piece.Teleport(next);
+    }
+    this.drawnPoses=poses;
+  }
+
+  bindReceiver269(model,receiver) {
+    if(this.model!==model || !valid(model) || !valid(receiver) || receiver.GetParent()!==model) return;
+    this.receiver269=receiver;
+    for(const shot of this.rockets.shots) {
+      if(shot.model===model && !shot.ignore.includes(receiver)) shot.ignore.push(receiver);
+    }
+  }
+
+  ownParts() {
+    return [this.pilot,this.model,this.receiver269,...this.gunParts].filter(valid);
+  }
+
+  aim() {
+    const actor=this.pilot, model=this.model, eye=actor.GetEyeAngles();
+    if (![eye.pitch,eye.yaw].every(Number.isFinite)) return null;
+    const dir=forward(eye), p=eye.pitch*Math.PI/180, y=eye.yaw*Math.PI/180;
+    const up={x:Math.sin(p)*Math.cos(y),y:Math.sin(p)*Math.sin(y),z:Math.cos(p)};
+    const at=model.GetAbsOrigin(), pivot={x:at.x,y:at.y,z:at.z+88};
+    const desired=add(add(pivot,dir,-680),up,96);
+    const ignore=this.ownParts();
+    const arm=Instance.TraceSphere({start:pivot,end:desired,radius:6,ignoreEntity:ignore,ignorePlayers:true});
+    if (arm.startedInSolid) return null;
+    const camera=arm.didHit?add(arm.end,arm.normal,1):desired;
+    const ray=Instance.TraceLine({start:camera,end:add(camera,dir,SETTINGS.range),ignoreEntity:ignore,traceHitboxes:true});
+    return ray.startedInSolid || !finiteVec(ray.end) ? null : {actor,model,ignore,target:ray.end,camera,eye};
+  }
+
+  shot(aim,rocket,frame=apacheFrame268(this.model),pose) {
+    const own={actor:this.pilot,model:this.model,ignore:aim?.ignore??this.ownParts()};
+    if (!rocket) {
+      if (!aim || this.gunParts.length!==2 || !this.gunParts.every(valid)) return null;
+      const {origin,muzzle,direction}=pose??apacheGunPose268(frame,aim.target);
+      return {...own,origin,muzzle,direction};
+    }
+    // Outer pods have slightly asymmetric mounts. Start beyond the circular
+    // face, at the exposed nose of its cap rather than inside the mesh.
+    const right=this.side>0, point=(x,y,z)=>apachePoint268(frame.at,frame.right,frame.nose,frame.up,x,y,z,frame.scale);
+    const origin=right?point(80.619,96.683,-67.931):point(-80.812,96.779,-67.922);
+    const muzzle=right?point(80.629,114.197,-67.935):point(-80.801,114.293,-67.926);
+    return {...own,origin,muzzle,direction:frame.nose};
+  }
+
+  impact(shot,rocket) {
+    if (!shot) return null;
+    const trace=(start,end)=>Instance.TraceLine({start,end,ignoreEntity:shot.ignore,traceHitboxes:true});
+    const clearance=trace(shot.origin,shot.muzzle);
+    if(clearance.startedInSolid || clearance.didHit) return null;
+    const range=rocket?apacheRocketRules266.speed*apacheRocketRules266.lifetime:SETTINGS.range;
+    // The 30mm tracer continues through players to world cover. Rockets collide
+    // with players as well as the scenery, exactly as in their flight sweep.
+    const path=Instance.TraceLine({start:shot.muzzle,end:add(shot.muzzle,shot.direction,range),
+      ignoreEntity:shot.ignore,ignorePlayers:!rocket,traceHitboxes:rocket});
+    return path.startedInSolid || !finiteVec(path.end)?null:path.end;
+  }
+
+  redraw(model,pawn) {
+    if (this.model!==model || this.pilot!==pawn) return;
+    this.updateHud(now(),true);
+  }
+
+  updateHud(t,force=false) {
+    const slot=this.pilot.GetPlayerController().GetPlayerSlot();
+    if (!Number.isInteger(slot) || slot<0 || slot>=64) {
+      this.checkHudAt=t+.5;
+      return;
+    }
+    if (force || !valid(this.hud) || this.sight.hud!==this.hud || this.sight.slot!==slot) {
+      const name='LMS_Apache_Hud280';
+      const candidates=new Set([...Instance.FindEntitiesByName(name+'*'),...Instance.FindEntitiesByName('[PR#]'+name+'*')]);
+      const matches=[...candidates].filter(entity=>valid(entity) && entity.GetClassName()==='custom_hud_layout' &&
+        /^(?:\[PR#\])?LMS_Apache_Hud280(?:(?:&|_)\d+)*$/i.test(entity.GetEntityName()));
+      const hud=matches.length===1?matches[0]:null;
+      if (!valid(hud)) {
+        this.sight.clear();
+        this.hud=null;
+        this.checkHudAt=t+.5;
+        return;
+      }
+      if (this.sight.hud!==hud || this.sight.slot!==slot) {
+        this.sight.bind(hud,slot);
+        this.readout=null;
+      }
+      this.hud=hud;
+      this.nextSight=t;
+    }
+    this.checkHudAt=t+.125;
+    const ammo=this.rockets.status(t);
+    const label=ammo.reloadRemaining>0 ? '装填 '+Math.ceil(ammo.reloadRemaining)+' 秒' : ammo.rounds+' / 8';
+    if (!force && this.readout===label) return;
+    try {
+      this.hud.SetDialogVariableStringForPlayer(slot,'ApacheAmmo266','ammo',label);
+      if (force) this.sight.replay();
+      this.readout=label;
+    } catch {
+      // The client layout may be rebinding. Retry without affecting weapons.
+      this.sight.clear();
+      this.hud=null;
+      this.checkHudAt=t+.5;
+    }
+  }
+
+  tick(t) {
+    if (!this.model) return;
+    if (!valid(this.model)) { this.reset(); return; }
+    if (this.rockets.active()) this.rockets.tick(t);
+    const pawn=this.pilot;
+    if (!pawn) return;
+    if (!this.ownsCamera(pawn)) { this.leave(this.model,pawn); return; }
+    const left=pawn.IsInputPressed(CSInputs.ATTACK);
+    const right=pawn.IsInputPressed(CSInputs.ATTACK2);
+    const tryCannon=left && t+1e-8>=this.nextAim[0];
+    const tryRocket=right && t+1e-8>=this.nextAim[1] && this.rockets.status(t).rounds>0;
+    if(t>=this.nextPose || tryCannon || tryRocket) {
+      const frame=apacheFrame268(this.model), aim=this.aim();
+      const pose=apacheGunPose268(frame,aim?.target);
+      if(this.gunParts.length===2 && this.gunParts.every(valid)) this.presentGun(pose);
+      this.nextPose=t+1/32;
+      const cannon=this.shot(aim,false,frame,pose);
+      if(tryCannon) {
+        const fired=cannon && this.cannon.fire(cannon,t);
+        this.nextAim[0]=t+(fired ? WEAPONS['25'].cooldown : .05);
+      }
+      if(tryRocket) {
+        if(this.rockets.fire(this.shot(aim,true,frame),t)) {
+          this.side=-this.side;
+          this.nextAim[1]=t+apacheRocketRules266.interval;
+          this.checkHudAt=t;
+          this.nextSight=t;
+        } else this.nextAim[1]=t+.05;
+      }
+      if(t>=this.nextSight) {
+        this.nextSight=t+.0625;
+        if(aim && valid(this.hud)){
+          aim.cannonHit=this.impact(cannon,false);
+          aim.rocketHit=this.impact(this.shot(aim,true,frame),true);
+        }
+        this.sight.update(aim);
+      }
+    }
+    this.cannon.tick(t,left,this.model);
+    if (t>=this.checkHudAt) this.updateHud(t);
+  }
+
+  leave(model,pawn) {
+    if (model!==this.model || pawn!==this.pilot) return;
+    this.cannon.leave();
+    this.sight.clear();
+    if(this.gunParts.length && valid(model)) {
+      model.SetModel('models/lms_apache257/apache_player.vmdl');
+      send(model,'DisableCollision');
+      send(model,'SetIdleAnimationLooping','idle');
+      send(model,'SetAnimationLooping','idle');
+    }
+    remove(this.gunParts);
+    this.gunParts=[];
+    this.drawnPoses=null;
+    this.pilot=null;
+    this.hud=null;
+    this.readout=null;
+  }
+
+  reset(model) {
+    if (model && model!==this.model) return;
+    if (this.pilot) this.leave(this.model,this.pilot);
+    this.cannon.reset();
+    this.rockets.reset();
+    this.nextAim=[0,0];
+    this.side=1;
+    this.model=null;
+    this.receiver269=null;
+  }
+}
 import {Instance,Console,Entities,CSDamageTypes,CSDamageFlags,CSGearSlot,CSInputs,CSMoveType,CustomCameraMode} from 'cs_script/point_script';
 
 // The airframe root supplies the live three-dimensional pose for each station.
@@ -2972,7 +4316,7 @@ function precacheAssets195(previous=assetPrecache195){
     next=Instance.Precache({resources:[...new Set([
       ...AIRCRAFT_MODEL_RESOURCES195,
       ...Array.from({length:4},(_,i)=>'particles/lms_ac188/flyby_smoke'+i+'.vpcf'),
-      CRASH185.particle,...Object.values(WEAPONS).flatMap(w=>[w.model,w.muzzleFx,w.trailFx,w.impactFx]).filter(Boolean)
+      CRASH185.particle,...APACHE_ROCKET_ASSETS266,...apacheGunAssets268,...Object.values(WEAPONS).flatMap(w=>[w.model,w.muzzleFx,w.trailFx,w.impactFx]).filter(Boolean)
     ])]});
   }catch(error){assetPrecacheError195=String(error).slice(0,160);assetPrecache195=previous;return;}
   if(!next){assetPrecacheError195='precache_handle_unavailable';assetPrecache195=previous;return;}
@@ -3010,7 +4354,7 @@ function instantiate(name,position,angles,classes){
   return sorted;
 }
 function remove(es){for(const e of es)if(valid(e))e.Remove();}
-function transient(es,seconds,stopAt=null){const fx={es,until:now()+seconds,stopAt,stopped:false};effects.add(fx);return fx;}
+function transient(es,seconds,stopAt=null,owner=null){const fx={es,until:now()+seconds,stopAt,stopped:false,owner};effects.add(fx);return fx;}
 function cleanFx(time){for(const fx of effects){if(!fx.stopped&&fx.stopAt!==null&&time>=fx.stopAt){fx.stopped=true;for(const e of fx.es)if(valid(e)&&e.GetClassName()==='info_particle_system')send(e,'Stop');}if(time>=fx.until){remove(fx.es);effects.delete(fx);}}}
 // The six gun props are separate entities, not part of the airframe root's
 // collision identity. Exclude the entire battery and its visual shells from
@@ -3074,11 +4418,11 @@ const world={
   trace:traceWeapon195,
   sight:(start,end,actor)=>Instance.TraceLine({start,end,ignoreEntity:weaponTraceIgnore195(actor),ignorePlayers:true}),
   players:()=>Instance.GetAllPlayerControllers().filter(c=>c.IsConnected()).map(c=>c.GetPlayerPawn()).filter(valid),
-  volumeTargets:(s,w)=>{
+  volumeTargets:(s,w,ignoreEntity)=>{
     // Adapt the mech's ~80-unit trigger cross-section to a swept volume. Trace
     // player collision hulls; ignore already tested players so a crowd is hit,
     // while map geometry/solid props still block the sweep. No 25mm blast sphere.
-    const ignore=weaponTraceIgnore195(s.actor),targets=[],end=add(s.muzzle,s.direction,SETTINGS.range);
+    const ignore=ignoreEntity ? [...ignoreEntity] : weaponTraceIgnore195(s.actor),targets=[],end=add(s.muzzle,s.direction,SETTINGS.range);
     const limit=world.players().length+1;
     for(let i=0;i<limit;i++){
       const tr=Instance.TraceSphere({start:s.muzzle,end,radius:w.beamRadius,ignoreEntity:ignore,traceHitboxes:false});
@@ -3088,11 +4432,11 @@ const world={
     return targets;
   },
   center:p=>{const o=p.GetAbsOrigin(),eye=p.GetEyePosition();return {x:o.x,y:o.y,z:(o.z+eye.z)/2};},
-  launch:(s,w)=>{
+  launch:(s,w,sight=world.sight,owner=null)=>{
     if(w.muzzleFx){
       const visual=launch25mmVisual195(s,SETTINGS.range,{
-        trace:world.sight,spawn:(p,d)=>instantiate('25',p,angle(d),['info_target','info_particle_system']),
-        retire:transient,time:now,start:e=>send(e,'Start')
+        trace:sight,spawn:(p,d)=>instantiate('25',p,angle(d),['info_target','info_particle_system']),
+        retire:(parts,seconds,stopAt)=>transient(parts,seconds,stopAt,owner),time:now,start:e=>send(e,'Start')
       });
       if(!visual)throw Error('No valid unobstructed 25mm visual segment');
     }else{
@@ -3110,10 +4454,16 @@ const world={
     transient(parts,w.fxSeconds);send(parts[0],'Start');
   }catch(e){Instance.Msg('[AC130176] visual impact failed: '+e);}},
   damage:(p,damage,s)=>{
+    // The gunner may have left the aircraft or died before a shell lands.
+    // Credit the firing pawn only while its original controller still owns it.
+    const actor=s.actor,controller=s.creditController;
+    const attacker=valid(actor)&&actor.GetClassName()==='player'&&actor.GetTeamNumber()===SETTINGS.operatorTeam&&
+      valid(controller)&&controller.IsConnected()&&controller.GetPlayerPawn()===actor&&
+      actor.GetPlayerController()===controller?actor:undefined;
     const before=p.GetHealth();
     const result=p.TakeDamage({damage,damageTypes:s.kind==='25'?CSDamageTypes.SONIC:CSDamageTypes.BLAST,
       damageFlags:CSDamageFlags.IGNORE_ARMOR|CSDamageFlags.SUPPRESS_PHYSICS_FORCE,
-      attacker:operator(s.actor)?s.actor:undefined,inflictor:valid(refs.manager)?refs.manager:undefined});
+      attacker,inflictor:valid(refs.manager)?refs.manager:undefined});
     const lost=valid(p)?before-p.GetHealth():0;
     if(Instance.GetMapName()==='lms_ac130_range176')
         Instance.Msg('[AC176_DAMAGE] '+JSON.stringify({kind:s.kind,slot:valid(p)?p.GetPlayerController()?.GetPlayerSlot():undefined,before,lost,result}));
@@ -3122,6 +4472,54 @@ const world={
   slow:(p,kind,time)=>applyGunSlow(p,kind,time)
 };
 const battery=new Battery(world);
+const apacheWeapons266=new ApacheWeapons266();
+Instance.OnScriptInput('ApacheBoard266',({caller,activator})=>{
+  if(roundRestarting||!apacheWeapons266.board(caller,activator))return;
+  const managers=[...new Set([...Instance.FindEntitiesByName('kou_script*'),
+     ...Instance.FindEntitiesByName('[PR#]kou_script*')])].filter(e=>
+       valid(e)&&e.GetClassName()==='point_script'&&/^(?:\[PR#\])?kou_script(?:(?:&|_)\d+)*$/i.test(e.GetEntityName()));
+  if(managers.length===1)Instance.EntFireAtTarget({target:managers[0],input:'RunScriptInput',
+    value:'ApacheWeaponReady273',caller,activator});
+});
+Instance.OnScriptInput('ApacheReceiver269',({caller,activator})=>apacheWeapons266.bindReceiver269(caller,activator));
+Instance.OnScriptInput('ApacheLeave266',({caller,activator})=>apacheWeapons266.leave(caller,activator));
+Instance.OnScriptInput('ApacheReset266',({caller})=>{if(caller && caller===apacheWeapons266.model)apacheWeapons266.reset(caller);});
+Instance.OnScriptInput('ApacheHud266',({caller,activator})=>{if(activator)apacheWeapons266.redraw(caller,activator);});
+function closeGunshipCameras302(reason){
+  // Core inputs from this round may still be queued while the map ends.
+  deployment.pending=null;deployment.attempted=true;
+  const clean=action=>{
+    try{action();}catch(error){Instance.Msg('[AC302_CAMERA_RESET] '+String(error));}
+  };
+  clean(retireCinemaViews302);
+  clean(()=>leaveGunner(reason));
+  // Releasing the seat normally releases its flyby. Close any orphaned scene too.
+  if(cinema188)clean(()=>releaseCinema188(reason));
+  // These two legacy controls can outlive a seat or the intro snapshot.
+  for(const name of ['AC188_IntroControl',ZOOM187.controller]){
+    clean(()=>{
+      const control=unique(name);
+      if(valid(control))send(control,'DisableCameraAll');
+    });
+  }
+}
+function closeWeaponRound331(reason){
+  roundRestarting=true;active=false;gunnerWeightsOpen316=false;
+  held=null;fuelEnd=null;departingCrew=null;departingMotion192=null;
+  for(const finish of [
+    ()=>{if(reason!=='round_start')send(unique('stage_5_core_counter_timer'),'Disable');},
+    ()=>closeGunshipCameras302(reason),
+    ()=>{if(typeof clearVisibilityProbe195==='function')clearVisibilityProbe195(reason);},
+    ()=>{if(typeof clearIntroCameraProbe195==='function')clearIntroCameraProbe195(reason);},
+    resetFlight192,resetCinemaClock188,clearWreck185,closeGunnerWeightHud316,
+    ()=>{if(reason!=='round_start'&&valid(unique('AC195_AircraftTemplate')))remove(aircraftVisualParts185());},
+    ()=>clear(true)
+  ]){
+    try{finish();}
+    catch(error){Instance.Msg('[AC331_ROUND_CLEANUP] '+reason+': '+error);}
+  }
+}
+Instance.OnRoundEnd(()=>closeWeaponRound331('round_end'));
 function bind(){
   refs.manager=unique('LMS_AC130_Weapons161');refs.root=unique('LMS_AC130_Root161');
   refs.weaponViewAnchors=['AC187_ZoomAnchor','AC188_CinemaActive'].map(unique)
@@ -3132,7 +4530,7 @@ function bind(){
   retryBindAt=now()+1;bindCinema188();
   if(active)Instance.Msg('[AC130161] weapon service bound');
 }
-function authorized(input,kind){return operator(input.activator)&&valid(input.caller)&&['LMS_AC130_Control161','LMS_AC130_Test'+kind+'_161'].includes(input.caller.GetEntityName());}
+function authorized(input,kind){return !roundRestarting&&operator(input.activator)&&valid(input.caller)&&['LMS_AC130_Control161','LMS_AC130_Test'+kind+'_161'].includes(input.caller.GetEntityName());}
 function aimStation(kind,p){
   if(!active||!operator(p))return;
   if(seat?.phase!=='active'||seat.p!==p||seat.kind!==kind)return;
@@ -3208,8 +4606,13 @@ Instance.OnPlayerDamage(({player,inflictor,damage,damageTypes})=>{
 Instance.OnScriptInput('TankShellSlow238',({activator,caller})=>{
   if(roundRestarting||!alive(activator)||!valid(caller)||caller.GetClassName()!=='trigger_hurt')return;
   const name=nativeHurtName(caller);
-  if(name!=='LMS203_TankDamage'&&name!=='LMS203_TankDamageH')return;
+  if(!['LMS203_TankDamage','LMS203_TankDamageH','LMS313_TankDamage','LMS313_TankDamageH'].includes(name))return;
   if(activator.GetTeamNumber()===2||activator.GetTeamNumber()===3)applyGunSlow(activator,'tank',now());
+});
+Instance.OnScriptInput('TankStageFourShellSlow286',({activator,caller})=>{
+  if(roundRestarting||!enemy(activator)||!valid(caller)||caller.GetClassName()!=='trigger_hurt')return;
+  const name=nativeHurtName(caller);
+  if(name==='LMS203_TankDamage'||name==='LMS203_TankDamageH')applyGunSlow(activator,'tankStageFour',now());
 });
 Instance.OnScriptInput('TankDefenseSlow247',({activator,caller})=>{
   if(roundRestarting||!alive(activator)||!valid(caller)||caller.GetClassName()!=='point_script'||
@@ -3221,7 +4624,25 @@ Instance.OnScriptInput('StopFire',({activator,caller})=>{if(valid(caller)&&calle
 function retireAircraftWeapons195(){held=null;weaponAudio186.stopLoop();stopEngineSmoke188();}
 // Full cleanup is reserved for round/script boundaries. Departure must retain
 // projectiles, impact effects, one-shot sounds and remaining slow durations.
-function clear(reset=false){retireAircraftWeapons195();weaponAudio186.clear();battery.clear();for(const f of effects)remove(f.es);effects.clear();if(reset)battery.reset(now());clearGunSlows();weaponTraceDiagnostics195.nextWarning=-Infinity;}
+function clear(reset=false){
+  // Flush each owner independently so a lost entity cannot retain the other
+  // projectile types or any of the movement modifiers.
+  for(const finish of [
+    ()=>apacheWeapons266.reset(),retireAircraftWeapons195,()=>weaponAudio186.clear(),
+    ()=>{if(reset)battery.reset(now());else battery.clear();},
+    ()=>{
+      for(const parts of visuals.values())remove(parts);
+      visuals.clear();
+      for(const f of effects)remove(f.es);
+      effects.clear();
+    },
+    clearGunSlows
+  ]){
+    try{finish();}
+    catch(error){Instance.Msg('[AC331_WEAPON_CLEANUP] '+error);}
+  }
+  weaponTraceDiagnostics195.nextWarning=-Infinity;
+}
 function tickAircraftProjectiles(t){
   // Several impacts can land on the same player within this tick. Apply the
   // strongest combined modifier once, then keep the original refresh cadence.
@@ -3229,7 +4650,12 @@ function tickAircraftProjectiles(t){
   try{battery.tick(t);}finally{batchingGunSlows=false;}
   maintainGunSlows(t);
 }
-function tick(){const t=now();try{if(!roundRestarting&&canUseAircraft()&&!active&&t>=retryBindAt)bind();
+function tick(){const t=now();try{
+if(roundRestarting){
+  if(seat?.phase==='return_pending')leaveGunner(seat.exitReason);
+  return;
+}
+if(canUseAircraft()&&!active&&t>=retryBindAt)bind();
 if(active){if(!valid(refs.root)||!valid(refs.manager)){active=false;retireAircraftWeapons195();}else{
   if(canUseAircraft()){
   tickFlight192(t);observeWreckMotion192(t);
@@ -3239,15 +4665,28 @@ if(active){if(!valid(refs.root)||!valid(refs.manager)){active=false;retireAircra
   }else held=null;
 }}
 // Flight simulation does not depend on the aircraft or its occupant surviving.
-if(!roundRestarting){tickAircraftProjectiles(t);tickTestScene195(t);}
-tickCore188(t);gunnerTick(t);if(typeof tickVisibilityProbe195==='function')tickVisibilityProbe195(t);selectionTick(t);tickWreck185(t);tickAudio186(t);cleanFx(t);}catch(e){leaveGunner('tick_error');held=null;weaponAudio186.clear();battery.clear();Instance.Msg('[AC130161] tick stopped: '+e);}finally{Instance.SetNextThink(t+1/64);}}
+if(apacheWeapons266.model){
+  try{apacheWeapons266.tick(t);}catch(error){apacheWeapons266.reset();Instance.Msg('[LMS Apache] weapons: '+error);}
+}
+tickAircraftProjectiles(t);tickTestScene195(t);
+tickCore188(t);gunnerTick(t);tickCinemaViews188(t);if(typeof tickVisibilityProbe195==='function')tickVisibilityProbe195(t);selectionTick(t);tickGunnerWeightHud316(t);tickWreck185(t);tickAudio186(t);cleanFx(t);}catch(e){leaveGunner(roundRestarting?'round_end':'tick_error');held=null;weaponAudio186.clear();battery.clear();Instance.Msg('[AC130161] tick stopped: '+e);}finally{if(!roundRestarting||seat?.phase==='return_pending')Instance.SetNextThink(t+1/64);}}
 Instance.SetThink(tick);
-Instance.OnActivate(()=>{precacheAssets195();bind();bindSelection();battery.reset(now());Instance.SetNextThink(now());});
-Instance.OnBeginRoundRestart(()=>{if(typeof clearVisibilityProbe195==='function')clearVisibilityProbe195('round_restart');if(typeof clearIntroCameraProbe195==='function')clearIntroCameraProbe195('round_restart');beginTestSceneRound195();knownCTItemWeapons.clear();leaveGunner('round_restart');resetFlight192();resetCinemaClock188();clearWreck185();resetDeploymentRound();roundRestarting=true;active=false;clear(true);});
-Instance.OnRoundStart(()=>{if(typeof clearVisibilityProbe195==='function')clearVisibilityProbe195('round_start');if(typeof clearIntroCameraProbe195==='function')clearIntroCameraProbe195('round_start');leaveGunner('round_start');resetFlight192();resetCinemaClock188();clearWreck185();fuelEnd=null;resetDeploymentRound();resetDepartureRound();roundRestarting=false;clear(true);bind();bindSelection();testSceneRoundStart195();Instance.SetNextThink(now());});
-Instance.OnScriptReload({before:()=>{if(typeof clearVisibilityProbe195==='function')clearVisibilityProbe195('script_reload');if(typeof clearIntroCameraProbe195==='function')clearIntroCameraProbe195('script_reload');leaveGunner('script_reload');stopFlight192(now(),'script_reload');clearWreck185();active=false;clear();return {...selectionBeforeReload(),fuelEnd192:fuelEnd,assetPrecache195};},after:memory=>{precacheAssets195(memory?.assetPrecache195);selectionAfterReload(memory);resetFlight192();fuelEnd=Number.isFinite(memory?.fuelEnd192)?memory.fuelEnd192:null;bind();bindSelection();Instance.SetNextThink(now());}});
+Instance.OnActivate(()=>{precacheAssets195();if(roundRestarting)return;bind();bindSelection();bindGunnerObjectives316();battery.reset(now());Instance.SetNextThink(now());});
+Instance.OnBeginRoundRestart(()=>{
+  closeWeaponRound331('round_restart');
+  beginTestSceneRound195();knownCTItemWeapons.clear();
+});
+Instance.OnRoundStart(()=>{
+  closeWeaponRound331('round_start');
+  resetDeploymentRound();resetDepartureRound();roundRestarting=false;
+  bind();bindSelection();bindGunnerObjectives316();testSceneRoundStart195();Instance.SetNextThink(now());
+});
+Instance.OnScriptReload({before:()=>{if(typeof clearVisibilityProbe195==='function')clearVisibilityProbe195('script_reload');if(typeof clearIntroCameraProbe195==='function')clearIntroCameraProbe195('script_reload');cancelCinemaViews188();leaveGunner('script_reload');stopFlight192(now(),'script_reload');clearWreck185();active=false;clear();closeGunnerWeightHud316();return {...selectionBeforeReload(),fuelEnd192:fuelEnd,assetPrecache195,roundRestarting331:roundRestarting};},after:memory=>{roundRestarting=memory?.roundRestarting331===true;precacheAssets195(memory?.assetPrecache195);selectionAfterReload(memory);resetFlight192();fuelEnd=Number.isFinite(memory?.fuelEnd192)?memory.fuelEnd192:null;if(roundRestarting)return;bind();bindSelection();bindGunnerObjectives316();Instance.SetNextThink(now());}});
 // No Reload input or player reload-key binding: only an empty magazine reloads.
-Console.RegisterCheatCommand('ac130_weapon_status',()=>Instance.Msg('[AC130162] '+JSON.stringify({active,shots:battery.shots.size,effects:effects.size,ready:battery.ready,magazines:battery.status(now()),settings:WEAPONS})));
+Console.RegisterCheatCommand('ac130_weapon_status',()=>Instance.Msg('[AC130162] '+JSON.stringify({
+  active,roundClosed:roundRestarting,shots:battery.shots.size,effects:effects.size,
+  slows:gunSlows.size,corePending:coreDue188.length,ready:battery.ready,magazines:battery.status(now()),settings:WEAPONS
+})));
 Console.RegisterCheatCommand('ac178_mount_status',()=>{
   if(!active||!valid(unique('AC176_Lab')))return;
   const entries=Object.fromEntries(Object.entries(stations).map(([k,s])=>[k,{pivot:s.carriage.GetAbsOrigin(),

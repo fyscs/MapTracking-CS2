@@ -16,11 +16,11 @@
                 <Label class="Key" text="距离核爆" hittest="false" />
                 <Label id="AlexTimer" class="Timer" text="{s:timer}" hittest="false" />
             </Panel>
-            <Label class="Warning" text="限时 100 秒 · 超时未击败 BOSS，人类全灭" hittest="false" />
+            <Label class="Warning" text="100 秒内未击败 BOSS，CT 全灭" hittest="false" />
         </Panel>
         <Panel id="AlexOwner" hittest="false">
             <Label class="Title" text="艾利克斯·墨瑟" hittest="false" />
-            <Label class="Controls" text="左键使用技能 · 右键切换技能" hittest="false" />
+            <Label class="Controls" text="左键施放 · 右键切换" hittest="false" />
             <Panel class="Row" hittest="false">
                 <Label class="Key" text="当前形态" hittest="false" />
                 <Label id="AlexPhase" class="Value" text="{s:phase}" hittest="false" />
@@ -32,15 +32,6 @@
             <Panel class="Row" hittest="false">
                 <Label class="Key" text="剩余血量" hittest="false" />
                 <Label id="AlexHealth" class="Value Health" text="{s:health}" hittest="false" />
-            </Panel>
-            <Panel class="Divider" hittest="false" />
-            <Panel id="AlexNormalRow" class="Row Record" hittest="false">
-                <Label class="Key" text="普通形态记录" hittest="false" />
-                <Label id="AlexNormal" class="Value" text="{s:normal}" hittest="false" />
-            </Panel>
-            <Panel id="AlexMorphedRow" class="Row Record" hittest="false">
-                <Label class="Key" text="变身形态记录" hittest="false" />
-                <Label id="AlexMorphed" class="Value" text="{s:morphed}" hittest="false" />
             </Panel>
         </Panel>
         <Panel class="AlmaHudRoot" hittest="false">

@@ -968,3 +968,45 @@ Label {
 #FuelFill.Pct100 {
     height: 100%;
 }
+#GunnerWeight316 {
+    horizontal-align: left;
+    vertical-align: top;
+    margin-left: 36px;
+    margin-top: 362px;
+    width: 214px;
+    height: 34px;
+    padding: 4px 10px;
+    background-color: #101922ed;
+    border-left: 3px solid #e4b568;
+    visibility: collapse;
+}
+#GunnerWeight316.Visible {
+    visibility: visible;
+}
+.GunnerWeightKey316 {
+    vertical-align: center;
+    color: #c6d2da;
+    font-size: 16px;
+}
+#GunnerWeightValue316 {
+    horizontal-align: right;
+    vertical-align: center;
+    color: #ffca77;
+    font-size: 19px;
+    font-weight: bold;
+}
+#GunnerWeight316.Exhausted {
+    height: 58px;
+    flow-children: down;
+}
+#GunnerWeight316.Exhausted .GunnerWeightKey316 {
+    vertical-align: top;
+}
+#GunnerWeight316.Exhausted #GunnerWeightValue316 {
+    horizontal-align: left;
+    vertical-align: top;
+    margin-top: 2px;
+}
+.HUD_SCOREBOARD_VISIBLE #GunnerWeight316,.HUD_BUYMENU_VISIBLE #GunnerWeight316,.HUD_TEAMMENU_VISIBLE #GunnerWeight316,.HUD_ENDOFMATCH_VISIBLE #GunnerWeight316,.HUD_TEAMINTRO_VISIBLE #GunnerWeight316 {
+    visibility: collapse;
+}

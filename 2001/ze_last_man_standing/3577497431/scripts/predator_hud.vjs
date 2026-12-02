@@ -2,7 +2,7 @@
 // https://github.com/Kxnrl
 
 import {Instance,Console,CSDamageFlags,CSMoveType} from 'cs_script/point_script';
-// UI state only: never spends energy, changes attacks, removes a knife, or activates a skill.
+// HUD and lifecycle for Predator, including the map's native cloak timers.
 const RULES151={capacity:16,plasmaCost:2,plasmaThreshold:4,plasmaCooldown:.25,jumpCooldown:2.5,suicideDelay:7};
 class PredatorHudState {
   constructor(){this.energy=null;this.health=null;this.maxHealth=2500;this.plasmaUntil=0;this.jumpUntil=0;this.suicideAt=null;this.controlOff=false;this.retired=false;}
@@ -14,14 +14,13 @@ class PredatorHudState {
   fired(time){this.plasmaUntil=time+RULES151.plasmaCooldown;}
   jumped(time){this.jumpUntil=time+RULES151.jumpCooldown;}
   suicide(time){if(this.suicideAt===null)this.suicideAt=time;this.controlOff=true;}
-  view(time,alpha,{plasma=true,jump=true,invisible=true}={}){
+  view(time,{plasma=true,jump=true,cloakAvailable=true,cloaked=false}={}){
     const armed=this.suicideAt!==null,energy=this.energy===null?'同步中':`${Number(this.energy.toFixed(1))} / 16`;
     const remaining=t=>Math.max(0,t-time),timer=t=>remaining(t)>0?`${remaining(t).toFixed(1)} 秒`:'就绪';
     const locked=this.controlOff||armed;
     const plasmaText=locked?'操作禁用':!plasma?'不可用':remaining(this.plasmaUntil)>0?timer(this.plasmaUntil):this.energy===null?'同步中':this.energy<4?'能量不足 · 需 4':'就绪 · 消耗 2';
     const jumpText=locked?'操作禁用':!jump?'不可用':timer(this.jumpUntil);
-    const cloakKnown=Number.isFinite(alpha),cloaked=cloakKnown&&alpha<128;
-    const cloakText=!cloakKnown?'待同步':cloaked?'正在生效':!invisible?'不可用':'未生效';
+    const cloakText=cloaked?'正在生效':!cloakAvailable?'不可用':'未生效';
     const detonation=armed?Math.max(0,this.suicideAt+7-time):null;
     return {energy,health:this.health===null?'同步中':`${Math.ceil(this.health)} / ${Math.ceil(this.maxHealth)}`,healthLow:this.health!==null&&this.health<=this.maxHealth*.25,
       bars:this.energy===null?0:Math.floor(this.energy),low:this.energy!==null&&this.energy<4,
@@ -47,7 +46,8 @@ function bind(model){
   if(records.has(weapon))return;
   const r={model,weapon,state:new PredatorHudState(),connections:[],owner:null,blockedOwner:null,nextPoll:0,
     energy:unique(PREFIX+'Energy'),plasma:unique(PREFIX+'Plasma'),jump:unique(PREFIX+'Jump')||unique(PREFIX+'Jump2'),
-    invisible:unique(PREFIX+'Invisible'),suicide:unique(PREFIX+'Suicide_2'),ui:unique(PREFIX+'UI'),health:unique(PREFIX+'Health'),
+    action:unique(PREFIX+'Action_Selector'),cloakDrain:unique(PREFIX+'Cloack_On'),
+    cloakRecharge:unique(PREFIX+'Ammo_Reload'),cloak:null,suicide:unique(PREFIX+'Suicide_2'),ui:unique(PREFIX+'UI'),health:unique(PREFIX+'Health'),
     maker:unique(PREFIX+'Suicide_Maker'),laugh:unique(PREFIX+'SoundLaugh'),parts:PARTS.map(s=>unique(PREFIX+s)).filter(valid),job:null};
   // Normal map templates retain their exact names. Refuse ambiguous controllers instead of mixing owners.
   if(!r.energy)return;
@@ -59,9 +59,52 @@ function bind(model){
   hook(r,r.suicide,'OnLessThan',()=>arm(r,'manual'));
   hook(r,r.health,'OnBreak',()=>arm(r,'destroyed'));
   hook(r,r.ui,'OnCase01',()=>{if(r.state.suicideAt===null)r.state.controlOff=false;});
-  hook(r,r.ui,'OnCase02',()=>{r.state.controlOff=true;});
-  hook(r,weapon,'OnUser4',()=>{if(r.state.suicideAt===null)r.state.retired=true;});
+  hook(r,r.ui,'OnCase02',()=>{r.state.controlOff=true;finishCloak(r);});
+  hook(r,weapon,'OnUser4',()=>{if(r.state.suicideAt===null){r.state.retired=true;finishCloak(r,false);}});
   fire(r.energy,'GetValue');
+}
+function setCloakAlpha(r, alpha) {
+  if (!valid(r.model)) return;
+  const color = r.model.GetColor();
+  if (color.a !== alpha) r.model.SetColor({...color, a: alpha});
+}
+function finishCloak(r, recharge = true) {
+  if (!r.cloak) return;
+  r.cloak = null;
+  setCloakAlpha(r, 255);
+  fire(r.cloakDrain, 'Disable');
+  fire(r.cloakRecharge, recharge && !paused && !ending ? 'Enable' : 'Disable');
+}
+function toggleCloak({caller, activator}) {
+  const match = r => r.action === caller && valid(caller);
+  let r = [...records.values()].find(match);
+  if (!r && valid(caller)) { scan(); r = [...records.values()].find(match); }
+  if (!r || paused || ending || r.job || r.state.controlOff || r.state.retired ||
+      !valid(r.weapon) || !valid(r.model)) return;
+  const owner = r.weapon.GetOwner();
+  if (!livingT(owner) || owner === r.blockedOwner) return;
+  if (valid(activator) && activator.GetClassName() === 'player' && activator !== owner) return;
+  if (r.cloak) { finishCloak(r); return; }
+  if (!(r.state.energy >= 1) || !valid(r.energy) || !valid(r.cloakDrain) || !valid(r.cloakRecharge)) return;
+  r.cloak = {owner, slot: owner.GetPlayerController()?.GetPlayerSlot(), expires: now() + 16};
+  fire(r.cloakRecharge, 'Disable');
+  setCloakAlpha(r, 80);
+  fire(r.cloakDrain, 'Enable');
+}
+function onCloakEnergyEmpty({caller}) {
+  if (!valid(caller)) return;
+  const r = [...records.values()].find(record => record.energy === caller);
+  if (!r) return;
+  r.state.setEnergy(0);
+  finishCloak(r);
+}
+function updateCloak(r, owner, time) {
+  if (!r.cloak) return;
+  if (r.cloak.owner !== owner || !livingT(owner) || r.state.controlOff ||
+      !valid(r.cloakDrain) || !valid(r.cloakRecharge) || !valid(r.energy) || !valid(r.action) ||
+      time >= r.cloak.expires || r.state.energy === 0 || r.model.GetColor().a >= 128) {
+    finishCloak(r, !r.state.retired);
+  }
 }
 function setJobAnimation(r,animation){
   if(!valid(r.model)||r.job.animation===animation)return;
@@ -98,6 +141,7 @@ function arm(r,cause){
   if(r.job){if(cause==='destroyed'){r.state.setHealth(0);anchorJob(r,true);killOperator(r.job);}return;}
   if(ending)return;
   if(!valid(r.model)){Instance.Msg('[PRED151] Cannot arm: model missing before activation');return;}
+  finishCloak(r,false);
   const time=now(),position={...r.model.GetAbsOrigin()},angles={...r.model.GetAbsAngles()};
   const blastPosition=valid(r.maker)?{...r.maker.GetAbsOrigin()}:{...position,z:position.z+48};
   const blastAngles=valid(r.maker)?{...r.maker.GetAbsAngles()}:angles;
@@ -202,7 +246,7 @@ function paint(slot,v){
   for(let i=1;i<=16;i++)cls(slot,'PredCell'+i,'Filled',i<=v.bars);
   cls(slot,'PredatorPanel','Visible',true);
 }
-function clear(){for(const r of [...records.values()]){if(r.job)cleanup(r);else disconnect(r);}records.clear();for(const b of blasts)for(const e of b.entities)if(valid(e))e.Remove();blasts.clear();for(const slot of [...visible])hide(slot);cache.clear();}
+function clear(){for(const r of [...records.values()]){if(r.job)cleanup(r);else{finishCloak(r);disconnect(r);}}records.clear();for(const b of blasts)for(const e of b.entities)if(valid(e))e.Remove();blasts.clear();for(const slot of [...visible])hide(slot);cache.clear();}
 function tick(){
   const time=now(),seen=new Set();
   try{
@@ -216,14 +260,15 @@ function tick(){
         // Armed jobs survive owner death, drop/disconnect and removal of the original knife.
         if(r.job){updateJob(r,time);if(r.job.done)continue;}
         if(ending)continue;
-        if(r.job===null&&(!valid(weapon)||!valid(r.model))){disconnect(r);records.delete(weapon);continue;}
+        if(r.job===null&&(!valid(weapon)||!valid(r.model))){finishCloak(r,false);disconnect(r);records.delete(weapon);continue;}
         const owner=r.job?r.job.owner:weapon.GetOwner();if(owner!==r.owner){r.owner=owner;r.blockedOwner=null;}
+        updateCloak(r,owner,time);
         if(!livingT(owner)||owner===r.blockedOwner||r.state.retired)continue;
         const slot=owner.GetPlayerController()?.GetPlayerSlot();if(slot===undefined)continue;
         if(valid(r.energy)&&time>=r.nextPoll){fire(r.energy,'GetValue');r.nextPoll=time+.25;}
         if(!r.job&&valid(r.health))r.state.setHealth(r.health.GetHealth(),r.health.GetMaxHealth());
-        const alpha=valid(r.model)&&typeof r.model.GetColor==='function'?r.model.GetColor()?.a:undefined;
-        const v=r.state.view(time,alpha,{plasma:valid(r.plasma),jump:valid(r.jump),invisible:valid(r.invisible)});
+        const cloakAvailable=valid(r.action)&&valid(r.cloakDrain)&&valid(r.cloakRecharge);
+        const v=r.state.view(time,{plasma:valid(r.plasma),jump:valid(r.jump),cloakAvailable,cloaked:r.cloak!==null});
         if(valid(hud)&&!tankOccupant173(owner)){paint(slot,v);seen.add(slot);}
       }
       for(const b of [...blasts])if(time>=b.until){for(const e of b.entities)if(valid(e)){if(e.GetClassName()==='info_particle_system')fire(e,'DestroyImmediately');fire(e,'Kill',undefined,.01);}blasts.delete(b);}
@@ -233,14 +278,16 @@ function tick(){
   }catch(error){for(const slot of [...visible])hide(slot);Instance.Msg('[PRED_HUD151] '+String(error));}
   finally{Instance.SetNextThink(time+.05);}
 }
-function resetPlayer(player,endLife=true,sample=false){for(const r of records.values())if(r.owner===player){r.blockedOwner=player;if(r.job&&endLife){anchorJob(r,sample);r.job.ownerLifeEnded=true;}}const slot=player?.GetPlayerController()?.GetPlayerSlot();if(slot!==undefined)hide(slot);}
+function resetPlayer(player,endLife=true,sample=false){for(const r of records.values())if(r.owner===player||r.cloak?.owner===player){r.blockedOwner=player;finishCloak(r);if(r.job&&endLife){anchorJob(r,sample);r.job.ownerLifeEnded=true;}}const slot=player?.GetPlayerController()?.GetPlayerSlot();if(slot!==undefined)hide(slot);}
 Instance.OnActivate(()=>{hud=unique('LMS_Predator_Hud151');if(valid(hud))hud.Reset();paused=false;ending=false;nextScan=0;Instance.SetNextThink(now());});
 Instance.SetThink(tick);Instance.OnScriptInput('Scan',()=>{nextScan=0;scan();});
 Instance.OnScriptInput('ResetOperator246',resetOperator246);
+Instance.OnScriptInput('ToggleCloak252',toggleCloak);
+Instance.OnScriptInput('StopCloak252',onCloakEnergyEmpty);
 Instance.OnScriptInput('ArmManual',input=>armInput(input,'manual'));
 Instance.OnScriptInput('ArmDestroyed',input=>armInput(input,'destroyed'));
 Instance.OnWeaponPickup(({weapon})=>{scan();const r=records.get(weapon);if(r)r.blockedOwner=null;});
-Instance.OnWeaponDrop(()=>{Instance.SetNextThink(now());});
+Instance.OnWeaponDrop(({weapon})=>{const r=records.get(weapon);if(r)finishCloak(r);Instance.SetNextThink(now());});
 Instance.OnPlayerKill(({player})=>resetPlayer(player,true,true));Instance.OnPlayerReset(({player})=>resetPlayer(player));
 Instance.OnPlayerTeamChanged(({player})=>{
   resetPlayer(player,false);
@@ -248,17 +295,20 @@ Instance.OnPlayerTeamChanged(({player})=>{
   for(const r of records.values())if(!r.job&&!r.state.retired&&r.owner===player&&livingT(player))r.blockedOwner=null;
   nextScan=0;
 });Instance.OnPlayerDisconnect(({playerSlot})=>{
-  for(const r of records.values())if(r.job?.slot===playerSlot){anchorJob(r,false);r.job.ownerLifeEnded=true;}
+  for(const r of records.values()){
+    if(r.cloak?.slot===playerSlot)finishCloak(r);
+    if(r.job?.slot===playerSlot){anchorJob(r,false);r.job.ownerLifeEnded=true;}
+  }
   hide(playerSlot);
 });
 // A victory announcement must not cancel an already armed statue. Only the actual round reset does.
-Instance.OnRoundEnd(()=>{ending=true;for(const slot of [...visible])hide(slot);});Instance.OnBeginRoundRestart(()=>{paused=true;clear();});
+Instance.OnRoundEnd(()=>{ending=true;for(const r of records.values())finishCloak(r,false);for(const slot of [...visible])hide(slot);});Instance.OnBeginRoundRestart(()=>{paused=true;clear();});
 Instance.OnRoundStart(()=>{clear();paused=false;ending=false;nextScan=0;Instance.SetNextThink(now());});
-Instance.OnScriptReload({before:()=>{paused=true;clear();},after:()=>{
+Instance.OnScriptReload({before:()=>{clear();paused=true;},after:()=>{
   hud=unique('LMS_Predator_Hud151');if(valid(hud))hud.Reset();
   cache.clear();visible.clear();paused=false;ending=false;nextScan=0;Instance.SetNextThink(now());
 }});
-Console.RegisterCheatCommand('predator151_status',()=>Instance.Msg('[PRED_HUD151] '+JSON.stringify({visible:[...visible],records:[...records.values()].map(r=>({owner:r.owner?.GetPlayerController()?.GetPlayerSlot(),energy:r.state.energy,plasmaUntil:r.state.plasmaUntil,jumpUntil:r.state.jumpUntil,suicideAt:r.state.suicideAt,controlOff:r.state.controlOff}))})));
+Console.RegisterCheatCommand('predator151_status',()=>Instance.Msg('[PRED_HUD151] '+JSON.stringify({visible:[...visible],records:[...records.values()].map(r=>({owner:r.owner?.GetPlayerController()?.GetPlayerSlot(),energy:r.state.energy,cloakActive:!!r.cloak,cloakExpires:r.cloak?.expires,modelAlpha:valid(r.model)?r.model.GetColor().a:null,plasmaUntil:r.state.plasmaUntil,jumpUntil:r.state.jumpUntil,suicideAt:r.state.suicideAt,controlOff:r.state.controlOff}))})));
 Console.RegisterCheatCommand('predator174_job',()=>Instance.Msg('[PRED174_JOB] '+JSON.stringify(
   [...records.values()].filter(r=>r.job).map(r=>({id:r.job.id,cause:r.job.cause,follow:r.job.follow,
     due:r.job.due,time:now(),lifeEnded:r.job.ownerLifeEnded,model:valid(r.model)?r.model.GetAbsOrigin():null,

@@ -26,41 +26,9 @@
     "connections": [
       {
         "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValues",
-        "param": "gravity 1",
-        "delay": 45,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValues",
-        "param": "speed 1",
-        "delay": 45,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValues",
-        "param": "health 500",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValues",
-        "param": "speed 2",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValues",
-        "param": "gravity 0.3",
+        "target": "[PR#]LMS_LimitBreak311",
+        "input": "RunScriptInput",
+        "param": "Touch",
         "delay": 0,
         "limit": -1
       },
@@ -70,23 +38,15 @@
         "input": "Enable",
         "param": "",
         "delay": 0,
-        "limit": -1
+        "limit": 1
       },
       {
         "output": "OnUser1",
-        "target": "!self",
-        "input": "Disable",
-        "param": "",
-        "delay": 0.05000000074505806,
-        "limit": -1
-      },
-      {
-        "output": "OnUser1",
-        "target": "!self",
-        "input": "FireUser1",
-        "param": "",
-        "delay": 0.10000000149011612,
-        "limit": -1
+        "target": "[PR#]LMS_LimitBreak311",
+        "input": "RunScriptInput",
+        "param": "BeginAmmo",
+        "delay": 0,
+        "limit": 1
       }
     ]
   },
@@ -106,22 +66,6 @@
     "connections": [
       {
         "output": "OnSpawn",
-        "target": "[PR#]w_ammo_timer",
-        "input": "Enable",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnSpawn",
-        "target": "[PR#]weap_prox_filter",
-        "input": "FollowEntity",
-        "param": "[PR#]Weapon_Turbo_Ammo_Model",
-        "delay": 0.019999999552965164,
-        "limit": -1
-      },
-      {
-        "output": "OnSpawn",
         "target": "[PR#]Weapon_Turbo_Ammo_Model",
         "input": "Alpha",
         "param": "1",
@@ -132,14 +76,6 @@
         "output": "OnSpawn",
         "target": "[PR#]Weapon_Turbo_Ammo_Model",
         "input": "Kill",
-        "param": "",
-        "delay": 120,
-        "limit": -1
-      },
-      {
-        "output": "OnSpawn",
-        "target": "[PR#]w_ammo_timer",
-        "input": "Disable",
         "param": "",
         "delay": 120,
         "limit": -1

@@ -276,6 +276,7 @@
     ]
   },
   {
+    "wait": "1.000000",
     "filtername": "",
     "spawnflags": "1",
     "globalname": "",
@@ -288,7 +289,7 @@
     "parentname": "",
     "vscripts": "",
     "targetname": "[PR#]Zombie_Item_Antlion_Trigger",
-    "classname": "trigger_once",
+    "classname": "trigger_multiple",
     "origin": "0.000000 0.000000 34.000000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
@@ -448,7 +449,7 @@
         "output": "OnPlayerPickup",
         "target": "!activator",
         "input": "KeyValues",
-        "param": "health 4500",
+        "param": "health 6000",
         "delay": 0,
         "limit": -1
       },
@@ -512,7 +513,7 @@
         "output": "OnPlayerPickup",
         "target": "!activator",
         "input": "KeyValues",
-        "param": "max_health 4500",
+        "param": "max_health 6000",
         "delay": 0,
         "limit": -1
       },
@@ -534,9 +535,9 @@
       },
       {
         "output": "OnUser1",
-        "target": "[PR#]kou_script",
-        "input": "RunScriptInput",
-        "param": "HealZombieArtifactHolder243",
+        "target": "[PR#]Zombie_Item_antlion",
+        "input": "KeyValues",
+        "param": "health 6000",
         "delay": 0,
         "limit": -1
       },

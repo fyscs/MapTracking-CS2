@@ -85,6 +85,14 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnCase02",
+        "target": "[PR#]Zombie_Item_Alma_Attack_Hurt_Relay",
+        "input": "FireUser2",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -144,6 +152,14 @@
         "output": "OnHitMin",
         "target": "[PR#]Zombie_Item_Alma_Attack_Hurt_Relay",
         "input": "CancelPending",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnHitMin",
+        "target": "[PR#]Zombie_Item_Alma_Attack_Hurt_Relay",
+        "input": "FireUser2",
         "param": "",
         "delay": 0,
         "limit": -1
@@ -462,7 +478,7 @@
         "output": "OnPlayerPickup",
         "target": "!activator",
         "input": "KeyValues",
-        "param": "health 3000",
+        "param": "health 6000",
         "delay": 0,
         "limit": -1
       },
@@ -494,7 +510,7 @@
         "output": "OnPlayerPickup",
         "target": "!activator",
         "input": "KeyValues",
-        "param": "max_health 3000",
+        "param": "max_health 6000",
         "delay": 0,
         "limit": -1
       },
@@ -518,7 +534,7 @@
         "output": "OnUser1",
         "target": "[PR#]Zombie_Item_alma",
         "input": "KeyValues",
-        "param": "health 3000",
+        "param": "health 6000",
         "delay": 0,
         "limit": -1
       },

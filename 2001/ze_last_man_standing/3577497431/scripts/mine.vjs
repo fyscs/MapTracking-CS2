@@ -137,12 +137,20 @@ function updateLifts(time){
   }
   for(const [player,guard] of landGuards)if(!alive(player)||time>=guard.until||player.GetPlayerController()?.GetPlayerSlot()!==guard.slot)landGuards.delete(player);
 }
+function blastPlacer(blast){
+  const {placer,placerController}=blast;
+  // A mine can outlive its placer. Require the original CT pawn/controller pair at impact.
+  if(!valid(placer)||placer.GetClassName()!=='player'||placer.GetTeamNumber()!==3||
+     !valid(placerController)||!placerController.IsConnected())return;
+  if(placer.GetPlayerController()===placerController&&placerController.GetPlayerPawn()===placer)return placer;
+}
 function blastTouch(blast,player){
   if(blast.closed||!zombie(player)||blast.victims.has(player))return;
   blast.victims.add(player);
   const damage={damage:RULES.damage,damageTypes:CSDamageTypes.GENERIC,
     damageFlags:CSDamageFlags.IGNORE_ARMOR|CSDamageFlags.SUPPRESS_PHYSICS_FORCE,inflictor:blast.trigger};
-  if(ct(blast.placer))damage.attacker=blast.placer;
+  const attacker=blastPlacer(blast);
+  if(attacker)damage.attacker=attacker;
   if(valid(blast.weapon))damage.weapon=blast.weapon;
   // One direct hit, no radial falloff, no original trigger_hurt or physics-explosion damage.
   const dealt=player.TakeDamage(damage);
@@ -153,7 +161,7 @@ function detonate(mine){
   const origin=valid(mine.model)?pos(mine.model):mine.last;
   const template=Instance.FindEntityByName('LMS_Mine_Blast_Template150');
   if(!valid(template)||typeof template.ForceSpawn!=='function'){log('Missing blast template; mine disabled');closeMine(mine);return;}
-  const blast={entities:[],connections:[],victims:new Set(),placer:mine.placer,weapon:mine.weapon,closed:false,expires:now()+0.18};
+  const blast={entities:[],connections:[],victims:new Set(),placer:mine.placer,placerController:mine.placerController,weapon:mine.weapon,closed:false,expires:now()+0.18};
   // Close before creating anything else, making recovery, damage and simultaneous contacts mutually exclusive.
   closeMine(mine);
   try{
@@ -181,13 +189,14 @@ function place({caller,activator}){
   if(!valid(template)||typeof template.ForceSpawn!=='function'||!valid(marker)){log('Missing mine template or weapon spawn marker');return;}
   record.stock.busy=true;let entities=[],mine;
   try{
+    const placerController=activator.GetPlayerController();
     entities=template.ForceSpawn(pos(marker),marker.GetAbsAngles())||[];
     const find=n=>entities.find(e=>named(e,n));
     const root=find('Weapon_Mine_Projectile_Physbox'),model=find('Weapon_Mine_Projectile_Model'),touch=find('Weapon_Mine_Projectile_Trigger'),pickup=find('Weapon_Mine_Projectile_Trigger_Pickup');
     // Trigger prefix also matches pickup. Select exact base/suffix rather than the first prefix result.
     const trigger=entities.find(e=>named(e,'Weapon_Mine_Projectile_Trigger')&&!named(e,'Weapon_Mine_Projectile_Trigger_Pickup'));
     if(![root,model,trigger,pickup].every(valid))throw Error('Incomplete projectile spawn');
-    mine={weapon,placer:activator,entities,root,model,trigger,pickup,connections:[],closed:false,armAt:time+RULES.armDelay,armed:false,last:pos(model)};
+    mine={weapon,placer:activator,placerController,entities,root,model,trigger,pickup,connections:[],closed:false,armAt:time+RULES.armDelay,armed:false,last:pos(model)};
     mine.connections.push(Instance.ConnectOutput(root,'OnBreak',()=>detonate(mine)));
     mine.connections.push(Instance.ConnectOutput(trigger,'OnStartTouch',({activator})=>{if(now()>=mine.armAt&&zombie(activator))detonate(mine);}));
     mine.connections.push(Instance.ConnectOutput(pickup,'OnStartTouch',({activator})=>recover(mine,activator)));

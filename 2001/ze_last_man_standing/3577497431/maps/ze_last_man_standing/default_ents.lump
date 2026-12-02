@@ -479,10 +479,18 @@
     "connections": [
       {
         "output": "OnTrigger",
-        "target": "!activator",
-        "input": "SetHealth",
-        "param": "-1",
-        "delay": 5,
+        "target": "[PR#]kou_script",
+        "input": "RunScriptInput",
+        "param": "AlmaExecute331",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser2",
+        "target": "[PR#]kou_script",
+        "input": "RunScriptInput",
+        "param": "AlmaInterrupt331",
+        "delay": 0,
         "limit": -1
       },
       {
@@ -2482,7 +2490,15 @@
         "output": "OnPlayerPickup",
         "target": "!activator",
         "input": "KeyValues",
-        "param": "health 500000",
+        "param": "max_health 6000",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPlayerPickup",
+        "target": "!activator",
+        "input": "KeyValues",
+        "param": "health 6000",
         "delay": 0,
         "limit": -1
       },
@@ -6196,9 +6212,9 @@
       },
       {
         "output": "OnEqualTo",
-        "target": "[PR#]Human_Item_Mech_Model_Rocketlauncher",
-        "input": "ForceSpawn",
-        "param": "",
+        "target": "[PR#]kou_script",
+        "input": "RunScriptInput",
+        "param": "MechRocketLaunch305",
         "delay": 1.2000000476837158,
         "limit": -1
       },
@@ -10595,7 +10611,7 @@
         "output": "OnTrigger",
         "target": "[PR#]stage_x_maker_apache",
         "input": "KeyValues",
-        "param": "origin 6688 5024 3384",
+        "param": "origin 6528 5038.647 3466.5",
         "delay": 0,
         "limit": -1
       },
@@ -11442,27 +11458,11 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapPark147",
-        "delay": 2,
-        "limit": -1
-      },
-      {
-        "output": "OnTrigger",
         "target": "[PR#]teleporter_main_movelinear",
         "input": "FireUser1",
         "param": "",
         "delay": 0,
         "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapStage1Spawn147",
-        "delay": 0,
-        "limit": -1
       },
       {
         "output": "OnTrigger",
@@ -11510,6 +11510,22 @@
         "input": "RunScriptInput",
         "param": "EnsurePickupSpawn188",
         "delay": 2,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapPark147_2000",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "MapStage1Spawn147",
+        "delay": 0,
         "limit": -1
       }
     ]
@@ -13318,14 +13334,6 @@
       },
       {
         "output": "OnNewGame",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapUnlock147",
-        "delay": 10,
-        "limit": -1
-      },
-      {
-        "output": "OnNewGame",
         "target": "[PR#]stage_x_saw_rotating",
         "input": "FireUser1",
         "param": "",
@@ -13385,6 +13393,14 @@
         "target": "[PR#]kou_script",
         "input": "RunScriptInput",
         "param": "stopsethp",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnNewGame",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapUnlock147_10000",
         "delay": 0,
         "limit": -1
       }
@@ -13762,22 +13778,6 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapWake147",
-        "delay": 0.10000000149011612,
-        "limit": -1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapPark147",
-        "delay": 2,
-        "limit": -1
-      },
-      {
-        "output": "OnTrigger",
         "target": "[PR#]stage_x_plane_supplies_movelinear",
         "input": "Kill",
         "param": "",
@@ -13814,6 +13814,22 @@
         "input": "RunScriptInput",
         "param": "GoalHide",
         "delay": 90,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapWake147_100",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapPark147_2000",
+        "delay": 0,
         "limit": -1
       }
     ]
@@ -16027,16 +16043,16 @@
     "Template13": "",
     "Template12": "",
     "Template11": "",
-    "Template10": "[PR#]Vehicle_Fake_Apache_Shooter_Right",
-    "Template09": "[PR#]Vehicle_Fake_Apache_Shooter_Left",
+    "Template10": "",
+    "Template09": "",
     "Template08": "",
-    "Template07": "[PR#]Vehicle_Fake_Apache_Tracktrain",
-    "Template06": "[PR#]Vehicle_Fake_Apache_Measure",
+    "Template07": "",
+    "Template06": "",
     "Template05": "[PR#]Vehicle_Fake_Apache_Model",
-    "Template04": "[PR#]Vehicle_Fake_Apache_Detect",
+    "Template04": "",
     "Template03": "[PR#]Vehicle_Fake_Apache_RotorSound",
-    "Template02": "[PR#]Vehicle_Fake_Apache_Model_Missile_Count",
-    "Template01": "[PR#]Vehicle_Fake_Apache_Shoot_Loop",
+    "Template02": "",
+    "Template01": "",
     "clientOnlyEntityBehavior": "CREATE_FOR_CURRENTLY_CONNECTED_CLIENTS_ONLY",
     "spawnGroupType": "INSERT_INTO_POINT_TEMPLATE_SPAWN_GROUP",
     "entityFilterName": "",
@@ -19495,14 +19511,6 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapStage1Extreme147",
-        "delay": 4,
-        "limit": -1
-      },
-      {
-        "output": "OnTrigger",
         "target": "[PR#]Zombie_Item_Jumper_Template",
         "input": "KeyValues",
         "param": "origin -3008 -1632 -13415.8",
@@ -19631,22 +19639,6 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapWake147",
-        "delay": 2.0999999046325684,
-        "limit": -1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapPark147",
-        "delay": 4,
-        "limit": -1
-      },
-      {
-        "output": "OnTrigger",
         "target": "[PR#]normal_sky",
         "input": "Disable",
         "param": "",
@@ -19691,6 +19683,30 @@
         "input": "RunScriptInput",
         "param": "PickupStage1Extreme146",
         "delay": 4,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapStage1Extreme147_4000",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapWake147_2100",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapPark147_4000",
+        "delay": 0,
         "limit": -1
       }
     ]
@@ -27641,14 +27657,6 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapClose147",
-        "delay": 3,
-        "limit": 1
-      },
-      {
-        "output": "OnPass",
         "target": "[PR#]Fix_Issue",
         "input": "ForceSpawn",
         "param": "",
@@ -27668,14 +27676,6 @@
         "target": "[PR#]Human_Item_Mech_Cam",
         "input": "DisableCameraAll",
         "param": "",
-        "delay": 2.5,
-        "limit": -1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapEject147",
         "delay": 2.5,
         "limit": -1
       },
@@ -27702,6 +27702,22 @@
         "param": "",
         "delay": 2,
         "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapClose147_3000",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapEject147_2500",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -33364,6 +33380,14 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Zombie_Item_Alma_Attack_Hurt_Relay",
+        "input": "FireUser2",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -34468,8 +34492,8 @@
     "vscripts": "",
     "targetname": "[PR#]stage_x_maker_apache",
     "classname": "env_entity_maker",
-    "origin": "-10496.000000 9616.000000 -12656.000000",
-    "angles": "0.000000 90.000000 0.000000",
+    "origin": "6528.000000 5038.646973 3466.500000",
+    "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "14018"
   },
@@ -37419,14 +37443,6 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapClose147",
-        "delay": 3,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
         "target": "[PR#]Fix_Issue",
         "input": "ForceSpawn",
         "param": "",
@@ -37451,14 +37467,6 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]lms_ax_manager",
-        "input": "RunScriptInput",
-        "param": "MapEject147",
-        "delay": 2.5,
-        "limit": -1
-      },
-      {
-        "output": "OnTrigger",
         "target": "[PR#]Zombie_Item_Boss_Cam",
         "input": "DisableCameraAll",
         "param": "",
@@ -37471,6 +37479,22 @@
         "input": "DisableCameraAll",
         "param": "",
         "delay": 2.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapClose147_3000",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]lms_ax_manager",
+        "input": "RunScriptInput",
+        "param": "TankStory331_MapEject147_2500",
+        "delay": 0,
         "limit": -1
       }
     ]
@@ -45351,7 +45375,7 @@
     "TriggerOnce": "0",
     "StartDisabled": "0",
     "health": "45",
-    "spawnflags": "64",
+    "spawnflags": "192",
     "target": "AC187_ZoomAnchor",
     "vscripts": "point_viewcontrol",
     "parentname": "",
@@ -46240,6 +46264,46 @@
     "TemplateFixup": "1"
   },
   {
+    "observable": "0",
+    "layout": "panorama/layout/custom_game/lms_apache280.xml",
+    "targetname": "[PR#]LMS_Apache_Hud280",
+    "classname": "custom_hud_layout",
+    "origin": "-8894.573242 11326.308594 -12458.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "898295"
+  },
+  {
+    "clientSideEntity": "0",
+    "vscripts": "",
+    "cs_script": "scripts/lms_limit_break.vjs",
+    "targetname": "[PR#]LMS_LimitBreak311",
+    "classname": "point_script",
+    "origin": "-11520.000000 12800.000000 -12544.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "4130043"
+  },
+  {
+    "cs_script": "scripts/lms_map_menu318.vjs",
+    "targetname": "[PR#]LMS_MapMenu318",
+    "classname": "point_script",
+    "origin": "0.000000 0.000000 0.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "4125000"
+  },
+  {
+    "observable": "0",
+    "layout": "panorama/layout/custom_game/lms_map_menu318.xml",
+    "targetname": "[PR#]LMS_MapMenuHud318",
+    "classname": "custom_hud_layout",
+    "origin": "-13000.000000 13300.000000 11300.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "4125001"
+  },
+  {
     "precomputedsubfrusta": "5",
     "precomputedobbextent4": "192.400391 265.962891 188.029297",
     "precomputedobbangles4": "-0.000000 45.000004 0.000000",
@@ -46320,7 +46384,7 @@
     "origin": "-6464.000000 11810.703125 -12074.250000",
     "angles": "89.999992 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130045"
+    "hammerUniqueId": "4130046"
   },
   {
     "precomputedsubfrusta": "5",
@@ -46403,7 +46467,7 @@
     "origin": "-6464.000000 11810.703125 -12073.250000",
     "angles": "-89.999985 179.999893 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130046"
+    "hammerUniqueId": "4130047"
   },
   {
     "cpoint7_parent": "0",
@@ -46499,7 +46563,7 @@
     "origin": "-6468.000000 11870.703125 -12088.250000",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130047"
+    "hammerUniqueId": "4130048"
   },
   {
     "cpoint7_parent": "0",
@@ -46595,7 +46659,7 @@
     "origin": "-6467.943359 11744.713867 -12088.250000",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130048"
+    "hammerUniqueId": "4130049"
   },
   {
     "precomputedsubfrusta": "5",
@@ -46678,7 +46742,7 @@
     "origin": "-6464.000000 12226.703125 -12074.250000",
     "angles": "89.999992 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130051"
+    "hammerUniqueId": "4130052"
   },
   {
     "precomputedsubfrusta": "5",
@@ -46761,7 +46825,7 @@
     "origin": "-6464.000000 12226.703125 -12073.250000",
     "angles": "-89.999985 179.999893 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130052"
+    "hammerUniqueId": "4130053"
   },
   {
     "cpoint7_parent": "0",
@@ -46857,7 +46921,7 @@
     "origin": "-6468.000000 12286.703125 -12088.250000",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130053"
+    "hammerUniqueId": "4130054"
   },
   {
     "cpoint7_parent": "0",
@@ -46953,7 +47017,7 @@
     "origin": "-6467.943359 12160.713867 -12088.250000",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130054"
+    "hammerUniqueId": "4130055"
   },
   {
     "precomputedsubfrusta": "5",
@@ -47036,7 +47100,7 @@
     "origin": "-6464.000000 12642.703125 -12074.250000",
     "angles": "89.999992 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130057"
+    "hammerUniqueId": "4130058"
   },
   {
     "precomputedsubfrusta": "5",
@@ -47119,7 +47183,7 @@
     "origin": "-6464.000000 12642.703125 -12073.250000",
     "angles": "-89.999985 179.999893 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130058"
+    "hammerUniqueId": "4130059"
   },
   {
     "cpoint7_parent": "0",
@@ -47215,7 +47279,7 @@
     "origin": "-6468.000000 12702.703125 -12088.250000",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130059"
+    "hammerUniqueId": "4130060"
   },
   {
     "cpoint7_parent": "0",
@@ -47311,7 +47375,7 @@
     "origin": "-6467.943359 12576.713867 -12088.250000",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130060"
+    "hammerUniqueId": "4130061"
   },
   {
     "precomputedsubfrusta": "5",
@@ -47394,7 +47458,7 @@
     "origin": "-5583.870117 12960.603516 -12494.349609",
     "angles": "0.000000 270.000000 90.000023",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130063"
+    "hammerUniqueId": "4130064"
   },
   {
     "precomputedsubfrusta": "5",
@@ -47477,7 +47541,7 @@
     "origin": "-5583.870117 12961.603516 -12494.349609",
     "angles": "0.000000 90.000000 -90.000130",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130064"
+    "hammerUniqueId": "4130065"
   },
   {
     "cpoint7_parent": "0",
@@ -47573,7 +47637,7 @@
     "origin": "-5579.870117 12946.603516 -12434.349609",
     "angles": "89.999969 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130065"
+    "hammerUniqueId": "4130066"
   },
   {
     "cpoint7_parent": "0",
@@ -47669,7 +47733,7 @@
     "origin": "-5579.926758 12946.603516 -12560.338867",
     "angles": "89.999969 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130066"
+    "hammerUniqueId": "4130067"
   },
   {
     "precomputedsubfrusta": "5",
@@ -47752,7 +47816,7 @@
     "origin": "-5584.129883 11444.802734 -12494.349609",
     "angles": "0.000000 90.000046 90.000023",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130069"
+    "hammerUniqueId": "4130070"
   },
   {
     "precomputedsubfrusta": "5",
@@ -47835,7 +47899,7 @@
     "origin": "-5584.129883 11443.802734 -12494.349609",
     "angles": "0.000000 270.000061 -90.000130",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130070"
+    "hammerUniqueId": "4130071"
   },
   {
     "cpoint7_parent": "0",
@@ -47931,7 +47995,7 @@
     "origin": "-5588.129883 11458.802734 -12434.349609",
     "angles": "89.999969 180.000061 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130071"
+    "hammerUniqueId": "4130072"
   },
   {
     "cpoint7_parent": "0",
@@ -48027,7 +48091,7 @@
     "origin": "-5588.073242 11458.801758 -12560.338867",
     "angles": "89.999969 180.000061 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130072"
+    "hammerUniqueId": "4130073"
   },
   {
     "precomputedsubfrusta": "5",
@@ -48110,7 +48174,7 @@
     "origin": "-6941.879883 11810.703125 -12296.129883",
     "angles": "0.000000 0.000000 90.000023",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130075"
+    "hammerUniqueId": "4130076"
   },
   {
     "precomputedsubfrusta": "5",
@@ -48193,7 +48257,7 @@
     "origin": "-6942.879395 11810.703125 -12296.129883",
     "angles": "0.000000 180.000015 -90.000130",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130076"
+    "hammerUniqueId": "4130077"
   },
   {
     "cpoint7_parent": "0",
@@ -48289,7 +48353,7 @@
     "origin": "-6927.879883 11814.703125 -12236.129883",
     "angles": "89.999969 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130077"
+    "hammerUniqueId": "4130078"
   },
   {
     "cpoint7_parent": "0",
@@ -48385,7 +48449,7 @@
     "origin": "-6927.880371 11814.646484 -12362.119141",
     "angles": "89.999969 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130078"
+    "hammerUniqueId": "4130079"
   },
   {
     "precomputedsubfrusta": "5",
@@ -48468,7 +48532,7 @@
     "origin": "-6941.879883 12594.703125 -12296.129883",
     "angles": "0.000000 0.000000 90.000023",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130081"
+    "hammerUniqueId": "4130082"
   },
   {
     "precomputedsubfrusta": "5",
@@ -48551,7 +48615,7 @@
     "origin": "-6942.879395 12594.703125 -12296.129883",
     "angles": "0.000000 180.000015 -90.000130",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130082"
+    "hammerUniqueId": "4130083"
   },
   {
     "cpoint7_parent": "0",
@@ -48647,7 +48711,7 @@
     "origin": "-6927.879883 12598.703125 -12236.129883",
     "angles": "89.999969 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130083"
+    "hammerUniqueId": "4130084"
   },
   {
     "cpoint7_parent": "0",
@@ -48743,7 +48807,7 @@
     "origin": "-6927.880371 12598.646484 -12362.119141",
     "angles": "89.999969 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130084"
+    "hammerUniqueId": "4130085"
   },
   {
     "precomputedsubfrusta": "5",
@@ -48826,7 +48890,7 @@
     "origin": "-7776.000000 11975.703125 -12424.000000",
     "angles": "0.000000 0.000000 -89.999977",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130171"
+    "hammerUniqueId": "4130172"
   },
   {
     "precomputedsubfrusta": "5",
@@ -48909,7 +48973,7 @@
     "origin": "-7774.999512 11975.701172 -12424.000000",
     "angles": "0.000000 180.000107 -90.000038",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130172"
+    "hammerUniqueId": "4130173"
   },
   {
     "precomputedsubfrusta": "5",
@@ -48992,7 +49056,7 @@
     "origin": "-7775.000000 12431.000000 -12424.000000",
     "angles": "0.000000 0.000000 -89.999977",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130175"
+    "hammerUniqueId": "4130176"
   },
   {
     "precomputedsubfrusta": "5",
@@ -49075,7 +49139,7 @@
     "origin": "-7773.999512 12430.998047 -12424.000000",
     "angles": "0.000000 180.000107 -90.000038",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130176"
+    "hammerUniqueId": "4130177"
   },
   {
     "precomputedsubfrusta": "6",
@@ -49164,7 +49228,7 @@
     "origin": "-7320.000000 11933.000000 -12150.000000",
     "angles": "0.000000 90.000046 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130179"
+    "hammerUniqueId": "4130180"
   },
   {
     "cpoint7_parent": "0",
@@ -49260,7 +49324,7 @@
     "origin": "-7320.000000 11942.000000 -12150.975586",
     "angles": "0.000000 180.000061 -90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130180"
+    "hammerUniqueId": "4130181"
   },
   {
     "precomputedsubfrusta": "6",
@@ -49349,7 +49413,7 @@
     "origin": "-5515.750000 12012.983398 -12438.759766",
     "angles": "0.000000 180.000015 180.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130183"
+    "hammerUniqueId": "4130184"
   },
   {
     "cpoint7_parent": "0",
@@ -49445,7 +49509,7 @@
     "origin": "-5524.750000 12012.983398 -12437.784180",
     "angles": "0.000000 90.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130184"
+    "hammerUniqueId": "4130185"
   },
   {
     "precomputedsubfrusta": "6",
@@ -49534,7 +49598,7 @@
     "origin": "-5515.750000 12376.983398 -12438.759766",
     "angles": "0.000000 180.000015 180.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130187"
+    "hammerUniqueId": "4130188"
   },
   {
     "cpoint7_parent": "0",
@@ -49630,7 +49694,7 @@
     "origin": "-5524.750000 12376.983398 -12437.784180",
     "angles": "0.000000 90.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130188"
+    "hammerUniqueId": "4130189"
   },
   {
     "precomputedsubfrusta": "6",
@@ -49719,7 +49783,7 @@
     "origin": "-5519.350586 12300.552734 -12423.129883",
     "angles": "0.000000 180.000031 -90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130191"
+    "hammerUniqueId": "4130192"
   },
   {
     "cpoint7_parent": "0",
@@ -49815,7 +49879,7 @@
     "origin": "-5528.350586 12301.528320 -12423.129883",
     "angles": "89.999969 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130192"
+    "hammerUniqueId": "4130193"
   },
   {
     "precomputedsubfrusta": "6",
@@ -49904,7 +49968,7 @@
     "origin": "-5519.350586 12092.563477 -12424.780273",
     "angles": "0.000000 180.000031 -90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130195"
+    "hammerUniqueId": "4130196"
   },
   {
     "cpoint7_parent": "0",
@@ -50000,7 +50064,7 @@
     "origin": "-5528.350586 12093.539062 -12424.780273",
     "angles": "89.999969 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130196"
+    "hammerUniqueId": "4130197"
   },
   {
     "precomputedsubfrusta": "6",
@@ -50089,7 +50153,7 @@
     "origin": "-4403.750000 12376.983398 -12438.759766",
     "angles": "0.000000 180.000015 180.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130199"
+    "hammerUniqueId": "4130200"
   },
   {
     "cpoint7_parent": "0",
@@ -50185,7 +50249,7 @@
     "origin": "-4412.750000 12376.983398 -12437.784180",
     "angles": "0.000000 90.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130200"
+    "hammerUniqueId": "4130201"
   },
   {
     "precomputedsubfrusta": "6",
@@ -50274,7 +50338,7 @@
     "origin": "-4403.750000 12012.983398 -12438.759766",
     "angles": "0.000000 180.000015 180.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130203"
+    "hammerUniqueId": "4130204"
   },
   {
     "cpoint7_parent": "0",
@@ -50370,7 +50434,7 @@
     "origin": "-4412.750000 12012.983398 -12437.784180",
     "angles": "0.000000 90.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130204"
+    "hammerUniqueId": "4130205"
   },
   {
     "precomputedsubfrusta": "6",
@@ -50459,7 +50523,7 @@
     "origin": "-4403.750000 12192.983398 -12438.759766",
     "angles": "0.000000 180.000015 180.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130207"
+    "hammerUniqueId": "4130208"
   },
   {
     "cpoint7_parent": "0",
@@ -50555,7 +50619,7 @@
     "origin": "-4412.750000 12192.983398 -12437.784180",
     "angles": "0.000000 90.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130208"
+    "hammerUniqueId": "4130209"
   },
   {
     "precomputedsubfrusta": "6",
@@ -50644,7 +50708,7 @@
     "origin": "-6008.000000 12922.703125 -12373.000000",
     "angles": "0.000000 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130211"
+    "hammerUniqueId": "4130212"
   },
   {
     "cpoint7_parent": "0",
@@ -50740,7 +50804,7 @@
     "origin": "-6008.000000 12913.703125 -12373.975586",
     "angles": "0.000000 0.000000 -90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130212"
+    "hammerUniqueId": "4130213"
   },
   {
     "precomputedsubfrusta": "6",
@@ -50829,7 +50893,7 @@
     "origin": "-6920.000000 12266.703125 -12284.000000",
     "angles": "0.000000 270.000061 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130215"
+    "hammerUniqueId": "4130216"
   },
   {
     "precomputedsubfrusta": "6",
@@ -50918,7 +50982,7 @@
     "origin": "-7184.000000 12266.703125 -12284.000000",
     "angles": "0.000000 270.000061 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130218"
+    "hammerUniqueId": "4130219"
   },
   {
     "precomputedsubfrusta": "6",
@@ -51007,7 +51071,7 @@
     "origin": "-7184.000000 12138.703125 -12284.000000",
     "angles": "0.000000 270.000061 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130221"
+    "hammerUniqueId": "4130222"
   },
   {
     "precomputedsubfrusta": "6",
@@ -51096,7 +51160,7 @@
     "origin": "-7464.000000 12138.703125 -12284.000000",
     "angles": "0.000000 270.000061 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130224"
+    "hammerUniqueId": "4130225"
   },
   {
     "precomputedsubfrusta": "6",
@@ -51185,7 +51249,7 @@
     "origin": "-7464.000000 12266.703125 -12284.000000",
     "angles": "0.000000 270.000061 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130227"
+    "hammerUniqueId": "4130228"
   },
   {
     "precomputedsubfrusta": "6",
@@ -51274,7 +51338,7 @@
     "origin": "-6920.000000 12138.703125 -12284.000000",
     "angles": "0.000000 270.000061 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130230"
+    "hammerUniqueId": "4130231"
   },
   {
     "precomputedsubfrusta": "6",
@@ -51363,7 +51427,7 @@
     "origin": "-6008.000000 11482.999023 -12373.000000",
     "angles": "0.000000 89.999947 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130233"
+    "hammerUniqueId": "4130234"
   },
   {
     "cpoint7_parent": "0",
@@ -51459,7 +51523,7 @@
     "origin": "-6008.000000 11491.999023 -12373.975586",
     "angles": "0.000000 179.999939 -90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130234"
+    "hammerUniqueId": "4130235"
   },
   {
     "precomputedsubfrusta": "6",
@@ -51548,7 +51612,7 @@
     "origin": "-5730.437500 12950.675781 -12127.341797",
     "angles": "0.000000 180.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130237"
+    "hammerUniqueId": "4130238"
   },
   {
     "precomputedsubfrusta": "6",
@@ -51637,7 +51701,7 @@
     "origin": "-7248.000000 11934.000000 -12170.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130240"
+    "hammerUniqueId": "4130241"
   },
   {
     "precomputedsubfrusta": "5",
@@ -51720,7 +51784,7 @@
     "origin": "-5222.000000 12188.000000 -12072.000000",
     "angles": "89.999992 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130243"
+    "hammerUniqueId": "4130244"
   },
   {
     "precomputedsubfrusta": "5",
@@ -51803,7 +51867,7 @@
     "origin": "-5222.000000 12188.000000 -12071.000000",
     "angles": "-89.999985 179.999893 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130244"
+    "hammerUniqueId": "4130245"
   },
   {
     "cpoint7_parent": "0",
@@ -51899,7 +51963,7 @@
     "origin": "-5226.000000 12248.000000 -12086.000000",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130245"
+    "hammerUniqueId": "4130246"
   },
   {
     "cpoint7_parent": "0",
@@ -51995,7 +52059,7 @@
     "origin": "-5225.943359 12122.010742 -12086.000000",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130246"
+    "hammerUniqueId": "4130247"
   },
   {
     "precomputedsubfrusta": "5",
@@ -52078,7 +52142,7 @@
     "origin": "-5222.000000 12700.000000 -12072.000000",
     "angles": "89.999992 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130249"
+    "hammerUniqueId": "4130250"
   },
   {
     "precomputedsubfrusta": "5",
@@ -52161,7 +52225,7 @@
     "origin": "-5222.000000 12700.000000 -12071.000000",
     "angles": "-89.999985 179.999893 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130250"
+    "hammerUniqueId": "4130251"
   },
   {
     "cpoint7_parent": "0",
@@ -52257,7 +52321,7 @@
     "origin": "-5226.000000 12760.000000 -12086.000000",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130251"
+    "hammerUniqueId": "4130252"
   },
   {
     "cpoint7_parent": "0",
@@ -52353,7 +52417,7 @@
     "origin": "-5225.943359 12634.010742 -12086.000000",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130252"
+    "hammerUniqueId": "4130253"
   },
   {
     "precomputedsubfrusta": "5",
@@ -52436,7 +52500,7 @@
     "origin": "-5222.000000 11676.000000 -12072.000000",
     "angles": "89.999992 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130255"
+    "hammerUniqueId": "4130256"
   },
   {
     "precomputedsubfrusta": "5",
@@ -52519,7 +52583,7 @@
     "origin": "-5222.000000 11676.000000 -12071.000000",
     "angles": "-89.999985 179.999893 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130256"
+    "hammerUniqueId": "4130257"
   },
   {
     "cpoint7_parent": "0",
@@ -52615,7 +52679,7 @@
     "origin": "-5226.000000 11736.000000 -12086.000000",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130257"
+    "hammerUniqueId": "4130258"
   },
   {
     "cpoint7_parent": "0",
@@ -52711,6 +52775,6 @@
     "origin": "-5225.943359 11610.010742 -12086.000000",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "4130258"
+    "hammerUniqueId": "4130259"
   }
 ]
