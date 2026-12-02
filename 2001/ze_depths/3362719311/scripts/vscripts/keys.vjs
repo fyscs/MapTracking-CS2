@@ -9,8 +9,28 @@ Instance.OnRoundStart(() => {
   ammo_timer = 1.5
   slow_value = 1.0
   fog_value = 60000
+  reset_player_tag();
   reset_player_speed()
 })
+
+
+function reset_player_tag() {
+    const players = Instance.FindEntitiesByClass("player");
+    for (const player of players) {
+        player.activated = false;
+        
+    }
+}
+
+/*
+Instance.OnScriptInput("reset_player_tag", (stuff) => {
+    const players = Instance.FindEntitiesByClass("player");
+    for (const player of players) {
+        player.activated = false;
+        
+    }
+})
+*/
 
 function reset_player_speed() {
   const players = Instance.FindEntitiesByClass('player')
@@ -257,9 +277,10 @@ Instance.OnScriptInput('zm_open_door', (stuff) => {
 })
 
 let ammo_timer = 1.5
+let ammo_remove = 2
 
 Instance.OnScriptInput('red_curse_reload', (stuff) => {
-  ammo_timer = Math.max(ammo_timer - 0.05, 0.05)
+  ammo_timer = Math.max(ammo_timer - 0.1, 0.1)
   // Instance.EntFireAtName({ name: "cmd", input: "Command", value: "say Current ammo value: " + ammo_timer, delay: 1 });
 
   Instance.EntFireAtName({
@@ -273,9 +294,13 @@ Instance.OnScriptInput('red_curse_reload', (stuff) => {
   for (const player of players) {
     if (player?.IsValid() && player.GetTeamNumber() === 3) {
       let activeWeapon = player.GetActiveWeapon()
+      ammo_remove += 3
 
       if (activeWeapon && activeWeapon.IsValid()) {
-        activeWeapon.SetClipAmmo(0)
+        let currentAmmo = activeWeapon.GetClipAmmo()
+        if (currentAmmo > 0) {
+          activeWeapon.SetClipAmmo(currentAmmo / 2 - ammo_remove)
+        }
       }
     }
   }
@@ -348,7 +373,7 @@ Instance.OnScriptInput('green_curse_reset', (stuff) => {
 let fog_value = 60000
 
 Instance.OnScriptInput('yellow_curse_fog', (stuff) => {
-  fog_value -= 3250
+  fog_value -= 3500
 
   if (fog_value >= 6500) {
     // Instance.EntFireAtName({ name: "cmd", input: "Command", value: "say Current fog value: " + fog_value, delay: 1 });
@@ -359,6 +384,14 @@ Instance.OnScriptInput('yellow_curse_fog', (stuff) => {
     })
   }
 })
+
+Instance.OnScriptInput("ancient_key_activate", (stuff) => {
+    const player = stuff.activator;
+    if (player?.IsValid() && player.GetTeamNumber() == 3 && !player.activated) {
+        player.activated = true;
+        Instance.EntFireAtName({ name: "st4_ancient_key_math", input: "FireUser1" });
+    }
+});
 
 /*
 Instance.OnScriptInput("Meow", () => {
