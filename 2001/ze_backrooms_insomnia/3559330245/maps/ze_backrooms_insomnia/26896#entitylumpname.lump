@@ -948,7 +948,7 @@
         "target": "[PR#]ZombieItem_Watcher_S_Cast",
         "input": "StopSound",
         "param": "",
-        "delay": 1,
+        "delay": 2,
         "limit": -1
       },
       {
@@ -956,7 +956,7 @@
         "target": "[PR#]ZombieItem_Watcher_S_Casted",
         "input": "PlaySound",
         "param": "",
-        "delay": 1,
+        "delay": 2,
         "limit": -1
       },
       {
@@ -964,7 +964,7 @@
         "target": "[PR#]ZombieItem_Watcher_Maker",
         "input": "ForceSpawn",
         "param": "",
-        "delay": 1,
+        "delay": 2,
         "limit": -1
       },
       {
@@ -972,7 +972,7 @@
         "target": "[PR#]ZombieItem_Watcher_Part_Shield",
         "input": "SetParent",
         "param": "[PR#]ZombieItem_Watcher_Model",
-        "delay": 1.0099999904632568,
+        "delay": 2.009999990463257,
         "limit": -1
       },
       {
@@ -996,7 +996,7 @@
         "target": "[PR#]ZombieItem_Watcher_Part_Cast",
         "input": "DestroyImmediately",
         "param": "",
-        "delay": 1,
+        "delay": 2,
         "limit": -1
       },
       {
@@ -1004,7 +1004,7 @@
         "target": "[PR#]ZombieItem_Watcher_Part_Cast2",
         "input": "DestroyImmediately",
         "param": "",
-        "delay": 1,
+        "delay": 2,
         "limit": -1
       },
       {
@@ -1012,11 +1012,11 @@
         "target": "[PR#]ZombieItem_Watcher_Model",
         "input": "Skin",
         "param": "1",
-        "delay": 1,
+        "delay": 2,
         "limit": -1
       },
       {
-        "output": "OnEqualTo",
+        "output": "X",
         "target": "[PR#]ZombieItem_Watcher_Model",
         "input": "Skin",
         "param": "0",
@@ -1028,7 +1028,7 @@
         "target": "[PR#]ZombieItem_Watcher_Tri_Adder",
         "input": "Enable",
         "param": "",
-        "delay": 1.0099999904632568,
+        "delay": 2.009999990463257,
         "limit": -1
       },
       {
@@ -1036,7 +1036,7 @@
         "target": "[PR#]ZombieItem_Watcher_Tri_Adder",
         "input": "Disable",
         "param": "",
-        "delay": 1.1100000143051147,
+        "delay": 2.109999895095825,
         "limit": -1
       },
       {
@@ -1052,7 +1052,7 @@
         "target": "[PR#]ZombieItem_Watcher_Model",
         "input": "SetAnimation",
         "param": "run",
-        "delay": 1,
+        "delay": 2,
         "limit": -1
       },
       {
@@ -1060,7 +1060,7 @@
         "target": "[PR#]ZombieItem_Watcher_Model",
         "input": "SetIdleAnimationLooping",
         "param": "run",
-        "delay": 1,
+        "delay": 2,
         "limit": -1
       },
       {
@@ -1068,7 +1068,7 @@
         "target": "[PR#]ZombieItem_Watcher_Tri",
         "input": "Enable",
         "param": "",
-        "delay": 1,
+        "delay": 2,
         "limit": -1
       }
     ]
@@ -1153,7 +1153,7 @@
   },
   {
     "wait": "1.000000",
-    "filtername": "[PR#]Filter_Zombie",
+    "filtername": "[PR#]Filter_Zombies",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "1",
@@ -1187,16 +1187,8 @@
     ]
   },
   {
-    "thinkalways": "0",
-    "damageforce": "0.000000 0.000000 0.000000",
-    "nodmgforce": "0",
-    "forgivedelay": "3.000000",
-    "damagemodel": "0",
-    "damagetype": "0",
-    "damagecap": "-20000",
-    "damage": "-20000",
-    "master": "",
-    "filtername": "[PR#]Filter_Zombie",
+    "wait": "1.000000",
+    "filtername": "[PR#]FilterMuilt_NoItem_Zombie",
     "spawnflags": "268439553",
     "globalname": "",
     "StartDisabled": "1",
@@ -1211,7 +1203,7 @@
     "ResponseContext": "",
     "vscripts": "",
     "targetname": "[PR#]ZombieItem_Watcher_Tri",
-    "classname": "trigger_hurt",
+    "classname": "trigger_multiple",
     "origin": "-10.330078 -0.573853 104.769836",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
@@ -1255,7 +1247,7 @@
         "output": "OnStartTouch",
         "target": "!activator",
         "input": "SetDamageFilter",
-        "param": "[PR#]Filter_Anti_Watergun",
+        "param": "[PR#]Watcher_Buff",
         "delay": 0,
         "limit": -1
       },
@@ -1265,6 +1257,105 @@
         "input": "SetDamageFilter",
         "param": "",
         "delay": 10,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "[PR#]Filter_Item_ZM",
+    "spawnflags": "268439553",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]ZombieItem_Watcher_Knife",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]ZombieItem_Watcher_Tri",
+    "classname": "trigger_multiple",
+    "origin": "-10.330078 -0.573853 104.769836",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27010",
+    "model": "maps/ze_backrooms_insomnia/entities/zombieitem_watcher_tri_27010.vmdl",
+    "_template_lump_ent_index": "19",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.7",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1",
+        "delay": 10,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Watcher_Buff_Bac",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Watcher_Buff_SS",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Watcher_Buff_SM",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Watcher_Buff_PG",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Watcher_Buff_CL",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Watcher_Buff_MO",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Watcher_Buff_WC",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 0,
         "limit": -1
       }
     ]
@@ -1291,7 +1382,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "26897",
     "model": "maps/ze_backrooms_insomnia/entities/zombieitem_watcher_strip_26897.vmdl",
-    "_template_lump_ent_index": "19",
+    "_template_lump_ent_index": "20",
     "connections": [
       {
         "output": "OnTrigger",
@@ -1326,7 +1417,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "26899",
-    "_template_lump_ent_index": "20",
+    "_template_lump_ent_index": "21",
     "connections": [
       {
         "output": "OnPlayerPickup",
@@ -1510,6 +1601,6 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "26894",
     "model": "maps/ze_backrooms_insomnia/entities/zombieitem_watcher_door_26894.vmdl",
-    "_template_lump_ent_index": "21"
+    "_template_lump_ent_index": "22"
   }
 ]

@@ -207940,6 +207940,14 @@
         "param": "",
         "delay": 5,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]mod_wjhy_input_extra2",
+        "input": "SetValue",
+        "param": "1",
+        "delay": 15,
+        "limit": 1
       }
     ]
   },
@@ -256724,24 +256732,6 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "18080",
     "model": "maps/ze_backrooms_insomnia/entities/lv37_afkd_tp_18080.vmdl"
-  },
-  {
-    "useLocalOffset": "0",
-    "local.scales": "0.000000 0.000000 0.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "parentAttachmentName": "",
-    "parentname": "",
-    "add_modifier": "",
-    "add_attribute": "",
-    "ResponseContext": "",
-    "vscripts": "",
-    "targetname": "[PR#]Lv37_AfkE_Tps",
-    "classname": "info_teleport_destination",
-    "origin": "12384.859375 -3593.486816 2122.988770",
-    "angles": "0.000000 89.999908 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "18082"
   },
   {
     "cpoint7_parent": "0",
@@ -422144,7 +422134,7 @@
         "output": "OnFalse",
         "target": "[PR#]Lv1_Ending_Globaly_Timer",
         "input": "SubtractFromTimer",
-        "param": "2",
+        "param": "4",
         "delay": 4,
         "limit": -1
       }
@@ -423529,7 +423519,7 @@
     "connections": [
       {
         "output": "OnTimer",
-        "target": "[PR#]Sanity_Tri_Min_Killer",
+        "target": "[PR#]Sanity_Tri_Min_Killer_WJHY",
         "input": "Enable",
         "param": "",
         "delay": 0,
@@ -423537,7 +423527,7 @@
       },
       {
         "output": "OnTimer",
-        "target": "[PR#]Sanity_Tri_Min_Killer",
+        "target": "[PR#]Sanity_Tri_Min_Killer_WJHY",
         "input": "Disable",
         "param": "",
         "delay": 0.05000000074505806,
@@ -423545,7 +423535,7 @@
       },
       {
         "output": "OnTimer",
-        "target": "[PR#]Sanity_Tri_Min_Killer",
+        "target": "[PR#]Sanity_Tri_Min_Killer_WJHY",
         "input": "Enable",
         "param": "",
         "delay": 0.10000000149011612,
@@ -423553,7 +423543,7 @@
       },
       {
         "output": "OnTimer",
-        "target": "[PR#]Sanity_Tri_Min_Killer",
+        "target": "[PR#]Sanity_Tri_Min_Killer_WJHY",
         "input": "Disable",
         "param": "",
         "delay": 0.15000000596046448,
@@ -423561,7 +423551,7 @@
       },
       {
         "output": "OnTimer",
-        "target": "[PR#]Sanity_Tri_Min_Killer",
+        "target": "[PR#]Sanity_Tri_Min_Killer_WJHY",
         "input": "Enable",
         "param": "",
         "delay": 0.20000000298023224,
@@ -423569,7 +423559,7 @@
       },
       {
         "output": "OnTimer",
-        "target": "[PR#]Sanity_Tri_Min_Killer",
+        "target": "[PR#]Sanity_Tri_Min_Killer_WJHY",
         "input": "Disable",
         "param": "",
         "delay": 0.25,
@@ -423577,7 +423567,7 @@
       },
       {
         "output": "OnTimer",
-        "target": "[PR#]Sanity_Tri_Min_Killer",
+        "target": "[PR#]Sanity_Tri_Min_Killer_WJHY",
         "input": "Enable",
         "param": "",
         "delay": 0.30000001192092896,
@@ -423585,7 +423575,7 @@
       },
       {
         "output": "OnTimer",
-        "target": "[PR#]Sanity_Tri_Min_Killer",
+        "target": "[PR#]Sanity_Tri_Min_Killer_WJHY",
         "input": "Disable",
         "param": "",
         "delay": 0.3499999940395355,
@@ -423593,7 +423583,7 @@
       },
       {
         "output": "OnTimer",
-        "target": "[PR#]Sanity_Tri_Min_Killer",
+        "target": "[PR#]Sanity_Tri_Min_Killer_WJHY",
         "input": "Enable",
         "param": "",
         "delay": 0.4000000059604645,
@@ -423601,7 +423591,7 @@
       },
       {
         "output": "OnTimer",
-        "target": "[PR#]Sanity_Tri_Min_Killer",
+        "target": "[PR#]Sanity_Tri_Min_Killer_WJHY",
         "input": "Disable",
         "param": "",
         "delay": 0.44999998807907104,
@@ -424944,6 +424934,38 @@
         "param": "1",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]mod_wjhy_input_extra2",
+        "input": "SetValue",
+        "param": "1",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]Lobby_Metarial_Counter",
+        "input": "Add",
+        "param": "3000",
+        "delay": 0.10000000149011612,
+        "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]Lobby_Metarial_Counter",
+        "input": "SetHitMax",
+        "param": "3000",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]Lobby_Metarial_Counter",
+        "input": "SetValue",
+        "param": "3000",
+        "delay": 0.10000000149011612,
+        "limit": 1
       }
     ]
   },
@@ -425874,8 +425896,8 @@
     "Filter05": "",
     "Filter04": "",
     "Filter03": "",
-    "Filter02": "[PR#]Filter_Item_ZM",
-    "Filter01": "[PR#]Filter_Humans",
+    "Filter02": "[PR#]Filter_Anti_Firesalt",
+    "Filter01": "[PR#]Filter_Anti_Watergun",
     "filtertype": "1",
     "Negated": "1",
     "clientSideEntity": "0",
@@ -425892,7 +425914,7 @@
   },
   {
     "filtername": "[PR#]Item_Watergun_Tri_*",
-    "Negated": "1",
+    "Negated": "0",
     "clientSideEntity": "0",
     "add_modifier": "",
     "add_attribute": "",
@@ -426549,5 +426571,561 @@
         "limit": 1
       }
     ]
+  },
+  {
+    "filtername": "[PR#]Item_Sfx_Firesalt_*",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Filter_Anti_Firesalt",
+    "classname": "filter_activator_name",
+    "origin": "-8172.999023 1560.000000 -953.000000",
+    "angles": "0.000000 179.999893 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "26992"
+  },
+  {
+    "Filter10": "[PR#]Watcher_Buff_On_WC",
+    "Filter09": "[PR#]Watcher_Buff_On_MO",
+    "Filter08": "[PR#]Watcher_Buff_On_CL",
+    "Filter07": "[PR#]Watcher_Buff_On_SM",
+    "Filter06": "[PR#]Watcher_Buff_On_SS",
+    "Filter05": "[PR#]Watcher_Buff_On_Bac",
+    "Filter04": "[PR#]Watcher_Buff_On_PG",
+    "Filter03": "",
+    "Filter02": "[PR#]Filter_Humans",
+    "Filter01": "[PR#]Watcher_Buff",
+    "filtertype": "1",
+    "Negated": "1",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]FilterMuilt_Human_NoWG",
+    "classname": "filter_multi",
+    "origin": "-8172.999023 1630.000000 -953.000000",
+    "angles": "0.000000 179.999893 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "26994"
+  },
+  {
+    "Filter10": "",
+    "Filter09": "",
+    "Filter08": "",
+    "Filter07": "",
+    "Filter06": "",
+    "Filter05": "",
+    "Filter04": "",
+    "Filter03": "",
+    "Filter02": "",
+    "Filter01": "[PR#]Watcher_Buff",
+    "filtertype": "1",
+    "Negated": "1",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]FilterMuilt_NoWG",
+    "classname": "filter_multi",
+    "origin": "-8190.000000 1630.000000 -953.000000",
+    "angles": "0.000000 179.999893 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "26995"
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_Bac",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_Bac",
+    "classname": "filter_activator_name",
+    "origin": "-8119.000000 1576.258423 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "26996",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Bac_Watcher",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Bac",
+        "delay": 10,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_SS",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_SS",
+    "classname": "filter_activator_name",
+    "origin": "-8111.000000 1576.258423 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "26997",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_SS_Watcher",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_SS",
+        "delay": 10,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_Smiler",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_SM",
+    "classname": "filter_activator_name",
+    "origin": "-8103.000000 1576.258423 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "26998",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Smiler_Watcher",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Smiler",
+        "delay": 10,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_Partygoer",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_PG",
+    "classname": "filter_activator_name",
+    "origin": "-8095.000000 1576.258423 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "26999",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Partygoer_Watcher",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Partygoer",
+        "delay": 10,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_Clump",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_CL",
+    "classname": "filter_activator_name",
+    "origin": "-8089.000000 1576.258423 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27000",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Clump_Watcher",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Clump",
+        "delay": 10,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_Moth",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_MO",
+    "classname": "filter_activator_name",
+    "origin": "-8082.000000 1576.258423 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27001",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Moth_Watcher",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Moth",
+        "delay": 10,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_Watcher",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_WC",
+    "classname": "filter_activator_name",
+    "origin": "-8075.000000 1576.258423 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27002",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Watcher_Watcher",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Watcher",
+        "delay": 10,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_Bac_Watcher",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_On_Bac",
+    "classname": "filter_activator_name",
+    "origin": "-8119.000000 1602.000000 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27003"
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_SS_Watcher",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_On_SS",
+    "classname": "filter_activator_name",
+    "origin": "-8111.000000 1602.000000 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27004"
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_Smiler_Watcher",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_On_SM",
+    "classname": "filter_activator_name",
+    "origin": "-8103.000000 1602.000000 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27005"
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_Partygoer_Watcher",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_On_PG",
+    "classname": "filter_activator_name",
+    "origin": "-8095.000000 1602.000000 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27006"
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_Clump_Watcher",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_On_CL",
+    "classname": "filter_activator_name",
+    "origin": "-8089.000000 1602.000000 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27007"
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_Moth_Watcher",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_On_MO",
+    "classname": "filter_activator_name",
+    "origin": "-8082.000000 1602.000000 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27008"
+  },
+  {
+    "filtername": "[PR#]ZombieSkin_Watcher_Watcher",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Watcher_Buff_On_WC",
+    "classname": "filter_activator_name",
+    "origin": "-8075.000000 1602.000000 -939.386841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27009"
+  },
+  {
+    "wait": "0.070000",
+    "filtername": "[PR#]Filter_Humans",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Sanity_Tri_Min_Killer_WJHY",
+    "classname": "trigger_multiple",
+    "origin": "3260.750000 9133.672852 -5847.312500",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27012",
+    "model": "maps/ze_backrooms_insomnia/entities/sanity_tri_min_killer_wjhy_27012.vmdl",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Sanity_Phurt",
+        "input": "Hurt",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Sanity_Tri_Min_Killer",
+        "input": "Disable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]DeadBlood_Maker",
+        "input": "ForceSpawnAtEntityOrigin",
+        "param": "!activator",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "wait": "0.070000",
+    "filtername": "[PR#]Filter_Humans",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Sanity_Tri_Min_Killer_WJHY",
+    "classname": "trigger_multiple",
+    "origin": "3260.750000 9133.672852 -5847.312500",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27014",
+    "model": "maps/ze_backrooms_insomnia/entities/sanity_tri_min_killer_wjhy_27014.vmdl",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Sanity_Phurt",
+        "input": "Hurt",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Sanity_Tri_Min_Killer",
+        "input": "Disable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]DeadBlood_Maker",
+        "input": "ForceSpawnAtEntityOrigin",
+        "param": "!activator",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "spawnflags": "0",
+    "health": "0",
+    "target": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]ohmanfkthismap",
+    "vscripts": "",
+    "classname": "logic_relay",
+    "origin": "-8688.000000 7615.000000 -10990.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27016",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm_wjhy_lv1",
+        "input": "PlaySound",
+        "param": "",
+        "delay": 1,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Lv1_Ending_Globaly_Music",
+        "input": "StopSound",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
+  },
+  {
+    "useLocalOffset": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Lv37_AfkE_Tps",
+    "classname": "info_teleport_destination",
+    "origin": "12384.859375 -3593.486816 2122.988770",
+    "angles": "0.000000 89.999908 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "18082"
   }
 ]

@@ -2811,7 +2811,7 @@
     "add_modifier": "",
     "clientSideEntity": "0",
     "Negated": "0",
-    "filterattribute": "76561198801264922",
+    "filterattribute": "76561199767600728",
     "classname": "filter_activator_attribute_int",
     "origin": "23.000000 212.000000 1.000000",
     "angles": "0.000000 0.000000 0.000000",
@@ -2830,7 +2830,7 @@
         "output": "OnPass",
         "target": "[PR#]Console",
         "input": "Command",
-        "param": "say \u003C \u5371\u673A\u5408\u7EA6\u603B\u7BA1 \u7766\u5B50\u7C73 \u52A0\u5165\u4E86\u884C\u52A8. \u003E",
+        "param": "say \u003C MEG\u7279\u6D3E\u987E\u95EE \u7766\u5B50\u7C73 \u52A0\u5165\u4E86\u884C\u52A8. \u003E",
         "delay": 1,
         "limit": 1
       },
@@ -2846,7 +2846,7 @@
         "output": "OnPass",
         "target": "[PR#]Console",
         "input": "Command",
-        "param": "say \u003C \u5371\u673A\u5408\u7EA6\u603B\u7BA1 \u7766\u5B50\u7C73 \u52A0\u5165\u4E86\u884C\u52A8. \u003E",
+        "param": "say \u003C MEG\u7279\u6D3E\u987E\u95EE \u7766\u5B50\u7C73 \u52A0\u5165\u4E86\u884C\u52A8. \u003E",
         "delay": 1,
         "limit": 1
       }
@@ -3413,7 +3413,7 @@
         "output": "OnTrue",
         "target": "[PR#]Lv37_AfkE_Tps",
         "input": "KeyValues",
-        "param": "origin -8539 -173 -967.25",
+        "param": "origin 12764.1 -3344 2121",
         "delay": 0,
         "limit": -1
       },
@@ -3421,7 +3421,7 @@
         "output": "OnTrue",
         "target": "[PR#]Lv0_AfkE_Tp_Part",
         "input": "KeyValues",
-        "param": "origin -8539 -173 -967.25",
+        "param": "origin 12764.1 -3344 2121",
         "delay": 0,
         "limit": -1
       },
@@ -3682,7 +3682,7 @@
         "limit": -1
       },
       {
-        "output": "OnTrue",
+        "output": "X",
         "target": "[PR#]Lv37_DelayTp_7X_WJHY",
         "input": "KeyValues",
         "param": "targetname Lv37_DelayTp_7X",
@@ -4948,38 +4948,6 @@
       },
       {
         "output": "OnTrue",
-        "target": "[PR#]ZombieItem_Clump_Lift",
-        "input": "Kill",
-        "param": "",
-        "delay": 5,
-        "limit": -1
-      },
-      {
-        "output": "OnTrue",
-        "target": "[PR#]XZombieItem_Clump_Hurt",
-        "input": "KeyValues",
-        "param": "targetname ZombieItem_Clump_Hurt",
-        "delay": 5.099999904632568,
-        "limit": -1
-      },
-      {
-        "output": "OnTrue",
-        "target": "[PR#]ZombieItem_Clump_Hurt",
-        "input": "FireUser1",
-        "param": "",
-        "delay": 5,
-        "limit": -1
-      },
-      {
-        "output": "OnTrue",
-        "target": "[PR#]XZombieItem_Clump_Lift",
-        "input": "KeyValues",
-        "param": "targetname ZombieItem_Clump_Lift",
-        "delay": 5.099999904632568,
-        "limit": -1
-      },
-      {
-        "output": "OnTrue",
         "target": "[PR#]Lv0_EndingA_Bac_Music",
         "input": "Kill",
         "param": "",
@@ -5027,7 +4995,7 @@
         "limit": -1
       },
       {
-        "output": "OnTrue",
+        "output": "X",
         "target": "[PR#]bgm_wjhy_lv1",
         "input": "KeyValues",
         "param": "targetname Lv1_Ending_Globaly_Music",
@@ -5035,7 +5003,7 @@
         "limit": -1
       },
       {
-        "output": "OnTrue",
+        "output": "X",
         "target": "[PR#]Lv1_Ending_Globaly_Music",
         "input": "Kill",
         "param": "",
@@ -5056,6 +5024,61 @@
         "input": "KeyValues",
         "param": "targetname Lv37_Ending_Music",
         "delay": 5.099999904632568,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "InitialValue": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]mod_wjhy_input_extra2",
+    "classname": "logic_branch",
+    "origin": "243.000000 -83.000000 -1.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "118",
+    "connections": [
+      {
+        "output": "OnFalse",
+        "target": "[PR#]LOL",
+        "input": "",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrue",
+        "target": "[PR#]XZombieItem_Clump_Hurt",
+        "input": "KeyValues",
+        "param": "targetname ZombieItem_Clump_Hurt",
+        "delay": 5.099999904632568,
+        "limit": -1
+      },
+      {
+        "output": "OnTrue",
+        "target": "[PR#]XZombieItem_Clump_Lift",
+        "input": "KeyValues",
+        "param": "targetname ZombieItem_Clump_Lift",
+        "delay": 5.099999904632568,
+        "limit": -1
+      },
+      {
+        "output": "OnTrue",
+        "target": "[PR#]ZombieItem_Clump_Hurt",
+        "input": "FireUser1",
+        "param": "",
+        "delay": 5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrue",
+        "target": "[PR#]ZombieItem_Clump_Lift",
+        "input": "Kill",
+        "param": "",
+        "delay": 5,
         "limit": -1
       }
     ]

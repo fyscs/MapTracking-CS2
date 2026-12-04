@@ -309,6 +309,14 @@
         "param": "",
         "delay": 60,
         "limit": 1
+      },
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]ZombieItem_Watcher_Model",
+        "input": "Skin",
+        "param": "0",
+        "delay": 10,
+        "limit": 1
       }
     ]
   },
@@ -460,7 +468,7 @@
         "target": "[PR#]ZombieItem_Watcher_Shield_Tri",
         "input": "Kill",
         "param": "",
-        "delay": 0.10000000149011612,
+        "delay": 0.30000001192092896,
         "limit": 1
       },
       {
@@ -542,6 +550,70 @@
         "param": "",
         "delay": 50,
         "limit": 1
+      },
+      {
+        "output": "OnBreak",
+        "target": "[PR#]ZombieSkin_Bac_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Bac",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      },
+      {
+        "output": "OnBreak",
+        "target": "[PR#]ZombieSkin_SS_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_SS",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      },
+      {
+        "output": "OnBreak",
+        "target": "[PR#]ZombieSkin_Smiler_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Smiler",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      },
+      {
+        "output": "OnBreak",
+        "target": "[PR#]ZombieSkin_Partygoer_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Partygoer",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      },
+      {
+        "output": "OnBreak",
+        "target": "[PR#]ZombieSkin_Clump_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Clump",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      },
+      {
+        "output": "OnBreak",
+        "target": "[PR#]ZombieSkin_Moth_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Moth",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      },
+      {
+        "output": "OnBreak",
+        "target": "[PR#]ZombieSkin_Watcher_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Watcher",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      },
+      {
+        "output": "OnBreak",
+        "target": "[PR#]ZombieItem_Watcher_Model",
+        "input": "Skin",
+        "param": "0",
+        "delay": 0,
+        "limit": 1
       }
     ]
   },
@@ -590,7 +662,7 @@
   },
   {
     "wait": "1.000000",
-    "filtername": "[PR#]Filter_Zombie",
+    "filtername": "[PR#]Filter_Zombies",
     "spawnflags": "268439553",
     "globalname": "",
     "StartDisabled": "1",
