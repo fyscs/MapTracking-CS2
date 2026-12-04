@@ -33440,17 +33440,49 @@
       {
         "output": "OnTrigger",
         "target": "point_soundevent",
-        "input": "Startsound",
-        "param": "",
-        "delay": 2,
+        "input": "KeyValue",
+        "param": "origin 1384 -2616 80",
+        "delay": 2.049999952316284,
         "limit": -1
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "exec 1",
-        "delay": 0,
+        "target": "info_particle_system",
+        "input": "KeyValue",
+        "param": "origin 1384 -2616 80",
+        "delay": 2.049999952316284,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "env_particle_glow",
+        "input": "KeyValue",
+        "param": "origin 1384 -2616 80",
+        "delay": 2.049999952316284,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "point_soundevent",
+        "input": "StartSound",
+        "param": "",
+        "delay": 2.0999999046325684,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "info_particle_system",
+        "input": "Start",
+        "param": "",
+        "delay": 2.0999999046325684,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "env_particle_glow",
+        "input": "Start",
+        "param": "",
+        "delay": 2.0999999046325684,
         "limit": -1
       }
     ]
@@ -33793,7 +33825,7 @@
         "limit": -1
       },
       {
-        "output": "OnCase02",
+        "output": "OnCase03",
         "target": "[PR#]updata_text_kill",
         "input": "Enable",
         "param": "",
