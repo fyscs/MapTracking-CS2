@@ -1003,6 +1003,7 @@ const RubyGapClass = (px) => "gt-rbgap" + px;
 const LyricCellId = (i) => "lyc" + i;
 const LyricRubyId = (i) => "lyrb" + i;
 const LyricBaseId = (i) => "lybs" + i;
+const LyricRubyBoxId = (i) => "lyr" + i;
 
 const LYRIC_DEFAULTS = {
 	x: 50,
@@ -1628,7 +1629,18 @@ const lyricEnv = {
 	inCls: null, outCls: null,
 	cells: [],
 };
-for (let i = 0; i < MAX_LYRIC_CELLS; i++) lyricEnv.cells.push({ c: "", r: "", font: null, scale: null, gap: null, w: null, gone: null });
+
+for (let i = 0; i < MAX_LYRIC_CELLS; i++)
+    lyricEnv.cells.push({
+        c: "",
+        r: "",
+        font: null,
+        scale: null,
+        gap: null,
+        w: null,
+        rubyWide: null,
+        gone: null
+    });
 
 let lyricPlayGen = 0;
 
@@ -1710,11 +1722,12 @@ function ParseLyric(text) {
 
 			if (kana) {
 			    if (
-			        (run === "身体" && kana.read === "からだ") ||
-			        (run === "上手" && kana.read === "うま")
-			    ) {
-			        cells.push({ c: run, r: kana.read, wide: true });
-			    } else {
+				    (run === "身体" && kana.read === "からだ") ||
+				    (run === "上手" && kana.read === "うま")
+				) {
+				    cells.push({ c: run.charAt(0), r: kana.read, rubyWide: true });
+				    cells.push({ c: run.charAt(1), r: "" });
+				} else {
 			        const split = SplitReading(kana.read, run.length);
 			        for (let k = 0; k < run.length; k++)
 			            cells.push({ c: run.charAt(k), r: split[k] });
@@ -1915,7 +1928,7 @@ function ShowLyric(src) {
 		l.SetDialogVariableString(LyricBaseId(i), VAR_CHAR, ch);
 		l.SetDialogVariableString(LyricRubyId(i), VAR_RUBY, read);
 
-		const rubyWidth = cell && cell.wide
+		const rubyWidth = cell && cell.rubyWide
     		? cfg.size * 2
     		: cfg.size;
 
@@ -1926,8 +1939,8 @@ function ShowLyric(src) {
 		SetClassRec(l, LyricRubyId(i), e, "font", read ? RubyFontClass(capPx) : null);
 		SetClassRec(l, LyricRubyId(i), e, "scale", read && pct < 100 ? RubyScaleClass(pct) : null);
 		SetClassRec(l, LyricRubyId(i), e, "gap", read ? gapCls : null);
-		const cellWidth = cell && cell.wide ? cfg.size * 2 : cfg.size;
-		const cellWCls = RubyCellWidthClass(cellWidth);
+		SetClassRec(l, LyricRubyBoxId(i), e, "rubyWide", cell && cell.rubyWide ? "gt-lyr-rbox-wide" : null);
+		const cellWCls = RubyCellWidthClass(cfg.size);
 
 		SetClassRec(l, LyricCellId(i), e, "w", ch ? cellWCls : null);
 		SetClassRec(l, LyricCellId(i), e, "gone", ch ? null : LYRIC_GONE_CLASS);
@@ -1997,6 +2010,7 @@ function ClearLyric(instant) {
 		SetClassRec(l, LyricRubyId(i), e, "font", null);
 		SetClassRec(l, LyricRubyId(i), e, "scale", null);
 		SetClassRec(l, LyricRubyId(i), e, "gap", null);
+		SetClassRec(l, LyricRubyBoxId(i), e, "rubyWide", null);
 
 		e.c = "";
 		e.r = "";

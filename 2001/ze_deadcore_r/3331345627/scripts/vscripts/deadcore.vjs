@@ -27,7 +27,8 @@ function TriggerStage(stage) {
     };
 
     const target = targets[stage];
-    if (!target) return;
+    if (!target)
+        return;
 
     Entities.FireInput({
         name: target,
@@ -128,6 +129,81 @@ Instance.OnScriptInput("Reset", () => {
     skipB = false;
     skipC = false;
     skipD = false;
+});
+
+// ============================================================
+// Zm Nuke
+// ============================================================
+
+const TEAM_T = 2;
+
+function Zm_Nuke() {
+    for (const controller of Instance.GetAllPlayerControllers()) {
+        if (!controller.IsConnected())
+            continue;
+
+        const player = controller.GetPlayerPawn();
+
+        if (!player || !player.IsValid())
+            continue;
+
+        if (!player.IsAlive())
+            continue;
+
+        if (player.GetTeamNumber() !== TEAM_T)
+            continue;
+
+        player.TakeDamage({
+            damage: 999999
+        });
+    }
+}
+
+Instance.OnScriptInput("Zm_Nuke", () => {
+    Zm_Nuke();
+});
+
+function BindTrigger(name, delay) {
+    Entities.FireInput({
+        name: name,
+        input: "AddOutput",
+        value: `OnStartTouch>map_brush>RunScriptInput>Zm_Nuke>${delay}>1`,
+        delay: 1.0
+    });
+}
+
+Instance.OnScriptInput("BindA", () => {
+    BindTrigger("a_win_detecttrigger", 0.0);
+});
+
+Instance.OnScriptInput("BindB", () => {
+    BindTrigger("b_win_detecttrigger", 0.0);
+});
+
+Instance.OnScriptInput("BindC", () => {
+    BindTrigger("c_win_detecttrigger", 13.0);
+});
+
+Instance.OnScriptInput("BindD", () => {
+    BindTrigger("win_d", 0.0);
+});
+
+Instance.OnRoundStart(() => {
+    const templates = [
+        { name: "a_temp", input: "BindA" },
+        { name: "b_temp", input: "BindB" },
+        { name: "c_temp", input: "BindC" },
+        { name: "escape_platform_temp6", input: "BindD" }
+    ];
+
+    for (const template of templates) {
+        Entities.FireInput({
+            name: template.name,
+            input: "AddOutput",
+            value: `OnEntitySpawned>map_brush>RunScriptInput>${template.input}>0.0>1`,
+            delay: 1.0
+        });
+    }
 });
 
 // ============================================================
