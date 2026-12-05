@@ -567,6 +567,22 @@
         "param": "2000",
         "delay": 6,
         "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]item_heal_effect1",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]item_heal_effect1",
+        "input": "Disable",
+        "param": "",
+        "delay": 6,
+        "limit": -1
       }
     ]
   },
@@ -659,5 +675,69 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6203",
     "_template_lump_ent_index": "9"
+  },
+  {
+    "thinkalways": "0",
+    "damageforce": "0.000000 0.000000 0.000000",
+    "nodmgforce": "0",
+    "forgivedelay": "3.000000",
+    "damagemodel": "0",
+    "damagetype": "0",
+    "damagecap": "-400",
+    "damage": "-400",
+    "master": "",
+    "filtername": "[PR#]human",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]item_heal_weapon",
+    "vscripts": "",
+    "targetname": "[PR#]item_heal_effect1",
+    "classname": "trigger_hurt",
+    "origin": "0.000000 0.000000 26.000000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "6283",
+    "model": "maps/ze_ruin_of_black_stone/entities/item_heal_effect1_6283.vmdl",
+    "_template_lump_ent_index": "10",
+    "connections": [
+      {
+        "output": "OnHurtPlayer",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "max_health 200",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnHurtPlayer",
+        "target": "!activator",
+        "input": "SetDamageFilter",
+        "param": "[PR#]nfd",
+        "delay": 7,
+        "limit": -1
+      },
+      {
+        "output": "OnHurtPlayer",
+        "target": "!activator",
+        "input": "SetDamageFilter",
+        "param": "[PR#]god",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEndTouch",
+        "target": "!activator",
+        "input": "SetDamageFilter",
+        "param": "[PR#]nfd",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   }
 ]
