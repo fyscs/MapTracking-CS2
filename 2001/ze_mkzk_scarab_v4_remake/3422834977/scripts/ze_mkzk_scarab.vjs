@@ -71,15 +71,23 @@ Instance.OnPlayerChat((event) => {
             case "结束回合":
                 void restartRoundWithDelay();
                 break;
+            case "restartgame":
+            case "restart_game":
+            case "重载地图":
+                Instance.ServerCommand(`mp_restartgame 3`);
+                Instance.ServerCommand("say 即将重载地图");
+                break;
             case "取消指定":
             case "停止指定":
                 forcedNextMode = 0;
+                forcedMarathonRoute = '';
+                forcedDifficulty = 0;
                 Instance.ServerCommand(`say 已取消模式指定`);
                 break;
         }
-        const match = event.text.match(/^(?:禁用模式|关闭模式|禁用|disablemode|disable_mode)\s*[:：]?\s*(.+)$/i);
-        if (match) {
-            const key = match[1].trim();
+        const disablematch = event.text.match(/^(?:禁用模式|关闭模式|禁用|disablemode|disable_mode)\s*[:：]?\s*(.+)$/i);
+        if (disablematch) {
+            const key = disablematch[1].trim();
             const mode = MODE_ALIASES[key];
             if (mode === undefined) {
                 Instance.ServerCommand(`say 未知模式 ${key}`);
@@ -93,44 +101,100 @@ Instance.OnPlayerChat((event) => {
             return;
         }
 
-        const enableAllMatch = event.text.match(/^(?:启用全部模式|启用所有模式|开启全部模式|开启所有模式|恢复全部模式|恢复所有模式|enableall|enable_all)$/i);
+        const enableAllMatch = event.text.match(/^(?:取消禁用|启用全部|启用所有|开启全部|开启所有|恢复全部|恢复所有|enableall|enable_all)$/i);
         if (enableAllMatch) {
             enableAllModes();
             Instance.ServerCommand("say 已启用所有模式");
             return;
         }
 
-        const forceModeMatch = event.text.match(/^(?:指定|指定模式|forcemode|force_mode)\s*[:：]?\s*(.+)$/i);
+        const forceModeMatch = event.text.match(/^(?:指定模式|指定|forcemode|force_mode)\s*[:：]?\s*(\S+)(?:\s+(\S+)(?:\s+(.+))?)?\s*$/i);
         if (forceModeMatch) {
-            const key = forceModeMatch[1].trim();
-            const mode = MODE_ALIASES[key];
-            if (mode === undefined) {
-                Instance.ServerCommand(`say 未知模式 ${key}`);
+            const modeName = forceModeMatch[1];
+            const firstOption = forceModeMatch[2] ?? '';
+            const secondOption = forceModeMatch[3]?.trim() ?? '';
+            
+            if (!Object.hasOwn(MODE_ALIASES, modeName)) {
+                Instance.ServerCommand('say 未知模式');
                 return;
             }
-            forcedNextMode = mode;
-            Instance.ServerCommand(`say 已指定模式为 ${MODE_NAMES[mode]}`);
+
+            forcedNextMode = MODE_ALIASES[modeName];
+            forcedMarathonRoute = '';
+            forcedDifficulty = 0;
+
+            let difficultyName = firstOption;
+
+            if (forcedNextMode === 3) {
+                if (MARATHON_ROUTES.has(firstOption)) {
+                    forcedMarathonRoute = firstOption;
+                    difficultyName = secondOption;
+                } else if (secondOption) {
+                    difficultyName = secondOption;
+                }
+            } else if (secondOption) {
+                difficultyName = '';
+            }
+
+            const difficulty = DIFFICULTIES.get(difficultyName);
+            const vote = MODE_DIFFICULTY_VOTES.get(forcedNextMode);
+
+            if (vote && difficulty !== undefined && difficulty <= vote.maxDifficulty) {
+                forcedDifficulty = difficulty;
+            }
+
+            const selection = [
+                modeName,
+                forcedMarathonRoute,
+                forcedDifficulty !== 0 ? difficultyName : '',
+            ].filter(Boolean).join(' ');
+
+            Instance.ServerCommand(`say 已指定模式为 ${selection}`);
             return;
         }
-
 
     }
 });
 
 const DEFAULT_MODE_RATES  = {
-    1: 15,
-    2: 23,
+    1: 18,
+    2: 20,
     3: 30,
     4: 0,
     5: 8,
-    6: 12,
+    6: 15,
     7: 0,
     8: 0,
     9: 0,
 };
 const MODE_RATES = { ...DEFAULT_MODE_RATES };
 const disabledModes = new Set();
+
 let forcedNextMode = 0;
+let forcedDifficulty = 0;
+let forcedMarathonRoute = '';
+
+const MARATHON_ROUTES = new Map([
+    ['正跑', 'mgrunroad1'],
+    ['反跑', 'mgrunroad3'],
+    ['倒跑', 'mgrunroad4'],
+    ['冰龙', 'mgrunroad5'],
+    ['狮子王', 'mgrunroad6'],
+    ['屋顶', 'mgrunroad7'],
+]);
+const DIFFICULTIES = new Map([
+    ['简单', 1],
+    ['普通', 2],
+    ['困难', 3],
+    ['倒斗', 4],
+]);
+const MODE_DIFFICULTY_VOTES = new Map([
+    [1, { prefix: 'mgdr', maxDifficulty: 4 }],
+    [2, { prefix: 'mghide', maxDifficulty: 3 }],
+    [3, { prefix: 'mgrun', maxDifficulty: 4 }],
+]);
+
+
 const modeProgress = {
     1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0,
 };
@@ -155,8 +219,22 @@ Instance.OnScriptInput("PickMode", () => {
         const winner = forcedNextMode;
         modeProgress[winner] = 0;
         EntFire(`mgmode${winner}`, 'Trigger');
+        const vote = MODE_DIFFICULTY_VOTES.get(winner);
+
+        if (vote && forcedDifficulty  !== 0) {
+            const prefix = vote.prefix;
+            EntFire(`${prefix}diffvote`, 'Kill');
+            EntFire(`${prefix}votetimer`, 'Kill');
+            EntFire(`${prefix}vote`, 'SetValue', String(forcedDifficulty ));
+        }
         if (winner == 3) {
-            EntFire('mgrunrandom', 'PickRandomShuffle');
+            const routeRelay = MARATHON_ROUTES.get(forcedMarathonRoute);
+
+            if (routeRelay) {
+                EntFire(routeRelay, 'Trigger');
+            } else {
+                EntFire('mgrunrandom', 'PickRandomShuffle');
+            }
         }
         return;
     }
@@ -188,13 +266,18 @@ Instance.OnScriptInput("PickMode", () => {
     }
 });
 
-
 Instance.OnScriptInput("Heal300", ({ activator }) => {
     if (!(activator instanceof CSPlayerPawn)) return;
     const hp = activator.GetHealth();
     activator.SetHealth(hp + 300);
 });
+Instance.OnScriptInput("HealTo150", ({ activator }) => {
+    if (!(activator instanceof CSPlayerPawn)) return;
 
+    if (activator.GetHealth() < 150) {
+        activator.SetHealth(150);
+    }
+});
 
 const EFFECT_ORDER = ['blackhole', 'freeze', 'laugh', 'wind', 'water'];
 const playerQuotas = new Map();
@@ -375,9 +458,6 @@ function findWaterEntity() {
     if (ent && ent.IsValid()) return ent;
     return null;
 }
-
-
-
 
 
 /** 所有活跃的跟随对 { follower, root } */

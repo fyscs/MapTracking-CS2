@@ -497,7 +497,7 @@
     "triggeronstarttouch": "1",
     "speed": "500",
     "pushdir": "0.000000 0.000000 0.000000",
-    "filtername": "",
+    "filtername": "[PR#]unhavepotato",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "1",
@@ -549,41 +549,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "19202",
-    "_template_lump_ent_index": "10",
-    "connections": [
-      {
-        "output": "OnFalse",
-        "target": "!self",
-        "input": "Test",
-        "param": "",
-        "delay": 0.30000001192092896,
-        "limit": -1
-      },
-      {
-        "output": "OnTrue",
-        "target": "!activator",
-        "input": "RemoveContext",
-        "param": "potato",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnTrue",
-        "target": "!self",
-        "input": "SetValue",
-        "param": "0",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnTrue",
-        "target": "[PR#]logf_potato_reset",
-        "input": "TestActivator",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      }
-    ]
+    "_template_lump_ent_index": "10"
   },
   {
     "entityIndexSelection": "0",
@@ -607,40 +573,6 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "19203",
-    "_template_lump_ent_index": "11",
-    "connections": [
-      {
-        "output": "OnFalse",
-        "target": "!self",
-        "input": "Test",
-        "param": "",
-        "delay": 0.30000001192092896,
-        "limit": -1
-      },
-      {
-        "output": "OnTrue",
-        "target": "!activator",
-        "input": "RemoveContext",
-        "param": "potato",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnTrue",
-        "target": "!self",
-        "input": "SetValue",
-        "param": "0",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnTrue",
-        "target": "[PR#]logf_potato_reset",
-        "input": "TestActivator",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      }
-    ]
+    "_template_lump_ent_index": "11"
   }
 ]

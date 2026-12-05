@@ -18074,27 +18074,11 @@
       },
       {
         "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "AddContext",
-        "param": "heal:1",
+        "target": "[PR#]script",
+        "input": "RunScriptInput",
+        "param": "HealTo300",
         "delay": 0,
         "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]mgheal",
-        "input": "Enable",
-        "param": "",
-        "delay": 0.10000000149011612,
-        "limit": 1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]mgheal",
-        "input": "Disable",
-        "param": "",
-        "delay": 0.20000000298023224,
-        "limit": 1
       }
     ]
   },
