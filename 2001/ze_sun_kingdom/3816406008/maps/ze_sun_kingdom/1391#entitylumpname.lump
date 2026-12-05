@@ -2521,5 +2521,45 @@
         "limit": -1
       }
     ]
+  },
+  {
+    "wait": "0.000000",
+    "filtername": "",
+    "spawnflags": "1",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]patron_triggers",
+    "classname": "trigger_multiple",
+    "origin": "54.944153 529.892334 495.994141",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "20764",
+    "model": "maps/ze_sun_kingdom/entities/patron_triggers_20764.vmdl",
+    "_template_lump_ent_index": "43",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]fade_from_green",
+        "input": "Fade",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "SetModel",
+        "param": "characters\\models\\wendy\\wendy.vmdl",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   }
 ]
