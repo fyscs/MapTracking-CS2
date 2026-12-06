@@ -872,6 +872,54 @@
     ]
   },
   {
+    "thinkalways": "0",
+    "damageforce": "0.000000 0.000000 0.000000",
+    "nodmgforce": "0",
+    "forgivedelay": "3.000000",
+    "damagemodel": "0",
+    "damagetype": "0",
+    "damagecap": "20",
+    "damage": "999999",
+    "master": "",
+    "filtername": "",
+    "spawnflags": "1",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]bahamut_body",
+    "vscripts": "",
+    "targetname": "[PR#]bahamut_mega_flare_hurt",
+    "classname": "trigger_hurt",
+    "origin": "8.000000 0.000000 216.000000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "34336",
+    "model": "maps/ze_ffxiv_pharos_sirius_night/entities/bahamut_mega_flare_hurt_34336.vmdl",
+    "_template_lump_ent_index": "10",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 2,
+        "limit": 1
+      }
+    ]
+  },
+  {
     "interactsExclude": "",
     "interactsWith": "",
     "interactsAs": "",
@@ -937,7 +985,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "1106",
     "model": "maps/ze_ffxiv_pharos_sirius_night/entities/bahamut_rock_body_1106.vmdl",
-    "_template_lump_ent_index": "10",
+    "_template_lump_ent_index": "11",
     "connections": [
       {
         "output": "OnBreak",
@@ -1121,7 +1169,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "1100",
-    "_template_lump_ent_index": "11",
+    "_template_lump_ent_index": "12",
     "connections": [
       {
         "output": "OnAnimationBegun",
@@ -1217,7 +1265,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "1101",
-    "_template_lump_ent_index": "12",
+    "_template_lump_ent_index": "13",
     "connections": [
       {
         "output": "OnAnimationBegun",
@@ -1259,7 +1307,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3621",
-    "_template_lump_ent_index": "13",
+    "_template_lump_ent_index": "14",
     "connections": [
       {
         "output": "OnUser1",
@@ -1294,7 +1342,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3627",
-    "_template_lump_ent_index": "14",
+    "_template_lump_ent_index": "15",
     "connections": [
       {
         "output": "OnTrigger",
@@ -1376,7 +1424,7 @@
     "angles": "0.000000 -179.999985 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "1044",
-    "_template_lump_ent_index": "15"
+    "_template_lump_ent_index": "16"
   },
   {
     "cpoint7_parent": "0",
@@ -1473,7 +1521,7 @@
     "angles": "0.000000 -179.999969 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3693",
-    "_template_lump_ent_index": "16"
+    "_template_lump_ent_index": "17"
   },
   {
     "cpoint7_parent": "0",
@@ -1570,7 +1618,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3618",
-    "_template_lump_ent_index": "17",
+    "_template_lump_ent_index": "18",
     "connections": [
       {
         "output": "OnUser1",
@@ -1616,7 +1664,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "1042",
     "model": "maps/ze_ffxiv_pharos_sirius_night/entities/tp_bahamut_fall_modify_1042.vmdl",
-    "_template_lump_ent_index": "18"
+    "_template_lump_ent_index": "19"
   },
   {
     "UseLandmarkAngles": "1",
@@ -1644,7 +1692,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "1045",
     "model": "maps/ze_ffxiv_pharos_sirius_night/entities/tp_bahamut_1045.vmdl",
-    "_template_lump_ent_index": "19"
+    "_template_lump_ent_index": "20"
   },
   {
     "max": "9999",
@@ -1658,7 +1706,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4210",
-    "_template_lump_ent_index": "20",
+    "_template_lump_ent_index": "21",
     "connections": [
       {
         "output": "OnHitMin",
@@ -1829,7 +1877,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4512",
-    "_template_lump_ent_index": "21",
+    "_template_lump_ent_index": "22",
     "connections": [
       {
         "output": "OnUser1",
@@ -1944,7 +1992,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4513",
-    "_template_lump_ent_index": "22",
+    "_template_lump_ent_index": "23",
     "connections": [
       {
         "output": "OnUser1",
@@ -2059,7 +2107,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4515",
-    "_template_lump_ent_index": "23",
+    "_template_lump_ent_index": "24",
     "connections": [
       {
         "output": "OnUser1",
@@ -2174,7 +2222,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4517",
-    "_template_lump_ent_index": "24",
+    "_template_lump_ent_index": "25",
     "connections": [
       {
         "output": "OnUser1",
@@ -2289,7 +2337,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4511",
-    "_template_lump_ent_index": "25",
+    "_template_lump_ent_index": "26",
     "connections": [
       {
         "output": "OnUser1",
@@ -2404,7 +2452,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4514",
-    "_template_lump_ent_index": "26",
+    "_template_lump_ent_index": "27",
     "connections": [
       {
         "output": "OnUser1",
@@ -2519,7 +2567,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4516",
-    "_template_lump_ent_index": "27",
+    "_template_lump_ent_index": "28",
     "connections": [
       {
         "output": "OnUser1",
@@ -2634,7 +2682,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4518",
-    "_template_lump_ent_index": "28",
+    "_template_lump_ent_index": "29",
     "connections": [
       {
         "output": "OnUser1",

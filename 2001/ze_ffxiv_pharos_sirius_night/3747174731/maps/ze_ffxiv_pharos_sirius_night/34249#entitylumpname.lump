@@ -1797,19 +1797,47 @@
       },
       {
         "output": "OnUser4",
-        "target": "[PR#]Anti_Glitch_Text",
-        "input": "Kill",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnUser4",
         "target": "!self",
         "input": "Kill",
         "param": "",
         "delay": 0,
         "limit": 1
+      }
+    ]
+  },
+  {
+    "check_if_dest_clear_for_player": "0",
+    "mirror_player": "0",
+    "use_landmark_angles": "0",
+    "landmark": "",
+    "target": "[PR#]Anti_Glitch_Td",
+    "filtername": "",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]Anti_Glitch",
+    "classname": "trigger_teleport",
+    "origin": "-6007.000000 -4989.000000 1045.000000",
+    "angles": "-0.000000 90.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "34338",
+    "model": "maps/ze_ffxiv_pharos_sirius_night/entities/anti_glitch_34338.vmdl",
+    "_template_lump_ent_index": "23",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Anti_Glitch_Text",
+        "input": "ShowHudHint",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -1822,6 +1850,22 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "34334",
-    "_template_lump_ent_index": "23"
+    "_template_lump_ent_index": "24"
+  },
+  {
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]Anti_Glitch_Td",
+    "classname": "info_teleport_destination",
+    "origin": "-6839.000000 -5153.000000 984.000000",
+    "angles": "-0.000000 -179.999954 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "34340",
+    "_template_lump_ent_index": "25"
   }
 ]
