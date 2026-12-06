@@ -128820,6 +128820,14 @@
         "param": "",
         "delay": 56.20000076293945,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Boss_Angelo_R_Trigger",
+        "input": "Disable",
+        "param": "",
+        "delay": 61.20000076293945,
+        "limit": 1
       }
     ]
   },
@@ -228112,6 +228120,22 @@
         "param": "targetname Item_Zombie_Fury_Compare_Atk2_Lock",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Item_Zombie_Fury_Compare_Atk",
+        "input": "KeyValues",
+        "param": "targetname Item_Zombie_Fury_Compare_Atk_Lock",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Item_Zombie_Caina_Compare_RageAtk",
+        "input": "KeyValues",
+        "param": "targetname Item_Zombie_Caina_Compare_RageAtk_Lock",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -228499,6 +228523,38 @@
         "target": "[PR#]Item_Zombie_Fury_Compare_Atk2_Lock",
         "input": "KeyValues",
         "param": "targetname Item_Zombie_Fury_Compare_Atk2",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Item_Zombie_Fury_Compare_Atk_Lock",
+        "input": "KeyValues",
+        "param": "targetname Item_Zombie_Fury_Compare_Atk",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Item_Zombie_Caina_Compare_RageAtk_Lock",
+        "input": "KeyValues",
+        "param": "targetname Item_Zombie_Caina_Compare_RageAtk",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]Item_Zombie_Caina_Compare_RageAtk",
+        "input": "SetValue",
+        "param": "0",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]Item_Zombie_Caina_Compare_RageAtk",
+        "input": "SetCompareValue",
+        "param": "-1",
         "delay": 0,
         "limit": -1
       }
@@ -380673,6 +380729,14 @@
         "param": "",
         "delay": 1,
         "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]HINA",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 1,
+        "limit": -1
       }
     ]
   },
@@ -387598,6 +387662,14 @@
         "input": "Command",
         "param": "say \u003E\u003E Boss can be execute by V now! \u003C\u003C",
         "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]Boss_Goliath_R_Trigger",
+        "input": "Disable",
+        "param": "",
+        "delay": 5,
         "limit": 1
       }
     ]
