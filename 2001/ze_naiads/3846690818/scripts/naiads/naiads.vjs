@@ -10643,22 +10643,30 @@ R.defineScript("ryuli/door.nut", function (S, R) {
 R.defineScript("ryuli/think.nut", function (S, R) {
     R.root.MID = 0;
     S.ticking = 100;
+    // PORT (2026-12-05, analysis/ryuli_vjs_20261205): v1 spawned the event_us door + trigger template on EVERY player
+    // each cycle only so that door.nut could turn a door_moving userid back into a player handle and give the map
+    // author (connect.nut's SteamID) an OnUser4 chat line; nobody else got anything. cs_script knows the player
+    // directly: R.steamIdOf (CS2Fixes cs2f_map_steamids_enable attribute, filters naiads_sid_*) finds the author, whose
+    // pawn gets the same OnUser4 line. No template is spawned, so no trigger touches (community trigger loggers printed
+    // one line per player per cycle) and no out-of-cell parented doors. Same cycle (every 101st Think).
+    const AUTHOR = "STEAM_1:0:158921957";
+    const LINE = "say Ryuli signed a contract with Undine";
     S.Think = function () {
         if (S.ticking <= 0) S.ticking = 100;
         else {
             S.ticking--;
             return;
         }
-        let htime = 0;
-        let player = null;
-        while ((player = R.Entities.FindInSphere(player, S.self.GetOrigin(), 500000)) !== null) {
-            if (player.GetClassname() === "player") {
-                const scope = player.GetScriptScope();
-                if (scope === null || !R.has(scope, "checked")) {
-                    R.EntFire("event_us_maker", "ForceSpawnAtEntityOrigin", "!activator", htime, player);
-                    htime = R.sq.f32(htime + R.sq.f32(0.10));
-                }
-            }
+        const hooked = R.root.RyuliHooked || (R.root.RyuliHooked = new Map());
+        for (const pawn of [...hooked.keys()]) if (!pawn.IsValid()) hooked.delete(pawn);
+        for (const pawn of R.Instance.FindEntitiesByClass("player")) {
+            if (!pawn.IsValid() || hooked.has(pawn) || R.steamIdOf(pawn) !== AUTHOR) continue;
+            // v1: OnUser4 server:command:say ...:0:-1 on the author's player; the identity is re-checked when it fires
+            // because a pawn can pass to the next connection of its slot.
+            hooked.set(pawn, R.Instance.ConnectOutput(pawn, "OnUser4", () => {
+                if (pawn.IsValid() && R.steamIdOf(pawn) === AUTHOR)
+                    R.Instance.EntFireAtName({ name: "server", input: "Command", value: LINE });
+            }));
         }
     };
 });
