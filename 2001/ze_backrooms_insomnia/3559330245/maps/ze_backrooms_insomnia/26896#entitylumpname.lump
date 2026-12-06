@@ -1246,16 +1246,16 @@
       {
         "output": "OnStartTouch",
         "target": "!activator",
-        "input": "SetDamageFilter",
-        "param": "[PR#]Watcher_Buff",
+        "input": "Keyvalue",
+        "param": "targetname Watcher_Buff",
         "delay": 0,
         "limit": -1
       },
       {
         "output": "OnStartTouch",
         "target": "!activator",
-        "input": "SetDamageFilter",
-        "param": "",
+        "input": "Keyvalue",
+        "param": "targetname ",
         "delay": 10,
         "limit": -1
       }

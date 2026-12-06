@@ -12,7 +12,7 @@
     "damagecap": "500",
     "damage": "500",
     "master": "",
-    "filtername": "[PR#]Filter_Zombies",
+    "filtername": "[PR#]FilterMuilt_Human_NoWG",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "1",
@@ -54,6 +54,64 @@
     ]
   },
   {
+    "filtername": "[PR#]FilterMuilt_Human_NoWG",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Item_Sfx_Firesalt_Part_Hurt_WJHY\u00260000",
+    "classname": "trigger_once",
+    "origin": "15.413574 5.756104 -0.157898",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "26788",
+    "model": "maps/ze_backrooms_insomnia/entities/item_sfx_firesalt_part_hurt_wjhy_26788.vmdl",
+    "_template_lump_ent_index": "1",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "movetype 0",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "absvelocity 0 0 0",
+        "delay": 0.009999999776482582,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "movetype 2",
+        "delay": 2,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "absvelocity 0 0 0",
+        "delay": 2.0999999046325684,
+        "limit": -1
+      }
+    ]
+  },
+  {
     "thinkalways": "0",
     "damageforce": "0.000000 0.000000 0.000000",
     "nodmgforce": "0",
@@ -84,7 +142,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "26790",
     "model": "maps/ze_backrooms_insomnia/entities/item_sfx_firesalt_part_hurt_wjhy_26790.vmdl",
-    "_template_lump_ent_index": "1"
+    "_template_lump_ent_index": "2"
   },
   {
     "cpoint7_parent": "0",
@@ -184,7 +242,7 @@
     "angles": "-0.000000 -90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "26785",
-    "_template_lump_ent_index": "2"
+    "_template_lump_ent_index": "3"
   },
   {
     "cpoint7_parent": "0",
@@ -284,7 +342,7 @@
     "angles": "-0.000000 -90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "26778",
-    "_template_lump_ent_index": "3"
+    "_template_lump_ent_index": "4"
   },
   {
     "cpoint7_parent": "0",
@@ -384,7 +442,7 @@
     "angles": "-0.000000 -90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "26779",
-    "_template_lump_ent_index": "4"
+    "_template_lump_ent_index": "5"
   },
   {
     "touchoutputperentitydelay": "0.000000",
@@ -446,7 +504,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "26783",
     "model": "maps/ze_backrooms_insomnia/entities/item_sfx_firesalt_physbox_wjhy_26783.vmdl",
-    "_template_lump_ent_index": "5",
+    "_template_lump_ent_index": "6",
     "connections": [
       {
         "output": "OnBreak",
@@ -628,7 +686,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "26787",
-    "_template_lump_ent_index": "6",
+    "_template_lump_ent_index": "7",
     "connections": [
       {
         "output": "OnSpawn",
@@ -723,7 +781,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "26786",
-    "_template_lump_ent_index": "7"
+    "_template_lump_ent_index": "8"
   },
   {
     "wait": "1.000000",
@@ -748,7 +806,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "26792",
     "model": "maps/ze_backrooms_insomnia/entities/item_sfx_firesalt_part_hurt3_wjhy_26792.vmdl",
-    "_template_lump_ent_index": "8",
+    "_template_lump_ent_index": "9",
     "connections": [
       {
         "output": "OnEndTouch",

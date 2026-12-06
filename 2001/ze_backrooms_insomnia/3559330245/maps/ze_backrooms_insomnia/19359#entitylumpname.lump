@@ -118,6 +118,14 @@
         "param": "",
         "delay": 5,
         "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]Container_LowV1_Case_WJHY\u00260000",
+        "input": "PickRandom",
+        "param": "",
+        "delay": 0,
+        "limit": 1
       }
     ]
   },
@@ -1171,22 +1179,6 @@
         "input": "Kill",
         "param": "",
         "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]Container_LowV1_Case_WJHY\u00260000",
-        "input": "KeyValues",
-        "param": "targetname Container_LowV1_Case",
-        "delay": 1,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]Container_LowV1_R_WJHY\u00260000",
-        "input": "Kill",
-        "param": "",
-        "delay": 2,
         "limit": 1
       }
     ]
