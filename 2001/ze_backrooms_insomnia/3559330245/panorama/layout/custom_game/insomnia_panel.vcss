@@ -158,27 +158,32 @@
     border: 1.5px solid #e74c3c;
     border-radius: 4px;
     opacity: 0.9;
-    transition-property: opacity;
+    transition-property: opacity, width, height, margin-right, border-width;
     transition-duration: 0.2s;
 }
 .ActiveIcon.Hidden {
     opacity: 0;
-    visibility: collapse;
+    width: 0px;
+    height: 0px;
+    margin-right: 0px;
+    border-width: 0px;
 }
 .InfoHint {
     horizontal-align: center;
     vertical-align: bottom;
     margin-bottom: 190px;
-    font-size: 20px;
+    font-size: 18.5px;
     font-weight: bold;
     color: #ffffff;
     text-shadow: 2px 2px 4px #000000, 2px 2px 6px #000000;
-    transition-property: opacity;
+    transition-property: opacity, height, margin-bottom;
     transition-duration: 0.2s;
+    height: 24px;
 }
 .InfoHint.Hidden {
     opacity: 0;
-    visibility: collapse;
+    height: 0px;
+    margin-bottom: 0px;
 }
 .InfoColumns {
     flow-children: right;

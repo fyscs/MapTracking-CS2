@@ -262139,6 +262139,14 @@
         "param": "0",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]mod_wjhy_r2_scby3",
+        "input": "Trigger",
+        "param": "",
+        "delay": 12,
+        "limit": 1
       }
     ]
   },
@@ -262231,6 +262239,14 @@
         "input": "SetValue",
         "param": "0",
         "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]mod_wjhy_r2_scby3",
+        "input": "Trigger",
+        "param": "",
+        "delay": 12,
         "limit": 1
       }
     ]
@@ -422185,7 +422201,7 @@
     "PassthroughCaller": "0",
     "FastRetrigger": "0",
     "TriggerOnce": "0",
-    "StartDisabled": "0",
+    "StartDisabled": "1",
     "add_modifier": "",
     "add_attribute": "",
     "ResponseContext": "",
@@ -424145,7 +424161,7 @@
     "filtername": "",
     "spawnflags": "4097",
     "globalname": "",
-    "StartDisabled": "0",
+    "StartDisabled": "1",
     "local.scales": "0.000000 0.000000 0.000000",
     "local.angles": "0.000000 0.000000 0.000000",
     "local.origin": "0.000000 0.000000 0.000000",
@@ -427237,6 +427253,142 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      }
+    ]
+  },
+  {
+    "Filter10": "",
+    "Filter09": "",
+    "Filter08": "",
+    "Filter07": "",
+    "Filter06": "",
+    "Filter05": "",
+    "Filter04": "",
+    "Filter03": "",
+    "Filter02": "[PR#]Watcher_Buff_On_SM",
+    "Filter01": "[PR#]Filter_Phantom_Smiler",
+    "filtertype": "1",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]FilterMulti_Phantom_Smiler",
+    "classname": "filter_multi",
+    "origin": "-8408.000000 168.000000 -947.044922",
+    "angles": "0.000000 179.999893 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27023"
+  },
+  {
+    "Filter10": "",
+    "Filter09": "",
+    "Filter08": "",
+    "Filter07": "",
+    "Filter06": "",
+    "Filter05": "",
+    "Filter04": "",
+    "Filter03": "",
+    "Filter02": "[PR#]Watcher_Buff_On_PG",
+    "Filter01": "[PR#]Filter_Phantom_Partygoner",
+    "filtertype": "1",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]FilterMulti_Phantom_Partygoner",
+    "classname": "filter_multi",
+    "origin": "-8402.000000 369.308777 -953.776855",
+    "angles": "0.000000 179.999893 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27024"
+  },
+  {
+    "Filter10": "",
+    "Filter09": "",
+    "Filter08": "",
+    "Filter07": "",
+    "Filter06": "",
+    "Filter05": "",
+    "Filter04": "",
+    "Filter03": "",
+    "Filter02": "[PR#]Watcher_Buff_On_MO",
+    "Filter01": "[PR#]Filter_Moth",
+    "filtertype": "1",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]FilterMulti_Phantom_Moth",
+    "classname": "filter_multi",
+    "origin": "-8402.000000 951.000000 -953.776855",
+    "angles": "0.000000 179.999893 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27025"
+  },
+  {
+    "spawnflags": "0",
+    "health": "0",
+    "target": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]mod_wjhy_r2_scby3",
+    "classname": "logic_relay",
+    "origin": "-8649.000000 -150.000000 -967.251404",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27026",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Container_MidV1_Case_WJHY*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Container_MidV2_Case_WJHY*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Container_LowV1_Case_WJHY*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Container_HighV1_Case_WJHY*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]mod_wjhy_r2_scby",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
       }
     ]
   }

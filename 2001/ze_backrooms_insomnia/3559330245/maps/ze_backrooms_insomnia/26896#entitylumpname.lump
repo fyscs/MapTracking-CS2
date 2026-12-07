@@ -739,6 +739,14 @@
         "param": "255",
         "delay": 1,
         "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]ZombieItem_Watcher_Kill",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.10000000149011612,
+        "limit": -1
       }
     ]
   },
@@ -1532,7 +1540,7 @@
         "limit": 1
       },
       {
-        "output": "OnPlayerPickup",
+        "output": "X",
         "target": "weapon_knife",
         "input": "alpha",
         "param": "0",
@@ -1541,7 +1549,7 @@
       },
       {
         "output": "OnPlayerPickup",
-        "target": "[PR#]Filter_Sponser_LastPG",
+        "target": "[PR#]Filter_Sponser_LastWC",
         "input": "TestActivator",
         "param": "",
         "delay": 0,
