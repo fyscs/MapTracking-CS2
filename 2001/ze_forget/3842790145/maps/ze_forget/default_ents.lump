@@ -2271,7 +2271,7 @@
       {
         "output": "OnPressed",
         "target": "[PR#]dameng2",
-        "input": "Color",
+        "input": "Close",
         "param": "",
         "delay": 36,
         "limit": 1
@@ -2279,7 +2279,7 @@
       {
         "output": "OnPressed",
         "target": "[PR#]dameng1",
-        "input": "Color",
+        "input": "Close",
         "param": "",
         "delay": 36,
         "limit": 1
@@ -8013,7 +8013,7 @@
     "CreateNavObstacle": "0",
     "stopsound": "",
     "startsound": "",
-    "blockdamage": "900.000000",
+    "blockdamage": "100.000000",
     "movedistance": "100.000000",
     "speed": "100",
     "MoveWithoutPushingBlockers": "0",
@@ -10450,6 +10450,14 @@
         "output": "OnStartTouch",
         "target": "[PR#]chuansionbo",
         "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]zr_toggle_respawn",
+        "input": "Trigger",
         "param": "",
         "delay": 0,
         "limit": 1
