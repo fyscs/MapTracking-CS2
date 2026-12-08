@@ -75470,7 +75470,7 @@
         "target": "[PR#]Item_Zombie_Queen_Sfx_Counter",
         "input": "Add",
         "param": "25",
-        "delay": 0,
+        "delay": 1,
         "limit": -1
       }
     ]
@@ -380737,6 +380737,14 @@
         "param": "",
         "delay": 1,
         "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]WYH",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 1,
+        "limit": -1
       }
     ]
   },
@@ -404687,6 +404695,38 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnUser4",
+        "target": "!self",
+        "input": "PickRandomShuffle",
+        "param": "",
+        "delay": 0.25,
+        "limit": -1
+      },
+      {
+        "output": "OnUser4",
+        "target": "[PR#]Lobby_ZmItem_Tri_Gempusa",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser4",
+        "target": "[PR#]Lobby_ZmItem_Model_Gempusa",
+        "input": "Color",
+        "param": "0 0 0",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser4",
+        "target": "[PR#]Lobby_ZmItem_Model_Gempusa",
+        "input": "StopGlowing",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
