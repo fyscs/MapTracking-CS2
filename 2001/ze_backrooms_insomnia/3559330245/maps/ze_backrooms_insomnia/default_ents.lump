@@ -299682,6 +299682,22 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]mod_wjhy_counter_extra1",
+        "input": "Add",
+        "param": "1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnGreaterThan",
+        "target": "[PR#]mod_wjhy_counter_extra1",
+        "input": "Add",
+        "param": "1",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -300467,6 +300483,22 @@
       {
         "output": "OnGreaterThan",
         "target": "[PR#]mod_wjhy_counter_hyts",
+        "input": "Add",
+        "param": "1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]mod_wjhy_counter_extra2",
+        "input": "Add",
+        "param": "1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnGreaterThan",
+        "target": "[PR#]mod_wjhy_counter_extra2",
         "input": "Add",
         "param": "1",
         "delay": 0,
@@ -426848,7 +426880,17 @@
     "origin": "-8119.000000 1602.000000 -939.386841",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "27003"
+    "hammerUniqueId": "27003",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieSkin_Bac_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Bac",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   },
   {
     "filtername": "[PR#]ZombieSkin_SS_Watcher",
@@ -426863,7 +426905,17 @@
     "origin": "-8111.000000 1602.000000 -939.386841",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "27004"
+    "hammerUniqueId": "27004",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieSkin_SS_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_SS",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   },
   {
     "filtername": "[PR#]ZombieSkin_Smiler_Watcher",
@@ -426878,7 +426930,17 @@
     "origin": "-8103.000000 1602.000000 -939.386841",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "27005"
+    "hammerUniqueId": "27005",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieSkin_Smiler_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Smiler",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   },
   {
     "filtername": "[PR#]ZombieSkin_Partygoer_Watcher",
@@ -426893,7 +426955,17 @@
     "origin": "-8095.000000 1602.000000 -939.386841",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "27006"
+    "hammerUniqueId": "27006",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieSkin_Partygoer_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Partygoer",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   },
   {
     "filtername": "[PR#]ZombieSkin_Clump_Watcher",
@@ -426908,7 +426980,17 @@
     "origin": "-8089.000000 1602.000000 -939.386841",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "27007"
+    "hammerUniqueId": "27007",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieSkin_Clump_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Clump",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   },
   {
     "filtername": "[PR#]ZombieSkin_Moth_Watcher",
@@ -426923,7 +427005,17 @@
     "origin": "-8082.000000 1602.000000 -939.386841",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "27008"
+    "hammerUniqueId": "27008",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieSkin_Moth_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Moth",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   },
   {
     "filtername": "[PR#]ZombieSkin_Watcher_Watcher",
@@ -426938,7 +427030,17 @@
     "origin": "-8075.000000 1602.000000 -939.386841",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "27009"
+    "hammerUniqueId": "27009",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieSkin_Watcher_Watcher",
+        "input": "Keyvalue",
+        "param": "targetname ZombieSkin_Watcher",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   },
   {
     "wait": "0.070000",
@@ -427385,6 +427487,74 @@
       {
         "output": "OnTrigger",
         "target": "[PR#]mod_wjhy_r2_scby",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
+  },
+  {
+    "max": "2",
+    "min": "0",
+    "startvalue": "0",
+    "StartDisabled": "1",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]mod_wjhy_counter_extra1",
+    "vscripts": "",
+    "classname": "math_counter",
+    "origin": "368.635315 -2024.000000 -993.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27027",
+    "connections": [
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]mod_wjhy_text_rzpj",
+        "input": "FireUser1",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]Store_LIB_Button",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
+  },
+  {
+    "max": "4",
+    "min": "0",
+    "startvalue": "0",
+    "StartDisabled": "1",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]mod_wjhy_counter_extra2",
+    "classname": "math_counter",
+    "origin": "-169.000000 -2348.610352 -992.582520",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27028",
+    "connections": [
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]mod_wjhy_text_hyts",
+        "input": "FireUser1",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]Store_Flasher_Button",
         "input": "Kill",
         "param": "",
         "delay": 0,
