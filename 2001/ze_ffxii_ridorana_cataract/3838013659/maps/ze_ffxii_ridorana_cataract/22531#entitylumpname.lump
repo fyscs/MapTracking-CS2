@@ -39,6 +39,22 @@
         "param": "EnableTracks",
         "delay": 0.019999999552965164,
         "limit": -1
+      },
+      {
+        "output": "OnPlayerPickup",
+        "target": "!activator",
+        "input": "KeyValue",
+        "param": "targetname Music_Owner",
+        "delay": 0.05000000074505806,
+        "limit": -1
+      },
+      {
+        "output": "OnPlayerPickup",
+        "target": "[PR#]Music_Owner",
+        "input": "KeyValue",
+        "param": "targetname player_none",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
