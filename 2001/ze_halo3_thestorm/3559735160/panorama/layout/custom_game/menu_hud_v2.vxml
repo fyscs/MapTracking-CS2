@@ -12,7 +12,7 @@
     <Panel class="Root">
         <Button id="scoreboard_menu_button">
             <Label id="scoreboard_menu_title" text="MENU" />
-            <Label id="scoreboard_cursor_hint" text="PRESS DUCK TO ENABLE CURSOR" />
+            <Label id="scoreboard_cursor_hint" text="RIGHT CLICK TO ENABLE CURSOR" />
         </Button>
         <Panel id="menu">
             <Panel id="menu_header">
@@ -311,6 +311,7 @@
             </Panel>
             <Panel id="menu_footer">
                 <Label id="footer_left" text="UNSC // THE STORM" />
+                <Label id="menu_auth_warning" text="STEAM ID NOT AUTHENTICATED // PURCHASES DISABLED, CHANGES WILL NOT BE SAVED" />
                 <Button id="footer_close">
                     <Label text="CLOSE" />
                 </Button>

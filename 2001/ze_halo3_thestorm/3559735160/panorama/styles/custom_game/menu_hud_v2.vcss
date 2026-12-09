@@ -157,6 +157,18 @@
     letter-spacing: 1px;
     color: rgba(80, 115, 125, 1);
 }
+#menu_auth_warning {
+    visibility: collapse;
+    margin-left: 18px;
+    vertical-align: center;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: rgba(235, 170, 70, 1);
+}
+#menu_auth_warning.visible {
+    visibility: visible;
+}
 #footer_close {
     horizontal-align: right;
     vertical-align: center;

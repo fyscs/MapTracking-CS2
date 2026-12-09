@@ -1968,6 +1968,11 @@ function setGruntCodeState(value) {
 function setCLEAR_ALL_INTERVAL(value) {
     CLEAR_ALL_INTERVAL = value;
 }
+// Incremented on every round start/end: timers that capture it can tell they belong to an old round.
+let ROUND_ID = 0;
+function bumpRoundId() {
+    ROUND_ID++;
+}
 function setWARMUP(value) {
     WARMUP = value;
 }
@@ -2020,8 +2025,8 @@ function setRemainingUtility(value) {
     remainingUtility = value;
 }
 const CSInputs = {
-    DUCK: 1 << 5,
     USE: 1 << 7,
+    ATTACK2: 1 << 9,
     SHOW_SCORES: 1 << 11
 };
 
@@ -2102,8 +2107,8 @@ const Fusion_Coil_Profile = {
             rocket_launcher: 800,
             spartan_laser: 2000,
             gravity_hammer: 500,
-            chaingun_turret: 75,
-            plasma_turret: 100,
+            chaingun_turret: 115,
+            plasma_turret: 130,
             fuel_rod_gun: 900,
             unknown: 0
         }
@@ -2141,8 +2146,8 @@ const Jackal_Beam_Profile = {
             rocket_launcher: 1000,
             spartan_laser: 1000,
             gravity_hammer: 0,
-            chaingun_turret: 50,
-            plasma_turret: 50,
+            chaingun_turret: 90,
+            plasma_turret: 80,
             fuel_rod_gun: 600,
             unknown: 0
         }
@@ -2169,8 +2174,8 @@ const AA_Gun_Profile = {
             rocket_launcher: 1000,
             spartan_laser: 1200,
             gravity_hammer: 0,
-            chaingun_turret: 75,
-            plasma_turret: 90,
+            chaingun_turret: 115,
+            plasma_turret: 120,
             fuel_rod_gun: 900,
             unknown: 0
         }
@@ -2185,7 +2190,7 @@ const Phantom_Profile = {
 };
 const Scarab_Profile = {
     defaultState: "armor",
-    health: { base: 1000, laso: 2000, addPerPlayer: { base: 300, laso: 500 } },
+    health: { base: 1000, laso: 2000, addPerPlayer: { base: 300, laso: 400 } },
     damageByState: AA_Gun_Profile.damageByState,
     stateHpPercent: { armor: 1.0, armor_off: 0.25 }
 };
@@ -2209,8 +2214,8 @@ const Scarab_Core_Profile = {
             rocket_launcher: 1000,
             spartan_laser: 1200,
             gravity_hammer: 0,
-            chaingun_turret: 75,
-            plasma_turret: 90,
+            chaingun_turret: 115,
+            plasma_turret: 120,
             fuel_rod_gun: 0,
             unknown: 0
         }
@@ -2240,8 +2245,8 @@ const HunterProfile = {
             rocket_launcher: 800,
             spartan_laser: 2000,
             gravity_hammer: 0,
-            chaingun_turret: 75,
-            plasma_turret: 100,
+            chaingun_turret: 115,
+            plasma_turret: 130,
             fuel_rod_gun: 0,
             unknown: 0
         },
@@ -2256,8 +2261,8 @@ const HunterProfile = {
             rocket_launcher: 800,
             spartan_laser: 2000,
             gravity_hammer: 0,
-            chaingun_turret: 75,
-            plasma_turret: 100,
+            chaingun_turret: 115,
+            plasma_turret: 130,
             fuel_rod_gun: 0,
             unknown: 0
         }
@@ -2279,8 +2284,8 @@ const Chieftain_carbine_Profile = {
             rocket_launcher: 800,
             spartan_laser: 2000,
             gravity_hammer: 500,
-            chaingun_turret: 75,
-            plasma_turret: 100,
+            chaingun_turret: 115,
+            plasma_turret: 130,
             fuel_rod_gun: 900,
             unknown: 0
         },
@@ -2295,8 +2300,8 @@ const Chieftain_carbine_Profile = {
             rocket_launcher: 800,
             spartan_laser: 2000,
             gravity_hammer: 0,
-            chaingun_turret: 75,
-            plasma_turret: 100,
+            chaingun_turret: 115,
+            plasma_turret: 130,
             fuel_rod_gun: 600,
             unknown: 0
         }
@@ -2335,8 +2340,8 @@ const Grunt_Profile = {
             rocket_launcher: 800,
             spartan_laser: 2000,
             gravity_hammer: 500,
-            chaingun_turret: 75,
-            plasma_turret: 100,
+            chaingun_turret: 115,
+            plasma_turret: 130,
             fuel_rod_gun: 600,
             unknown: 0
         },
@@ -2351,8 +2356,8 @@ const Grunt_Profile = {
             rocket_launcher: 800,
             spartan_laser: 2000,
             gravity_hammer: 500,
-            chaingun_turret: 75,
-            plasma_turret: 100,
+            chaingun_turret: 115,
+            plasma_turret: 130,
             fuel_rod_gun: 600,
             unknown: 0
         }
@@ -2374,8 +2379,8 @@ const Bugger_Profile = {
             rocket_launcher: 800,
             spartan_laser: 2000,
             gravity_hammer: 0,
-            chaingun_turret: 75,
-            plasma_turret: 100,
+            chaingun_turret: 115,
+            plasma_turret: 130,
             fuel_rod_gun: 0,
             unknown: 0
         }
@@ -2574,7 +2579,7 @@ function runSchedulerTick() {
             task.callback();
         }
         catch (err) {
-            Instance.Msg('Scheduler task error');
+            Instance.Msg('Scheduler task error: ' + (err?.stack ?? err?.message ?? String(err)));
         }
     }
 }
@@ -2629,11 +2634,15 @@ function give_shields() {
 }
 function disable_shields() {
     const shield_hud = Instance.FindEntityByName(HUD_SHIELD_LAYOUT);
+    if (!shield_hud)
+        return;
     const players = Instance.FindEntitiesByClass('player');
     for (const player of players) {
         if (!player?.IsValid())
             continue;
         const playerSlot = player.GetPlayerController()?.GetPlayerSlot?.();
+        if (playerSlot == null)
+            continue;
         shield_hud.SetHasClassForPlayer(playerSlot, HUD_SHIELD_PANEL, 'shield-disabled', true);
         clearShieldClasses(playerSlot, shield_hud);
     }
@@ -2924,11 +2933,12 @@ function normalizePlayerModelID(raw, steamID) {
     }
     return raw;
 }
-const pointsPerSecond = 5 / 900; // 5 points per 900 seconds (15 minutes)
+const pointsPerSecond = 15 / 900; // 15 points per 900 seconds (15 minutes)
 function calculateSPFromRoundTime(roundTimeSeconds) {
     if (roundTimeSeconds <= 0 || pointsPerSecond <= 0)
         return 0;
-    return Math.max(0, Math.floor(roundTimeSeconds * pointsPerSecond));
+    // Always round up (user's rule): any round time > 0 gives at least 1 point.
+    return Math.max(0, Math.ceil(roundTimeSeconds * pointsPerSecond));
 }
 function createDefaultPlayerSaveData() {
     return {
@@ -3417,12 +3427,15 @@ function getOrCreatePlayerMenuInputState(player) {
             showScoresPressed: false,
             showScoresJustPressed: false,
             showScoresJustReleased: false,
-            duckPressed: false,
-            duckJustPressed: false,
-            duckJustReleased: false,
+            attack2Pressed: false,
+            attack2JustPressed: false,
+            attack2JustReleased: false,
         });
     }
     return playerInputStates.get(key);
+}
+function clearMenuInputStateBySlot(slot) {
+    playerInputStates.delete(slot);
 }
 function refreshPlayerMenuInputState(player) {
     const state = getOrCreatePlayerMenuInputState(player);
@@ -3431,9 +3444,9 @@ function refreshPlayerMenuInputState(player) {
     state.showScoresPressed = !!player?.IsInputPressed?.(CSInputs.SHOW_SCORES);
     state.showScoresJustPressed = !!player?.WasInputJustPressed?.(CSInputs.SHOW_SCORES);
     state.showScoresJustReleased = !!player?.WasInputJustReleased?.(CSInputs.SHOW_SCORES);
-    state.duckPressed = !!player?.IsInputPressed?.(CSInputs.DUCK);
-    state.duckJustPressed = !!player?.WasInputJustPressed?.(CSInputs.DUCK);
-    state.duckJustReleased = !!player?.WasInputJustReleased?.(CSInputs.DUCK);
+    state.attack2Pressed = !!player?.IsInputPressed?.(CSInputs.ATTACK2);
+    state.attack2JustPressed = !!player?.WasInputJustPressed?.(CSInputs.ATTACK2);
+    state.attack2JustReleased = !!player?.WasInputJustReleased?.(CSInputs.ATTACK2);
     state.isMenuOpen = state.showScoresPressed || state.isMenuOpenedByButton;
     return state;
 }
@@ -4054,16 +4067,13 @@ function applyPlayerModel(player) {
         clearPlayerCosmetics(slot, player);
         return;
     }
+    // Guests (no authenticated Steam ID) get temporary data and an empty Steam ID: they can only use
+    // the public models, and their choice is not saved.
     const data = getPlayerDataBySlot(slot);
-    const runtime = getPlayerRuntimeDataBySlot(slot);
-    const steamID = getSteamIDBySlot(slot);
-    if (!data || !runtime || !steamID) {
-        Instance.Msg(`Cannot apply player model for slot ${slot}: player data is not bound.`);
+    const steamID = getSteamIDBySlot(slot) ?? '';
+    if (!data) {
+        Instance.Msg(`Cannot apply player model for slot ${slot}: no player data.`);
         return;
-    }
-    const currentModel = player.GetModelName();
-    if (!runtime.defaultModel && currentModel && !playerModels.some((model) => model.modelPath === currentModel)) {
-        runtime.defaultModel = currentModel;
     }
     const selected = getPlayerModelByID(data.m);
     if (selected && canSteamIDUsePlayerModel(steamID, selected.id)) {
@@ -4074,11 +4084,18 @@ function applyPlayerModel(player) {
             value: String(selected.skin ?? 0),
         });
     }
-    else if (data.m === 0 && runtime.defaultModel) {
-        player.SetModel(runtime.defaultModel);
-        //Instance.EntFireAtTarget({ target: player, input: 'Skin', value: '0' });
+    else if (data.m === 0) {
+        // Model deselected. The player's real skin can't be restored reliably mid-round (the stored
+        // "default" was often the zombie model of the last round or the plain CT model), so the model is
+        // left as it is for the rest of this round, without any equipment. On the next spawn the game
+        // gives the player their own skin again and nothing is applied on top.
+        const wearingCustomModel = playerModels.some((model) => model.modelPath === player.GetModelName());
+        if (wearingCustomModel) {
+            clearPlayerCosmetics(slot, player);
+            return;
+        }
     }
-    else if (data.m !== 0) {
+    else {
         Instance.Msg(`Cannot apply player model ${data.m} for slot ${slot}: unknown model or ownership not granted.`);
     }
     applyAllCosmetics(player);
@@ -4315,6 +4332,11 @@ function getCosmeticsForPlayer(player, category) {
         (!cosmetic.contributorOnly || canViewContributorCosmetics) &&
         (cosmetic.type === CosmeticCategory.particle || cosmetic.playerModel === activeModel?.cosmeticModel));
 }
+// Cosmetics (particle, head, back, tint) need a selected player model.
+const NO_MODEL_MESSAGE = 'Select a player model first';
+function hasSelectedModel(slot) {
+    return !!getPlayerModelByID(getPlayerDataBySlot(slot)?.m ?? PlayerModelID.none);
+}
 function updateCosmeticCategoryHud(player, category, index) {
     const slot = player.GetPlayerSlot();
     const cosmetics = getCosmeticsForPlayer(player, category);
@@ -4322,6 +4344,15 @@ function updateCosmeticCategoryHud(player, category, index) {
     const layout = Instance.FindEntityByName(MENU_HUD_LAYOUT);
     if (!data || !(layout instanceof CustomHudLayout)) {
         Instance.Msg(`Cannot browse cosmetics for slot ${slot}: player data or menu HUD is unavailable.`);
+        return;
+    }
+    if (!hasSelectedModel(slot)) {
+        const noModelFields = COSMETIC_FIELDS[category];
+        layout.SetDialogVariableStringForPlayer(slot, noModelFields.selection, 'text', '');
+        layout.SetDialogVariableStringForPlayer(slot, noModelFields.name, 'text', NO_MODEL_MESSAGE);
+        layout.SetDialogVariableStringForPlayer(slot, noModelFields.price, 'text', '');
+        layout.SetDialogVariableStringForPlayer(slot, noModelFields.status, 'text', '');
+        layout.SetDialogVariableStringForPlayer(slot, noModelFields.page, 'text', '');
         return;
     }
     const equipSlot = CosmeticEquipSlot[category];
@@ -4341,7 +4372,8 @@ function updateCosmeticCategoryHud(player, category, index) {
     }
     const status = data.cE[equipSlot] === cosmetic.id ? 'Equipped'
         : isOwnerSlot(slot) || data.cI[equipSlot].includes(cosmetic.id) ? 'Owned' : 'Not owned';
-    layout.SetDialogVariableStringForPlayer(slot, fields.selection, 'text', status === 'Equipped' ? 'Unequip' : status === 'Owned' ? 'Equip' : 'Buy');
+    const buyLabel = isGuestSlot(slot) ? 'Locked' : 'Buy';
+    layout.SetDialogVariableStringForPlayer(slot, fields.selection, 'text', status === 'Equipped' ? 'Unequip' : status === 'Owned' ? 'Equip' : buyLabel);
     layout.SetDialogVariableStringForPlayer(slot, fields.name, 'text', cosmetic.name);
     layout.SetDialogVariableStringForPlayer(slot, fields.price, 'text', `${cosmetic.price} SP`);
     layout.SetDialogVariableStringForPlayer(slot, fields.status, 'text', status);
@@ -4362,16 +4394,19 @@ function updateTintHud(slot) {
     const layout = Instance.FindEntityByName(MENU_HUD_LAYOUT);
     if (!(layout instanceof CustomHudLayout))
         return;
+    const modelSelected = hasSelectedModel(slot);
     const selected = getPlayerDataBySlot(slot)?.t ?? 0;
     for (let i = 0; i < tintPresets.length; i++) {
-        layout.SetHasClassForPlayer(slot, `${TINT_BUTTON_PREFIX}${i}`, 'tint-selected', i === selected);
+        layout.SetHasClassForPlayer(slot, `${TINT_BUTTON_PREFIX}${i}`, 'tint-selected', modelSelected && i === selected);
     }
-    layout.SetDialogVariableStringForPlayer(slot, TINT_NAME, 'text', getTintPreset(selected).name);
+    layout.SetDialogVariableStringForPlayer(slot, TINT_NAME, 'text', modelSelected ? getTintPreset(selected).name : NO_MODEL_MESSAGE);
 }
 function handleTintClick(player, index) {
     const slot = player.GetPlayerSlot();
     const data = getPlayerDataBySlot(slot);
     if (!data || index < 0 || index >= tintPresets.length)
+        return;
+    if (!hasSelectedModel(slot))
         return;
     data.t = index;
     const pawn = player.GetPlayerPawn();
@@ -4386,6 +4421,8 @@ function handleCosmeticArrowClick(player, clickedId) {
         Instance.Msg(`Unknown cosmetic arrow button '${clickedId}'.`);
         return;
     }
+    if (!hasSelectedModel(player.GetPlayerSlot()))
+        return;
     const currentIndex = cosmeticPagesByPlayer.get(player)?.[CosmeticEquipSlot[arrow.category]] ?? 0;
     const nextIndex = currentIndex + arrow.direction;
     const cosmetics = getCosmeticsForPlayer(player, arrow.category);
@@ -4401,6 +4438,8 @@ function handleCosmeticSelectionClick(player, category) {
     const cosmetic = cosmetics[index];
     if (!data || !cosmetic)
         return;
+    if (!hasSelectedModel(slot))
+        return;
     const equipSlot = CosmeticEquipSlot[category];
     if (data.cE[equipSlot] === cosmetic.id) {
         data.cE[equipSlot] = 0;
@@ -4408,6 +4447,10 @@ function handleCosmeticSelectionClick(player, category) {
     else {
         const isOwner = isOwnerSlot(slot);
         if (!isOwner && !data.cI[equipSlot].includes(cosmetic.id)) {
+            if (isGuestSlot(slot)) {
+                Instance.Msg(`Cannot buy cosmetic '${cosmetic.name}' for slot ${slot}: Steam ID not authenticated.`);
+                return;
+            }
             if (data.SP < cosmetic.price) {
                 Instance.Msg(`Cannot buy cosmetic '${cosmetic.name}' for slot ${slot}: not enough Spartan Points.`);
                 return;
@@ -4430,9 +4473,9 @@ function handleCosmeticSelectionClick(player, category) {
 function handleModelButtonClick(player, clickedId) {
     const slot = player.GetPlayerSlot();
     const data = getPlayerDataBySlot(slot);
-    const steamID = getSteamIDBySlot(slot);
+    const steamID = getSteamIDBySlot(slot) ?? ''; // guests: public models only
     const pawn = player.GetPlayerPawn();
-    if (!data || !steamID || !pawn?.IsValid()) {
+    if (!data || !pawn?.IsValid()) {
         Instance.Msg(`Cannot select player model for slot ${slot}: player data or pawn is unavailable.`);
         return;
     }
@@ -4455,6 +4498,14 @@ function handleModelButtonClick(player, clickedId) {
     cosmeticPages[CosmeticEquipSlot.back] = 0;
     cosmeticPagesByPlayer.set(player, cosmeticPages);
     updateCosmeticMenuForPlayer(player);
+}
+// Footer warning (menu_auth_warning in menu_hud_v2.xml), shown while the slot has no Steam ID.
+const AUTH_WARNING_ID = 'menu_auth_warning';
+function updateAuthWarningForSlot(slot) {
+    const layout = Instance.FindEntityByName(MENU_HUD_LAYOUT);
+    if (!(layout instanceof CustomHudLayout))
+        return;
+    layout.SetHasClassForPlayer(slot, AUTH_WARNING_ID, 'visible', isGuestSlot(slot));
 }
 function updatePlayerModelButtons(slot) {
     const layout = Instance.FindEntityByName(MENU_HUD_LAYOUT);
@@ -4579,9 +4630,9 @@ Instance.OnCustomHudClicked?.((event) => {
     if (!player)
         return;
     if (clickedId == SCOREBOARD_MENU_BUTTON_ID) {
-        // Only players whose Steam ID is already bound (authenticated) can open the menu.
-        if (!getSteamIDBySlot(player.GetPlayerSlot()))
-            return;
+        // Players without an authenticated Steam ID can open the menu too (guest mode, nothing saved).
+        // Refresh the menu now: for guests it was never filled (that normally happens on Steam ID bind).
+        updatePlayerHudForSlot(player.GetPlayerSlot());
         setMenuOpenedByButtonState(player, true);
         setMenuVisibleClassForPlayer(player, true);
         setScoreboardMenuButtonHiddenForPlayer(player, true);
@@ -4636,6 +4687,18 @@ function closeMenuForAllPlayers() {
         setMenuInputCaptureForPlayer(player, false);
     }
 }
+// Forgets the menu state of a slot whose player left, so the next player does not inherit an open menu.
+function clearMenuStateBySlot(slot) {
+    clearMenuInputStateBySlot(slot);
+    menuCaptureByPlayer.delete(slot);
+}
+// Closes the menu on the HUD itself: per-slot classes may still be set from the previous player.
+function resetMenuForPlayer(player) {
+    setMenuOpenedByButtonState(player, false);
+    setMenuVisibleClassForPlayer(player, false);
+    setScoreboardMenuButtonHiddenForPlayer(player, false);
+    setMenuInputCaptureForPlayer(player, false);
+}
 function syncMenuHudCaptureForPlayer(player) {
     const state = getOrCreatePlayerMenuInputState(player);
     if (!state)
@@ -4645,7 +4708,7 @@ function syncMenuHudCaptureForPlayer(player) {
         return;
     const shouldMenuBeOpen = !!state.isMenuOpen;
     const isCapturing = !!menuCaptureByPlayer.get(slot);
-    const shouldArmCaptureFromScoreboard = !!state.showScoresPressed && !!state.duckJustPressed;
+    const shouldArmCaptureFromScoreboard = !!state.showScoresPressed && !!state.attack2JustPressed;
     const menuOpenedFromButton = !!state.isMenuOpenedByButton;
     if (!shouldMenuBeOpen && isCapturing) {
         setMenuInputCaptureForPlayer(player, false);
@@ -4684,7 +4747,9 @@ function updatePlayerStats() {
         if (!player?.IsValid())
             continue;
         const player_controller = player.GetPlayerController();
-        const player_slot = player_controller.GetPlayerSlot();
+        const player_slot = player_controller?.GetPlayerSlot();
+        if (player_slot == null)
+            continue;
         const playerData = getPlayerDataBySlot(player_slot);
         const player_name = player_controller.GetPlayerName();
         layout.SetDialogVariableStringForPlayer(player_slot, 'player_name', 'text', player_name);
@@ -4720,6 +4785,7 @@ function updatePlayerHudForSlot(player_slot) {
     layout.SetHasClassForPlayer(player_slot, 'item_hud_game', 'setting-selected', !isItemScoreboard);
     layout.SetHasClassForPlayer(player_slot, 'skull_hud_scoreboard', 'setting-selected', isSkullScoreboard);
     layout.SetHasClassForPlayer(player_slot, 'skull_hud_game', 'setting-selected', !isSkullScoreboard);
+    updateAuthWarningForSlot(player_slot);
     updatePlayerModelButtons(player_slot);
     updateCosmeticMenuForPlayer(player_controller);
 }
@@ -4776,22 +4842,49 @@ function getPlayerSaveDataBySteamID(steamID) {
     }
     return playerSaveDataBySteamID[steamID];
 }
+// Players whose Steam ID was never authenticated get temporary "guest" data: they can use the menu,
+// pick a model and a tint, but nothing is ever written to storage (saves only use playerSaveDataBySteamID)
+// and they cannot buy anything in the shop. Dropped when the slot gets a Steam ID or disconnects.
+const guestDataBySlot = new Map();
 function bindSlotToSteamID(slot, steamID) {
     if (slot == null || !steamID)
         return;
     slotToSteamID.set(slot, steamID);
+    guestDataBySlot.delete(Number(slot));
     getPlayerSaveDataBySteamID(steamID);
+}
+// Must run when a player leaves: slots are reused, and a leftover link would give the next player in the
+// slot the previous one's save data, SP and owner/contributor rights until their own Steam ID arrives.
+// The save data itself is kept (it is stored by Steam ID and written at round end).
+function unbindSlot(slot) {
+    if (slot == null)
+        return;
+    slotToSteamID.delete(slot);
+    guestDataBySlot.delete(Number(slot));
 }
 function getSteamIDBySlot(slot) {
     if (slot == null)
         return undefined;
     return slotToSteamID.get(slot);
 }
+function isGuestSlot(slot) {
+    return slot != null && !slotToSteamID.get(slot);
+}
 function getPlayerDataBySlot(slot) {
-    const steamID = slotToSteamID.get(slot);
-    if (!steamID)
+    if (slot == null)
         return undefined;
-    return getPlayerSaveDataBySteamID(steamID);
+    const steamID = slotToSteamID.get(slot);
+    if (steamID)
+        return getPlayerSaveDataBySteamID(steamID);
+    const key = Number(slot);
+    if (!Number.isFinite(key))
+        return undefined;
+    let guest = guestDataBySlot.get(key);
+    if (!guest) {
+        guest = createDefaultPlayerSaveData();
+        guestDataBySlot.set(key, guest);
+    }
+    return guest;
 }
 function isOwnerSlot(slot) {
     const steamID = getSteamIDBySlot(slot);
@@ -4826,7 +4919,9 @@ function resetAllPlayerRoundStarts() {
         if (!player.IsValid())
             continue;
         const player_controller = player.GetPlayerController();
-        const player_slot = player_controller.GetPlayerSlot();
+        const player_slot = player_controller?.GetPlayerSlot();
+        if (player_slot == null)
+            continue;
         const runtime = getPlayerRuntimeDataBySlot(player_slot);
         if (!runtime)
             continue;
@@ -5240,30 +5335,63 @@ function checkEndingNpcsKilled(source = 'unknown') {
         }
     }
 }
-function spawnUtility(count) {
-    for (let i = 0; i < count; i++) {
-        if (!state.remainingUtility || state.remainingUtility.length === 0)
-            return;
-        let zoneIndex = -1;
-        for (let z = 0; z < state.utilityZones.length; z++) {
-            if (state.utilityZones[z] === null) {
-                zoneIndex = z;
-                break;
-            }
-        }
-        if (zoneIndex === -1)
-            return;
-        const utilityIndex = Math.floor(Math.random() * state.remainingUtility.length);
-        const utility = state.remainingUtility.splice(utilityIndex, 1)[0];
-        state.utilityZones[zoneIndex] = utility;
-        const utilityName = utility === 1 ? 'regenerator_maker' : 'ammo_crate_temp';
-        const utilityMaker = Instance.FindEntityByName(utilityName);
-        const utilityZone = `utility_spawn_${zoneIndex + 1}`;
-        const spawnPoint = Instance.FindEntityByName(utilityZone);
-        const spawnPoint_pos = spawnPoint.GetAbsOrigin();
-        utilityMaker.Teleport({ position: spawnPoint_pos });
-        Instance.EntFireAtTarget({ target: utilityMaker, input: 'ForceSpawn' });
+// What the round plan (setup_level) can put on a utility spot. `main` is the entity that must exist afterwards.
+const UTILITY_TYPES = {
+    1: { label: 'heal', template: 'wep_regenerator_temp', main: 'wep_regenerator_elite' },
+    2: { label: 'ammo', template: 'ammo_crate_temp', main: 'ammo_crate_model' },
+};
+const UTILITY_MAX_ATTEMPTS = 5;
+// Opens the given utility spots (1 = utility_spawn_1 ...). Each area names its own spots, so a skipped or
+// reordered area never shifts the others. A spot opens only once per round.
+function spawnUtility(spots) {
+    const closed = state.remainingUtility;
+    const plan = state.utilityZones;
+    if (!closed || !plan) {
+        Instance.Msg(`[UTILITY] spots ${spots.join(', ')} requested but this round has no utility plan.`);
+        return;
     }
+    for (const spot of spots) {
+        const index = closed.indexOf(spot);
+        if (index === -1)
+            continue;
+        closed.splice(index, 1);
+        const utility = plan[spot - 1];
+        if (utility == null) {
+            Instance.Msg(`[UTILITY] spot ${spot}: left empty (laso).`);
+            continue;
+        }
+        spawnUtilityAt(spot, utility, ROUND_ID, 1);
+    }
+}
+// Spawns straight from the point_template at the spot. The result is known at once (no moved maker, no queued
+// input), so a failure is retried; one second later it also checks that the item was not removed.
+function spawnUtilityAt(spot, utility, round, attempt) {
+    if (ROUND_ID !== round)
+        return;
+    const type = UTILITY_TYPES[utility];
+    const retry = (reason) => {
+        Instance.Msg(`[UTILITY] spot ${spot} (${type.label}) attempt ${attempt}/${UTILITY_MAX_ATTEMPTS}: ${reason}`);
+        if (attempt < UTILITY_MAX_ATTEMPTS) {
+            setTimeout(() => spawnUtilityAt(spot, utility, round, attempt + 1), 500);
+        }
+    };
+    const template = Instance.FindEntityByName(type.template);
+    const spawnPoint = Instance.FindEntityByName(`utility_spawn_${spot}`);
+    if (!(template instanceof PointTemplate))
+        return retry(`${type.template} not found`);
+    if (!spawnPoint?.IsValid())
+        return retry(`utility_spawn_${spot} not found`);
+    const entities = template.ForceSpawn(spawnPoint.GetAbsOrigin(), { pitch: 0, yaw: 0, roll: 0 });
+    if (!entities?.length)
+        return retry('template spawned nothing');
+    Instance.Msg(`[UTILITY] spot ${spot}: ${type.label} spawned.`);
+    const main = entities.find((entity) => entity.GetEntityName().includes(type.main));
+    if (!main)
+        return;
+    setTimeout(() => {
+        if (ROUND_ID === round && !main.IsValid())
+            retry('item was removed right after spawning');
+    }, 1000);
 }
 function teleportPlayers_scarab_cage$1() {
     const cage_dest = Instance.FindEntityByName('scarab_zombie_cage_det');
@@ -6509,7 +6637,18 @@ function setup_level() {
         }, WARMUP_TIME);
         return;
     }
-    else if (!isLaso) {
+    // Utility plan for this round: one entry per utility_spawn_1..6 (1 = heal, 2 = ammo, null = nothing).
+    // Normal: 3 heals + 3 ammo, all 6 spots used. Laso: 2 heals + 2 ammo, 2 random spots stay empty.
+    // The type of each spot is random every round. Made before the HUD calls below, so an error there can't
+    // leave the round without utilities.
+    const plan = !isLaso ? [1, 1, 1, 2, 2, 2] : [1, 1, 2, 2, null, null];
+    for (let i = plan.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [plan[i], plan[j]] = [plan[j], plan[i]];
+    }
+    state.utilityZones = plan;
+    state.remainingUtility = [1, 2, 3, 4, 5, 6]; // spots not opened yet
+    if (!isLaso) {
         Instance.EntFireAtName({ name: 'server', input: 'Command', value: 'say *** LOADING LEGENDARY DIFFICULTY ***' });
         Instance.EntFireAtName({ name: 'GreenAButton_model', input: 'StartGlowing' });
         disableSkulls();
@@ -6518,13 +6657,6 @@ function setup_level() {
         Instance.EntFireAtName({ name: 'server', input: 'Command', value: 'say *** LOADING LASO DIFFICULTY ***' });
         Instance.EntFireAtName({ name: 'GreenAButton_model', input: 'StartGlowing' });
         activateSkulls();
-    }
-    state.utilityZones = new Array(6).fill(null);
-    if (!isLaso) {
-        state.remainingUtility = [1, 1, 1, 2, 2, 2];
-    }
-    else {
-        state.remainingUtility = [1, 1, 2, 2, 2];
     }
 }
 function setup_block_item_zones() {
@@ -8067,7 +8199,36 @@ function updateLegHPHUD(fr_leg_hp, fl_leg_hp, bl_leg_hp, br_leg_hp, fr_leg_maxhp
         LEG_HUD_CLASSES[leg.key] = className;
     }
 }
+// scarab_train (func_tanktrain) startspeed in the vmap; used to estimate how long a move should take.
+const SCARAB_TRAIN_SPEED = 100;
+// Closer than this to the target node counts as already there.
+const SCARAB_NODE_REACHED_DIST = 48;
+// Moving less than SCARAB_STALL_DIST in SCARAB_STALL_TIME seconds while it should be walking = stuck.
+const SCARAB_STALL_DIST = 10;
+const SCARAB_STALL_TIME = 4;
+// Longest each attack may hold the Scarab still (a bit more than its duration). See movementFailSafe.
+const SCARAB_PAUSE_MAX = { zombie: 50, laser: 15, bellow: 10, downed: Infinity };
+// Grav lift ground check: trace from this far above the hull down to this far below it.
+const GRAV_LIFT_TRACE_UP = 600;
+const GRAV_LIFT_TRACE_DOWN = 1500;
+// Height above the surface that was hit (the particle and push trigger sit on the maker's origin).
+const GRAV_LIFT_GROUND_OFFSET = 8;
+// Always spawn the lift this much lower than the position found (it floated too high in most spots;
+// being a bit buried in some is fine, the push trigger is much taller than this).
+const GRAV_LIFT_LOWER = 120;
+// Targets can disconnect, die or be infected while targeted; calling anything on an invalid pawn throws.
+function isLivingHuman(player) {
+    return !!player?.IsValid?.() && player.IsAlive() && player.GetTeamNumber() == 3;
+}
 class Scarab_NPC {
+    moveDeadline = 0;
+    moveId = 0;
+    stallPos = null;
+    stallSince = 0;
+    stallCount = 0;
+    destroyed = false;
+    zb_attack_done = false;
+    bellowPlayers = new Set();
     NPC_TRACE_APPROX;
     NPC_TARGET_RANGE;
     NPC_TARGET_TIME;
@@ -8260,13 +8421,18 @@ class Scarab_NPC {
         this.bellow_number_reset_time = 0;
         this.inbellow_attack = false;
         this.in_zb_attack = false;
-        this.zb_attack_min_delay = 60;
-        this.zb_attack_max_delay = 120;
+        // One zombie attack per fight, at a random moment (seconds after the spawn). Early enough for the 45 s
+        // attack to fit in the fight's time limit (60 s + 1 s per human).
+        this.zb_attack_min_delay = 25;
+        this.zb_attack_max_delay = 40;
         this.zb_attack_duration = 45;
         this.zb_attack_time = Instance.GetGameTime() + randomFloat(this.zb_attack_min_delay, this.zb_attack_max_delay);
         this.activeTimers = [];
         this.intervals = [];
         this.timeLimitTimers = [];
+        // Register right away: if anything below throws, the round end still destroys this instance
+        // and clears its intervals instead of leaving them running into the next round.
+        NPCS.push(this);
         this.head_interval = setInterval(() => this.HeadLoop(), NPC_TICK * 1000);
         this.intervals.push(this.head_interval);
         this.turret_left_interval = setInterval(() => this.TurretLeftLoop(), NPC_TICK * 1000);
@@ -8283,11 +8449,20 @@ class Scarab_NPC {
         this.registerBellowEvents();
         this.registerHPEvents();
         this.registerTimeLimit();
-        this.startPathMovement();
         resetLegHPHUD();
         updateLegHPHUD(this.fr_leg_hp, this.fl_leg_hp, this.bl_leg_hp, this.br_leg_hp, this.fr_leg_maxhp, this.fl_leg_maxhp, this.bl_leg_maxhp, this.br_leg_maxhp);
         toggleScarabHUD(true);
-        NPCS.push(this);
+        // The path nodes (scarab_path_*) are recreated every round: always read them fresh here,
+        // so a skipped/failed init at round start can't leave the Scarab with deleted entities.
+        SCARAB_GRID.init();
+        try {
+            this.startPathMovement();
+        }
+        catch (err) {
+            // movementFailSafe retries startPathMovement every second while isMoving is false
+            this.isMoving = false;
+            Instance.Msg('[SCARAB] startPathMovement failed: ' + (err?.stack ?? err?.message ?? String(err)));
+        }
     }
     stepVFX() {
         Instance.ConnectOutput(this.cp_fl_detect, "OnStartTouch", () => {
@@ -8316,8 +8491,9 @@ class Scarab_NPC {
         });
     }
     registerBellowEvents() {
-        Instance.ConnectOutput(this.bellow_detect, "OnStartTouch", () => { this.bellow_number += 1; });
-        Instance.ConnectOutput(this.bellow_detect, "OnEndTouch", () => { this.bellow_number -= 1; });
+        Instance.ConnectOutput(this.bellow_detect, "OnStartTouch", (e) => { if (e.activator)
+            this.bellowPlayers.add(e.activator); });
+        Instance.ConnectOutput(this.bellow_detect, "OnEndTouch", (e) => { this.bellowPlayers.delete(e.activator); });
     }
     registerTimeLimit() {
         this.timeLimit = 60;
@@ -8384,8 +8560,10 @@ class Scarab_NPC {
                 Instance.EntFireAtName({ name: "fr_exp_temp", input: "ForceSpawn" });
                 Instance.EntFireAtTarget({ target: this.model, input: "SetBodyGroup", value: "Fr_leg,2" });
                 setTimeout(() => {
-                    const debri = Instance.FindEntityByName("fr_ankle_debri");
-                    debri.SetParent(undefined);
+                    if (this.dead)
+                        return;
+                    // Debris is only visual: if it is missing, the leg must still count.
+                    Instance.FindEntityByName("fr_ankle_debri")?.SetParent(undefined);
                     this.number_leg_destroyed += 1;
                     this.checkLegDestruction();
                 }, 50);
@@ -8413,8 +8591,10 @@ class Scarab_NPC {
                 Instance.EntFireAtName({ name: "fl_exp_temp", input: "ForceSpawn" });
                 Instance.EntFireAtTarget({ target: this.model, input: "SetBodyGroup", value: "Fl_leg,2" });
                 setTimeout(() => {
-                    const debri = Instance.FindEntityByName("fl_ankle_debri");
-                    debri.SetParent(undefined);
+                    if (this.dead)
+                        return;
+                    // Debris is only visual: if it is missing, the leg must still count.
+                    Instance.FindEntityByName("fl_ankle_debri")?.SetParent(undefined);
                     this.number_leg_destroyed += 1;
                     this.checkLegDestruction();
                 }, 50);
@@ -8442,8 +8622,10 @@ class Scarab_NPC {
                 Instance.EntFireAtName({ name: "bl_exp_temp", input: "ForceSpawn" });
                 Instance.EntFireAtTarget({ target: this.model, input: "SetBodyGroup", value: "Bl_leg,2" });
                 setTimeout(() => {
-                    const debri = Instance.FindEntityByName("bl_ankle_debri");
-                    debri.SetParent(undefined);
+                    if (this.dead)
+                        return;
+                    // Debris is only visual: if it is missing, the leg must still count.
+                    Instance.FindEntityByName("bl_ankle_debri")?.SetParent(undefined);
                     this.number_leg_destroyed += 1;
                     this.checkLegDestruction();
                 }, 50);
@@ -8471,8 +8653,10 @@ class Scarab_NPC {
                 Instance.EntFireAtName({ name: "br_exp_temp", input: "ForceSpawn" });
                 Instance.EntFireAtTarget({ target: this.model, input: "SetBodyGroup", value: "Br_leg,2" });
                 setTimeout(() => {
-                    const debri = Instance.FindEntityByName("br_ankle_debri");
-                    debri.SetParent(undefined);
+                    if (this.dead)
+                        return;
+                    // Debris is only visual: if it is missing, the leg must still count.
+                    Instance.FindEntityByName("br_ankle_debri")?.SetParent(undefined);
                     this.number_leg_destroyed += 1;
                     this.checkLegDestruction();
                 }, 50);
@@ -8538,6 +8722,7 @@ class Scarab_NPC {
         }
         if (this.target_player == undefined)
             return;
+        this.moveHeadTarget();
         if (!this.last_shot || (currentTime - this.last_shot) >= this.shooting_delay) {
             Instance.EntFireAtTarget({ target: this.bullet_maker, input: "ForceSpawn" });
             Instance.EntFireAtTarget({ target: this.head_shoot_sound, input: "PickRandomShuffle" });
@@ -8603,18 +8788,25 @@ class Scarab_NPC {
         }
     }
     BellowAttackLoop() {
-        if (this.downed_state || this.inbellow_attack || this.inLaserAttack)
+        if (this.dead || this.downed_state || this.inbellow_attack || this.inLaserAttack)
             return;
         const currentTime = Instance.GetGameTime();
         if (this.bellow_number_reset_time == undefined || (this.bellow_number_reset_time < currentTime)) {
             this.resetBellowNumber();
         }
+        // Count who is really there: a player who died, left or was infected inside the trigger may never send
+        // OnEndTouch. The old counter kept them, and the Scarab then slammed non-stop without walking.
+        for (const player of [...this.bellowPlayers]) {
+            if (!isLivingHuman(player))
+                this.bellowPlayers.delete(player);
+        }
+        this.bellow_number = this.bellowPlayers.size;
         if (this.bellow_number > (this.bellow_number_max * this.bellow_number_percentage)) {
             this.BellowAttack();
         }
     }
     ZombieAttackLoop() {
-        if (this.downed_state || this.in_zb_attack || this.inLaserAttack || this.inbellow_attack) {
+        if (this.dead || this.zb_attack_done || this.downed_state || this.in_zb_attack || this.inLaserAttack || this.inbellow_attack) {
             return;
         }
         const currentTime = Instance.GetGameTime();
@@ -8624,7 +8816,8 @@ class Scarab_NPC {
     }
     ZombieAttack() {
         this.in_zb_attack = true;
-        this.pauseMovement();
+        this.zb_attack_done = true;
+        this.pauseMovement("zombie");
         const ZombieAttackSequence = [
             {
                 delay: 0,
@@ -8645,14 +8838,9 @@ class Scarab_NPC {
             {
                 delay: this.zb_attack_duration,
                 action: () => {
-                    Instance.EntFireAtName({ name: "scarab_phys", input: "DisableCollision" });
-                    Instance.EntFireAtTarget({ target: this.model, input: "EnableCollision" });
-                    Instance.EntFireAtName({ name: "sc_zombie_attack_tp", input: "Disable" });
                     Instance.EntFireAtTarget({ target: this.model, input: "SetAnimationNoResetLooping", value: "combat_idle" });
-                    this.zb_attack_time = Instance.GetGameTime() + randomFloat(this.zb_attack_min_delay, this.zb_attack_max_delay);
-                    this.in_zb_attack = false;
-                    teleportPlayers_scarab_cage();
-                    this.resumeMovement();
+                    this.endZombieAttack();
+                    this.resumeMovement("zombie");
                 }
             }
         ];
@@ -8665,6 +8853,23 @@ class Scarab_NPC {
             this.activeTimers.push(timer);
         });
     }
+    // Also called when the Scarab goes down during the attack: its timers are cancelled there, and without this
+    // the hull kept the wrong collision and zombies kept being teleported in.
+    endZombieAttack() {
+        if (!this.in_zb_attack)
+            return;
+        this.in_zb_attack = false;
+        Instance.EntFireAtName({ name: "scarab_phys", input: "DisableCollision" });
+        Instance.EntFireAtTarget({ target: this.model, input: "EnableCollision" });
+        Instance.EntFireAtName({ name: "sc_zombie_attack_tp", input: "Disable" });
+        // If the cage teleport throws, the caller must still go on (resume walking / go down).
+        try {
+            teleportPlayers_scarab_cage();
+        }
+        catch (err) {
+            Instance.Msg("[SCARAB] cage teleport failed: " + (err?.message ?? String(err)));
+        }
+    }
     onNodeReached() {
         this.lastNodeReachedTime = Instance.GetGameTime();
         if (!this.isMoving)
@@ -8675,7 +8880,7 @@ class Scarab_NPC {
         if (this.pathIndex >= this.currentPath.length) {
             this.isMoving = false;
             const start = this.getClosestNode();
-            const goal = this.getRandomNode();
+            const goal = this.getRandomNode(start);
             if (!start || !goal) {
                 Instance.Msg("[SCARAB] Failed to generate new path");
                 return;
@@ -8691,23 +8896,81 @@ class Scarab_NPC {
         this.moveToNode(this.currentPath[this.pathIndex]);
     }
     movementFailSafe() {
-        const currentTime = Instance.GetGameTime();
-        if (!this.isMoving || this.isMovementPaused)
+        if (this.dead || this.downed_state)
             return;
-        if ((currentTime - this.lastMoveCommandTime) >= 15) {
+        const currentTime = Instance.GetGameTime();
+        if (this.isMovementPaused) {
+            this.stallPos = null;
+            // An attack that never finished (its last step failed) must not hold the Scarab forever.
+            for (const [reason, since] of [...this.pauseReasons]) {
+                if (currentTime - since <= (SCARAB_PAUSE_MAX[reason] ?? 60))
+                    continue;
+                Instance.Msg(`[SCARAB] Pause '${reason}' never ended, releasing it`);
+                if (reason === "zombie")
+                    this.endZombieAttack();
+                if (reason === "laser") {
+                    this.inLaserAttack = false;
+                    this.lastLaserTime = currentTime;
+                }
+                if (reason === "bellow")
+                    this.inbellow_attack = false;
+                this.resumeMovement(reason);
+            }
+            return;
+        }
+        // Idle without a path (spawn failed to start, or a new path could not be built): try again.
+        if (!this.isMoving) {
+            this.stallPos = null;
+            if ((currentTime - this.lastMoveCommandTime) >= 2) {
+                this.lastMoveCommandTime = currentTime;
+                Instance.Msg("[SCARAB] Idle failsafe: restarting path movement");
+                this.startPathMovement();
+            }
+            return;
+        }
+        if (this.checkStalled(currentTime))
+            return;
+        if (currentTime >= this.moveDeadline) {
             Instance.Msg("[SCARAB] Movement failsafe triggered");
             this.isMoving = false;
             Instance.EntFireAtTarget({ target: this.train, input: "Stop" });
             this.startPathMovement();
         }
     }
-    startPathMovement() {
+    // The train was told to walk but stays in place. The deadline above only notices after the whole estimated
+    // travel time (up to 34 s), so this checks the real position. 1st time: send the same move again.
+    // After that: also put the train back on its start track, and take a new path.
+    checkStalled(currentTime) {
+        const pos = this.train.GetAbsOrigin();
+        if (!this.stallPos || Vector3Utils.distance(pos, this.stallPos) > SCARAB_STALL_DIST) {
+            if (this.stallPos)
+                this.stallCount = 0;
+            this.stallPos = pos;
+            this.stallSince = currentTime;
+            return false;
+        }
+        if (currentTime - this.stallSince < SCARAB_STALL_TIME)
+            return false;
+        this.stallCount++;
+        this.stallPos = null;
+        Instance.Msg(`[SCARAB] Not moving for ${SCARAB_STALL_TIME}s (attempt ${this.stallCount}) at ${pos.x.toFixed(0)} ${pos.y.toFixed(0)} ${pos.z.toFixed(0)}`);
+        Instance.EntFireAtTarget({ target: this.train, input: "Stop" });
+        if (this.stallCount === 1) {
+            this.moveToNode(this.currentPath[this.pathIndex]);
+            return true;
+        }
+        // cp_start is moved to the train by moveToNode, so the start track ends up where the train already is.
+        this.isMoving = false;
+        this.startPathMovement(true);
+        return true;
+    }
+    startPathMovement(resetTrack = false) {
         if (this.isMoving)
             return;
         if (!SCARAB_GRID_READY)
             return;
         const start = this.getClosestNode();
-        const goal = this.getRandomNode();
+        const goal = this.getRandomNode(start);
         if (!start || !goal)
             return;
         if (!start.neighbors || !goal.neighbors)
@@ -8715,9 +8978,9 @@ class Scarab_NPC {
         const path = SCARAB_GRID.FindPath(start, goal);
         if (!path || path.length === 0)
             return;
-        this.followPath(path);
+        this.followPath(path, resetTrack);
     }
-    followPath(path) {
+    followPath(path, resetTrack = false) {
         if (!path || path.length === 0)
             return;
         this.currentPath = path;
@@ -8727,21 +8990,52 @@ class Scarab_NPC {
             this.isMoving = false;
             return;
         }
-        this.moveToNode(this.currentPath[this.pathIndex]);
+        this.moveToNode(this.currentPath[this.pathIndex], resetTrack);
     }
-    moveToNode(node) {
+    moveToNode(node, resetTrack = false) {
         if (this.isMovementPaused)
             return;
         if (!node || !node.ent)
             return;
         this.lastMoveTime = Instance.GetGameTime();
-        const dest = node.ent;
+        const moveId = ++this.moveId;
+        let dest = node.ent;
+        if (!dest?.IsValid?.()) {
+            // Stale node (entity from an earlier round): reload the grid and use the fresh entity.
+            Instance.Msg("[SCARAB] Path node entity invalid, reloading grid");
+            SCARAB_GRID.init();
+            dest = SCARAB_GRID.getNode(node.row, node.col)?.ent;
+            if (!dest?.IsValid?.()) {
+                this.isMoving = false; // movementFailSafe will pick a new path
+                return;
+            }
+        }
         const trainPos = this.train.GetAbsOrigin();
         const destPos = dest.GetAbsOrigin();
+        const now = Instance.GetGameTime();
+        const dist = Vector3Utils.distance(trainPos, destPos);
+        // Already on the node (e.g. it arrived while paused, so OnPass was ignored): sending the train to
+        // where it stands may never fire OnPass, so advance to the next node directly.
+        if (dist < SCARAB_NODE_REACHED_DIST) {
+            this.lastMoveCommandTime = now;
+            this.moveDeadline = now + 2;
+            // Only if no other move started meanwhile (OnPass may fire too): advancing twice would skip a node.
+            setTimeout(() => { if (!this.dead && this.moveId === moveId)
+                this.onNodeReached(); }, 0);
+            return;
+        }
         this.cp_start.Teleport({ position: trainPos });
         this.cp_end.Teleport({ position: { x: destPos.x, y: destPos.y, z: destPos.z } });
-        this.lastMoveCommandTime = Instance.GetGameTime();
-        Instance.EntFireAtTarget({ target: this.train, input: "StartForward" });
+        this.lastMoveCommandTime = now;
+        // Expected travel time at scarab_train's speed (100 u/s), with margin. The old fixed 15 s cut every
+        // B<->C move (1530–1940 u, up to 19 s): the train was stopped half-way and sent on a new path.
+        this.moveDeadline = now + (dist / SCARAB_TRAIN_SPEED) * 1.5 + 5;
+        // Small delay: the path_tracks follow cp_start/cp_end through logic_measure_movement, which only
+        // updates on its own think. Starting in the same tick could send the train to the old end point.
+        if (resetTrack) {
+            Instance.EntFireAtTarget({ target: this.train, input: "TeleportToPathNode", value: "train_scarab_start", delay: 0.1 });
+        }
+        Instance.EntFireAtTarget({ target: this.train, input: "StartForward", delay: resetTrack ? 0.2 : 0.1 });
     }
     getClosestNode() {
         const pos = this.train.GetAbsOrigin();
@@ -8757,22 +9051,39 @@ class Scarab_NPC {
         }
         return best;
     }
-    getRandomNode() {
-        const keys = Object.keys(SCARAB_GRID.nodes);
+    getRandomNode(exclude) {
+        // Never pick the node the Scarab is already on: that gives a 1-node path, which used to
+        // leave it standing still for good (isMoving false, failsafe only acted while moving).
+        const keys = Object.keys(SCARAB_GRID.nodes).filter(k => SCARAB_GRID.nodes[k] !== exclude);
+        if (keys.length === 0)
+            return null;
         const key = keys[Math.floor(Math.random() * keys.length)];
         return SCARAB_GRID.nodes[key];
     }
-    pauseMovement() {
+    // Movement is paused per reason ("zombie", "laser", "bellow", "downed"). Attacks can overlap
+    // (laser/bellow can start during the zombie attack): with a single flag, the first attack to end
+    // resumed walking while the other was still running. Now it only resumes when no reason is left.
+    // The value is when the pause started (see SCARAB_PAUSE_MAX).
+    pauseReasons = new Map();
+    pauseMovement(reason = "generic") {
+        this.pauseReasons.set(reason, Instance.GetGameTime());
         this.isMovementPaused = true;
         Instance.EntFireAtTarget({ target: this.train, input: "Stop" });
     }
-    resumeMovement() {
+    resumeMovement(reason = "generic") {
+        this.pauseReasons.delete(reason);
+        if (this.pauseReasons.size > 0)
+            return;
         if (!this.isMovementPaused)
             return;
         this.isMovementPaused = false;
-        Instance.EntFireAtTarget({ target: this.train, input: "StartForward" });
-        if (this.currentPath && this.currentPath.length > 0) {
+        if (this.isMoving && this.currentPath && this.pathIndex < this.currentPath.length) {
             this.moveToNode(this.currentPath[this.pathIndex]);
+        }
+        else {
+            // the path ended while paused: pick a new one (the idle failsafe would also do it within 2 s)
+            this.isMoving = false;
+            this.startPathMovement();
         }
     }
     Heuristic(a, b) {
@@ -8924,18 +9235,23 @@ class Scarab_NPC {
     lookAtTarget() {
         if (this.target_player == undefined)
             return;
-        const player_pos = this.target_player.GetAbsOrigin();
         if (!this.target || !this.target.IsValid()) {
             this.target = Instance.FindEntityByName("scarab_head_target");
         }
         if (!this.target)
             return;
-        this.target.Teleport({ position: { x: player_pos.x, y: player_pos.y, z: player_pos.z } });
-        this.target.SetParent(this.target_player);
+        this.moveHeadTarget();
         Instance.EntFireAtTarget({ target: this.orient, input: "SetTarget", value: "scarab_head_target" });
     }
+    // Follows the targeted player every HeadLoop tick. It used to be parented to the player: if that player
+    // left the server the entity was removed with them and the head stopped aiming for good.
+    moveHeadTarget() {
+        if (!this.target?.IsValid() || !isLivingHuman(this.target_player))
+            return;
+        this.target.Teleport({ position: this.target_player.GetAbsOrigin() });
+    }
     isTargetInVision() {
-        if (this.target_player == undefined)
+        if (!isLivingHuman(this.target_player))
             return false;
         const npc_entities = getNPCEntities();
         const entity_pos = this.scarab_head.GetAbsOrigin();
@@ -8944,7 +9260,7 @@ class Scarab_NPC {
         return tr.didHit && Vector3Utils.distance(tr.end, head) < this.NPC_TRACE_APPROX && Vector3Utils.distance(entity_pos, head) < this.NPC_TARGET_RANGE;
     }
     isSideTurretTargetInVision(target, info) {
-        if (target == undefined)
+        if (!isLivingHuman(target))
             return false;
         const entity_pos = info.GetAbsOrigin();
         const head = player_head(target);
@@ -8965,14 +9281,14 @@ class Scarab_NPC {
         return dot >= limit;
     }
     LaserAttack() {
-        this.inLaserAttack = true;
+        // Pick first: if this throws, inLaserAttack must not stay true (it blocks every other attack).
         this.pickLaserTarget();
         if (this.laser_target_player == undefined) {
-            this.inLaserAttack = false;
             this.nextLaserAttemptTime = Instance.GetGameTime() + this.laserRetryDelay;
             return;
         }
-        this.pauseMovement();
+        this.inLaserAttack = true;
+        this.pauseMovement("laser");
         const laserSequence = [
             {
                 delay: 0,
@@ -8998,11 +9314,20 @@ class Scarab_NPC {
                 delay: 2.1,
                 action: () => {
                     const cp_end_laser = Instance.FindEntityByName("sc_end_laser_cp");
-                    const player_pos = this.laser_target_player.GetAbsOrigin();
-                    cp_end_laser.Teleport({ position: { x: player_pos.x, y: player_pos.y, z: player_pos.z + 15 } });
+                    // The target can be gone after the 2 s charge: pick another one.
+                    if (!isLivingHuman(this.laser_target_player))
+                        this.pickLaserTarget();
+                    if (this.laser_target_player != undefined) {
+                        const player_pos = this.laser_target_player.GetAbsOrigin();
+                        cp_end_laser?.Teleport({ position: { x: player_pos.x, y: player_pos.y, z: player_pos.z + 15 } });
+                    }
                     const train = Instance.FindEntityByName("sc_laser_train");
-                    Instance.EntFireAtTarget({ target: train, input: "StartForward" });
                     const cp_end_path = Instance.FindEntityByName("sc_end_laser");
+                    if (!cp_end_laser || !train || !cp_end_path) {
+                        Instance.Msg("[SCARAB] laser entities missing, beam will not follow");
+                        return;
+                    }
+                    Instance.EntFireAtTarget({ target: train, input: "StartForward" });
                     Instance.ConnectOutput(cp_end_path, "OnPass", () => { Instance.EntFireAtName({ name: "sc_laser_shake", input: "StartShake" }); this.LaserFollowPlayer(); });
                 }
             },
@@ -9023,7 +9348,7 @@ class Scarab_NPC {
                     Instance.EntFireAtName({ name: "sc_laser_charge_loop_sound", input: "StopSound" });
                     Instance.EntFireAtName({ name: "sc_laser_kill", input: "Trigger" });
                     Instance.EntFireAtTarget({ target: this.model, input: "SetAnimationLooping", value: "combat_idle" });
-                    this.resumeMovement();
+                    this.resumeMovement("laser");
                 }
             }
         ];
@@ -9044,7 +9369,9 @@ class Scarab_NPC {
                 this.laserFollowInterval = null;
                 return;
             }
-            if (this.laser_target_player == undefined) {
+            if (!cp_end?.IsValid() || !train?.IsValid())
+                return;
+            if (!isLivingHuman(this.laser_target_player)) {
                 this.pickLaserTarget();
             }
             if (this.laser_target_player != undefined) {
@@ -9058,13 +9385,13 @@ class Scarab_NPC {
     }
     BellowAttack() {
         this.inbellow_attack = true;
-        this.pauseMovement();
+        this.pauseMovement("bellow");
         const sequence = [
             { delay: 0, action: () => { Instance.EntFireAtName({ name: "scarab_roar_sound", input: "StartSound" }); Instance.EntFireAtTarget({ target: this.model, input: "SetAnimationNoResetLooping", value: "combat_buckle_wobble" }); } },
             { delay: 2, action: () => { Instance.EntFireAtTarget({ target: this.model, input: "SetAnimationNoResetNotLooping", value: "body_slam_down" }); } },
             { delay: 3, action: () => { Instance.EntFireAtName({ name: "sc_slam_part", input: "Start" }); Instance.EntFireAtName({ name: "sc_slam_shake", input: "StartShake" }); Instance.EntFireAtName({ name: "sc_slam_sound", input: "StartSound" }); } },
             { delay: 4.5, action: () => { Instance.EntFireAtTarget({ target: this.model, input: "SetAnimationNoResetNotLooping", value: "body_slam_up" }); Instance.EntFireAtName({ name: "sc_slam_part", input: "StopPlayEndCap" }); } },
-            { delay: 5.23, action: () => { Instance.EntFireAtTarget({ target: this.model, input: "SetIdleAnimationLooping", value: "combat_idle" }); this.inbellow_attack = false; this.resumeMovement(); } }
+            { delay: 5.23, action: () => { Instance.EntFireAtTarget({ target: this.model, input: "SetIdleAnimationLooping", value: "combat_idle" }); this.inbellow_attack = false; this.resumeMovement("bellow"); } }
         ];
         sequence.forEach(({ delay, action }) => {
             const timer = setTimeout(() => { if (this.dead)
@@ -9072,13 +9399,40 @@ class Scarab_NPC {
             this.activeTimers.push(timer);
         });
     }
+    // grav_lift_maker follows the "hull" attachment of scarab_model. When the downed Scarab lies on
+    // higher terrain, the hull (and the lift) ends up under the ground and the lift can't be used.
+    // Trace straight down over the hull, ignoring the Scarab's own entities and players: if the first
+    // surface (ground or any other model) is above the maker, lift it on top of that surface.
+    getGravLiftSpawnPos(makerPos) {
+        const ignore = ["scarab_model", "scarab_phys", "scarab_head", "scarab_shield", "sc_shield_phys",
+            "scarab_fl_phys", "scarab_fr_phys", "scarab_bl_phys", "scarab_br_phys",
+            "sc_l_turret", "sc_r_turret", "sc_l_turret_phys", "sc_r_turret_phys", "sc_l_turret_grunt", "sc_r_turret_grunt",
+            "scarab_head_cp", "sc_head_cp", "scarab_cp_start", "scarab_cp_end"]
+            .map(name => Instance.FindEntityByName(name))
+            .filter((ent) => !!ent?.IsValid?.());
+        const tr = Instance.TraceLine({
+            start: { x: makerPos.x, y: makerPos.y, z: makerPos.z + GRAV_LIFT_TRACE_UP },
+            end: { x: makerPos.x, y: makerPos.y, z: makerPos.z - GRAV_LIFT_TRACE_DOWN },
+            ignoreEntity: ignore,
+            ignorePlayers: true,
+        });
+        if (!tr.didHit || tr.startedInSolid) {
+            Instance.Msg(`[SCARAB] grav lift: no ground found, spawning at the hull (z ${makerPos.z.toFixed(0)})`);
+            return makerPos;
+        }
+        const groundZ = tr.end.z + GRAV_LIFT_GROUND_OFFSET;
+        if (groundZ <= makerPos.z)
+            return makerPos; // already above the ground: unchanged
+        Instance.Msg(`[SCARAB] grav lift was buried (z ${makerPos.z.toFixed(0)}), moved up to z ${groundZ.toFixed(0)}`);
+        return { x: makerPos.x, y: makerPos.y, z: groundZ };
+    }
     checkLegDestruction() {
         if (!this.innocents_music)
             Instance.EntFireAtName({ name: "innocentsofvoid_in_sound", input: "StartSound" });
         if (this.number_leg_destroyed != 4)
             return;
         this.downed_state = true;
-        this.pauseMovement();
+        this.pauseMovement("downed");
         if (this.inLaserAttack) {
             if (this.laserFollowInterval) {
                 this.removeInterval(this.laserFollowInterval);
@@ -9096,12 +9450,23 @@ class Scarab_NPC {
         }
         this.activeTimers.forEach(t => clearTimeout(t));
         this.activeTimers = [];
+        // Attacks cut short by going down: finish what their cancelled timers would have cleaned up.
+        this.endZombieAttack();
+        Instance.EntFireAtName({ name: "sc_slam_part", input: "StopPlayEndCap" });
+        Instance.EntFireAtName({ name: "sc_laser_charge_part", input: "StopPlayEndCap" });
         Instance.EntFireAtName({ name: "sc_bellow_hurt", input: "Enable" });
         setTimeout(() => {
+            if (this.dead)
+                return;
             Instance.EntFireAtName({ name: "sc_bellow_hurt", input: "Disable" });
             const grav_maker = Instance.FindEntityByName("grav_lift_maker");
+            if (!grav_maker) {
+                Instance.Msg("[SCARAB] grav_lift_maker not found, no grav lift");
+                return;
+            }
             grav_maker.SetParent(null);
-            grav_maker.Teleport({ angles: { pitch: 0, yaw: 0, roll: 0 } });
+            const liftPos = this.getGravLiftSpawnPos(grav_maker.GetAbsOrigin());
+            grav_maker.Teleport({ position: { x: liftPos.x, y: liftPos.y, z: liftPos.z - GRAV_LIFT_LOWER }, angles: { pitch: 0, yaw: 0, roll: 0 } });
             setTimeout(() => { Instance.EntFireAtName({ name: "grav_lift_maker", input: "ForceSpawn" }); }, 50);
         }, 1.35 * 1000);
         Instance.EntFireAtName({ name: "sc_light_temp", input: "ForceSpawn" });
@@ -9150,6 +9515,12 @@ class Scarab_NPC {
         });
     }
     DestroyScarab() {
+        // The core is gone: stop the countdown now. ClearIntervals only runs 8 s later (explosion), and until
+        // then the clock could still reach 0 and trigger human_fail after the Scarab was beaten.
+        if (this.timeLimitInterval) {
+            this.removeInterval(this.timeLimitInterval);
+            this.timeLimitInterval = null;
+        }
         toggleScarabHUD(false);
         openTopDamageHud(this.topDamageEntries);
         this.timeLimitTimers.forEach(t => clearTimeout(t));
@@ -9234,8 +9605,10 @@ class Scarab_NPC {
         this.intervals = this.intervals.filter(i => i !== interval);
     }
     destroy() {
-        if (this.dead)
+        // Own flag: killNPCsInZone sets dead before calling destroy, and the cleanup was then skipped.
+        if (this.destroyed)
             return;
+        this.destroyed = true;
         this.dead = true;
         this.activeTimers.forEach(t => clearTimeout(t));
         this.activeTimers = [];
@@ -9246,6 +9619,43 @@ class Scarab_NPC {
         if (index >= 0)
             NPCS.splice(index, 1);
     }
+}
+// Entities the constructor needs; they come from scarab_temp, sc_hurt_temp and the turret templates.
+const SCARAB_REQUIRED_ENTITIES = [
+    "scarab_fr_phys", "scarab_fl_phys", "scarab_bl_phys", "scarab_br_phys",
+    "scarab_model", "scarab_train", "scarab_head", "scarab_cp_start", "scarab_cp_end",
+    "train_scarab_end", "scarab_head_orient",
+    "sc_fl_cp_detect", "sc_fr_cp_detect", "sc_bl_cp_detect", "sc_br_cp_detect",
+    "sc_bellow_detect", "sc_l_turret_info", "sc_r_turret_info",
+    "sc_laser_maker", "scarab_bullet_maker", "sc_l_turret_bullet_maker", "sc_r_turret_bullet_maker",
+    "sc_l_turret_phys", "sc_r_turret_phys",
+];
+// Creates the Scarab once its template entities exist (checked every 0.5 s, up to 10 s).
+// Before, `new Scarab_NPC()` ran blindly 0.5 s after ForceSpawn; any missing entity threw inside the
+// constructor, the scheduler swallowed the error, and the Scarab stood still with no HUD.
+function spawnScarabWhenReady(round, attempt = 0) {
+    setTimeout(() => {
+        if (ROUND_ID !== round)
+            return;
+        if (NPCS.some((npc) => npc instanceof Scarab_NPC && !npc.dead))
+            return;
+        const missing = SCARAB_REQUIRED_ENTITIES.filter(name => !Instance.FindEntityByName(name)?.IsValid?.());
+        if (missing.length > 0) {
+            if (attempt < 20) {
+                spawnScarabWhenReady(round, attempt + 1);
+                return;
+            }
+            Instance.Msg("[SCARAB] Spawn aborted, missing entities: " + missing.join(", "));
+            return;
+        }
+        try {
+            new Scarab_NPC();
+            Instance.Msg("[SCARAB] Spawned" + (attempt > 0 ? ` (after ${attempt} retries)` : ""));
+        }
+        catch (err) {
+            Instance.Msg("[SCARAB] Constructor failed: " + (err?.stack ?? err?.message ?? String(err)));
+        }
+    }, 500);
 }
 
 class Wraith_NPC {
@@ -10755,31 +11165,71 @@ Instance.OnBulletImpact((e) => {
         }
     }
 });
-Instance.OnActivate(async () => {
-    loadAllSaveDataOnce();
-    let event_c = Instance.FindEntityByName("evlisten_player_connect");
-    while (!event_c?.IsValid()) {
-        Instance.Msg("Event Connect not found, waiting...");
-        await Instance.Delay(0.01);
-        event_c = Instance.FindEntityByName("evlisten_player_connect");
+const CONNECT_LISTENER = 'evlisten_player_connect';
+const INVALID_STEAM_IDS = new Set(['', '0', 'BOT', 'STEAM_ID_PENDING']);
+let connectListener;
+function handlePlayerConnectEvent(raw) {
+    const data = JSON.parse(String(raw));
+    const steamid = String(data.steam_id ?? '').trim();
+    const slot = Number.parseInt(data.userid);
+    if (!Number.isInteger(slot) || slot < 0) {
+        Instance.Msg(`[AUTH] player_connect without a valid slot (userid: ${data.userid}).`);
+        return;
     }
-    Instance.ConnectOutput(event_c, "OnEventFired", (value) => {
-        const data = JSON.parse(String(value.value));
-        const steamid = data.steam_id;
-        const slot = Number.parseInt(data.userid) ?? null;
-        if (steamid && slot != null) {
-            bindSlotToSteamID(slot, steamid);
-            getPlayerSaveDataBySteamID(steamid);
-            updatePlayerHudForSlot(slot);
-            updateItemHudType(slot);
-            updateSkullPlayerView(slot);
-            const pawn = Instance.GetPlayerController(slot)?.GetPlayerPawn();
-            if (pawn?.IsValid()) {
-                applyPlayerModel(pawn);
-            }
-        }
+    // Whoever used this slot before is gone, even if their disconnect was missed.
+    if (getSteamIDBySlot(slot) !== steamid)
+        unbindSlot(slot);
+    // Bots must not share one save entry; without a usable Steam ID the player stays a guest.
+    if (INVALID_STEAM_IDS.has(steamid.toUpperCase()))
+        return;
+    bindSlotToSteamID(slot, steamid);
+    refreshPlayerSlot(slot);
+}
+// Shows the data of the slot's current player on every per-player HUD and applies their model.
+function refreshPlayerSlot(slot) {
+    roundStep('updatePlayerHudForSlot', () => updatePlayerHudForSlot(slot));
+    roundStep('updateItemHudType', () => updateItemHudType(slot));
+    roundStep('updateSkullPlayerView', () => updateSkullPlayerView(slot));
+    roundStep('applyPlayerModel', () => {
+        const pawn = Instance.GetPlayerController(slot)?.GetPlayerPawn();
+        if (pawn?.IsValid())
+            applyPlayerModel(pawn);
     });
+}
+// Called on activate and on every round start: if the round restart recreated the listener entity, the old
+// connection is dead and nobody who joins afterwards would get a Steam ID. Does nothing while it is alive.
+function attachConnectListener() {
+    if (connectListener?.IsValid())
+        return true;
+    const listener = Instance.FindEntityByName(CONNECT_LISTENER);
+    if (!listener?.IsValid())
+        return false;
+    Instance.ConnectOutput(listener, 'OnEventFired', (event) => {
+        roundStep('player_connect', () => handlePlayerConnectEvent(event.value));
+    });
+    connectListener = listener;
+    Instance.Msg('[AUTH] player_connect listener attached.');
+    return true;
+}
+Instance.OnActivate(async () => {
+    roundStep('loadAllSaveDataOnce', () => loadAllSaveDataOnce());
+    while (!attachConnectListener()) {
+        Instance.Msg('Event Connect not found, waiting...');
+        await Instance.Delay(0.01);
+    }
 });
+// The client has finished loading: the HUD can be set now, also for players without a Steam ID.
+Instance.OnPlayerActivate(({ player }) => {
+    const slot = player?.GetPlayerSlot();
+    if (slot == null)
+        return;
+    roundStep('resetMenuForPlayer', () => resetMenuForPlayer(player));
+    refreshPlayerSlot(slot);
+});
+// Extra model + cosmetics passes after each player reset (see OnPlayerReset).
+const COSMETIC_REAPPLY_DELAYS_MS = [500, 2000];
+// Seconds after round start for the last model + cosmetics pass over every CT.
+const ROUND_START_COSMETIC_RETRY_S = 5;
 // Skips our custom models so they never overwrite the player's original model.
 function storePlayerDefaultModel(player) {
     if (!player?.IsValid())
@@ -10803,15 +11253,26 @@ function storeAllPlayersDefaultModels() {
     }
 }
 Instance.OnPlayerReset(({ player }) => {
-    if (!storePlayerDefaultModel(player))
-        return;
+    storePlayerDefaultModel(player);
     applyPlayerModel(player);
+    // On a respawn (e.g. a player who died last round) the reset can run before the pawn is alive or
+    // before it is moved to CT: applyAllCosmetics then skips silently and the cosmetics were lost for the
+    // whole round. Apply again once the pawn has settled; re-applying clears first, so nothing doubles.
+    for (const delayMs of COSMETIC_REAPPLY_DELAYS_MS) {
+        setTimeout(() => {
+            if (!player?.IsValid() || !player.IsAlive() || player.GetTeamNumber() !== 3)
+                return;
+            applyPlayerModel(player);
+        }, delayMs);
+    }
 });
 Instance.OnPlayerDisconnect(({ playerSlot }) => {
-    clearPlayerCosmetics(playerSlot);
+    roundStep('clearPlayerCosmetics', () => clearPlayerCosmetics(playerSlot));
     const runtime = getPlayerRuntimeDataBySlot(playerSlot);
     if (runtime)
         runtime.defaultModel = null;
+    clearMenuStateBySlot(playerSlot);
+    unbindSlot(playerSlot); // last: the lines above still need the Steam ID
 });
 Instance.OnPlayerKill((e) => {
     const victimSlot = e.player?.GetPlayerController()?.GetPlayerSlot();
@@ -10821,7 +11282,7 @@ Instance.OnPlayerKill((e) => {
         return;
     if (e.attacker.IsValid() && e.attacker.GetClassName() === "player") {
         const player_slot = e.attacker.GetPlayerController()?.GetPlayerSlot() ?? null;
-        if (player_slot) {
+        if (player_slot != null) { // slot 0 is a valid player
             let player_data = getPlayerDataBySlot(player_slot);
             if (player_data) {
                 player_data.k += 1;
@@ -10829,50 +11290,76 @@ Instance.OnPlayerKill((e) => {
         }
     }
 });
+// Runs one round start/end step on its own: an error is logged and the remaining steps still run.
+// Before this, one throwing step (e.g. disable_shields) silently skipped everything after it, including
+// SCARAB_GRID.init(), which left the Scarab with the previous round's (deleted) path nodes.
+function roundStep(name, fn) {
+    try {
+        fn();
+    }
+    catch (err) {
+        Instance.Msg(`[ROUND] step '${name}' failed: ` + (err?.stack ?? err?.message ?? String(err)));
+    }
+}
 Instance.OnRoundStart(() => {
-    handleServerRoundStart();
-    resetRoundState();
-    resetPlayerVariables();
-    SCARAB_GRID.init();
-    setGruntCode(generateCode());
-    registerGruntButtons();
-    setup_kz();
-    setup_level();
-    setup_block_item_zones();
-    setup_ending_requirement();
-    loadAllSaveDataOnce();
-    storeAllPlayersDefaultModels();
+    bumpRoundId();
+    roundStep('attachConnectListener', () => { attachConnectListener(); });
+    roundStep('handleServerRoundStart', () => handleServerRoundStart());
+    roundStep('resetRoundState', () => resetRoundState());
+    roundStep('resetPlayerVariables', () => resetPlayerVariables());
+    roundStep('SCARAB_GRID.init', () => SCARAB_GRID.init());
+    roundStep('setGruntCode', () => setGruntCode(generateCode()));
+    roundStep('registerGruntButtons', () => registerGruntButtons());
+    roundStep('setup_kz', () => setup_kz());
+    roundStep('setup_level', () => setup_level());
+    roundStep('setup_block_item_zones', () => setup_block_item_zones());
+    roundStep('setup_ending_requirement', () => setup_ending_requirement());
+    roundStep('loadAllSaveDataOnce', () => loadAllSaveDataOnce());
+    roundStep('storeAllPlayersDefaultModels', () => storeAllPlayersDefaultModels());
     void (async () => {
+        const round = ROUND_ID;
         await Instance.Delay(1);
         for (const player of Instance.FindEntitiesByClass('player')) {
             if (!(player instanceof CSPlayerPawn) || !player.IsValid())
                 continue;
             applyPlayerModel(player);
         }
+        // Extra pass a few seconds in, for pawns that were not alive / not CT yet at the first pass.
+        await Instance.Delay(ROUND_START_COSMETIC_RETRY_S - 1);
+        if (ROUND_ID !== round)
+            return;
+        for (const player of Instance.FindEntitiesByClass('player')) {
+            if (!(player instanceof CSPlayerPawn) || !player.IsValid())
+                continue;
+            if (!player.IsAlive() || player.GetTeamNumber() !== 3)
+                continue;
+            applyPlayerModel(player);
+        }
     })();
-    syncKZLeaderboard();
-    enableVoting();
+    roundStep('syncKZLeaderboard', () => syncKZLeaderboard());
+    roundStep('enableVoting', () => enableVoting());
 });
 Instance.OnRoundEnd(() => {
-    saveAllRuntimeDataOnce();
+    bumpRoundId();
     setCLEAR_ALL_INTERVAL(true);
+    roundStep('saveAllRuntimeDataOnce', () => saveAllRuntimeDataOnce());
     for (const player of Instance.FindEntitiesByClass('player')) {
         if (!(player instanceof CSPlayerPawn) || !player.IsValid())
             continue;
         const slot = player.GetPlayerController()?.GetPlayerSlot();
         if (slot != null)
-            clearPlayerCosmetics(slot, player);
+            roundStep('clearPlayerCosmetics', () => clearPlayerCosmetics(slot, player));
     }
-    closeMenuForAllPlayers();
-    closeTimer();
-    closeTopDamageHud();
-    toggleScarabHUD(false);
-    toggleHunterHUD(false);
+    roundStep('closeMenuForAllPlayers', () => closeMenuForAllPlayers());
+    roundStep('closeTimer', () => closeTimer());
+    roundStep('closeTopDamageHud', () => closeTopDamageHud());
+    roundStep('toggleScarabHUD', () => toggleScarabHUD(false));
+    roundStep('toggleHunterHUD', () => toggleHunterHUD(false));
     for (const npc of [...NPCS]) {
-        npc.destroy?.();
+        roundStep('npc.destroy', () => npc.destroy?.());
     }
     NPCS.length = 0;
-    resetPlayerVariables();
+    roundStep('resetPlayerVariables', () => resetPlayerVariables());
 });
 Instance.OnScriptReload({
     after: () => {
@@ -12263,7 +12750,7 @@ Instance.OnScriptInput("spawn_inside1_part_1", () => {
     for (let i = 1; i <= 3; i++)
         Instance.EntFireAtName({ name: `inside_1_part_2_grunt_${i}`, input: "ForceSpawn" });
     Instance.EntFireAtName({ name: `inside_1_part_2_brute_1`, input: "ForceSpawn" });
-    spawnUtility(1);
+    spawnUtility([1]);
 });
 Instance.OnScriptInput("spawn_inside1_part_3", () => {
     setCurrentArea("inside_1_part_3");
@@ -12278,7 +12765,7 @@ Instance.OnScriptInput("spawn_outside_1", () => {
     for (let i = 1; i <= 2; i++)
         Instance.EntFireAtName({ name: `outside_1_${num}_grunt_${i}`, input: "ForceSpawn" });
     Instance.EntFireAtName({ name: `outside_1_brute_1`, input: "ForceSpawn" });
-    spawnUtility(2);
+    spawnUtility([2, 3]);
 });
 Instance.OnScriptInput("kill_outside1", () => { killNPCsInZone("outside_1"); });
 Instance.OnScriptInput("spawn_inside_2", () => {
@@ -12287,7 +12774,7 @@ Instance.OnScriptInput("spawn_inside_2", () => {
     for (let i = 1; i <= 3; i++)
         Instance.EntFireAtName({ name: `inside_2_${num}_grunt_${i}`, input: "ForceSpawn" });
     Instance.EntFireAtName({ name: `inside_2_chieftain`, input: "ForceSpawn" });
-    spawnUtility(2);
+    spawnUtility([4, 5]);
 });
 Instance.OnScriptInput("kill_inside2", () => { killNPCsInZone("inside_2"); });
 Instance.OnScriptInput("spawn_bugger_1", () => { setCurrentArea("bugger"); new Bugger_NPC(1); });
@@ -12302,7 +12789,7 @@ Instance.OnScriptInput("bomb_grunt_2", () => { if (isLaso)
     Instance.EntFireAtName({ name: "grunt_explosion_temp_2", input: "ForceSpawn" }); });
 Instance.OnScriptInput("spawn_outside_3", () => { setCurrentArea("outside_3"); for (let i = 1; i <= 3; i++)
     Instance.EntFireAtName({ name: `outside_3_grunt_${i}`, input: "ForceSpawn" }); });
-Instance.OnScriptInput("spawn_last_utility", () => { spawnUtility(1); });
+Instance.OnScriptInput("spawn_last_utility", () => { spawnUtility([6]); });
 Instance.OnScriptInput("spawn_storate_area_1", () => {
     setCurrentArea("storate_area_1");
     const num = Math.floor(Math.random() * 2) + 1;
@@ -12338,6 +12825,16 @@ Instance.OnScriptInput("spawn_hunters", () => {
     state.hunters_spawn_time = Instance.GetGameTime();
     state.huntersStartTime = state.hunters_spawn_time;
     state.hunters_kill_time_for_skull = Math.floor(state.huntersTimeLimit / 4);
+    // Console only: tells when the hidden skull can no longer be earned (laso has no skull).
+    if (!isLaso) {
+        const round = ROUND_ID;
+        const skullTime = state.hunters_kill_time_for_skull;
+        setTimeout(() => {
+            if (ROUND_ID !== round || state.hunters_killed >= 2)
+                return;
+            Instance.Msg(`[SKULL] Hunter skull time limit passed (${skullTime}s), hunters killed: ${state.hunters_killed}/2.`);
+        }, skullTime * 1000);
+    }
     let played30 = false;
     let played10 = false;
     if (state.huntersTimerInterval) {
@@ -12409,8 +12906,17 @@ Instance.OnScriptInput("input_scarab_intro", (e) => {
     Instance.EntFireAtTarget({ target: body, input: "Enable" });
     Instance.EntFireAtTarget({ target: head, input: "Enable" });
     Instance.EntFireAtName({ name: "scarab_johnson_sound", input: "StartSound" });
-    setTimeout(() => { Instance.EntFireAtName({ name: "scarab_intro_fade", input: "Fade" }); }, 25000);
+    // If the round ends during the 25 s intro, these timers must not run in the next round
+    // (they would spawn a second set of scarab entities with the same names).
+    const introRound = ROUND_ID;
     setTimeout(() => {
+        if (ROUND_ID !== introRound)
+            return;
+        Instance.EntFireAtName({ name: "scarab_intro_fade", input: "Fade" });
+    }, 25000);
+    setTimeout(() => {
+        if (ROUND_ID !== introRound)
+            return;
         Instance.EntFireAtName({ name: "scarab_intro", input: "Disable" });
         Instance.EntFireAtName({ name: "scarab_intro_head", input: "Disable" });
         Instance.EntFireAtName({ name: "scarab_maker", input: "ForceSpawn" });
@@ -12419,7 +12925,7 @@ Instance.OnScriptInput("input_scarab_intro", (e) => {
         Instance.EntFireAtName({ name: "sc_l_turret_temp", input: "ForceSpawn" });
         Instance.EntFireAtName({ name: "sc_hurt_temp", input: "ForceSpawn" });
         Instance.EntFireAtName({ name: "sc_shield_temp", input: "ForceSpawn" });
-        setTimeout(() => { new Scarab_NPC(); }, 500);
+        spawnScarabWhenReady(introRound);
     }, 25050);
 });
 Instance.OnScriptInput('enable_zombie_items', () => {
