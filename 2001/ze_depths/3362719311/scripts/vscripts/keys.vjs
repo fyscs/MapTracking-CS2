@@ -6,7 +6,8 @@ import { Instance } from 'cs_script/point_script'
 // Please don't judge my vscript thank you
 
 Instance.OnRoundStart(() => {
-  ammo_timer = 1.5
+  ammo_timer = 1.25
+  ammo_remove = 2
   slow_value = 1.0
   fog_value = 60000
   reset_player_tag();
@@ -21,16 +22,6 @@ function reset_player_tag() {
         
     }
 }
-
-/*
-Instance.OnScriptInput("reset_player_tag", (stuff) => {
-    const players = Instance.FindEntitiesByClass("player");
-    for (const player of players) {
-        player.activated = false;
-        
-    }
-})
-*/
 
 function reset_player_speed() {
   const players = Instance.FindEntitiesByClass('player')
@@ -219,7 +210,7 @@ Instance.OnScriptInput('zm_open_door', (stuff) => {
       Instance.EntFireAtTarget({
         target: currentDoor,
         input: 'SetSpeed',
-        value: 10,
+        value: 25,
       })
     } else if (
       distance <= radius &&
@@ -229,7 +220,7 @@ Instance.OnScriptInput('zm_open_door', (stuff) => {
       Instance.EntFireAtTarget({
         target: currentDoor,
         input: 'SetSpeed',
-        value: 10,
+        value: 25,
       })
     } else if (
       distance <= radius &&
@@ -239,7 +230,7 @@ Instance.OnScriptInput('zm_open_door', (stuff) => {
       Instance.EntFireAtTarget({
         target: currentDoor,
         input: 'SetSpeed',
-        value: 10,
+        value: 25,
       })
     }
   }
@@ -276,11 +267,11 @@ Instance.OnScriptInput('zm_open_door', (stuff) => {
   }
 })
 
-let ammo_timer = 1.5
+let ammo_timer = 1.25
 let ammo_remove = 2
 
 Instance.OnScriptInput('red_curse_reload', (stuff) => {
-  ammo_timer = Math.max(ammo_timer - 0.1, 0.1)
+  ammo_timer = Math.max(ammo_timer - 0.075, 0.5)
   // Instance.EntFireAtName({ name: "cmd", input: "Command", value: "say Current ammo value: " + ammo_timer, delay: 1 });
 
   Instance.EntFireAtName({

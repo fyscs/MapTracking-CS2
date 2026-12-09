@@ -135781,7 +135781,7 @@
     "color": "200 200 200",
     "fullbright": "0",
     "enabled": "1",
-    "message": "v2.6",
+    "message": "v2.7",
     "lightmapstatic": "0",
     "rendertocubemaps": "0",
     "object_culling": "0",
@@ -201014,7 +201014,7 @@
         "target": "[PR#]st4_train12",
         "input": "StartForward",
         "param": "",
-        "delay": 18,
+        "delay": 15,
         "limit": -1
       },
       {
@@ -201030,7 +201030,7 @@
         "target": "[PR#]st4_train13",
         "input": "StartForward",
         "param": "",
-        "delay": 18,
+        "delay": 15,
         "limit": -1
       },
       {
@@ -201046,7 +201046,7 @@
         "target": "[PR#]st4_train14",
         "input": "StartForward",
         "param": "",
-        "delay": 18,
+        "delay": 15,
         "limit": -1
       },
       {
@@ -201054,7 +201054,7 @@
         "target": "[PR#]st4_train15",
         "input": "StartForward",
         "param": "",
-        "delay": 18,
+        "delay": 15,
         "limit": -1
       },
       {
@@ -201062,7 +201062,7 @@
         "target": "[PR#]st4_door13",
         "input": "Open",
         "param": "",
-        "delay": 20,
+        "delay": 17,
         "limit": -1
       }
     ]
@@ -204772,9 +204772,9 @@
     "light_map_uniqueid": "1248369538",
     "light_path_uniqueid": "2128342947",
     "precomputedsubfrusta": "6",
-    "precomputedobbextent5": "249.806824 172.533691 188.878906",
-    "precomputedobbangles5": "-0.000000 24.000000 1.000000",
-    "precomputedobborigin5": "-2007.654175 3048.910889 -5701.826660",
+    "precomputedobbextent5": "249.806824 171.517578 188.918701",
+    "precomputedobbangles5": "-0.000000 24.000002 0.000000",
+    "precomputedobborigin5": "-2008.240112 3050.227295 -5700.754883",
     "precomputedobbextent4": "250.061157 165.237610 335.923340",
     "precomputedobbangles4": "0.000000 -45.000004 0.000000",
     "precomputedobborigin4": "-1684.020874 2778.427734 -5808.231445",
@@ -221352,7 +221352,7 @@
     "range": "500.000000",
     "brightness_lumens": "3364.000000",
     "colortemperature": "6600.000000",
-    "color": "0 225 255",
+    "color": "225 92 255",
     "colormode": "0",
     "directlight": "3",
     "enabled": "1",
@@ -223322,9 +223322,9 @@
     "light_map_uniqueid": "1248369538",
     "light_path_uniqueid": "-455958174",
     "precomputedsubfrusta": "6",
-    "precomputedobbextent5": "246.538330 214.195618 208.875977",
-    "precomputedobbangles5": "0.000000 -45.000004 0.000000",
-    "precomputedobborigin5": "-3909.699951 2070.869873 -6127.309570",
+    "precomputedobbextent5": "215.941528 246.538330 208.875977",
+    "precomputedobbangles5": "-0.000000 45.000004 0.000000",
+    "precomputedobborigin5": "-3910.934570 2069.635010 -6127.309570",
     "precomputedobbextent4": "45.311157 135.805969 128.093018",
     "precomputedobbangles4": "0.000000 -45.000004 0.000000",
     "precomputedobborigin4": "-3647.989746 1920.019165 -6208.022461",
@@ -237151,9 +237151,9 @@
     "precomputedobborigin0": "-2004.982056 2828.239502 -5780.670410",
     "precomputedboundsmaxs": "-1833.625366 3288.142090 -5323.960938",
     "precomputedboundsmins": "-2818.392578 2331.970215 -6129.928223",
-    "precomputedobbextent": "484.402527 495.135864 341.148193",
-    "precomputedobbangles": "3.999999 -6.999999 15.999999",
-    "precomputedobborigin": "-2330.334717 2788.423828 -5670.792969",
+    "precomputedobbextent": "484.314819 495.158203 340.446777",
+    "precomputedobbangles": "3.000000 -7.000000 16.999998",
+    "precomputedobborigin": "-2333.203613 2787.099121 -5670.629395",
     "precomputedfieldsvalid": "1",
     "light_style_target3": "",
     "light_style_target2": "",
@@ -249014,7 +249014,7 @@
     "vscripts": "",
     "targetname": "[PR#]SantaQuQ",
     "classname": "point_worldtext",
-    "origin": "-1960.000000 2111.999756 -6208.000000",
+    "origin": "-2496.000000 1984.000000 -6208.000000",
     "angles": "0.000000 179.999969 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "18096"
@@ -251160,6 +251160,66 @@
         "target": "[PR#]cmd",
         "input": "Command",
         "param": "say ...",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "filtername": "[PR#]filter_t",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]st4_zm_trig",
+    "classname": "trigger_once",
+    "origin": "-3608.000000 4672.000488 -6400.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "18247",
+    "model": "maps/ze_depths/entities/st4_zm_trig_18247.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]keys_script",
+        "input": "RunScriptInput",
+        "param": "zm_open_door",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "filtername": "[PR#]filter_t",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]st4_zm_trig",
+    "classname": "trigger_once",
+    "origin": "-3608.000000 4352.000488 -6400.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "18249",
+    "model": "maps/ze_depths/entities/st4_zm_trig_18249.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]keys_script",
+        "input": "RunScriptInput",
+        "param": "zm_open_door",
         "delay": 0,
         "limit": -1
       }
