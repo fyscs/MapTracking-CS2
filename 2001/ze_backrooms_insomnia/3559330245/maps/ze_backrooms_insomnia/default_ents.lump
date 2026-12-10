@@ -424904,7 +424904,7 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]insomnia_panel_scripts",
+        "target": "[PR#]wjhy_panel_scripts",
         "input": "RunScriptInput",
         "param": "wjhy_open",
         "delay": 0,
@@ -424969,8 +424969,8 @@
     ]
   },
   {
-    "cs_script": "scripts/insomnia_panel.vjs",
-    "targetname": "[PR#]insomnia_panel_scripts",
+    "cs_script": "scripts/wjhy_panel.vjs",
+    "targetname": "[PR#]wjhy_panel_scripts",
     "classname": "point_script",
     "origin": "-1433.289429 -357.000000 -811.000000",
     "angles": "0.000000 0.000000 0.000000",
@@ -424979,8 +424979,8 @@
   },
   {
     "observable": "0",
-    "layout": "panorama/layout/custom_game/insomnia_panel.xml",
-    "targetname": "[PR#]insomnia_panel_hud",
+    "layout": "panorama/layout/custom_game/wjhy_panel.xml",
+    "targetname": "[PR#]wjhy_panel_hud",
     "classname": "custom_hud_layout",
     "origin": "-1414.289429 -357.000000 -811.000000",
     "angles": "0.000000 0.000000 0.000000",
@@ -427559,6 +427559,176 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      }
+    ]
+  },
+  {
+    "spawnflags": "0",
+    "health": "0",
+    "target": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "1",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]wjhy_howifixthisfker1",
+    "vscripts": "",
+    "classname": "logic_relay",
+    "origin": "-8464.000000 169.333679 -938.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27029",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler",
+        "input": "Keyvalue",
+        "param": "speed 0",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler",
+        "input": "SetDamageFilter",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler",
+        "input": "Keyvalue",
+        "param": "speed 0.2",
+        "delay": 1.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler",
+        "input": "Keyvalue",
+        "param": "speed 0.5",
+        "delay": 2,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler",
+        "input": "Keyvalue",
+        "param": "speed 0.7",
+        "delay": 2,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler",
+        "input": "Keyvalue",
+        "param": "speed 1",
+        "delay": 2.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler_Watcher",
+        "input": "Keyvalue",
+        "param": "speed 0",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler_Watcher",
+        "input": "SetDamageFilter",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler_Watcher",
+        "input": "Keyvalue",
+        "param": "speed 0.2",
+        "delay": 1.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler_Watcher",
+        "input": "Keyvalue",
+        "param": "speed 0.5",
+        "delay": 2,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler_Watcher",
+        "input": "Keyvalue",
+        "param": "speed 0.7",
+        "delay": 2,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler_Watcher",
+        "input": "Keyvalue",
+        "param": "speed 1",
+        "delay": 2.5,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "spawnflags": "0",
+    "health": "0",
+    "target": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "1",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]wjhy_howifixthisfker2",
+    "classname": "logic_relay",
+    "origin": "-8482.000000 169.333679 -938.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27030",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler",
+        "input": "Keyvalue",
+        "param": "speed 1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler",
+        "input": "SetDamageFilter",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler_Watcher",
+        "input": "Keyvalue",
+        "param": "speed 1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieSkin_Smiler_Watcher",
+        "input": "SetDamageFilter",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   }
