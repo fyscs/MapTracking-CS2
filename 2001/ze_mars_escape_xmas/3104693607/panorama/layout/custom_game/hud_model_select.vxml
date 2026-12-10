@@ -8,6 +8,9 @@
     <Panel class="Root">
         <Panel id="ModelSelect" class="Menu">
             <Panel class="Window">
+                <Button id="admin_open" class="AdminOpen">
+                    <Label hittest="false" text="XXX" />
+                </Button>
                 <Panel class="Tabs">
                     <Button id="tab_human" class="Tab TabHuman">
                         <Label hittest="false" text="HUMAN MODELS" />
@@ -180,6 +183,13 @@
                     </Panel>
                     <Label id="admin_status" class="AdminStatus" text="{s:admin_status}" />
                     <Panel class="AdminPage AdminPageGame">
+                        <Label class="AdminHeading" text="NEXT ROUND (ROLLED)" />
+                        <Label id="admin_preview" class="AdminStatus" text="{s:admin_preview}" />
+                        <Panel class="AdminButtons">
+                            <Button id="admin_reroll" class="AdminBtn">
+                                <Label hittest="false" text="REROLL" />
+                            </Button>
+                        </Panel>
                         <Label class="AdminHeading" text="LEVEL (NEXT ROUND)" />
                         <Panel class="AdminButtons">
                             <Button id="admin_level_1" class="AdminBtn">
@@ -242,8 +252,33 @@
                             <Button id="admin_mode_12" class="AdminBtn">
                                 <Label hittest="false" text="DDR" />
                             </Button>
+                            <Button id="admin_mode_13" class="AdminBtn">
+                                <Label hittest="false" text="Supreme Aids" />
+                            </Button>
                             <Button id="admin_mode_clear" class="AdminBtn AdminClear">
                                 <Label hittest="false" text="RANDOM" />
+                            </Button>
+                        </Panel>
+                        <Label class="AdminHeading" text="LENNY OVERLOAD" />
+                        <Label id="admin_lenny" class="AdminStatus" text="{s:admin_lenny}" />
+                        <Panel class="AdminButtons">
+                            <Button id="admin_lenny_minus100" class="AdminBtn">
+                                <Label hittest="false" text="-100" />
+                            </Button>
+                            <Button id="admin_lenny_minus50" class="AdminBtn">
+                                <Label hittest="false" text="-50" />
+                            </Button>
+                            <Button id="admin_lenny_minus10" class="AdminBtn">
+                                <Label hittest="false" text="-10" />
+                            </Button>
+                            <Button id="admin_lenny_plus10" class="AdminBtn">
+                                <Label hittest="false" text="+10" />
+                            </Button>
+                            <Button id="admin_lenny_plus50" class="AdminBtn">
+                                <Label hittest="false" text="+50" />
+                            </Button>
+                            <Button id="admin_lenny_plus100" class="AdminBtn">
+                                <Label hittest="false" text="+100" />
                             </Button>
                         </Panel>
                     </Panel>
@@ -598,9 +633,6 @@
                     </Panel>
                 </Panel>
             </Panel>
-            <Button id="admin_open" class="AdminOpen">
-                <Label hittest="false" text="XXX" />
-            </Button>
         </Panel>
     </Panel>
 </root>

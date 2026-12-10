@@ -15,7 +15,7 @@
     "parentAttachmentName": "",
     "parentname": "",
     "vscripts": "",
-    "targetname": "[PR#]Item_Ice_Lv1Trigger",
+    "targetname": "[PR#]Item_Ice_Lv1Trigger\u00260000",
     "classname": "trigger_multiple",
     "origin": "132.000000 -27.000000 26.000000",
     "angles": "-0.000000 0.000000 0.000000",
@@ -31,6 +31,38 @@
         "param": "input_ice_effect",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Disable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Enable",
+        "param": "",
+        "delay": 0.019999999552965164,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "FireUser1",
+        "param": "",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!self",
+        "input": "FireUser1",
+        "param": "",
+        "delay": 0,
+        "limit": 1
       }
     ]
   },
@@ -104,7 +136,7 @@
     "useLocalOffset": "0",
     "parentAttachmentName": "",
     "parentname": "",
-    "targetname": "[PR#]Item_Ice_Lv1Prop",
+    "targetname": "[PR#]Item_Ice_Lv1Prop\u00260000",
     "classname": "prop_dynamic",
     "origin": "158.000000 -26.000000 -46.000000",
     "angles": "-0.000000 -90.000000 0.000000",
@@ -118,7 +150,7 @@
     "TriggerOnce": "0",
     "StartDisabled": "0",
     "vscripts": "",
-    "targetname": "[PR#]Item_Ice_Lv1Effect",
+    "targetname": "[PR#]Item_Ice_Lv1Effect\u00260000",
     "classname": "logic_relay",
     "origin": "0.000000 0.000000 16.000000",
     "angles": "-0.000000 0.000000 0.000000",

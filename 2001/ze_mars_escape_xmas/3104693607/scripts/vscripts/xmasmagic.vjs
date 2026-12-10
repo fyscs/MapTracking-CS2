@@ -786,7 +786,8 @@ let MODES = [
     "VIP",
     "Snowball Fight",
     "Pizzatime",
-    "DDR"
+    "DDR",
+    "Supreme Aids"
 ];
 const MODES_RESET = [
     "Classic",
@@ -803,7 +804,8 @@ const MODES_RESET = [
     "VIP",
     "Snowball Fight",
     "Pizzatime",
-    "DDR"
+    "DDR",
+    "Supreme Aids"
 ];
 let LEVEL = 1;
 let LEVELS = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 3, 4, 5];
@@ -1056,6 +1058,45 @@ function strip_item_pistols() {
         player.GiveNamedItem(player.last_secondary ?? LAST_SECONDARY_DEFAULT, false);
     }
 }
+// ---- model watcher ----
+// set_player_model can get lost under heavy server load (or skipped while the models load), so every second each
+// alive pawn with a wanted model is checked: model matches = done (stop checking), otherwise SetModel again.
+// Dropped if the pawn switched teams since (the other side's model takes over), or after MODEL_RETRY_MAX tries.
+const MODEL_RETRY_GRACE = 0.5; // s after set_player_model before the first check (its own SetModel runs at +0.1)
+const MODEL_RETRY_MAX = 10;
+function same_model(a, b) {
+    const norm = (m) => m.toLowerCase().replace(/\\/g, "/").replace(/^\/+/, "");
+    return norm(a) == norm(b);
+}
+function watch_player_models() {
+    if ((MODEL_PRECACHE && !MODEL_PRECACHE.IsServerLoaded())) {
+        return;
+    }
+    const now = Instance.GetGameTime();
+    for (const player of find_ents_by_class("player")) {
+        if (!player?.IsValid() || !player.model_want) {
+            continue;
+        }
+        if (!player.IsAlive() || player.GetTeamNumber() != player.model_want_team) {
+            player.model_want = undefined;
+            continue;
+        }
+        if (now - (player.model_want_at ?? 0) < MODEL_RETRY_GRACE) {
+            continue;
+        }
+        if (same_model(player.GetModelName(), player.model_want)) {
+            player.model_want = undefined;
+            continue;
+        }
+        if ((player.model_want_tries ?? 0) >= MODEL_RETRY_MAX) {
+            Console.Log("model watcher: gave up on " + player.name + " (has " + player.GetModelName() + ", wants " + player.model_want + ")");
+            player.model_want = undefined;
+            continue;
+        }
+        player.model_want_tries = (player.model_want_tries ?? 0) + 1;
+        player.SetModel(player.model_want);
+    }
+}
 //MAP THINK
 Instance.SetThink(() => {
     // This has to run every tick
@@ -1069,6 +1110,12 @@ Instance.SetThink(() => {
         catch (e) {
             Console.Log("record_last_secondaries error: " + e);
         }
+        try {
+            watch_player_models();
+        }
+        catch (e) {
+            Console.Log("watch_player_models error: " + e);
+        }
     }
     if (ddr_song) {
         try {
@@ -1081,7 +1128,7 @@ Instance.SetThink(() => {
 });
 Instance.SetNextThink(Instance.GetGameTime());
 const LASERSLOP_DIST = 2049;
-const LASERSLOP_DMG = 49;
+const LASERSLOP_DMG = 67;
 let SNOWBALL_NADES = false;
 // ---- ultima drop: replaces the hmm_ultima logic_case (1 in 6 PickRandomShuffle) ----
 const ULTIMA_TEMPLATE = "Item_Ultima_Template";
@@ -1132,16 +1179,7 @@ function map_modifier() {
         map_modifier_apply();
         return;
     }
-    const banned = LEVEL_BANNED_MODES[LEVEL] ?? [];
-    const allowed = () => MODES.map((_, i) => i).filter(i => !banned.includes(MODES[i]));
-    let choices = allowed();
-    if (choices.length == 0) {
-        MODES = MODES_RESET.slice();
-        choices = allowed();
-    }
-    const index = choices[randomIntArray(0, choices.length)];
-    MODE = MODES[index];
-    MODES.splice(index, 1);
+    MODE = roll_mode(LEVEL, ROUND_ROLL.mode_r, true);
     map_modifier_apply();
 }
 /** Set up whatever MODE is (debug override first). */
@@ -1340,6 +1378,15 @@ function map_modifier_apply() {
         ent_fire_name({ name: "ending_classic", input: "Enable" });
         ent_fire_name({ name: "xmas_tree", input: "Disable" });
         ddr_mode_start();
+    }
+    else if (MODE == "Supreme Aids") {
+        xmas_presents_supreme_aids();
+        ent_fire_name({ name: "fade", input: "fade" });
+        ent_fire_name({ name: "ending_classic", input: "Enable" });
+        HmmUltima();
+        ent_fire_name({ name: "command", input: "Command", value: "say *** EVERY PRESENT HAS SOMETHING IN IT. GOOD LUCK ***", delay: 10 });
+        temp_pizzasplosion = find_ent("temp_pizzasplosion");
+        supreme_aids_pizzas();
     }
 }
 const fumos = ["models/mars_escape/xmas/nitori_fumo.vmdl",
@@ -1591,6 +1638,9 @@ Instance.OnRoundStart(() => {
             }
         }
     }, .1 * 1000);
+    // this round uses the roll the admin page was previewing; the next round gets a fresh one
+    ROUND_ROLL = NEXT_ROLL;
+    NEXT_ROLL = new_roll();
     // a mapper's queued admin level/modifier beats the first-round mars + classic
     FIRST_ROUND_CLASSIC = FIRST_ROUND && ADMIN_NEXT_LEVEL === undefined && ADMIN_NEXT_MODE === undefined;
     FIRST_ROUND = false;
@@ -1601,18 +1651,9 @@ Instance.OnRoundStart(() => {
     else if (FIRST_ROUND_CLASSIC) {
         LEVEL = 1; // mars, and map_modifier picks Classic
     }
-    else if (FORCE_NEW_LEVEL) {
-        // a random one of 2 / 3 / 5 that isn't maxed out yet (rebirth, 4, stays bag-only); none left = mars
-        const open_levels = FORCED_LEVELS.filter(level_open);
-        LEVEL = open_levels.length > 0 ? open_levels[randomIntArray(0, open_levels.length)] : 1;
-    }
     else {
-        if (LEVELS.length == 0) {
-            LEVELS = LEVELS_RESET.slice();
-        }
-        const drawn = LEVELS.splice(randomIntArray(0, LEVELS.length), 1)[0];
-        // maxed out = first open level in its fallback list, else mars
-        LEVEL = [drawn, ...(LEVEL_FALLBACKS[drawn] ?? [])].find(level_open) ?? 1;
+        // the pre-rolled numbers the admin page has been previewing (same math, now for real)
+        LEVEL = roll_level(FORCE_NEW_LEVEL, level_open, ROUND_ROLL, true);
     }
     if (LEVEL == 1) {
         kill_gris_rtv_stuff();
@@ -1778,10 +1819,14 @@ Instance.OnModifyPlayerDamage((stuff) => {
             return { damage: 99999999 };
         }
     }
-    // humans take damage (and get infected) as normal; zombies only take ssg08 headshots
+    // humans take damage (and get infected) as normal; zombies only take ssg08 headshots (and door crushes)
     if (WET_ANUS && player?.IsValid() && player.GetTeamNumber() == 2) {
         if (attacker?.IsValid() && attacker.GetTeamNumber() == 3 && stuff.weapon?.GetData().GetName() == "weapon_ssg08" && stuff.hitGroup == CSHitGroup.HEAD) {
             return { damage: WET_ANUS_HP };
+        }
+        // func_door / func_door_rotating crushing a zombie, or a trigger_hurt = dead
+        else if (stuff.inflictor?.IsValid() && (stuff.inflictor.GetClassName().startsWith("func_door") || stuff.inflictor.GetClassName() == "trigger_hurt")) {
+            return { damage: Math.max(WET_ANUS_HP, player.GetHealth()) };
         }
         else {
             return { damage: 0, abort: true };
@@ -3005,6 +3050,66 @@ const LEVEL_FALLBACKS = {
     3: [4, 2, 5],
     4: [2, 5],
 };
+function new_roll() { return { level_r: Math.random(), forced_r: Math.random(), mode_r: Math.random() }; }
+let NEXT_ROLL = new_roll();
+let ROUND_ROLL = NEXT_ROLL;
+/** r in [0,1) -> index into a list of len. */
+function roll_index(r, len) { return Math.min(len - 1, Math.floor(r * len)); }
+/** Level for a roll. consume = really take it out of the bag (round start); otherwise just a preview. */
+function roll_level(force_new, open, roll, consume) {
+    if (force_new) {
+        // a random one of 2 / 3 / 5 that isn't maxed out yet (rebirth, 4, stays bag-only); none left = mars
+        const open_levels = FORCED_LEVELS.filter(open);
+        return open_levels.length > 0 ? open_levels[roll_index(roll.forced_r, open_levels.length)] : 1;
+    }
+    const bag = LEVELS.length == 0 ? LEVELS_RESET.slice() : LEVELS;
+    const i = roll_index(roll.level_r, bag.length);
+    const drawn = bag[i];
+    if (consume) {
+        LEVELS = bag;
+        LEVELS.splice(i, 1);
+    }
+    // maxed out = first open level in its fallback list, else mars
+    return [drawn, ...(LEVEL_FALLBACKS[drawn] ?? [])].find(open) ?? 1;
+}
+/** Modifier for a level from the bag (skipping the ones that level can't roll). */
+function roll_mode(level, r, consume) {
+    const banned = LEVEL_BANNED_MODES[level] ?? [];
+    let modes = MODES;
+    let choices = modes.map((_, i) => i).filter(i => !banned.includes(modes[i]));
+    if (choices.length == 0) {
+        modes = MODES_RESET.slice();
+        choices = modes.map((_, i) => i).filter(i => !banned.includes(modes[i]));
+    }
+    const index = choices[roll_index(r, choices.length)];
+    const mode = modes[index];
+    if (consume) {
+        MODES = modes;
+        MODES.splice(index, 1);
+    }
+    return mode;
+}
+/** What next round will be if `humans_win` (admin picks win over the roll). */
+function preview_next(humans_win) {
+    // same as OnRoundEnd: a human win forces a new level (except on extreme 2) and counts toward that level's max
+    const force_new = humans_win && LEVEL != 2;
+    const open = (level) => {
+        if (!humans_win || level != LEVEL) {
+            return level_open(level);
+        }
+        switch (level) {
+            case 2: return LEVEL_2_WINS + 1 < LEVEL_2_MAX;
+            case 3: return LEVEL_3_WINS + 1 < LEVEL_3_MAX;
+            case 4: return LEVEL_4_WINS + 1 < LEVEL_4_MAX;
+            case 5: return LEVEL_5_WINS + 1 < LEVEL_5_MAX;
+            default: return true;
+        }
+    };
+    const level = ADMIN_NEXT_LEVEL ?? roll_level(force_new, open, NEXT_ROLL, false);
+    // only mars + rebirth roll a modifier
+    const mode = level == 1 || level == 4 ? (ADMIN_NEXT_MODE ?? roll_mode(level, NEXT_ROLL.mode_r, false)) : undefined;
+    return { level, mode };
+}
 // ---- human win score: every win bumps you to the next "67" tier (67, 6767, 676767, ...) ----
 // score is an int32, so the last tier that fits is 67676767
 const SIX_SEVEN_MAX_REPEATS = 4;
@@ -3152,6 +3257,7 @@ Instance.OnScriptInput("input_connect_heal_1", (stuff) => {
         wep.rebirth_wep = true;
     }
     mark_item_wep(wep);
+    ent_fire_target({ target: wep, input: "ToggleCanBePickedUp", delay: ONE_TICK });
 });
 Instance.OnScriptInput("input_toggle_heal", () => {
     if (!HEAL) {
@@ -3193,6 +3299,7 @@ function add_lenny_count(player) {
     }
     ent_fire_name({ name: "text_lenny_counter", input: "SetMessage", value: "LENNY COUNTER: " + LENNY_COUNT.toString() });
     update_lenny_hud();
+    admin_refresh_all(); // mapper admin page shows count / next overload live
     if (LENNY_COUNT + 50 == LENNY_OVERLOAD) {
         Console.ServerCommand("say WARNING LENNY OVERFLOW IS NIGH");
     }
@@ -3368,9 +3475,11 @@ const player_head_offset = { x: 0, y: 0, z: 64 };
 function player_head(player) {
     return Vector3Utils.add(player.GetAbsOrigin(), player_head_offset);
 }
-const materia_offset = { x: 0, y: 0, z: 48 };
-function materia_spawn_offset(origin) {
-    return Vector3Utils.add(origin, materia_offset);
+// every item a present drops spawns at the present + this (the templates put their weapon ~40u above the template
+// origin, so without it the gun can end up in/through the ceiling and can't be picked up)
+const item_present_offset = { x: 0, y: 0, z: -32 };
+function item_present_spawn(origin) {
+    return Vector3Utils.add(origin, item_present_offset);
 }
 const buddy_offset = { x: 0, y: 0, z: 32 };
 const buddy_xy_offset = 16;
@@ -3758,7 +3867,24 @@ class HealMateria extends Materia {
 const TROLLTIMA_DIST = 2118 / 2;
 const ULTIMA_DIST = 2118 / 2;
 const ULTIMA_DELAY = 20;
-const ULTIMA_NPC_NAME = "npc_phys2gg"; // santa npc physboxes (npc_phys2gg, npc_phys2gg1..3, + any template fixup)
+// npcs a human ultima / trolltima breaks: santa npc physboxes (npc_phys2gg, npc_phys2gg1..3) and the deadcore enemy
+// cores (enemy1_core1, enemy2_core1, enemy3_core1, prop_physics_override), each + any template fixup.
+// Name wildcards only work at the end, so: fetch by prefix, then match the full pattern.
+const ULTIMA_NPC_NAMES = [
+    { prefix: "npc_phys2gg*", match: /^npc_phys2gg/ },
+    { prefix: "enemy*", match: /^enemy\d+_core/ },
+];
+function ultima_npc_targets() {
+    const out = [];
+    for (const { prefix, match } of ULTIMA_NPC_NAMES) {
+        for (const ent of find_ents_by_name(prefix)) {
+            if (ent?.IsValid() && match.test(ent.GetEntityName()) && !out.includes(ent)) {
+                out.push(ent);
+            }
+        }
+    }
+    return out;
+}
 class UltimaMateria extends Materia {
     used = false;
     press_output;
@@ -3808,12 +3934,9 @@ class UltimaMateria extends Materia {
                 }
                 ent_fire_target({ target, input: "sethealth", value: 0 });
             }
-            // human ultima / trolltima also break the santa npcs (func_physbox npc_phys2gg*), same range + same trace rule
+            // human ultima / trolltima also break the santa npcs + deadcore enemy cores, same range + same trace rule
             if (this.spec.team == 3) {
-                for (const npc of find_ents_by_class("func_physbox")) {
-                    if (!npc?.IsValid() || !npc.GetEntityName().includes(ULTIMA_NPC_NAME)) {
-                        continue;
-                    }
+                for (const npc of ultima_npc_targets()) {
                     if (Vector3Utils.distance(at, npc.GetAbsOrigin()) >= dist) {
                         continue;
                     }
@@ -4291,6 +4414,11 @@ const MODEL_PRECACHE = Instance.Precache({ resources: ALL_PLAYER_MODELS });
 /** Set a player's model (twice, like before), but only once the models have finished loading. */
 function set_player_model(player, model) {
     print("SETTING A MODEL");
+    // the watcher keeps retrying this until it sticks (heavy load can eat the SetModel)
+    player.model_want = model;
+    player.model_want_team = player.GetTeamNumber();
+    player.model_want_at = Instance.GetGameTime();
+    player.model_want_tries = 0;
     if (MODEL_PRECACHE && !MODEL_PRECACHE.IsServerLoaded()) {
         Console.Log("set_player_model: models still loading, skipped " + model);
         return;
@@ -4618,6 +4746,7 @@ const ADMIN_MODES = [
     "Snowball Fight",
     "Pizzatime",
     "DDR",
+    "Supreme Aids",
 ];
 // admin_item_i -> [label, point_template]
 const ADMIN_ITEMS = [
@@ -4676,15 +4805,28 @@ function admin_level_name(level) {
     return level === undefined ? "random" : (ADMIN_LEVELS.find(l => l[0] == level)?.[1] ?? "level " + level);
 }
 function admin_status_text() {
-    let s = "NEXT ROUND  -  LEVEL: " + admin_level_name(ADMIN_NEXT_LEVEL) + "   |   MODIFIER: " + (ADMIN_NEXT_MODE ?? "random");
+    let s = "QUEUED  -  LEVEL: " + admin_level_name(ADMIN_NEXT_LEVEL) + "   |   MODIFIER: " + (ADMIN_NEXT_MODE ?? "random");
     if (ADMIN_NEXT_MODE !== undefined && ADMIN_NEXT_LEVEL !== undefined && ADMIN_NEXT_LEVEL != 1 && ADMIN_NEXT_LEVEL != 4) {
         s += "   (modifier waits for Mars / Rebirth)";
     }
     return s;
 }
+/** "zombies win: Mars + Laser Slop   |   humans win: Insane D" */
+function admin_preview_text() {
+    const fmt = (p) => admin_level_name(p.level) + (p.mode ? " + " + p.mode : "");
+    if (FIRST_ROUND) {
+        return "NEXT ROUND: Mars + Classic (first round)";
+    }
+    return "NEXT ROUND  -  ZOMBIES WIN: " + fmt(preview_next(false)) + "   |   HUMANS WIN: " + fmt(preview_next(true));
+}
 /** Status line + Queued highlight on the picked level / modifier, for one mapper. */
+function admin_lenny_text() {
+    return "LENNY COUNTER: " + LENNY_COUNT + "   |   NEXT OVERLOAD AT: " + LENNY_OVERLOAD + "   (" + (LENNY_OVERLOAD - LENNY_COUNT) + " to go)";
+}
 function admin_refresh(hud, slot) {
     hud.SetDialogVariableStringForPlayer(slot, "admin_status", "admin_status", admin_status_text());
+    hud.SetDialogVariableStringForPlayer(slot, "admin_preview", "admin_preview", admin_preview_text());
+    hud.SetDialogVariableStringForPlayer(slot, "admin_lenny", "admin_lenny", admin_lenny_text());
     for (const [n] of ADMIN_LEVELS) {
         hud.SetHasClassForPlayer(slot, "admin_level_" + n, "Queued", ADMIN_NEXT_LEVEL == n);
     }
@@ -4815,6 +4957,11 @@ function admin_clicked(hud, slot, player, id) {
     else if (id == "admin_tab_items") {
         admin_tab(hud, slot, "items");
     }
+    else if (id == "admin_reroll") {
+        NEXT_ROLL = new_roll();
+        admin_say(player, "rerolled next round");
+        admin_refresh_all();
+    }
     else if (id == "admin_level_clear") {
         ADMIN_NEXT_LEVEL = undefined;
         admin_refresh_all();
@@ -4836,6 +4983,13 @@ function admin_clicked(hud, slot, player, id) {
             admin_say(player, "next modifier: " + (ADMIN_NEXT_MODE ?? "random"));
             admin_refresh_all();
         }
+    }
+    else if ((m = /^admin_lenny_(minus|plus)(\d+)$/.exec(id))) {
+        // move the next overload; never at/below the current count (the overload check is ==, it'd never fire)
+        const delta = (m[1] == "minus" ? -1 : 1) * Number(m[2]);
+        LENNY_OVERLOAD = Math.max(LENNY_COUNT + 1, LENNY_OVERLOAD + delta);
+        Console.Log("[admin] lenny overload -> " + LENNY_OVERLOAD + " (count " + LENNY_COUNT + ")");
+        admin_refresh_all();
     }
     else if (id == "admin_song_skip") {
         radio_stopped = false;
@@ -5410,8 +5564,7 @@ function held_fumos(player) {
 }
 /** Spawn a random fumo at origin. The first living human that touches it and doesn't already carry that fumo picks it up. */
 const FUMO_SCALE = 0.375;
-function spawn_fumo(origin) {
-    const index = randomIntArray(0, TEMP_SURPRISE_FUMOS.length);
+function spawn_fumo(origin, index = randomIntArray(0, TEMP_SURPRISE_FUMOS.length)) {
     const temp = TEMP_SURPRISE_FUMOS[index];
     if (!temp?.IsValid()) {
         Console.Log("spawn_fumo: missing " + SURPRISE_FUMOS[index]);
@@ -5508,7 +5661,8 @@ function xmas_presents_default() {
                         spawn_fumo(origin);
                         temp_surpise.ForceSpawn(origin);
                     }
-                    else if (rng > 97 && MODE != "Knife Party" && MODE != "Snowball Fight") {
+                    // no npcs in the no-npc modes (presents only drop fumos there)
+                    else if (rng > 97 && MODE != "Knife Party" && MODE != "Snowball Fight" && MODE != "Wet Anus") {
                         spawn_npc(origin);
                     }
                     disconnect_output(id);
@@ -5561,7 +5715,7 @@ function xmas_presents_truth() {
                         spawn_npc(origin);
                     }
                     else if (rng < TRUTH_PRESENT_NPC_CHANCE + TRUTH_PRESENT_ITEM_CHANCE) {
-                        spawn_truth_item(origin);
+                        spawn_truth_item(item_present_spawn(origin));
                     }
                     disconnect_output(id);
                     ent_fire_target({ target: caller, input: "Break" });
@@ -5572,13 +5726,17 @@ function xmas_presents_truth() {
 }
 const ZERO_EULER = new Euler(0, 0, 0);
 const DEADCORE_CANNON_TEMPLATE = "cannon_item_temp";
-const DEADCORE_CANNON_MAX = 3; // per round
-const DEADCORE_NPC_CHANCE = 15; // %, per broken present (was 25)
+const DEADCORE_CANNON_MAX = 4; // per round
+const DEADCORE_NPC_CHANCE = 7; // %, per broken present (was 25)
 const DEADCORE_CANNON_CHANCE = 33; // %, rolled when the enemy roll misses
+const DEADCORE_HEAL_TEMPLATE = "s_item_healthkit";
+const DEADCORE_HEAL_CHANCE = 5; // %, its own slice after the enemy + cannon slices
+const DEADCORE_HEAL_MAX = 2; // per round
 const DEADCORE_NPC_Z_EXTRA = 8; // deadcore npcs spawn this much higher than the present's +64
 function xmas_presents_deadcore() {
     const presents = find_ents_by_name("xmas_present");
     let cannons_spawned = 0; // fresh every round (this runs once per round)
+    let heals_spawned = 0;
     for (const present of presents) {
         if (present?.IsValid()) {
             const id = connect_output(present, "OnHealthChanged", (stuff) => {
@@ -5586,8 +5744,9 @@ function xmas_presents_deadcore() {
                 const health_fixup = (1 - health) * PRESENT_HEALTH_MAX;
                 if (MODE == "Knife Party" || health_fixup > PRESENT_HEALTH) {
                     const caller = stuff.caller;
+                    const item_origin = item_present_spawn(caller.GetAbsOrigin());
                     let origin = caller.GetAbsOrigin();
-                    origin.z += 64;
+                    origin.z += 64; // npcs
                     const rng = getRandomInt(0, 100);
                     if (rng < DEADCORE_NPC_CHANCE) {
                         const rng = randomIntArray(0, TEMP_SURPRISE_DEADCORES.length);
@@ -5599,11 +5758,19 @@ function xmas_presents_deadcore() {
                         const temp = find_ent(DEADCORE_CANNON_TEMPLATE);
                         if (temp?.IsValid()) {
                             cannons_spawned++;
-                            temp.ForceSpawn(origin, ZERO_EULER);
+                            temp.ForceSpawn(item_origin, ZERO_EULER);
                             temp_surpise?.ForceSpawn(origin);
                         }
                         else {
                             Console.Log("xmas_presents_deadcore: no template " + DEADCORE_CANNON_TEMPLATE);
+                        }
+                    }
+                    // own slice (not "whatever the cannon roll left over"), so maxed-out cannons don't turn into heals
+                    else if (rng >= DEADCORE_NPC_CHANCE + DEADCORE_CANNON_CHANCE && rng < DEADCORE_NPC_CHANCE + DEADCORE_CANNON_CHANCE + DEADCORE_HEAL_CHANCE
+                        && heals_spawned < DEADCORE_HEAL_MAX) {
+                        if (force_spawn_template(DEADCORE_HEAL_TEMPLATE, item_origin, ZERO_EULER).length > 0) {
+                            heals_spawned++;
+                            temp_surpise?.ForceSpawn(origin);
                         }
                     }
                     disconnect_output(id);
@@ -5850,7 +6017,8 @@ function xmas_presents_materia_madness() {
                     else if (rng > 60 && TEMP_SURPRISE_MATERIAS.length > 0) {
                         temp_surpise.ForceSpawn(origin);
                         const index = randomIntArray(0, TEMP_SURPRISE_MATERIAS.length);
-                        TEMP_SURPRISE_MATERIAS[index].ForceSpawn(materia_spawn_offset(origin));
+                        // 8u lower than the normal offset so the gun doesn't pop out of the map (low ceilings)
+                        TEMP_SURPRISE_MATERIAS[index].ForceSpawn(item_present_spawn(origin));
                         TEMP_SURPRISE_MATERIAS.splice(index, 1);
                     }
                     disconnect_output(id);
@@ -5881,6 +6049,93 @@ function spawn_npc(origin) {
         }
     }
 }
+// ---- Supreme Aids: every present drops one thing, every entry equally likely ----
+// Every materia (both teams), the cannon, every santa item, the gris zm items, every fumo and every npc.
+// Not the artorias ring / rebirth offerings (one per round, the map tracks those) or another present.
+const SUPREME_AIDS_TEMPLATES = [
+    ...SURPRISE_MATERIAS_CT, ...SURPRISE_MATERIAS_ZM,
+    "cannon_item_temp",
+    "s_item_rocketlauncher", "s_item_laser", "s_item_minigun", "s_item_herder", "s_item_healthkit", "s_item_speeder",
+    "temp_item1", "temp_item2", "temp_item3",
+];
+const SUPREME_AIDS_NPCS = ["temp_npc_elf", "temp_npc_bender", "temp_npc_beaver", "temp_npc_present"];
+function supreme_aids_drops() {
+    const drops = [];
+    for (const t of SUPREME_AIDS_TEMPLATES) {
+        drops.push((o) => { force_spawn_template(t, item_present_spawn(o), ZERO_EULER); });
+    }
+    SURPRISE_FUMOS.forEach((_, i) => { drops.push((o) => { spawn_fumo(o, i); }); });
+    for (const t of SUPREME_AIDS_NPCS) {
+        drops.push((o) => { force_spawn_template(t, o, ZERO_EULER); });
+    }
+    for (const t of SURPRISE_DEADCORE) {
+        drops.push((o) => { force_spawn_template(t, { x: o.x, y: o.y, z: o.z + 64 + DEADCORE_NPC_Z_EXTRA }, ZERO_EULER); });
+    }
+    return drops;
+}
+// each pizza (pizza_visual* brush) has this % to turn on, together with its trigger (pizza_trig*)
+const SUPREME_AIDS_PIZZA_CHANCE = 5;
+/** Its trigger: same name suffix (pizza_visual_3 -> pizza_trig_3), else the closest unused one. */
+function pizza_trig_for(visual, trigs, used) {
+    const suffix = visual.GetEntityName().slice("pizza_visual".length);
+    const named = suffix ? trigs.find(t => !used.has(t) && t.GetEntityName() == "pizza_trig" + suffix) : undefined;
+    if (named) {
+        return named;
+    }
+    const at = visual.GetAbsOrigin();
+    let best;
+    let best_d = Infinity;
+    for (const t of trigs) {
+        if (used.has(t)) {
+            continue;
+        }
+        const d = Vector3Utils.distance(t.GetAbsOrigin(), at);
+        if (d < best_d) {
+            best = t;
+            best_d = d;
+        }
+    }
+    return best;
+}
+function supreme_aids_pizzas() {
+    const visuals = find_ents_by_name("pizza_visual*").filter(e => e?.IsValid());
+    const trigs = find_ents_by_name("pizza_trig*").filter(e => e?.IsValid());
+    const used = new Set();
+    for (const visual of visuals) {
+        const trig = pizza_trig_for(visual, trigs, used); // claimed even when this pizza stays off
+        if (trig) {
+            used.add(trig);
+        }
+        if (Math.random() * 100 >= SUPREME_AIDS_PIZZA_CHANCE) {
+            continue;
+        }
+        ent_fire_target({ target: visual, input: "Enable" });
+        if (trig) {
+            ent_fire_target({ target: trig, input: "Enable" });
+        }
+    }
+}
+function xmas_presents_supreme_aids() {
+    const drops = supreme_aids_drops();
+    for (const present of find_ents_by_name("xmas_present")) {
+        if (!present?.IsValid()) {
+            continue;
+        }
+        present.health = PRESENT_HEALTH;
+        const id = connect_output(present, "OnHealthChanged", (stuff) => {
+            const health_fixup = (1 - stuff.value) * PRESENT_HEALTH_MAX;
+            if (health_fixup <= PRESENT_HEALTH) {
+                return;
+            }
+            const caller = stuff.caller;
+            const origin = caller.GetAbsOrigin();
+            temp_surpise?.ForceSpawn(origin);
+            drops[randomIntArray(0, drops.length)](origin);
+            disconnect_output(id);
+            ent_fire_target({ target: caller, input: "Break" });
+        });
+    }
+}
 function xmas_present_trolltima() {
     const presents = find_ents_by_name("xmas_present");
     const trolltima_zm = find_ent("Item_Trolltima_ZM_Template");
@@ -5893,14 +6148,15 @@ function xmas_present_trolltima() {
                 if (MODE == "Knife Party" || health_fixup > PRESENT_HEALTH) {
                     const caller = stuff.caller;
                     const origin = player_head(caller);
+                    const item_origin = item_present_spawn(caller.GetAbsOrigin());
                     const rng = getRandomInt(0, 100);
                     if (rng < 25) {
                         temp_surpise.ForceSpawn(origin);
-                        trolltima_zm.ForceSpawn(origin);
+                        trolltima_zm.ForceSpawn(item_origin);
                     }
                     else if (rng > 75) {
                         temp_surpise.ForceSpawn(origin);
-                        trolltima.ForceSpawn(origin);
+                        trolltima.ForceSpawn(item_origin);
                     }
                     ent_fire_target({ target: caller, input: "Break" });
                 }
@@ -6156,13 +6412,16 @@ Instance.OnScriptInput("input_meteor_escape", () => {
 });
 Instance.OnScriptInput("input_meteor_stop", () => { METEOR?.Stop(); METEOR = undefined; });
 let RAD_TP_INDEX = 0;
+const DEADCORE_HP = 225;
 function RadiationTpHuman(player) {
     const dests = find_ents_by_name("radiation_des*");
     if (!player?.IsValid() || dests.length === 0)
         return;
     const dest = dests[RAD_TP_INDEX++ % dests.length]; // cycle = even spread
     ent_fire_target({ target: dest, input: "Teleport", activator: player });
-    player.SetHealth(100);
+    if (player.GetHealth() < DEADCORE_HP) {
+        player.SetHealth(DEADCORE_HP);
+    }
 }
 function RadiationTpZombie(player) {
     const dests = find_ents_by_name("deadcore_zm_tp_0_dest");
@@ -6518,6 +6777,9 @@ Instance.OnScriptInput("input_explosion_insane_random", () => {
 const SANTA_ITEM_INDEX = { rocket: 1, beam: 2, minigun: 3, herder: 4, heal: 5, speeder: 6 };
 // per type height fix for the knife-out spot (paranoid's chainsaw needed -24); tune per item if one sits wrong
 const SANTA_ITEM_Z_OFFSET = {};
+// items that always sit in the knife-out spot (chest), even with a gun out: the herder on the gun attachment moves
+// with the weapon/viewmodel and was boosting zombies into the floor on the server
+const SANTA_ITEM_CHEST_ONLY = new Set(["herder"]);
 const ITEM_ATTACH_TICK = 0.1;
 const ATTACHMENT_GUN_OUT = "weapon";
 const ATTACHMENT_KNIFE_OUT = "weapon_center";
@@ -6619,9 +6881,14 @@ class SantaItem {
         if (this.type == "heal" || this.type == "speeder") {
             this.helper?.Teleport({ position: this.wep.GetAbsOrigin(), angles: this.wep.GetAbsAngles() });
         }
+        // speeders spawn locked (item_button_6); supreme aids hands them out ready to use
+        if (this.type == "speeder" && MODE == "Supreme Aids" && this.button?.IsValid()) {
+            ent_fire_target({ target: this.button, input: "Unlock" });
+        }
         else {
             connect_output(this.wep, "OnPlayerPickup", () => { this.on_pickup(); });
         }
+        ent_fire_target({ target: this.wep, input: "ToggleCanBePickedUp", delay: ONE_TICK });
     }
     on_pickup() {
         const owner = this.owner();
@@ -6631,9 +6898,15 @@ class SantaItem {
         if (this.interval !== undefined) {
             clearInterval(this.interval);
         }
-        this.gun_out = true;
         this.helper.SetParent(owner);
-        ent_fire_target({ target: this.helper, input: "SetParentAttachment", value: ATTACHMENT_GUN_OUT, delay: 0.01 });
+        if (SANTA_ITEM_CHEST_ONLY.has(this.type)) {
+            // straight to the chest spot, never on the gun attachment (not even for the first tick)
+            this.place_chest(owner);
+        }
+        else {
+            this.gun_out = true;
+            ent_fire_target({ target: this.helper, input: "SetParentAttachment", value: ATTACHMENT_GUN_OUT, delay: 0.01 });
+        }
         this.interval = setInterval(() => { this.attach_tick(); }, ITEM_ATTACH_TICK * 1000);
     }
     attach_tick() {
@@ -6642,19 +6915,27 @@ class SantaItem {
             this.on_drop();
             return;
         }
-        const knife_out = !!player.GetActiveWeapon()?.GetClassName().includes("knife");
+        // chest-only items count as knife out no matter what's in hand
+        const knife_out = SANTA_ITEM_CHEST_ONLY.has(this.type) || !!player.GetActiveWeapon()?.GetClassName().includes("knife");
         if (knife_out && this.gun_out) {
-            this.gun_out = false;
-            const ang = player.GetAbsAngles();
-            const pos = Vector3Utils.add(Vector3Utils.scale(getForwardVector(ang), ATTACHMENT_KNIFE_OUT_OFFSET_FWD), player.GetAbsOrigin());
-            pos.z += ATTACHMENT_KNIFE_OUT_OFFSET_UP + (SANTA_ITEM_Z_OFFSET[this.type] ?? 0);
-            this.helper.Teleport({ position: pos, angles: ang });
-            ent_fire_target({ target: this.helper, input: "SetParentAttachmentMaintainOffset", value: ATTACHMENT_KNIFE_OUT });
+            this.place_chest(player);
         }
         else if (!knife_out && !this.gun_out) {
             this.gun_out = true;
             ent_fire_target({ target: this.helper, input: "SetParentAttachment", value: ATTACHMENT_GUN_OUT });
         }
+    }
+    /** Knife-out spot: in front of the chest, parented to weapon_center keeping that offset. */
+    place_chest(player) {
+        if (!this.helper?.IsValid()) {
+            return;
+        }
+        this.gun_out = false;
+        const ang = player.GetAbsAngles();
+        const pos = Vector3Utils.add(Vector3Utils.scale(getForwardVector(ang), ATTACHMENT_KNIFE_OUT_OFFSET_FWD), player.GetAbsOrigin());
+        pos.z += ATTACHMENT_KNIFE_OUT_OFFSET_UP + (SANTA_ITEM_Z_OFFSET[this.type] ?? 0);
+        this.helper.Teleport({ position: pos, angles: ang });
+        ent_fire_target({ target: this.helper, input: "SetParentAttachmentMaintainOffset", value: ATTACHMENT_KNIFE_OUT });
     }
     /** Dropped (or owner gone / round over): put the visual back on the holder and block instant re-pickup. */
     on_drop() {
@@ -6754,6 +7035,7 @@ class CannonItem {
         if (this.button) {
             this.output_ids.push(connect_output(this.button, "OnPressed", (stuff) => { this.on_use(stuff.activator); }));
         }
+        ent_fire_target({ target: this.wep, input: "ToggleCanBePickedUp", delay: ONE_TICK });
     }
     /** Strip the cannon down to a plain pistol: stop charging, unhook it, kill the button + particles (the elites stay). */
     remove() {
@@ -8151,6 +8433,12 @@ function ddr_tick() {
 // Same pickup lock as materia: the map spawns the c4 locked, connect unlocks it, pickup locks it (nobody can swap it
 // off the holder), and the drop check unlocks it again once nobody owns it.
 const GRIS_ZM_ITEM_TICK = 0.5;
+// supreme aids: fired on each spawned copy before the c4 unlocks
+const GRIS_ZM_ITEM_ARM = {
+    1: { name: "active_item1", input: "SetValue", value: "1" },
+    2: { name: "activator_item2_1", input: "Enable" },
+    3: { name: "relay_activator_item3_1", input: "Enable" },
+};
 class GrisZMItem {
     n; // item number: 1, 2 or 3
     suffix; // template fixup, e.g. "_3606" ("" if names are preserved)
@@ -8172,6 +8460,13 @@ class GrisZMItem {
         if (!this.wep?.IsValid() || !this.ui?.IsValid()) {
             Console.Log("GrisZMItem: missing " + knife + " or " + ui);
             return;
+        }
+        // outside grismas the item's own I/O was never armed by the level: arm this copy (same fixup as the c4)
+        if (MODE == "Supreme Aids") {
+            const arm = GRIS_ZM_ITEM_ARM[this.n];
+            if (arm) {
+                ent_fire_name({ name: arm.name + this.suffix, input: arm.input, value: arm.value });
+            }
         }
         this.pickup_output = connect_output(this.wep, "OnPlayerPickup", (stuff) => { this.on_pickup(stuff.activator); });
         ent_fire_target({ target: this.wep, input: "ToggleCanBePickedUp" });
