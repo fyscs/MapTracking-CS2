@@ -137,7 +137,7 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]normal_post",
+        "target": "[PR#]normal_post_relay",
         "input": "Enable",
         "param": "",
         "delay": 0,
@@ -254,6 +254,14 @@
         "param": "count_stop",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]normal_post_relay",
+        "input": "Trigger",
+        "param": "",
+        "delay": 0.019999999552965164,
+        "limit": -1
       }
     ]
   },
