@@ -247,12 +247,36 @@
         "param": "",
         "delay": 3.9800000190734863,
         "limit": 1
+      },
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]tnt_hurt\u00260000",
+        "input": "Enable",
+        "param": "",
+        "delay": 4,
+        "limit": 1
+      },
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]tnt_hurt\u00260000",
+        "input": "Kill",
+        "param": "",
+        "delay": 4.050000190734863,
+        "limit": 1
+      },
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]tnt_part\u00260000",
+        "input": "ClearParent",
+        "param": "",
+        "delay": 3.9800000190734863,
+        "limit": -1
       }
     ]
   },
   {
     "triggeronstarttouch": "0",
-    "speed": "80",
+    "speed": "100",
     "pushdir": "-90.000000 0.000000 0.000000",
     "filtername": "",
     "spawnflags": "4097",
@@ -698,5 +722,35 @@
         "limit": 1
       }
     ]
+  },
+  {
+    "thinkalways": "0",
+    "damageforce": "0.000000 0.000000 0.000000",
+    "nodmgforce": "0",
+    "forgivedelay": "3.000000",
+    "damagemodel": "0",
+    "damagetype": "1024",
+    "damagecap": "20",
+    "damage": "80",
+    "master": "",
+    "filtername": "[PR#]filter_hm",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]tnt_phys\u00260000",
+    "vscripts": "",
+    "targetname": "[PR#]tnt_hurt\u00260000",
+    "classname": "trigger_hurt",
+    "origin": "0.000000 0.000000 64.000000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "4640",
+    "model": "maps/ze_minecraft_manor_panic/entities/tnt_hurt_4640.vmdl",
+    "_template_lump_ent_index": "13"
   }
 ]
