@@ -88,7 +88,7 @@
     "local.origin": "0.000000 0.000000 0.000000",
     "useLocalOffset": "0",
     "parentAttachmentName": "",
-    "parentname": "[PR#]fw_weapons",
+    "parentname": "",
     "targetname": "[PR#]fw_par1",
     "vscripts": "",
     "effect_name": "particles/newspar/gdmluo.vpcf",
@@ -118,7 +118,7 @@
     "local.origin": "0.000000 0.000000 0.000000",
     "useLocalOffset": "0",
     "parentAttachmentName": "",
-    "parentname": "[PR#]fw_weapons",
+    "parentname": "",
     "targetname": "[PR#]fw_push",
     "vscripts": "",
     "classname": "trigger_hurt",
@@ -141,7 +141,7 @@
         "output": "OnHurtPlayer",
         "target": "!activator",
         "input": "KeyValue",
-        "param": "speed 0.65",
+        "param": "speed 0.4",
         "delay": 0,
         "limit": -1
       }
@@ -166,7 +166,7 @@
     "local.origin": "0.000000 0.000000 0.000000",
     "useLocalOffset": "0",
     "parentAttachmentName": "",
-    "parentname": "[PR#]fw_weapons",
+    "parentname": "",
     "vscripts": "",
     "targetname": "[PR#]fw_hurt",
     "classname": "trigger_hurt",
@@ -189,7 +189,7 @@
         "output": "OnHurtPlayer",
         "target": "!activator",
         "input": "KeyValue",
-        "param": "speed 0.65",
+        "param": "speed 0.2",
         "delay": 0,
         "limit": -1
       }
@@ -551,5 +551,27 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "13539",
     "_template_lump_ent_index": "8"
+  },
+  {
+    "PostSpawnInheritAngles": "0",
+    "PostSpawnDirectionVariance": "0.150000",
+    "PostSpawnDirection": "0.000000 0.000000 0.000000",
+    "PostSpawnSpeed": "0.000000",
+    "EntityTemplate": "[PR#]fw_mk2",
+    "spawnflags": "0",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]fw_weapons",
+    "targetname": "[PR#]fw_mk2",
+    "vscripts": "",
+    "classname": "env_entity_maker",
+    "origin": "2.689941 2.969971 139.719971",
+    "angles": "-0.000000 179.999985 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "14090",
+    "_template_lump_ent_index": "9"
   }
 ]
