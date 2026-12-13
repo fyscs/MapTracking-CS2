@@ -205,5 +205,29 @@
         "limit": -1
       }
     ]
+  },
+  {
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
+    "vscripts": "",
+    "targetname": "[PR#]human_sky_fire_relay",
+    "classname": "logic_relay",
+    "origin": "31.004395 -47.998047 6.000000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "29526",
+    "_template_lump_ent_index": "5",
+    "connections": [
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]artifact_owner_script",
+        "input": "RunScriptInput",
+        "param": "start",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
   }
 ]

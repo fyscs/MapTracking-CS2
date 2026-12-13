@@ -152,14 +152,6 @@
         "target": "!activator",
         "input": "keyvalue",
         "param": "targetname dafeidileiuser",
-        "delay": 0.009999999776482582,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "[PR#]dafeidileiuser",
-        "input": "keyvalue",
-        "param": "targetname player",
         "delay": 0,
         "limit": -1
       },
@@ -333,7 +325,7 @@
     "TriggerOnce": "0",
     "StartDisabled": "0",
     "vscripts": "",
-    "targetname": "[PR#]dafeidilei_start_relay",
+    "targetname": "[PR#]dafeidilei_relay",
     "classname": "logic_relay",
     "origin": "-12.000000 -31.628906 10.000000",
     "angles": "-0.000000 0.000000 0.000000",
@@ -351,10 +343,10 @@
       },
       {
         "output": "OnSpawn",
-        "target": "!self",
-        "input": "Kill",
-        "param": "",
-        "delay": 0.10000000149011612,
+        "target": "[PR#]artifact_owner_script",
+        "input": "RunScriptInput",
+        "param": "start",
+        "delay": 0,
         "limit": 1
       }
     ]

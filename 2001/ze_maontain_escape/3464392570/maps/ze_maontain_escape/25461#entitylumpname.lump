@@ -357,5 +357,29 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "25479",
     "_template_lump_ent_index": "6"
+  },
+  {
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
+    "vscripts": "",
+    "targetname": "[PR#]drone_relay",
+    "classname": "logic_relay",
+    "origin": "16.271484 -66.000000 12.000000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "29522",
+    "_template_lump_ent_index": "7",
+    "connections": [
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]artifact_owner_script",
+        "input": "RunScriptInput",
+        "param": "start",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
   }
 ]

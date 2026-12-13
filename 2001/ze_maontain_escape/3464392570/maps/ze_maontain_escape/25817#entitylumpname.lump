@@ -87,7 +87,7 @@
       {
         "output": "OnPlayerPickup",
         "target": "[PR#]minigun_ui",
-        "input": "Activate",
+        "input": "FireUser1",
         "param": "",
         "delay": 0,
         "limit": -1
@@ -1617,6 +1617,19 @@
     "_template_lump_ent_index": "21"
   },
   {
+    "filtername": "[PR#]minigun_player",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "vscripts": "",
+    "targetname": "[PR#]minigun_filter",
+    "classname": "filter_activator_name",
+    "origin": "-32.750000 -64.500000 -30.250000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "25839",
+    "_template_lump_ent_index": "22"
+  },
+  {
     "clothScale": "1.000000",
     "steamaudio_geometry_mode": "0",
     "StartDisabled": "0",
@@ -1686,7 +1699,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "25832",
-    "_template_lump_ent_index": "22"
+    "_template_lump_ent_index": "23"
   },
   {
     "solidbsp": "0",
@@ -1724,7 +1737,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "25835",
     "model": "maps/ze_maontain_escape/entities/minigun_rotation_25835.vmdl",
-    "_template_lump_ent_index": "23"
+    "_template_lump_ent_index": "24"
   },
   {
     "max": "12",
@@ -1738,7 +1751,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "25824",
-    "_template_lump_ent_index": "24",
+    "_template_lump_ent_index": "25",
     "connections": [
       {
         "output": "OutValue",
@@ -1814,7 +1827,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "25840",
-    "_template_lump_ent_index": "25",
+    "_template_lump_ent_index": "26",
     "connections": [
       {
         "output": "OnCase17",
@@ -1831,6 +1844,22 @@
         "param": "",
         "delay": 0.10000000149011612,
         "limit": -1
+      },
+      {
+        "output": "OnUser2",
+        "target": "!self",
+        "input": "Deactivate",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Activate",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -1846,7 +1875,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "25828",
-    "_template_lump_ent_index": "26",
+    "_template_lump_ent_index": "27",
     "connections": [
       {
         "output": "OnTrigger",
@@ -1878,7 +1907,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "25820",
-    "_template_lump_ent_index": "27",
+    "_template_lump_ent_index": "28",
     "connections": [
       {
         "output": "OnTrigger",
@@ -1907,53 +1936,53 @@
     ]
   },
   {
-    "wait": "1.000000",
-    "filtername": "[PR#]minigun_filter",
-    "spawnflags": "4097",
-    "globalname": "",
-    "StartDisabled": "1",
-    "local.scales": "0.000000 0.000000 0.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "[PR#]minigun_weapon",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
     "vscripts": "",
-    "targetname": "[PR#]minigun_throw_trigger",
-    "classname": "trigger_multiple",
-    "origin": "3.250000 0.000000 0.500000",
+    "targetname": "[PR#]minigun_relay",
+    "classname": "logic_relay",
+    "origin": "20.375000 -38.500000 -29.000000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "25825",
-    "model": "maps/ze_maontain_escape/entities/minigun_throw_trigger_25825.vmdl",
-    "_template_lump_ent_index": "28",
+    "hammerUniqueId": "25846",
+    "_template_lump_ent_index": "29",
     "connections": [
       {
-        "output": "OnStartTouch",
-        "target": "[PR#]minigun_player",
-        "input": "keyvalue",
-        "param": "targetname player",
-        "delay": 0,
-        "limit": -1
+        "output": "OnSpawn",
+        "target": "[PR#]minigun_rotation",
+        "input": "SetSpeed",
+        "param": "0",
+        "delay": 1,
+        "limit": 1
       },
       {
-        "output": "OnStartTouch",
-        "target": "!self",
-        "input": "Disable",
-        "param": "",
-        "delay": 0,
-        "limit": -1
+        "output": "OnSpawn",
+        "target": "[PR#]minigun_show_hint_15",
+        "input": "SetMessage",
+        "param": "IIIIIIIIIIIIIIIIIIII",
+        "delay": 1,
+        "limit": 1
       },
       {
-        "output": "OnStartTouch",
+        "output": "OnSpawn",
+        "target": "[PR#]artifact_owner_script",
+        "input": "RunScriptInput",
+        "param": "start",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
         "target": "[PR#]minigun_ui",
-        "input": "Deactivate",
+        "input": "FireUser2",
         "param": "",
         "delay": 0,
         "limit": -1
       },
       {
-        "output": "OnStartTouch",
+        "output": "OnTrigger",
         "target": "[PR#]minigun_measure",
         "input": "SetMeasureTarget",
         "param": "[PR#]minigun_measure_trigger_parent",
@@ -1974,7 +2003,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "25809",
-    "_template_lump_ent_index": "29",
+    "_template_lump_ent_index": "30",
     "connections": [
       {
         "output": "OnTrigger",
@@ -2046,7 +2075,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "25842",
-    "_template_lump_ent_index": "30",
+    "_template_lump_ent_index": "31",
     "connections": [
       {
         "output": "OnTrigger",
@@ -2081,50 +2110,5 @@
         "limit": -1
       }
     ]
-  },
-  {
-    "PassthroughCaller": "0",
-    "FastRetrigger": "0",
-    "TriggerOnce": "0",
-    "StartDisabled": "0",
-    "vscripts": "",
-    "targetname": "[PR#]minigun_spawn",
-    "classname": "logic_relay",
-    "origin": "20.375000 -38.500000 -29.000000",
-    "angles": "-0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "25846",
-    "_template_lump_ent_index": "31",
-    "connections": [
-      {
-        "output": "OnSpawn",
-        "target": "[PR#]minigun_rotation",
-        "input": "SetSpeed",
-        "param": "0",
-        "delay": 1,
-        "limit": -1
-      },
-      {
-        "output": "OnSpawn",
-        "target": "[PR#]minigun_show_hint_15",
-        "input": "SetMessage",
-        "param": "IIIIIIIIIIIIIIIIIIII",
-        "delay": 1,
-        "limit": -1
-      }
-    ]
-  },
-  {
-    "filtername": "[PR#]minigun_player",
-    "Negated": "0",
-    "clientSideEntity": "0",
-    "vscripts": "",
-    "targetname": "[PR#]minigun_filter",
-    "classname": "filter_activator_name",
-    "origin": "-32.750000 -64.500000 -30.250000",
-    "angles": "-0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "25839",
-    "_template_lump_ent_index": "32"
   }
 ]

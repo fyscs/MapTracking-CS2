@@ -69,15 +69,14 @@ const ITEMS = {
         "zm_sky_fire": { text: "神器：天火\n按E使用，35CD\n部署一道直线向前从上喷下来的火", duration: 10 },
         "zm_big_daddy": { text: "神器：大老爹\n按E使用冲锋，25秒CD\n冲锋期间无视子弹，持续3秒", duration: 10 },
         "zm_bazooka": { text: "神器：火箭筒\n右键发射，15CD", duration: 10 },
-        "zm_clear_sky": { text: "皮肤：吸血鬼\n左键范围伤害\n蹲下隐身\n使用右键切换隐身类型", duration: 10, weapon: "clear_sky_knife" },
+        "zm_clear_sky": { text: "皮肤：吸血鬼\n左键范围伤害\n蹲下隐身\n使用右键切换隐身类型", duration: 10, weapon: "clear_sky_weapon" },
         "zm_creeper": { text: "皮肤：苦力怕\n按E自爆，具有高额伤害\n一次性使用神器", duration: 10 },
         "zm_fly": { text: "你获得了神鹰哥的指点，现在可以起飞了", duration: 10 },
-        "zm_little_sister": { text: "神器：小妹妹\n附带持续加速\n附近僵尸越多，加速能力越强\n在未达到最大速度前", duration: 15 , weapon: "little_sister_wep" },
+        "zm_little_sister": { text: "神器：小妹妹\n附带持续加速\n附近僵尸越多，加速能力越强\n在未达到最大速度前", duration: 15 , weapon: "little_sister_weapon" },
         "zm_shield": { text: "神器：盾牌\n你可以召唤盾牌围绕着你\n每次盾牌破裂后\n就可以增加对牌同时存在数量", duration: 10 , weapon: "shield_weapon" },
         "zm_duijue": { text: "神器：对决\n右键发射一个对决方块，40CD\n触碰球的玩家会和你\n一起进入一个空间只能用刀单挑", duration: 10 ,},
         "duijue_catch": { text: "你被拉入对决空间，用刀解决对面僵尸", duration: 10 ,},
         "zm_zhuagou": { text: "神器：抓钩\n右键发射抓钩，40CD\n将触碰抓钩的人类拉过来", duration: 10 ,},
-        "zm_cohen": { text: "皮肤：Cohen\n抬头E：释放牢笼困住并灼烧人类\n平视E：传送到附近人类身上\n传送后僵直一段时间且无法感染人类\n低头E：召唤地刺，对人类造成伤害", duration: 15 , weapon: "cohen_knife" },
         "zm_gaotiao": { text: "神器：高跳\n按E使用，16CD", duration: 5 ,},
         "zm_vaccum": { text: "神器：吸尘器\n按E使用，30CD\n使用后会将面前人类吸过来\n神器效果跟随视角", duration: 10 ,},
         "zm_jsbc": { text: "神器：蹦床\n按E放置一个蹦床\n再按一次E回收\n灵活运用，你可以一路蹦上去", duration: 10 ,},
@@ -85,9 +84,9 @@ const ITEMS = {
         "zm_xili": { text: "神器：聚合光球\n右键使用，20CD\n右键使用，视角方向发射一个聚合光球\n进入光环内的人会被拉向光球", duration: 10 ,},
         "zm_mashu": { text: "皮肤：麻薯坦克\n左键：普通攻击\n右键：扔石头\nE：重击，自身无法行动，造成高额伤害", duration: 20 ,},
         "zm_gt": { text: "皮肤：钢铁终结者：E 加速盾无视击退持续5S，30CD\nSHIFT 飞行5S，30CD\n左键轻击\n右键重击", duration: 10 ,},
-        "zm_gigante": { text: "皮肤：巨人\n左键范围伤害\n右键狂暴，无视击退,50CD", duration: 10 , weapon: "gigante_knife" },
+        "zm_gigante": { text: "皮肤：巨人\n左键范围伤害\n右键狂暴，无视击退,50CD", duration: 10 , weapon: "gigante_weapon" },
         "zm_mutant": { text: "皮肤：突变苦力怕\n正面E：召唤四个小苦力怕对周围玩家造成爆炸伤害\n抬头E：飞起来砸向地面造成范围伤害\n血量过半时将进入第二阶段狂暴状态，获得常驻加速效果\n死亡时会形成黑洞然后爆炸", duration: 25 , },
-        "zm_antlion": { text: "皮肤：蚁狮\n静步键飞扑，30秒冷却，\n右键起飞，40秒冷却，\n蹲键遁地，遁地完成后再按蹲键出来\n遁地时无法感染人类，50秒冷却", duration: 15 , weapon: "antlion_knife" },
+        "zm_antlion": { text: "皮肤：蚁狮\n静步键飞扑，30秒冷却，\n右键起飞，40秒冷却，\n蹲键遁地，遁地完成后再按蹲键出来\n遁地时无法感染人类，50秒冷却", duration: 15 , weapon: "antlion_weapon" },
         "zm_guard": { text: "皮肤：蚁狮守卫\n获得常驻加速效果\n头部能拱人类", duration: 10 ,},
         "zm_nitouche": { text: "皮肤：泥头车\n你是一台泥头车\n你没什么技能但是你可以把人类创到异世界", duration: 10 ,},
         "zm_jojo_kcr": { text: "皮肤:绯红之王\n左键普攻可连击\nE:时删,加速隐身,持续10S,55CD\nDAWDS:墓志铭,规避子弹伤害,50CD\n右键;远程攻击,可蓄力,12CD\nADAD:向前重击，8CD\nWW;垫步冲刺,3CD", duration: 99 ,weapon: "jojo_kcr_weapon"},
@@ -107,7 +106,7 @@ const AMOUNT = {
         "dafeidilei_weapon": { template: "当前数量：%d" },
         "flamethrower_weapon": { template: "燃气值：%d" },
         "orisa_weapon": { template: "充能进度：%d" },
-        "little_sister_wep": { template: "当前速度：+%d%" },
+        "little_sister_weapon": { template: "当前速度：+%d%" },
         "shield_weapon": { template: "盾牌数量：%d" },
         "qq_weapon": { template: "免疫感染：%d" },
         "grenade_launcher_weapon": { template: "充能进度：100/%d" },
@@ -131,7 +130,7 @@ const TEXT = {
         "bazooka_humans_weapon_1": { text: "模式：低速高伤害" },"bazooka_humans_weapon_2": { text: "模式：高速低伤害" },
     },
     zombie: {
-        "clear_sky_knife_1": { text: "当前状态：显形" }, "clear_sky_knife_near": { text: "当前状态：近处的人看不见你" },"clear_sky_knife_far": { text: "当前状态：远处的人看不见你" },
+        "clear_sky_weapon_1": { text: "当前状态：显形" }, "clear_sky_weapon_near": { text: "当前状态：近处的人看不见你" },"clear_sky_weapon_far": { text: "当前状态：远处的人看不见你" },
     },
 };
 
@@ -143,8 +142,8 @@ const SKILL = {
     },
     zombie: {
         "cohen_knife_1": { text: "抬头E牢笼READY" }, "cohen_knife_2": { text: "平视E传送READY" }, "cohen_knife_3": { text: "低头E地刺READY" },
-        "gigante_knife_1": { text: "狂暴READY" }, 
-        "antlion_knife_1": { text: "SHIFT飞扑READY" }, "antlion_knife_2": { text: "右键飞翔READY" }, "antlion_knife_3": { text: "下蹲遁地READY" },
+        "gigante_weapon_1": { text: "狂暴READY" }, 
+        "antlion_weapon_1": { text: "SHIFT飞扑READY" }, "antlion_weapon_2": { text: "右键飞翔READY" }, "antlion_weapon_3": { text: "下蹲遁地READY" },
     },
 };
 

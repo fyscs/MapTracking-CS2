@@ -236,5 +236,29 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "25496",
     "_template_lump_ent_index": "5"
+  },
+  {
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
+    "vscripts": "",
+    "targetname": "[PR#]zombie_sky_fire_relay",
+    "classname": "logic_relay",
+    "origin": "0.003906 -47.998047 -0.000244",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "29524",
+    "_template_lump_ent_index": "6",
+    "connections": [
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]artifact_owner_script",
+        "input": "RunScriptInput",
+        "param": "start",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
   }
 ]

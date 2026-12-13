@@ -283,67 +283,7 @@ Instance.OnScriptInput("pomni", (inputData) => {
     resetPomniState();
 });
 
-//区块五：玩家状态重置脚本
-
-// 重置IO
-const RESET_INPUTS = [
-    { input: "KeyValue", value: "targetname player" },
-    { input: "KeyValue", value: "speed 1" },
-    { input: "KeyValue", value: "runspeed 1" },
-    { input: "KeyValue", value: "gravity 1" },
-    { input: "Alpha", value: 255 },
-    { input: "SetDamageFilter" },
-    { input: "ClearContext" },
-    { input: "SetDamageFilter", value: "jingzhizhuaren_filter", delay: 0.1 }
-];
-
-// 临时数据
-let lastResetTarget = null;  // 本次流程的重置目标，流程结束后清空
-
-function resetPlayerState() {
-    lastResetTarget = null;
-}
-
-function applyResetInputs(pawn) {
-    if (!pawn || !pawn.IsValid()) return;
-
-    for (const cfg of RESET_INPUTS) {
-        pawn.FireInput(cfg);
-    }
-
-    lastResetTarget = pawn;
-}
-
-// 对所有存活玩家执行一遍重置
-function applyResetInputsToAllPlayers() {
-    const controllers = Instance.GetAllPlayerControllers();
-    for (const ctrl of controllers) {
-        if (!ctrl || !ctrl.IsValid()) continue;
-
-        const pawn = ctrl.GetPlayerPawn();
-        if (!pawn || !pawn.IsValid() || !pawn.IsAlive()) continue;
-
-        applyResetInputs(pawn);
-    }
-}
-
-// 玩家死亡时只重置该玩家
-Instance.OnPlayerKill((event) => {
-    resetPlayerState();
-    applyResetInputs(event.player);
-    Entities.FireInput({ name: "logic_measure_movement", input: "Disable" });
-    Entities.FireInput({ name: "logic_measure_movement", input: "Enable", delay: 0.02 });
-    resetPlayerState();
-});
-
-// 玩家阵营变化时只重置该玩家
-Instance.OnPlayerTeamChanged((event) => {
-    resetPlayerState();
-    applyResetInputs(event.player);
-    resetPlayerState();
-});
-
-//区块六：弹药
+//区块五：弹药
 
 let lastAmmoTarget = null;
 
@@ -379,7 +319,5 @@ Instance.OnRoundStart(() => {
     resetChatState();
     resetTeleState();
     resetPomniState();
-    applyResetInputsToAllPlayers();
-    resetPlayerState();
     resetAmmoState();
 });

@@ -974,5 +974,29 @@
         "limit": -1
       }
     ]
+  },
+  {
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
+    "vscripts": "",
+    "targetname": "[PR#]big_daddy_relay",
+    "classname": "logic_relay",
+    "origin": "-24.000000 74.000000 40.000000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "29525",
+    "_template_lump_ent_index": "16",
+    "connections": [
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]artifact_owner_script",
+        "input": "RunScriptInput",
+        "param": "start",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
   }
 ]

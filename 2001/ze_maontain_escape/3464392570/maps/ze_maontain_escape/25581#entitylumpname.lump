@@ -3,45 +3,29 @@
 
 [
   {
-    "wait": "1.000000",
-    "filtername": "[PR#]flamethrower_filter",
-    "spawnflags": "4097",
-    "globalname": "",
-    "StartDisabled": "1",
-    "local.scales": "0.000000 0.000000 0.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "[PR#]flamethrower_weapon",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
     "vscripts": "",
-    "targetname": "[PR#]flamethrower_throw_trigger",
-    "classname": "trigger_multiple",
-    "origin": "0.000000 0.000000 0.000000",
+    "targetname": "[PR#]flamethrower_relay",
+    "classname": "logic_relay",
+    "origin": "26.000000 -52.000000 -16.000000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "25598",
-    "model": "maps/ze_maontain_escape/entities/flamethrower_throw_trigger_25598.vmdl",
+    "hammerUniqueId": "29527",
     "_template_lump_ent_index": "0",
     "connections": [
       {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "keyvalue",
-        "param": "targetname player",
+        "output": "OnSpawn",
+        "target": "[PR#]artifact_owner_script",
+        "input": "RunScriptInput",
+        "param": "start",
         "delay": 0,
-        "limit": -1
+        "limit": 1
       },
       {
-        "output": "OnStartTouch",
-        "target": "!self",
-        "input": "Disable",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
+        "output": "OnTrigger",
         "target": "[PR#]flamethrower_mm",
         "input": "SetMeasureTarget",
         "param": "[PR#]flamethrower_move_parent",
@@ -49,9 +33,9 @@
         "limit": -1
       },
       {
-        "output": "OnStartTouch",
+        "output": "OnTrigger",
         "target": "[PR#]flamethrower_game_ui",
-        "input": "Deactivate",
+        "input": "FireUser2",
         "param": "",
         "delay": 0,
         "limit": -1
@@ -99,7 +83,7 @@
       {
         "output": "OnPlayerPickup",
         "target": "[PR#]flamethrower_game_ui",
-        "input": "Activate",
+        "input": "FireUser1",
         "param": "",
         "delay": 0,
         "limit": -1
@@ -309,6 +293,22 @@
         "output": "OnCase16",
         "target": "[PR#]flamethrower_cool_compare",
         "input": "Compare",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Activate",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser2",
+        "target": "!self",
+        "input": "Deactivate",
         "param": "",
         "delay": 0,
         "limit": -1
