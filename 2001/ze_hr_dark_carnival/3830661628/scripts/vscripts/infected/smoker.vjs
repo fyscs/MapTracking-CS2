@@ -258,7 +258,7 @@ function UpdateState(smoker) {
     }
 
     const isAttack = smoker.IsInputPressed(CSInputs.ATTACK);
-    if (isAttack) {
+    if (isAttack && smoker.IsAlive()) {
         state.shootCD = CONFIG.shootCD;
         const smokerPosition = smoker.GetEyePosition();
         const angles = smoker.GetEyeAngles();
