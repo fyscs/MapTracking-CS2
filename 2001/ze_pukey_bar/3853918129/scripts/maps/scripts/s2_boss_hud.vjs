@@ -168,8 +168,8 @@ Instance.OnScriptInput("BossStart", () => {
 });
 
 Instance.OnScriptInput("AddPlayer", () => {
-	bossMax += 300;
-	bossCur += 300;
+	bossMax += 500;
+	bossCur += 500;
 	if (hudActive) {
 		updateHud();
 	}
