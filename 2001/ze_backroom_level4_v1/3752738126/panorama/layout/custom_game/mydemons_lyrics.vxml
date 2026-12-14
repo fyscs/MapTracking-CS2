@@ -4,8 +4,10 @@
 <root>
     <styles>
         <include src="s2r://panorama/styles/custom_game/mydemons_lyrics.vcss" />
+        <include src="s2r://panorama/styles/custom_game/white_screen.vcss" />
     </styles>
     <Panel class="MDRoot" hittest="false">
+        <Panel id="ws_white" class="WsWhite" hittest="false" />
         <Panel id="md_wrap" class="MDWrap" hittest="false">
             <Panel id="md_line_0" class="MDLine" hittest="false">
                 <Label id="md_en_0" class="MDEn" text="I cannot stop this sickness taking over" hittest="false" />

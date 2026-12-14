@@ -23,7 +23,7 @@
 // Note: this is a cs_script ES module; opening it with double-click / JScript
 // shows a compile error - that is the Windows script host, not a real bug.
 
-import { Instance, Entities } from "cs_script/point_script";
+import { Instance, Entities, Console } from "cs_script/point_script";
 
 // The layout entity in the map is named level4_intro_HUD (capital HUD).
 // Try that first, then the lowercase spelling as a fallback.
@@ -43,40 +43,27 @@ const TITLE_OUT_AT = 4.00;
 let layoutEntity = null;
 let lastTry = -99.0;
 let token = 0;
+let autoPlayed = false;
 
 function GetLayout() {
-    if (layoutEntity && layoutEntity.IsValid && layoutEntity.IsValid()) {
-        return layoutEntity;
+    if (layoutEntity) {
+        if (typeof layoutEntity.SetHasClass === "function"
+            && typeof layoutEntity.IsValid === "function" && layoutEntity.IsValid()) {
+            return layoutEntity;
+        }
+        layoutEntity = null;
     }
     for (const name of LAYOUT_NAMES) {
         const found = Entities.FindByName(name);
-        if (found && found.length > 0 && found[0] && found[0].IsValid()) {
-            layoutEntity = found[0];
+        /** @type {any} d.ts 声明成 Entity，实际是 CustomHudLayout */
+        const ent = found && found.length > 0 ? found[0] : null;
+        if (ent && typeof ent.SetHasClass === "function") {
+            layoutEntity = ent;
             return layoutEntity;
         }
     }
-    const now = Instance.GetGameTime();
-    if (now - lastTry < 2.0) {
-        return null;
-    }
-    lastTry = now;
-    const spawned = (() => {
-        try {
-            return Entities.Spawn([
-                {
-                    classname: "custom_hud_layout",
-                    targetname: LAYOUT_NAMES[0],
-                    layout: LAYOUT_FILE,
-                },
-            ]);
-        } catch (err) {
-            return null;    // Spawn is experimental: never let it kill the script
-        }
-    })();
-    if (spawned && spawned.length > 0 && spawned[0]) {
-        layoutEntity = spawned[0];
-        return layoutEntity;
-    }
+    // custom_hud_layout 不能运行时 Spawn（bad classname），别再用那条兜底：
+    // Spawn 失败也会返回非空数组，被当成功缓存后每个 SetHasClass 都会抛异常。
     return null;
 }
 
@@ -149,26 +136,73 @@ function PlayFrame(layout, myToken) {
 
 function Play() {
     const myToken = ++token;
-    const layout = GetLayout();
-    if (!layout) {
-        Instance.Delay(0.25).then(() => {
-            if (myToken === token) {
-                const l = GetLayout();
-                if (l) PlayFrame(l, myToken);
+    let tries = 0;
+    // 布局实体可能比脚本晚一点才可查；0.25s 一次最多重试 20 次（5 秒）
+    const attempt = () => {
+        if (myToken !== token) {
+            return;
+        }
+        const layout = GetLayout();
+        if (layout) {
+            try {
+                PlayFrame(layout, myToken);
+            } catch (err) {
+                Console.Log("[level4_intro] PlayFrame 出错：" + err);
             }
-        });
+            return;
+        }
+        tries++;
+        if (tries === 1) {
+            Console.Log("[level4_intro] 暂时找不到 custom_hud_layout（level4_intro_HUD），继续重试…");
+        }
+        if (tries >= 20) {
+            Console.Log("[level4_intro] 播放失败：找不到 targetname = level4_intro_HUD 的 custom_hud_layout 实体");
+            return;
+        }
+        Instance.Delay(0.25).then(attempt);
+    };
+    attempt();
+}
+
+function StartAuto() {
+    if (autoPlayed) {
         return;
     }
-    PlayFrame(layout, myToken);
+    autoPlayed = true;
+    Instance.Delay(AUTO_DELAY).then(() => {
+        Console.Log("[level4_intro] 自动播放开场标题");
+        Play();
+    });
 }
 
 // Map IO fires br_play -> RunScriptInput, so accept both names.
-Instance.OnScriptInput("intro_play", () => { Play(); });
-Instance.OnScriptInput("br_play", () => { Play(); });
+Instance.OnScriptInput("intro_play", () => {
+    Console.Log("[level4_intro] 收到脚本输入 intro_play，重播标题");
+    Play();
+});
+Instance.OnScriptInput("br_play", () => {
+    Play();
+});
 
 Instance.OnActivate(() => {
-    if (!AUTO_PLAY) return;
-    Instance.Delay(AUTO_DELAY).then(() => {
-        Play();
-    });
+    const layout = GetLayout();
+    Console.Log("[level4_intro] OnActivate，HUD 布局："
+        + (layout ? "已连上 level4_intro_HUD" : "未找到（稍后播放时重试）"));
+    if (!AUTO_PLAY) {
+        return;
+    }
+    // 关键：服务器 Spawn 比客户端加载快得多。OnActivate 时往往还在加载画面里，
+    // 若立刻播 5 秒标题，等玩家真正进场时早就播完了（控制台日志可见玩家 10 多秒后才到位）。
+    // 所以改为：已有玩家在场才立即播，否则等第一个玩家 OnPlayerActivate（加载完成、可开始渲染）再播。
+    const players = Instance.GetAllPlayerControllers();
+    if (players && players.length > 0) {
+        StartAuto();
+    }
+});
+
+Instance.OnPlayerActivate(() => {
+    Console.Log("[level4_intro] 玩家加载完成进场");
+    if (AUTO_PLAY) {
+        StartAuto();
+    }
 });

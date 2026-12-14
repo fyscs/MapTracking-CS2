@@ -83,39 +83,24 @@ let layoutEntity = null;
 let lastSpawnTry = -99.0;
 
 function GetLayout() {
-    if (layoutEntity && layoutEntity.IsValid && layoutEntity.IsValid()) {
-        return layoutEntity;
+    if (layoutEntity) {
+        // 验身：光有 IsValid() 不够，缓存里可能是"同名但不是 layout"的实体
+        if (typeof layoutEntity.SetHasClass === "function"
+            && typeof layoutEntity.IsValid === "function" && layoutEntity.IsValid()) {
+            return layoutEntity;
+        }
+        layoutEntity = null;
     }
 
     const found = Entities.FindByName(LAYOUT_NAME);
-    if (found && found.length > 0 && found[0] && found[0].IsValid()) {
-        layoutEntity = found[0];
+    /** @type {any} d.ts 声明成 Entity，实际是 CustomHudLayout */
+    const ent = found && found.length > 0 ? found[0] : null;
+    if (ent && typeof ent.SetHasClass === "function") {
+        layoutEntity = ent;
         return layoutEntity;
     }
-
-    const now = Instance.GetGameTime();
-    if (now - lastSpawnTry < 2.0) {
-        return null;
-    }
-    lastSpawnTry = now;
-
-    const spawned = (() => {
-        try {
-            return Entities.Spawn([
-                {
-                    classname: "custom_hud_layout",
-                    targetname: LAYOUT_NAME,
-                    layout: LAYOUT_FILE,
-                },
-            ]);
-        } catch (err) {
-            return null;    // Spawn is experimental: never let it kill the script
-        }
-    })();
-    if (spawned && spawned.length > 0 && spawned[0]) {
-        layoutEntity = spawned[0];
-        return layoutEntity;
-    }
+    // custom_hud_layout 不能运行时 Spawn（bad classname），这里不再兜底创建：
+    // 之前那次 Spawn 失败仍返回非空数组，被当成功缓存，之后每个 SetHasClass 都炸。
     return null;
 }
 
