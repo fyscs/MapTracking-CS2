@@ -6,6 +6,9 @@
         <include src="s2r://panorama/styles/custom_game/s2_bar_player.vcss" />
     </styles>
     <Panel class="Root" hittest="false">
+        <Panel id="hks_prompt" class="HksPrompt Hidden" hittest="false">
+            <Label id="hks_prompt_text" class="HksPromptText" text="{s:hks_hint}" hittest="false" />
+        </Panel>
         <Panel id="players_container" class="PlayersContainer" hittest="false">
             <Panel id="player_panel_0" class="PlayerPanel Hidden" hittest="false">
                 <Label id="coin_label_0" class="CoinRow" text="硬币: {s:coins}" hittest="false" />

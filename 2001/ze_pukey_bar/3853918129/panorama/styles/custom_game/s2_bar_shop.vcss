@@ -6,44 +6,76 @@
     height: 100%;
 }
 .ShopPanel {
-    width: 620px;
+    width: 688px;
     horizontal-align: center;
     vertical-align: center;
     flow-children: down;
-    padding: 14px 18px;
-    background-color: #140a1ef0;
-    border: 2px solid #e855c5cc;
+    padding: 14px 16px;
+    background-color: #12091cf5;
+    border: 2px solid #e855c5d8;
     border-radius: 6px;
     transition-property: opacity;
-    transition-duration: 0.18s;
+    transition-duration: 0.16s;
     opacity: 1;
 }
 .ShopPanel.Hidden {
     opacity: 0;
     visibility: collapse;
 }
+.Hidden {
+    visibility: collapse;
+}
 .HeaderRow {
     width: 100%;
     height: 32px;
     margin-bottom: 6px;
+    flow-children: right;
+}
+.HeaderLeft {
+    width: fill-parent-flow( 1.0 );
+    vertical-align: center;
+    flow-children: right;
 }
 .Title {
-    horizontal-align: left;
     vertical-align: center;
-    font-size: 20px;
+    font-size: 19px;
     font-weight: bold;
     color: #ff9ee8;
     text-shadow: 0px 1px 3px #000000ff;
+    margin-right: 10px;
+}
+.SlotInfo {
+    vertical-align: center;
+    font-size: 13px;
+    font-weight: bold;
+    color: #cbb4dc;
+}
+.HeaderRight {
+    vertical-align: center;
+    flow-children: right;
+}
+.BalanceBar {
+    padding: 3px 10px;
+    margin-right: 8px;
+    background-color: #2a1438ee;
+    border: 1px solid #ff88dd88;
+    border-radius: 4px;
+    vertical-align: center;
+}
+.BalanceText {
+    font-size: 15px;
+    font-weight: bold;
+    color: #ffdd77;
+    text-shadow: 0px 1px 2px #000000ff;
 }
 .CloseButton {
-    horizontal-align: right;
     vertical-align: center;
-    padding: 3px 12px;
+    padding: 4px 11px;
     background-color: #2a1438ee;
     border: 1px solid #e855c5aa;
     border-radius: 4px;
     transition-property: background-color, border;
-    transition-duration: 0.12s;
+    transition-duration: 0.1s;
 }
 .CloseButton:hover {
     background-color: #d91e6bdd;
@@ -58,154 +90,326 @@
 .Divider {
     width: 100%;
     height: 2px;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
     background-color: gradient( linear, 0% 0%, 100% 0%, from( #d91e6b ), to( #ff66d933 ) );
 }
-.TopInfoRow {
+.CardsRow {
     width: 100%;
     flow-children: right;
     margin-bottom: 8px;
 }
-.RuleHint {
+.HexCard {
     width: fill-parent-flow( 1.0 );
-    vertical-align: center;
-    font-size: 12px;
-    color: #c8b0d4;
-    padding-right: 10px;
+    flow-children: down;
+    padding: 10px;
+    border-radius: 6px;
+    transition-property: brightness, border;
+    transition-duration: 0.12s;
 }
-.BalanceBar {
-    padding: 4px 12px;
-    background-color: #2a1438ee;
-    border: 1px solid #ff88dd88;
-    border-radius: 4px;
-    vertical-align: center;
+.HexCardGap {
+    margin-right: 8px;
 }
-.BalanceText {
-    font-size: 16px;
+.HexCard:hover {
+    brightness: 1.1;
+}
+.HexCard.TierSilver {
+    background-color: gradient( linear, 0% 0%, 0% 100%, from( #1a2436f5 ), to( #101622fa ) );
+    border: 2px solid #8fb8deff;
+}
+.HexCard.TierGold {
+    background-color: gradient( linear, 0% 0%, 0% 100%, from( #34240ef5 ), to( #1c130afa ) );
+    border: 2px solid #f5c242ff;
+}
+.HexCard.TierPrism {
+    background-color: gradient( linear, 0% 0%, 100% 100%, from( #40144af5 ), color-stop( 0.55, #181c42fa ), to( #381234f5 ) );
+    border: 2px solid #ff7be5ff;
+}
+.CardBadgeRow {
+    width: 100%;
+    flow-children: right;
+    margin-bottom: 8px;
+}
+.TierBadge {
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-size: 11px;
     font-weight: bold;
-    color: #ffdd77;
-    text-shadow: 0px 1px 2px #000000ff;
+    margin-right: 6px;
 }
-.TwoColRow {
+.TierBadge.BadgeSilver {
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #4b6c8c ), to( #8fb8de ) );
+    color: #0e1621;
+}
+.TierBadge.BadgeGold {
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #b87b14 ), to( #f5c242 ) );
+    color: #241504;
+}
+.TierBadge.BadgePrism {
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #ff4dc4 ), color-stop( 0.5, #8b5cf6 ), to( #38d9f5 ) );
+    color: #ffffff;
+}
+.TagPill {
+    padding: 2px 6px;
+    border-radius: 3px;
+    background-color: #00000066;
+    font-size: 11px;
+    font-weight: bold;
+    color: #e8d8f5;
+}
+.CardTitleRow {
     width: 100%;
     flow-children: right;
     margin-bottom: 7px;
 }
-.HalfCard {
-    width: fill-parent-flow( 1.0 );
-    flow-children: down;
-    padding: 8px 11px;
-    background-color: #1f0e2ddd;
-    border: 1px solid #e855c566;
-    border-radius: 5px;
+.HexEmblem {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    margin-right: 8px;
+    vertical-align: center;
 }
-.HalfCardLeft {
-    margin-right: 7px;
+.HexEmblem.EmbSilver {
+    background-color: gradient( linear, 0% 0%, 100% 100%, from( #a8cde8 ), to( #4d6f91 ) );
+    border: 1px solid #d4ebff;
 }
-.HalfCard.Purchased {
-    background-color: #191520dd;
-    border: 1px solid #554d6088;
-    saturation: 0.15;
-    brightness: 0.72;
+.HexEmblem.EmbGold {
+    background-color: gradient( linear, 0% 0%, 100% 100%, from( #ffe58a ), to( #b87310 ) );
+    border: 1px solid #fff2bd;
 }
-.HalfCard.Purchased .BuyButtonSmall {
-    background-color: #36303eee;
-    border: 1px solid #665d72aa;
+.HexEmblem.EmbPrism {
+    background-color: gradient( linear, 0% 0%, 100% 100%, from( #ff66d9 ), color-stop( 0.5, #7c3aed ), to( #38e8ff ) );
+    border: 1px solid #ffd6f8;
 }
-.ItemTitleRow {
-    width: 100%;
-    flow-children: right;
-    margin-bottom: 2px;
-}
-.ItemName {
+.EmbText {
+    horizontal-align: center;
+    vertical-align: center;
     font-size: 15px;
     font-weight: bold;
-    color: #ff9ee8;
-    text-shadow: 0px 1px 2px #000000ff;
-    margin-right: 8px;
-}
-.ItemTag {
-    vertical-align: center;
-    padding: 1px 6px;
-    font-size: 11px;
-    font-weight: bold;
     color: #ffffff;
-    background-color: gradient( linear, 0% 0%, 100% 0%, from( #d91e6b ), to( #ff66d9 ) );
-    border-radius: 3px;
+    text-shadow: 0px 1px 2px #000000cc;
 }
-.ItemTag.TagSoft {
-    background-color: gradient( linear, 0% 0%, 100% 0%, from( #7a2c9e ), to( #b355e8 ) );
-}
-.ItemTag.TagGold {
-    background-color: gradient( linear, 0% 0%, 100% 0%, from( #c47a10 ), to( #f2b830 ) );
-}
-.ItemDesc {
-    font-size: 12px;
-    color: #e8dff0;
-    margin-bottom: 4px;
-}
-.HalfBottomRow {
-    width: 100%;
-    flow-children: right;
-}
-.ItemPrice {
-    font-size: 14px;
-    font-weight: bold;
-    color: #ffdd77;
-    text-shadow: 0px 1px 2px #000000ff;
-}
-.HalfPrice {
+.CardName {
     width: fill-parent-flow( 1.0 );
     vertical-align: center;
+    font-size: 15px;
+    font-weight: bold;
+    color: #ffffff;
+    text-shadow: 0px 1px 2px #000000ff;
 }
-.BuyButtonSmall {
-    width: 62px;
-    height: 27px;
-    vertical-align: center;
-    background-color: gradient( linear, 0% 0%, 100% 0%, from( #b5185c ), to( #e855c5 ) );
-    border: 1px solid #ff9ee8cc;
+.CardDesc {
+    width: 100%;
+    height: 58px;
+    font-size: 12px;
+    color: #e6daf2;
+    margin-bottom: 8px;
+}
+.PickBtn {
+    width: 100%;
+    height: 30px;
     border-radius: 4px;
+    margin-bottom: 5px;
     transition-property: brightness, border;
     transition-duration: 0.1s;
 }
-.BuyButtonSmall:hover {
-    brightness: 1.25;
+.PickBtn:hover {
+    brightness: 1.2;
     border: 1px solid #ffffffff;
 }
-.BuyButtonSmall Label {
+.PickBtn.PickSilver {
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #3c5b7a ), to( #6c97bf ) );
+    border: 1px solid #b5d5f2;
+}
+.PickBtn.PickGold {
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #b87412 ), to( #e8b030 ) );
+    border: 1px solid #ffe499;
+}
+.PickBtn.PickPrism {
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #d91e85 ), color-stop( 0.5, #8b46f0 ), to( #2ab5e0 ) );
+    border: 1px solid #ffd6f8;
+}
+.PickBtn Label {
     horizontal-align: center;
     vertical-align: center;
     font-size: 13px;
     font-weight: bold;
     color: #ffffff;
-    text-shadow: 0px 1px 2px #000000ff;
+    text-shadow: 0px 1px 2px #000000dd;
 }
-.WeaponCard {
+.RerollBtn {
     width: 100%;
+    height: 24px;
+    border-radius: 4px;
+    background-color: #2a183aee;
+    border: 1px solid #e855c588;
+    transition-property: background-color, border, brightness;
+    transition-duration: 0.1s;
+}
+.RerollBtn:hover {
+    background-color: #602476ee;
+    border: 1px solid #ffffffff;
+}
+.RerollBtn.Disabled {
+    background-color: #221a2aee;
+    border: 1px solid #55486688;
+    saturation: 0.15;
+    brightness: 0.65;
+}
+.RerollBtn Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: #e6d6f5;
+}
+.RerollBar {
+    width: 100%;
+    flow-children: right;
+    margin-bottom: 8px;
+}
+.RerollHint {
+    width: fill-parent-flow( 1.0 );
+    vertical-align: center;
+    font-size: 12px;
+    color: #cbb4dc;
+    padding-right: 8px;
+}
+.RerollAllBtn {
+    height: 28px;
+    padding: 0px 12px;
+    border-radius: 4px;
+    background-color: #361c4aee;
+    border: 1px solid #e855c5aa;
+    transition-property: background-color, border;
+    transition-duration: 0.1s;
+}
+.RerollAllBtn:hover {
+    background-color: #702688ee;
+    border: 1px solid #ffffffff;
+}
+.RerollAllBtn.Disabled {
+    background-color: #221a2aee;
+    border: 1px solid #55486688;
+    saturation: 0.15;
+    brightness: 0.65;
+}
+.RerollAllBtn Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: #ffffff;
+}
+.PickedBox {
+    width: 100%;
+    flow-children: right;
+    padding: 14px 14px;
+    margin-bottom: 8px;
+    background-color: #1d0d2cee;
+    border: 1px solid #e855c588;
+    border-radius: 6px;
+}
+.PickedInfo {
+    width: fill-parent-flow( 1.0 );
     flow-children: down;
-    padding: 8px 11px;
-    margin-bottom: 7px;
-    background-color: #1f0e2ddd;
+    vertical-align: center;
+    padding-right: 12px;
+}
+.PickedTitle {
+    font-size: 16px;
+    font-weight: bold;
+    color: #ffdd77;
+    margin-bottom: 4px;
+}
+.PickedSub {
+    width: 100%;
+    font-size: 13px;
+    color: #e6d6f5;
+}
+.ExtraBuyBtn {
+    height: 38px;
+    padding: 0px 16px;
+    vertical-align: center;
+    border-radius: 5px;
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #c41c78 ), to( #f29d35 ) );
+    border: 2px solid #ffe294ee;
+    transition-property: brightness, border;
+    transition-duration: 0.1s;
+}
+.ExtraBuyBtn:hover {
+    brightness: 1.18;
+    border: 2px solid #ffffffff;
+}
+.ExtraBuyBtn.Disabled {
+    background-color: #2c2536ee;
+    border: 2px solid #6e608088;
+    saturation: 0.15;
+    brightness: 0.7;
+}
+.ExtraBuyBtn Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 13px;
+    font-weight: bold;
+    color: #ffffff;
+    text-shadow: 0px 1px 2px #000000dd;
+}
+.BottomUtilRow {
+    width: 100%;
+    flow-children: right;
+    margin-bottom: 8px;
+}
+.WeaponBox {
+    width: fill-parent-flow( 1.35 );
+    flow-children: down;
+    padding: 8px 10px;
+    margin-right: 8px;
+    background-color: #1e0f2dee;
     border: 1px solid #e855c566;
     border-radius: 5px;
 }
-.WeaponHeader {
+.BankBox {
+    width: fill-parent-flow( 1.0 );
+    flow-children: down;
+    padding: 8px 10px;
+    background-color: #121c2cee;
+    border: 1px solid #44cce888;
+    border-radius: 5px;
+}
+.UtilHeader {
     width: 100%;
     flow-children: right;
     margin-bottom: 5px;
 }
+.UtilTitlePink {
+    width: fill-parent-flow( 1.0 );
+    font-size: 13px;
+    font-weight: bold;
+    color: #ff9ee8;
+}
+.UtilTitleBank {
+    width: fill-parent-flow( 1.0 );
+    font-size: 13px;
+    font-weight: bold;
+    color: #7ee8ff;
+}
+.UtilPrice {
+    font-size: 13px;
+    font-weight: bold;
+    color: #ffdd77;
+}
 .WeaponRow {
     width: 100%;
     flow-children: right;
+    margin-top: 6px;
 }
 .WeaponButton {
     width: fill-parent-flow( 1.0 );
-    height: 30px;
-    margin-right: 6px;
+    height: 28px;
+    margin-right: 5px;
     background-color: #2f1742ee;
     border: 1px solid #e855c5aa;
     border-radius: 4px;
-    transition-property: background-color, border, brightness;
+    transition-property: background-color, border;
     transition-duration: 0.1s;
 }
 .WeaponButtonLast {
@@ -214,183 +418,28 @@
 .WeaponButton:hover {
     background-color: #a81c62ee;
     border: 1px solid #ffffffff;
-    brightness: 1.15;
 }
 .WeaponButton Label {
     horizontal-align: center;
     vertical-align: center;
-    font-size: 13px;
-    font-weight: bold;
-    color: #ffffff;
-    text-shadow: 0px 1px 2px #000000ff;
-}
-.GachaBar {
-    width: 100%;
-    flow-children: down;
-    padding: 8px 11px;
-    margin-bottom: 7px;
-    background-color: #1c0c2bee;
-    border: 1px solid #ffaa44aa;
-    border-radius: 5px;
-}
-.GachaTopRow {
-    width: 100%;
-    flow-children: right;
-    margin-bottom: 6px;
-}
-.GachaTitle {
-    font-size: 15px;
-    font-weight: bold;
-    color: #ffdd77;
-    text-shadow: 0px 1px 2px #000000ff;
-    margin-right: 8px;
-}
-.GachaBodyRow {
-    width: 100%;
-    flow-children: right;
-}
-.ReelBox {
-    width: fill-parent-flow( 1.0 );
-    height: 54px;
-    flow-children: down;
-    padding: 6px 10px;
-    margin-right: 8px;
-    background-color: #12061cee;
-    border: 2px solid #e855c588;
-    border-radius: 5px;
-    transition-property: border, background-color;
-    transition-duration: 0.12s;
-}
-.ReelBox.StateIdle {
-    border: 2px solid #e855c588;
-    background-color: #12061cee;
-}
-.ReelBox.StateSpin {
-    border: 2px solid #ffdd55ff;
-    background-color: #29123bee;
-}
-.ReelBox.StateSsr {
-    border: 2px solid #ffdd44ff;
-    background-color: #3a1a28ee;
-}
-.ReelBox.StateSr {
-    border: 2px solid #ff66d9ff;
-    background-color: #33103bee;
-}
-.ReelBox.StateR {
-    border: 2px solid #55ddffff;
-    background-color: #112438ee;
-}
-.ReelBox.StateBad {
-    border: 2px solid #66ff55ff;
-    background-color: #152b18ee;
-}
-.ReelBox.StateMiss {
-    border: 2px solid #887799cc;
-    background-color: #1a1420ee;
-}
-.ReelTopLine {
-    width: 100%;
-    flow-children: right;
-    margin-bottom: 2px;
-}
-.ReelTier {
-    vertical-align: center;
     font-size: 12px;
     font-weight: bold;
-    color: #ffdd77;
-    margin-right: 8px;
-}
-.ReelName {
-    vertical-align: center;
-    font-size: 15px;
-    font-weight: bold;
     color: #ffffff;
-    text-shadow: 0px 1px 2px #000000ff;
-}
-.ReelDesc {
-    font-size: 12px;
-    color: #e8c8f0;
-}
-.SpinButton {
-    width: 146px;
-    height: 54px;
-    vertical-align: center;
-    background-color: gradient( linear, 0% 0%, 100% 0%, from( #d91e6b ), to( #ff9933 ) );
-    border: 2px solid #ffdd88dd;
-    border-radius: 5px;
-    transition-property: brightness, border, background-color;
-    transition-duration: 0.12s;
-}
-.SpinButton:hover {
-    brightness: 1.2;
-    border: 2px solid #ffffffff;
-}
-.SpinButton.Spinning {
-    background-color: #3c2648ee;
-    border: 2px solid #aa88bb88;
-    brightness: 0.85;
-}
-.SpinButton Label {
-    horizontal-align: center;
-    vertical-align: center;
-    font-size: 15px;
-    font-weight: bold;
-    color: #ffffff;
-    text-shadow: 0px 1px 2px #000000ff;
-}
-.ItemTag.TagBank {
-    background-color: gradient( linear, 0% 0%, 100% 0%, from( #1a7a8a ), to( #38c2d8 ) );
-}
-.BankBar {
-    width: 100%;
-    flow-children: right;
-    padding: 8px 11px;
-    margin-bottom: 7px;
-    background-color: #131b2bee;
-    border: 1px solid #44cce888;
-    border-radius: 5px;
-}
-.BankInfo {
-    width: fill-parent-flow( 1.0 );
-    flow-children: down;
-    vertical-align: center;
-    padding-right: 8px;
-}
-.BankTitleRow {
-    width: 100%;
-    flow-children: right;
-    margin-bottom: 2px;
-}
-.BankTitle {
-    font-size: 15px;
-    font-weight: bold;
-    color: #7ee8ff;
-    text-shadow: 0px 1px 2px #000000ff;
-    margin-right: 8px;
-}
-.BankBalance {
-    vertical-align: center;
-    margin-left: 10px;
-    font-size: 14px;
-    font-weight: bold;
-    color: #ffdd77;
-    text-shadow: 0px 1px 2px #000000ff;
 }
 .BankHint {
-    font-size: 12px;
+    font-size: 11px;
     color: #b8dce8;
+    margin-bottom: 4px;
 }
 .BankActions {
-    vertical-align: center;
+    width: 100%;
     flow-children: right;
 }
 .BankBtn {
-    width: 82px;
-    height: 32px;
-    vertical-align: center;
+    width: fill-parent-flow( 1.0 );
+    height: 26px;
     border-radius: 4px;
-    transition-property: brightness, border, background-color;
+    transition-property: brightness, border;
     transition-duration: 0.1s;
 }
 .BankBtn:hover {
@@ -410,15 +459,14 @@
     background-color: #2c2a35ee;
     border: 1px solid #5c5868aa;
     saturation: 0.15;
-    brightness: 0.72;
+    brightness: 0.7;
 }
 .BankBtn Label {
     horizontal-align: center;
     vertical-align: center;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: bold;
     color: #ffffff;
-    text-shadow: 0px 1px 2px #000000ff;
 }
 .FeedbackBar {
     width: 100%;
@@ -429,7 +477,7 @@
 }
 .FeedbackText {
     width: 100%;
-    font-size: 13px;
+    font-size: 12px;
     color: #ffb8ee;
     text-shadow: 0px 1px 2px #000000ff;
 }
