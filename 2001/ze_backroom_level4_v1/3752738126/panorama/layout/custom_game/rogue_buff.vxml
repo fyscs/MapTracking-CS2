@@ -24,29 +24,115 @@
         <Panel id="rb_pick" class="RbPick" hittest="false">
             <Panel class="RbPickDim" hittest="false" />
             <Panel class="RbPickBox" hittest="false">
+                <Panel class="RbPickTopOrn" hittest="false">
+                    <Panel class="RbPickTopLine" hittest="false" />
+                    <Label class="RbPickTopDot" text="◆" />
+                    <Panel class="RbPickTopLine" hittest="false" />
+                </Panel>
                 <Label class="RbPickTitle" text="选择一项词条" />
                 <Label class="RbPickSub" text="点击卡牌自选 · 每次触发可刷新 1 次" />
                 <Panel class="RbPickCards" hittest="false">
                     <Button id="rb_pick_1" class="RbPickCard P1">
-                        <Panel class="RbPickBand" hittest="false" />
-                        <Label class="RbPickKind" text="{s:Kind}" />
-                        <Label class="RbPickName" text="{s:Name}" />
-                        <Panel class="RbPickLine" hittest="false" />
-                        <Label class="RbPickDesc" text="{s:Desc}" />
+                        <Panel class="RbPickDeco" hittest="false">
+                            <Panel class="RbPickCornerBar C_TL_H" hittest="false" />
+                            <Panel class="RbPickCornerBar C_TL_V" hittest="false" />
+                            <Panel class="RbPickCornerBar C_TR_H" hittest="false" />
+                            <Panel class="RbPickCornerBar C_TR_V" hittest="false" />
+                            <Panel class="RbPickCornerBar C_BL_H" hittest="false" />
+                            <Panel class="RbPickCornerBar C_BL_V" hittest="false" />
+                            <Panel class="RbPickCornerBar C_BR_H" hittest="false" />
+                            <Panel class="RbPickCornerBar C_BR_V" hittest="false" />
+                            <Label class="RbPickNo" text="01" />
+                        </Panel>
+                        <Panel class="RbPickBody" hittest="false">
+                            <Panel class="RbPickBand" hittest="false" />
+                            <Label class="RbPickKind" text="{s:Kind}" />
+                            <Label class="RbPickName" text="{s:Name}" />
+                            <Panel class="RbPickOrn" hittest="false">
+                                <Panel class="RbPickOrnLine" hittest="false" />
+                                <Label class="RbPickOrnDot" text="◆" />
+                                <Panel class="RbPickOrnLine" hittest="false" />
+                            </Panel>
+                            <Label class="RbPickDesc" text="{s:Desc}" />
+                        </Panel>
+                        <Panel class="RbPickGlow" hittest="false">
+                            <Panel class="RbPickGlowEdge E_T" hittest="false" />
+                            <Panel class="RbPickGlowEdge E_B" hittest="false" />
+                            <Panel class="RbPickGlowEdge E_L" hittest="false" />
+                            <Panel class="RbPickGlowEdge E_R" hittest="false" />
+                            <Panel class="RbPickSpark S_T" hittest="false" />
+                            <Panel class="RbPickSpark S_R" hittest="false" />
+                            <Panel class="RbPickSpark S_B" hittest="false" />
+                            <Panel class="RbPickSpark S_L" hittest="false" />
+                        </Panel>
                     </Button>
                     <Button id="rb_pick_2" class="RbPickCard P2">
-                        <Panel class="RbPickBand" hittest="false" />
-                        <Label class="RbPickKind" text="{s:Kind}" />
-                        <Label class="RbPickName" text="{s:Name}" />
-                        <Panel class="RbPickLine" hittest="false" />
-                        <Label class="RbPickDesc" text="{s:Desc}" />
+                        <Panel class="RbPickDeco" hittest="false">
+                            <Panel class="RbPickCornerBar C_TL_H" hittest="false" />
+                            <Panel class="RbPickCornerBar C_TL_V" hittest="false" />
+                            <Panel class="RbPickCornerBar C_TR_H" hittest="false" />
+                            <Panel class="RbPickCornerBar C_TR_V" hittest="false" />
+                            <Panel class="RbPickCornerBar C_BL_H" hittest="false" />
+                            <Panel class="RbPickCornerBar C_BL_V" hittest="false" />
+                            <Panel class="RbPickCornerBar C_BR_H" hittest="false" />
+                            <Panel class="RbPickCornerBar C_BR_V" hittest="false" />
+                            <Label class="RbPickNo" text="02" />
+                        </Panel>
+                        <Panel class="RbPickBody" hittest="false">
+                            <Panel class="RbPickBand" hittest="false" />
+                            <Label class="RbPickKind" text="{s:Kind}" />
+                            <Label class="RbPickName" text="{s:Name}" />
+                            <Panel class="RbPickOrn" hittest="false">
+                                <Panel class="RbPickOrnLine" hittest="false" />
+                                <Label class="RbPickOrnDot" text="◆" />
+                                <Panel class="RbPickOrnLine" hittest="false" />
+                            </Panel>
+                            <Label class="RbPickDesc" text="{s:Desc}" />
+                        </Panel>
+                        <Panel class="RbPickGlow" hittest="false">
+                            <Panel class="RbPickGlowEdge E_T" hittest="false" />
+                            <Panel class="RbPickGlowEdge E_B" hittest="false" />
+                            <Panel class="RbPickGlowEdge E_L" hittest="false" />
+                            <Panel class="RbPickGlowEdge E_R" hittest="false" />
+                            <Panel class="RbPickSpark S_T" hittest="false" />
+                            <Panel class="RbPickSpark S_R" hittest="false" />
+                            <Panel class="RbPickSpark S_B" hittest="false" />
+                            <Panel class="RbPickSpark S_L" hittest="false" />
+                        </Panel>
                     </Button>
                     <Button id="rb_pick_3" class="RbPickCard P3">
-                        <Panel class="RbPickBand" hittest="false" />
-                        <Label class="RbPickKind" text="{s:Kind}" />
-                        <Label class="RbPickName" text="{s:Name}" />
-                        <Panel class="RbPickLine" hittest="false" />
-                        <Label class="RbPickDesc" text="{s:Desc}" />
+                        <Panel class="RbPickDeco" hittest="false">
+                            <Panel class="RbPickCornerBar C_TL_H" hittest="false" />
+                            <Panel class="RbPickCornerBar C_TL_V" hittest="false" />
+                            <Panel class="RbPickCornerBar C_TR_H" hittest="false" />
+                            <Panel class="RbPickCornerBar C_TR_V" hittest="false" />
+                            <Panel class="RbPickCornerBar C_BL_H" hittest="false" />
+                            <Panel class="RbPickCornerBar C_BL_V" hittest="false" />
+                            <Panel class="RbPickCornerBar C_BR_H" hittest="false" />
+                            <Panel class="RbPickCornerBar C_BR_V" hittest="false" />
+                            <Label class="RbPickNo" text="03" />
+                        </Panel>
+                        <Panel class="RbPickBody" hittest="false">
+                            <Panel class="RbPickBand" hittest="false" />
+                            <Label class="RbPickKind" text="{s:Kind}" />
+                            <Label class="RbPickName" text="{s:Name}" />
+                            <Panel class="RbPickOrn" hittest="false">
+                                <Panel class="RbPickOrnLine" hittest="false" />
+                                <Label class="RbPickOrnDot" text="◆" />
+                                <Panel class="RbPickOrnLine" hittest="false" />
+                            </Panel>
+                            <Label class="RbPickDesc" text="{s:Desc}" />
+                        </Panel>
+                        <Panel class="RbPickGlow" hittest="false">
+                            <Panel class="RbPickGlowEdge E_T" hittest="false" />
+                            <Panel class="RbPickGlowEdge E_B" hittest="false" />
+                            <Panel class="RbPickGlowEdge E_L" hittest="false" />
+                            <Panel class="RbPickGlowEdge E_R" hittest="false" />
+                            <Panel class="RbPickSpark S_T" hittest="false" />
+                            <Panel class="RbPickSpark S_R" hittest="false" />
+                            <Panel class="RbPickSpark S_B" hittest="false" />
+                            <Panel class="RbPickSpark S_L" hittest="false" />
+                        </Panel>
                     </Button>
                 </Panel>
                 <Button id="rb_refresh_btn" class="RbRefreshBtn">

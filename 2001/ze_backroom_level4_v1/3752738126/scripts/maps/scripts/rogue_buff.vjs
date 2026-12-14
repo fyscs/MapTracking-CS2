@@ -73,6 +73,9 @@ const RARITY_WEIGHT = { common: 50, rare: 35, epic: 15 };
 
 // 三选一等待玩家点击的时长（秒）。超时不消耗本区域抽取次数，离开再进可重新触发。
 const PICK_TIMEOUT = 15;
+// 选卡后的退场动画时长（秒）：选中卡向上消失、其余卡向下碎落，播完再收面板弹结果。
+// 与 rogue_buff.css 的 rb_pick_out_up / rb_pick_shatter_down 时长保持一致。
+const PICK_OUT_SECONDS = 0.55;
 
 // 品质从低到高：普通(白) < 稀有(蓝) < 史诗(紫) < 金色
 const RARITY_RANK = { common: 0, rare: 1, epic: 2, gold: 3 };
@@ -273,6 +276,10 @@ let lastTickErrAt = -99;
 //   界面就变成看得见却点不动的僵尸面板。
 const pickShown = new Set();
 const pickAt = new Map();
+// 选卡退场动画令牌：ChooseFor 点亮类后写一个新序号，退场延时到点时只认这个序号。
+// 中途 HidePick / 死亡清空 / 回合重置会删掉或推进它，旧回调看到序号对不上就直接作废，
+// 不会在面板已被收掉之后又冒出结算弹窗。
+const pickOut = new Map();
 let lastHealAt = -99;
 let pickHealLogAt = -99;
 
@@ -1159,6 +1166,7 @@ function ForceHideAll(slot) {
     choosing.delete(slot);
     pickShown.delete(slot);
     pickAt.delete(slot);
+    pickOut.delete(slot);
     popupVisible.delete(slot);
     popupFading.delete(slot);
     listVisible.delete(slot);
@@ -1174,6 +1182,11 @@ function ForceHideAll(slot) {
     layout.SetHasClassForPlayer(slot, POPUP_ID, "Land", false);
     layout.SetHasClassForPlayer(slot, PICK_ID, "Show", false);
     layout.SetHasClassForPlayer(slot, PICK_ID, "Refresh", false);
+    layout.SetHasClassForPlayer(slot, PICK_ID, "Picking", false);
+    for (const id of PICK_BUTTON_IDS) {
+        layout.SetHasClassForPlayer(slot, id, "Picked", false);
+        layout.SetHasClassForPlayer(slot, id, "Discard", false);
+    }
     layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", false);
     layout.SetInputCaptureEnabled(slot, false);
     layout.SetHasClassForPlayer(slot, LIST_ID, "Show", false);
@@ -1367,10 +1380,14 @@ function PaintPick(slot, options) {
     if (!layout) {
         return;
     }
+    // 每次重写候选都先把上一次的退场态清掉（刷新 / 自愈重建时卡片要能正常显示）
+    layout.SetHasClassForPlayer(slot, PICK_ID, "Picking", false);
     for (let i = 0; i < PICK_BUTTON_IDS.length; i++) {
         const id = PICK_BUTTON_IDS[i];
         const b = options[i] || null;
         layout.SetHasClassForPlayer(slot, id, "Hide", !b);
+        layout.SetHasClassForPlayer(slot, id, "Picked", false);
+        layout.SetHasClassForPlayer(slot, id, "Discard", false);
         for (const r of RARITIES) {
             layout.SetHasClassForPlayer(slot, id, r, !!(b && b.rarity === r));
         }
@@ -1434,12 +1451,18 @@ function HidePick(slot) {
     choosing.delete(slot);
     pickShown.delete(slot);
     pickAt.delete(slot);
+    pickOut.delete(slot);
     const layout = GetLayout();
     if (!layout) {
         return;
     }
     layout.SetHasClassForPlayer(slot, PICK_ID, "Show", false);
     layout.SetHasClassForPlayer(slot, PICK_ID, "Refresh", false);
+    layout.SetHasClassForPlayer(slot, PICK_ID, "Picking", false);
+    for (const id of PICK_BUTTON_IDS) {
+        layout.SetHasClassForPlayer(slot, id, "Picked", false);
+        layout.SetHasClassForPlayer(slot, id, "Discard", false);
+    }
     layout.SetInputCaptureEnabled(slot, false);
 }
 
@@ -1498,18 +1521,45 @@ function ChooseFor(slot, idx) {
     if (!b) {
         return;
     }
-    HidePick(slot);
+    // 立刻锁死选择：choosing 清空后连点第二张卡 / 超时 / 自愈都不会再动这个面板
+    choosing.delete(slot);
+    pickShown.delete(slot);
+    pickAt.delete(slot);
+    const outToken = (pickOut.get(slot) || 0) + 1;
+    pickOut.set(slot, outToken);
+
+    // 选卡退场：选中卡挂 Picked（向上消失），其余挂 Discard（向下碎落）；
+    // 面板挂 Picking 让遮罩 / 标题 / 刷新按钮同步淡出，视觉焦点全给卡片。
+    const layout = GetLayout();
+    if (layout) {
+        for (let i = 0; i < PICK_BUTTON_IDS.length; i++) {
+            const id = PICK_BUTTON_IDS[i];
+            layout.SetHasClassForPlayer(slot, id, "Picked", i === idx);
+            layout.SetHasClassForPlayer(slot, id, "Discard", i !== idx);
+        }
+        layout.SetHasClassForPlayer(slot, PICK_ID, "Picking", true);
+        layout.SetInputCaptureEnabled(slot, false);     // 退场期间不再接收点击
+    }
+
     const res = GrantChoice(slot, b);
     DrawsOf(slot, choice.zone).normal += 1;
     PaintList(slot);
     Console.Log("[rogue_buff] 选择 " + b.name + "（" + b.id + "，区域 " + choice.zone + "）"
         + (res.evicted ? "，挤掉 " + res.evicted : ""));
 
-    const seq = ShowPopup(slot, "normal", b, res.count, res.evicted);
-    Instance.Delay(RESULT_SECONDS).then(() => {
-        if (openSeq.get(slot) === seq) {
-            HidePopup(slot);
+    // 退场动画播完再收面板，然后弹「获得」提示（错开全屏遮罩，避免遮罩压在结算弹窗上）
+    Instance.Delay(PICK_OUT_SECONDS).then(() => {
+        if (pickOut.get(slot) !== outToken) {
+            return;                 // 中途被 HidePick / 死亡清空 / 回合重置打断：已收干净
         }
+        pickOut.delete(slot);
+        HidePick(slot);             // 撤 Show + 清 Picking / Picked / Discard
+        const seq = ShowPopup(slot, "normal", b, res.count, res.evicted);
+        Instance.Delay(RESULT_SECONDS).then(() => {
+            if (openSeq.get(slot) === seq) {
+                HidePopup(slot);
+            }
+        });
     });
 }
 
@@ -1610,9 +1660,7 @@ function DrawFor(slot) {
 
 // 玩家死亡/掉线时松开光标，不然会卡在"鼠标模式"里
 function CancelPending(slot) {
-    if (choosing.has(slot)) {
-        HidePick(slot);             // 三选一途中死亡/复活：收起面板并释放光标
-    }
+    HidePick(slot);                 // 三选一 / 选卡退场动画途中死亡或掉线：收起面板、作废退场回调并释放光标
     if (!pending.has(slot)) {
         return;
     }
@@ -1629,9 +1677,7 @@ function ClearBuffsOfSlot(slot, why) {
     rolling.delete(slot);           // 过渡途中死亡：立刻作废，结果不会再发
     rollZone.delete(slot);
     pendingZone.delete(slot);
-    if (choosing.has(slot)) {
-        HidePick(slot);
-    }
+    HidePick(slot);                 // 三选一中 / 选卡退场动画途中死亡：收面板、作废退场回调、释放光标（幂等）
     pickShown.delete(slot);
     pickAt.delete(slot);
     if (pending.has(slot)) {
@@ -2431,9 +2477,7 @@ Instance.OnScriptInput("rb_hide", () => {
         rolling.delete(slot);
         rollZone.delete(slot);
         pendingZone.delete(slot);
-        if (choosing.has(slot)) {
-            HidePick(slot);
-        }
+        HidePick(slot);
         HidePopup(slot);
         HideListAnimated(slot);
     }
@@ -2448,6 +2492,7 @@ Instance.OnScriptInput("rb_reset", () => {
     choosing.clear();
     pickShown.clear();
     pickAt.clear();
+    pickOut.clear();
     rollZone.clear();
     pendingZone.clear();
     popupVisible.clear();
@@ -2499,6 +2544,7 @@ Instance.OnRoundStart(() => {
     choosing.clear();
     pickShown.clear();
     pickAt.clear();
+    pickOut.clear();
     rollZone.clear();
     pendingZone.clear();
     popupVisible.clear();
