@@ -171,6 +171,73 @@ const ALL_CARD_TIERS = ["TierSilver", "TierGold", "TierPrism"];
 const ALL_BADGE_TIERS = ["BadgeSilver", "BadgeGold", "BadgePrism"];
 const ALL_EMB_TIERS = ["EmbSilver", "EmbGold", "EmbPrism"];
 const ALL_PICK_TIERS = ["PickSilver", "PickGold", "PickPrism"];
+const ALL_TOAST_CLASSES = ["ToastDanger", "ToastGold", "ToastPrism"];
+
+// ==================== 酒馆奇遇回合池（保底概率曲线：奇遇后下把 0% -> 普通下把 50% -> 75% -> 100%） ====================
+const TAVERN_EVENTS = [
+	{
+		id: "half_price",
+		weight: 8,
+		tag: "酒馆半价日",
+		toastClass: "ToastGold",
+		shortDesc: "买海克斯 / 刷新 / 军火全场 5 折",
+		chatMsg: "★【酒馆奇遇 · 半价日】梵·醺儿：「今晚全场五折哦～买卡、刷新、军火统统半价♪」",
+		toastMsg: "【酒馆奇遇 · 半价日】买卡 / 刷新 / 军火全场 5 折！",
+	},
+	{
+		id: "prism_party",
+		weight: 6,
+		tag: "棱彩狂欢夜",
+		toastClass: "ToastPrism",
+		shortDesc: "卡池概率变为 银35% / 金35% / 彩30%",
+		chatMsg: "★【酒馆奇遇 · 棱彩狂欢夜】梵·醺儿：「今晚酒神附体！棱彩海克斯出率暴涨至 30%♪」",
+		toastMsg: "【酒馆奇遇 · 棱彩狂欢夜】棱彩海克斯出率暴涨至 30%！",
+	},
+	{
+		id: "goddess_treat",
+		weight: 6,
+		tag: "女神请客",
+		toastClass: "ToastGold",
+		shortDesc: "人类首张海克斯免费 · 僵尸每人送 +30 币",
+		chatMsg: "★【酒馆奇遇 · 女神请客】梵·醺儿：「难得开心～今晚人类首张海克斯免费，僵尸每人送 30 币♪」",
+		toastMsg: "【酒馆奇遇 · 女神请客】人类首张海克斯免费 · 僵尸每人 +30 币！",
+	},
+	{
+		id: "reroll_frenzy",
+		weight: 6,
+		tag: "狂刷之夜",
+		toastClass: "ToastGold",
+		shortDesc: "全员开局免费刷新提升至 4 次",
+		chatMsg: "★【酒馆奇遇 · 狂刷之夜】梵·醺儿：「洗牌洗个痛快吧！全员免费刷新增至 4 次♪」",
+		toastMsg: "【酒馆奇遇 · 狂刷之夜】全员免费刷新次数提升至 4 次！",
+	},
+	{
+		id: "double_coin",
+		weight: 6,
+		tag: "黄金财神夜",
+		toastClass: "ToastGold",
+		shortDesc: "本回合人类与僵尸赚币全部 ×2",
+		chatMsg: "★【酒馆奇遇 · 黄金财神夜】梵·醺儿：「酒馆撒币啦～本回合人类与僵尸赚币全部翻倍♪」",
+		toastMsg: "【酒馆奇遇 · 黄金财神夜】本回合人类与僵尸赚币全部翻倍！",
+	},
+	{
+		id: "all_prismatic",
+		weight: 3,
+		tag: "纯彩宿命夜",
+		toastClass: "ToastPrism",
+		shortDesc: "全卡池 100% 必出棱彩海克斯",
+		chatMsg: "★【超级奇遇 · 纯彩宿命夜】梵·醺儿：「全员失控警告！！本回合全卡池 100% 棱彩海克斯♪」",
+		toastMsg: "【超级奇遇 · 纯彩宿命夜】本回合全卡池 100% 棱彩海克斯！",
+	},
+];
+const TAVERN_EVENT_BY_ID = new Map(TAVERN_EVENTS.map((e) => [e.id, e]));
+const TAVERN_EVENT_WEIGHT_SUM = TAVERN_EVENTS.reduce((sum, e) => sum + e.weight, 0);
+
+const R8_BOOM_TOASTS = [
+	"【轮盘左轮】「噗嗤～有人扣下扳机，当场炸膛升天啦♪」",
+	"【轮盘左轮】「有人扣下了赌命扳机……结果把自己送走了呢～」",
+	"【轮盘左轮】「有人在酒馆里表演了一发原地烟花秀♪」",
+];
 
 const FEEDBACK = {
 	welcome: "梵·醺儿：「欢迎光临酒诡海克斯～人类需花硬币开启三选一（50/100/200币，仅限本回合有效）♪」",
@@ -197,14 +264,18 @@ let playerLayout = null;
 let shopLayout = null;
 let speedmodEnt = null;
 let thinkEnabled = false;
-let chatShopAllowed = true;             // 人类仅开局 60 秒内允许 !hks / 按钮呼出
+let chatShopAllowed = true;             // 人类仅开局 80 秒内允许 !hks / 按钮呼出
 let humanShopDeadline = 0;              // 本回合人类海克斯截止时间戳（GameTime）
-let humanAfterTpWindow = false;         // 处于 45s 传送后 ~ 60s 截止的最后窗口
+let humanAfterTpWindow = false;         // 处于 45s 传送后 ~ 80s 截止的最后窗口
 let currentRoundId = 1;
 let roundEnded = false;
 let nukeFallbackScheduled = false;
 let motherWaveOpen = false;
 let motherWaveEndTime = 0;
+let activeEvent = null;                 // 当前回合生效的酒馆奇遇（null = 普通回合）
+let nextEventChance = 0.50;             // 奇遇保底概率：奇遇后下把 0% -> 普通下把 50% -> 75% -> 100%
+let toastSeq = 0;                       // 屏幕 HUD 播报版本号（防旧定时隐藏新播报）
+let r8ToastCooldownUntil = 0;           // 左轮自爆 HUD 播报防刷屏冷却
 let lastHudFlushTime = 0;
 let lastEffectTime = 0;
 let lastCleanupTime = 0;
@@ -554,6 +625,132 @@ function isHumanShopAllowed(now) {
 	return true;
 }
 
+function broadcastServerChat(msg) {
+	try {
+		const cmdEnt = Entities.FindByName(null, "cmd") || Entities.FindByClassname(null, "point_servercommand");
+		if (cmdEnt && cmdEnt.IsValid()) {
+			cmdEnt.FireInput({ input: "Command", value: `say ${msg}` });
+		}
+	} catch (e) {
+		Console.Log(`[BarHks] 公屏播报失败: ${e}`);
+	}
+}
+
+function broadcastHudToast(text, styleClass = "ToastGold", durationSec = 4.0) {
+	const layout = getPlayerLayout();
+	if (!layout) return;
+	const seq = ++toastSeq;
+	const controllers = Instance.GetAllPlayerControllers();
+	for (const c of controllers) {
+		if (!c || !c.IsValid() || !c.IsConnected()) continue;
+		const slot = c.GetPlayerSlot();
+		layout.SetDialogVariableStringForPlayer(slot, "bar_toast_text", "toast_msg", text);
+		for (const cls of ALL_TOAST_CLASSES) {
+			layout.SetHasClassForPlayer(slot, "bar_toast", cls, cls === styleClass);
+		}
+		layout.SetHasClassForPlayer(slot, "bar_toast", "Hidden", false);
+	}
+	Instance.Delay(durationSec).then(() => {
+		if (toastSeq !== seq) return;
+		hideAllHudToasts();
+	});
+}
+
+function hideAllHudToasts() {
+	const layout = getPlayerLayout();
+	if (!layout) return;
+	const controllers = Instance.GetAllPlayerControllers();
+	for (const c of controllers) {
+		if (!c || !c.IsValid() || !c.IsConnected()) continue;
+		layout.SetHasClassForPlayer(c.GetPlayerSlot(), "bar_toast", "Hidden", true);
+	}
+}
+
+function getStartingFreeRerolls() {
+	return activeEvent?.id === "reroll_frenzy" ? 4 : FREE_REROLLS_START;
+}
+
+function getCoinEarnMult() {
+	return activeEvent?.id === "double_coin" ? 2 : 1;
+}
+
+function getWeaponPrice() {
+	return activeEvent?.id === "half_price" ? Math.round(PRICE_WEAPON / 2) : PRICE_WEAPON;
+}
+
+function grantGoddessTreatIfNeeded(data, slot, controller) {
+	if (!data || activeEvent?.id !== "goddess_treat") return;
+	if (data.teamNumber !== T_TEAM || data.goddessTreatZmGiven) return;
+	data.goddessTreatZmGiven = true;
+	data.coins += 30;
+	if (controller && controller.IsValid()) {
+		dirtyHudPlayers.delete(slot);
+		updatePlayerHUD(controller, slot);
+		if (data.shopOpen) updateShopUI(slot);
+	}
+}
+
+function pickWeightedTavernEvent() {
+	let r = Math.random() * TAVERN_EVENT_WEIGHT_SUM;
+	for (const ev of TAVERN_EVENTS) {
+		r -= ev.weight;
+		if (r <= 0) return ev;
+	}
+	return TAVERN_EVENTS[0];
+}
+
+function rollTavernEvent(forcedId = null) {
+	if (forcedId !== null) {
+		if (forcedId === "none" || forcedId === "normal" || forcedId === "off") {
+			activeEvent = null;
+			return null;
+		}
+		const found = TAVERN_EVENT_BY_ID.get(forcedId) || null;
+		activeEvent = found;
+		return activeEvent;
+	}
+
+	if (GameRules.IsWarmupPeriod()) {
+		activeEvent = null;
+		return null;
+	}
+
+	// 保底概率状态机：
+	// - 上把触发奇遇 -> 本把 nextEventChance=0%（必定普通），普通后下把重置为 50%
+	// - 上把是普通 -> 50% 触发；若仍是普通则 +25%（75% -> 100% 必触发）
+	const chance = nextEventChance;
+	if (chance > 0 && Math.random() < chance) {
+		activeEvent = pickWeightedTavernEvent();
+		nextEventChance = 0.0;
+		Console.Log(`[BarEvent] 触发奇遇【${activeEvent.tag}】（本把概率 ${Math.round(chance * 100)}%），下把必定普通 (0%)`);
+	} else {
+		activeEvent = null;
+		if (chance <= 0.001) {
+			nextEventChance = 0.50;
+		} else {
+			nextEventChance = Math.min(1.0, Number((chance + 0.25).toFixed(2)));
+		}
+		Console.Log(`[BarEvent] 本把为普通回合（本把概率 ${Math.round(chance * 100)}%），下把奇遇概率 -> ${Math.round(nextEventChance * 100)}%`);
+	}
+	return activeEvent;
+}
+
+function announceActiveEvent(roundId, immediate = false) {
+	if (!activeEvent) return;
+	const ev = activeEvent;
+	const doAnnounce = () => {
+		if (!immediate && (roundEnded || currentRoundId !== roundId)) return;
+		if (activeEvent !== ev) return;
+		broadcastServerChat(ev.chatMsg);
+		broadcastHudToast(ev.toastMsg, ev.toastClass, 6.0);
+	};
+	if (immediate) {
+		doAnnounce();
+	} else {
+		Instance.Delay(2.0).then(doAnnounce);
+	}
+}
+
 function updateHksPromptForPlayer(layout, slot, data, isAliveHuman, isAliveZombie) {
 	const now = Instance.GetGameTime();
 	const humanOk = isHumanShopAllowed(now);
@@ -632,9 +829,15 @@ function updatePlayerHUD(controller, slot) {
 	}
 }
 
-// ==================== 海克斯抽卡引擎（全池 6:3:1，按阵营分池，不重复） ====================
+// ==================== 海克斯抽卡引擎（全池 6:3:1，支持奇遇改率，按阵营分池，不重复） ====================
 function rollTier631() {
+	if (activeEvent?.id === "all_prismatic") return "prismatic";
 	const r = Math.random();
+	if (activeEvent?.id === "prism_party") {
+		if (r < 0.35) return "silver";
+		if (r < 0.70) return "gold";
+		return "prismatic";
+	}
 	if (r < 0.60) return "silver";
 	if (r < 0.90) return "gold";
 	return "prismatic";
@@ -675,7 +878,8 @@ function getSingleRerollCost(data) {
 	const base = isZm ? Math.round(REROLL_SINGLE_BASE / 2) : REROLL_SINGLE_BASE;
 	const step = isZm ? Math.round(REROLL_STEP / 2) : REROLL_STEP;
 	const cap = isZm ? Math.round(REROLL_MAX_COST / 2) : REROLL_MAX_COST;
-	return Math.min(cap, base + data.paidRerolls * step);
+	const raw = Math.min(cap, base + data.paidRerolls * step);
+	return activeEvent?.id === "half_price" ? Math.max(1, Math.round(raw / 2)) : raw;
 }
 
 function getAllRerollCost(data) {
@@ -683,7 +887,8 @@ function getAllRerollCost(data) {
 	const base = isZm ? Math.round(REROLL_ALL_BASE / 2) : REROLL_ALL_BASE;
 	const step = isZm ? Math.round(REROLL_STEP / 2) : REROLL_STEP;
 	const cap = isZm ? Math.round(REROLL_MAX_COST / 2) : REROLL_MAX_COST;
-	return Math.min(cap, base + data.paidRerolls * step);
+	const raw = Math.min(cap, base + data.paidRerolls * step);
+	return activeEvent?.id === "half_price" ? Math.max(1, Math.round(raw / 2)) : raw;
 }
 
 function getMaxExtraBuys(data) {
@@ -691,8 +896,13 @@ function getMaxExtraBuys(data) {
 }
 
 function getExtraHexCost(data) {
-	const table = data.teamNumber === T_TEAM ? ZM_EXTRA_HEX_COSTS : EXTRA_HEX_COSTS;
-	return table[data.extraBought] || table[table.length - 1];
+	const isZm = data.teamNumber === T_TEAM;
+	if (!isZm && data.extraBought === 0 && activeEvent?.id === "goddess_treat") {
+		return 0;
+	}
+	const table = isZm ? ZM_EXTRA_HEX_COSTS : EXTRA_HEX_COSTS;
+	const raw = table[data.extraBought] || table[table.length - 1];
+	return activeEvent?.id === "half_price" ? Math.round(raw / 2) : raw;
 }
 
 // ==================== 商店（海克斯）UI 刷新 ====================
@@ -709,14 +919,22 @@ function updateShopUI(slot, feedbackMsg) {
 	if (!layout) return;
 
 	const isZombie = data.teamNumber === T_TEAM;
+	const evTag = activeEvent ? ` · ★奇遇：${activeEvent.tag}` : "";
 	layout.SetDialogVariableStringForPlayer(slot, "balance_label", "coins", data.coins.toString());
 	layout.SetDialogVariableStringForPlayer(
 		slot,
 		"slot_info",
 		"slot_info",
-		isZombie ? `僵尸海克斯 · 已选 ${data.ownedIds.length} 个` : `人类海克斯 · 已选 ${data.ownedIds.length} 个`
+		(isZombie ? `僵尸海克斯 · 已选 ${data.ownedIds.length} 个` : `人类海克斯 · 已选 ${data.ownedIds.length} 个`) + evTag
 	);
 	layout.SetHasClassForPlayer(slot, "weapon_box", "Hidden", isZombie);
+	const curWepPrice = getWeaponPrice();
+	layout.SetDialogVariableStringForPlayer(
+		slot,
+		"wep_price_label",
+		"wep_price",
+		activeEvent?.id === "half_price" ? `${curWepPrice} 硬币 / 把（半价）` : `${curWepPrice} 硬币 / 把`
+	);
 
 	const isPicking = data.picking && data.currentChoices.length > 0;
 	layout.SetHasClassForPlayer(slot, "cards_area", "Hidden", !isPicking);
@@ -731,14 +949,12 @@ function updateShopUI(slot, feedbackMsg) {
 		const canSingle = data.freeRerolls > 0 || data.coins >= singleCost;
 		const canAll = data.freeRerolls > 0 || data.coins >= allCost;
 
-		layout.SetDialogVariableStringForPlayer(
-			slot,
-			"reroll_hint",
-			"rr_hint",
-			isZombie
+		const rrHintBase = activeEvent
+			? `★ 奇遇【${activeEvent.tag}】：${activeEvent.shortDesc}`
+			: (isZombie
 				? "全池 6:3:1（银60% / 金30% / 彩10%）· 僵尸半价 · 每次刷新 +5 币（封顶 25 币）"
-				: "全池 6:3:1（银60% / 金30% / 彩10%）· 已选不重复 · 每次刷新 +10 币（封顶 50 币）"
-		);
+				: "全池 6:3:1（银60% / 金30% / 彩10%）· 已选不重复 · 每次刷新 +10 币（封顶 50 币）");
+		layout.SetDialogVariableStringForPlayer(slot, "reroll_hint", "rr_hint", rrHintBase);
 		layout.SetDialogVariableStringForPlayer(slot, "reroll_all_lbl", "rr_all", allLbl);
 		layout.SetHasClassForPlayer(slot, "hex_reroll_all", "Disabled", !canAll);
 
@@ -781,14 +997,18 @@ function updateShopUI(slot, feedbackMsg) {
 				? `当前已激活：${ownedNames}`
 				: (isZombie
 					? "点击右侧可花硬币追加海克斯三选一"
-					: `点击右侧花费 ${nextCost} 硬币开启海克斯三选一（50 / 100 / 200 币）`)
+					: (nextCost === 0
+						? "★ 女神请客奇遇生效！右侧可免费开启首张海克斯三选一"
+						: `点击右侧花费 ${nextCost} 硬币开启海克斯三选一${activeEvent ? `（奇遇：${activeEvent.shortDesc}）` : "（50 / 100 / 200 币）"}`))
 		);
 		if (data.extraBought >= getMaxExtraBuys(data)) {
 			layout.SetDialogVariableStringForPlayer(slot, "extra_buy_lbl", "extra_lbl", isZombie ? "本局加购已满" : "本局购买已满");
 			layout.SetHasClassForPlayer(slot, "hex_buy_extra", "Disabled", true);
 		} else {
 			const cost = nextCost;
-			const buyLbl = !isZombie && data.extraBought === 0 ? `购买海克斯 (${cost}币)` : `加买海克斯 (${cost}币)`;
+			const buyLbl = cost === 0
+				? "免费开启海克斯"
+				: (!isZombie && data.extraBought === 0 ? `购买海克斯 (${cost}币)` : `加买海克斯 (${cost}币)`);
 			layout.SetDialogVariableStringForPlayer(slot, "extra_buy_lbl", "extra_lbl", buyLbl);
 			layout.SetHasClassForPlayer(slot, "hex_buy_extra", "Disabled", data.coins < cost);
 		}
@@ -1450,9 +1670,10 @@ function resetPlayerPerks(slot, data, pawn) {
 	data.currentChoices = [];
 	data.picking = false;
 	data.freeOfferConsumed = false;
-	data.freeRerolls = FREE_REROLLS_START;
+	data.freeRerolls = getStartingFreeRerolls();
 	data.paidRerolls = 0;
 	data.extraBought = 0;
+	data.goddessTreatZmGiven = false;
 
 	data.ammoTier = 0;
 	data.infWeaponTypes = new Set();
@@ -1566,9 +1787,10 @@ function initPlayer(pawn, controller, slot) {
 			currentChoices: [],
 			picking: false,
 			freeOfferConsumed: false,
-			freeRerolls: FREE_REROLLS_START,
+			freeRerolls: getStartingFreeRerolls(),
 			paidRerolls: 0,
 			extraBought: 0,
+			goddessTreatZmGiven: false,
 			ammoTier: 0,
 			infWeaponTypes: new Set(),
 			infWeaponClasses: new Set(),
@@ -2073,23 +2295,26 @@ Instance.OnCustomHudClicked((event) => {
 		dirtyHudPlayers.delete(slot);
 		updateShopUI(
 			slot,
-			isFirstHumanBuy
-				? `梵·醺儿：「花费 ${cost} 硬币开启海克斯三选一！祝你好运♪」`
-				: `梵·醺儿：「花费 ${cost} 硬币追加一次海克斯三选一！祝你好运♪」`
+			cost === 0
+				? "梵·醺儿：「女神请客啦～免费开启一次海克斯三选一！祝你好运♪」"
+				: (isFirstHumanBuy
+					? `梵·醺儿：「花费 ${cost} 硬币开启海克斯三选一！祝你好运♪」`
+					: `梵·醺儿：「花费 ${cost} 硬币追加一次海克斯三选一！祝你好运♪」`)
 		);
 		updatePlayerHUD(player, slot);
 		return;
 	}
 
-	// 5. 军火快捷购（仅人类，50 硬币）
+	// 5. 军火快捷购（仅人类，默认 50 硬币，半价日 25 硬币）
 	if (WEAPONS[id]) {
 		if (team !== CT_TEAM) return;
-		if (data.coins < PRICE_WEAPON) {
-			updateShopUI(slot, FEEDBACK.notEnough(PRICE_WEAPON));
+		const wepCost = getWeaponPrice();
+		if (data.coins < wepCost) {
+			updateShopUI(slot, FEEDBACK.notEnough(wepCost));
 			return;
 		}
 		const wepInfo = WEAPONS[id];
-		data.coins -= PRICE_WEAPON;
+		data.coins -= wepCost;
 		giveWeaponToPawn(pawn, wepInfo, data);
 		dirtyHudPlayers.delete(slot);
 		updateShopUI(slot, FEEDBACK.boughtWeapon(wepInfo.label));
@@ -2174,6 +2399,11 @@ Instance.OnGunFire(({ weapon }) => {
 			data.statusHudText = "轮盘左轮：炸膛自爆！";
 			dirtyHudPlayers.add(data.slot);
 			enableGlobalThink();
+			if (now >= r8ToastCooldownUntil) {
+				r8ToastCooldownUntil = now + 2.5;
+				const line = R8_BOOM_TOASTS[Math.floor(Math.random() * R8_BOOM_TOASTS.length)];
+				broadcastHudToast(line, "ToastDanger", 3.8);
+			}
 			Instance.QueueAfterThinks(() => {
 				if (!owner || !owner.IsValid() || !owner.IsAlive()) return;
 				data.r8SelfExploding = true;
@@ -2407,7 +2637,7 @@ Instance.OnPlayerDamage((event) => {
 
 					const threshold = aData.greedCup ? HIT_COUNT_GREED : HIT_COUNT_NORMAL;
 					if (aData.hitCount >= threshold) {
-						const gained = Math.floor(aData.hitCount / threshold);
+						const gained = Math.floor(aData.hitCount / threshold) * getCoinEarnMult();
 						aData.coins += gained;
 						aData.hitCount = aData.hitCount % threshold;
 						dirtyHudPlayers.add(aData.slot);
@@ -2441,7 +2671,7 @@ Instance.OnPlayerDamage((event) => {
 				const dmgUnit = Math.max(3000, Math.round(ZM_TANK_DMG_PER_COIN * (1 - vData.zmTankThreshReduce)));
 				vData.zmDmgTaken += event.damage;
 				if (vData.zmDmgTaken >= dmgUnit) {
-					const gained = Math.floor(vData.zmDmgTaken / dmgUnit);
+					const gained = Math.floor(vData.zmDmgTaken / dmgUnit) * getCoinEarnMult();
 					vData.zmDmgTaken = vData.zmDmgTaken % dmgUnit;
 					if (gained > 0) {
 						vData.coins += gained;
@@ -2486,7 +2716,7 @@ Instance.OnPlayerDamage((event) => {
 		if (now - lastHitAt < ZM_INFECT_COOLDOWN) return;
 		aData.zmHitCooldowns[vicKey] = now;
 
-		aData.coins += ZM_INFECT_COIN + aData.zmInfectCoinBonus;
+		aData.coins += (ZM_INFECT_COIN + aData.zmInfectCoinBonus) * getCoinEarnMult();
 		dirtyHudPlayers.add(aData.slot);
 
 		if (aData.gainsEnabled && attacker.IsAlive()) {
@@ -2516,7 +2746,7 @@ Instance.OnPlayerKill(({ player, attacker }) => {
 	if (!c || !c.IsValid()) return;
 	const data = controllerToData.get(c);
 	if (!data || !data.gainsEnabled || data.killCoinBonus <= 0) return;
-	data.coins += data.killCoinBonus;
+	data.coins += data.killCoinBonus * getCoinEarnMult();
 	dirtyHudPlayers.add(data.slot);
 	enableGlobalThink();
 });
@@ -2639,6 +2869,7 @@ Instance.OnPlayerTeamChanged(({ player, oldTeam }) => {
 		resetPlayerPerks(slot, data, player);
 	}
 	data.gainsEnabled = (team === CT_TEAM || team === T_TEAM);
+	grantGoddessTreatIfNeeded(data, slot, c);
 	updatePlayerHUD(c, slot);
 });
 
@@ -2660,6 +2891,7 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
 		if (pLayout) {
 			pLayout.SetHasClassForPlayer(playerSlot, `player_panel_${playerSlot}`, "Hidden", true);
 			pLayout.SetHasClassForPlayer(playerSlot, "hks_prompt", "Hidden", true);
+			pLayout.SetHasClassForPlayer(playerSlot, "bar_toast", "Hidden", true);
 		}
 		const sLayout = getShopLayout();
 		if (sLayout) {
@@ -2680,13 +2912,15 @@ Instance.OnRoundEnd(({ winningTeam }) => {
 	humanAfterTpWindow = false;
 	closeAllShops();
 	refreshAllHksPrompts();
+	hideAllHudToasts();
 	if (winningTeam === T_TEAM) {
-		// 僵尸获胜全员赏金 +25 币（留到下回合使用）
+		// 僵尸获胜全员赏金 +25 币（黄金财神夜翻倍，留到下回合使用）
+		const winBonus = ZM_WIN_BONUS_COIN * getCoinEarnMult();
 		for (const [slot, data] of playerData) {
 			if (data.teamNumber !== T_TEAM) continue;
 			const c = data.controller;
 			if (!c || !c.IsValid() || !c.IsConnected()) continue;
-			data.coins += ZM_WIN_BONUS_COIN;
+			data.coins += winBonus;
 			updatePlayerHUD(c, slot);
 		}
 	}
@@ -2704,7 +2938,9 @@ Instance.OnRoundStart(() => {
 	motherWaveEndTime = 0;
 	motherZombieSlots.clear();
 	roundZmBaseHp.clear();
+	rollTavernEvent();
 	closeAllShops();
+	hideAllHudToasts();
 	speedmodEnt = null;
 	for (const [slot, data] of playerData) {
 		const c = data.controller;
@@ -2716,8 +2952,10 @@ Instance.OnRoundStart(() => {
 		data.gainsEnabled = (team === CT_TEAM || team === T_TEAM);
 		data.lastRoundId = currentRoundId;
 		resetPlayerPerks(slot, data, pawn);
+		grantGoddessTreatIfNeeded(data, slot, c);
 		updatePlayerHUD(c, slot);
 	}
+	announceActiveEvent(currentRoundId, false);
 	enableGlobalThink();
 });
 
@@ -2749,6 +2987,46 @@ Console.RegisterCheatCommand("bar_coin_add", (args) => {
 	updatePlayerHUD(c, targetSlot);
 	if (data.shopOpen) updateShopUI(targetSlot);
 	Console.Log(`[BarHks] 已给 ${c.GetPlayerName()} 增加 ${amount} 硬币，当前: ${data.coins}`);
+});
+
+Console.RegisterCheatCommand("bar_event_set", (args) => {
+	const key = String(args || "").trim().toLowerCase();
+	if (!key || key === "status") {
+		Console.Log(
+			`[BarEvent] 当前奇遇: ${activeEvent ? `${activeEvent.id} (${activeEvent.tag})` : "none (普通回合)"} | 下把奇遇概率: ${Math.round(nextEventChance * 100)}%`
+		);
+		Console.Log("用法: bar_event_set <none|half_price|prism_party|goddess_treat|reroll_frenzy|double_coin|all_prismatic|r8_boom>");
+		return;
+	}
+	if (key === "r8_boom") {
+		const line = R8_BOOM_TOASTS[Math.floor(Math.random() * R8_BOOM_TOASTS.length)];
+		broadcastHudToast(line, "ToastDanger", 3.8);
+		Console.Log("[BarEvent] 已预览左轮炸膛屏幕 HUD 提示");
+		return;
+	}
+	const ev = rollTavernEvent(key);
+	if (key !== "none" && key !== "normal" && key !== "off" && !ev) {
+		Console.Log(`[BarEvent] 未知奇遇 ID: ${key}`);
+		return;
+	}
+	for (const [slot, data] of playerData) {
+		const c = data.controller;
+		if (!c || !c.IsValid()) continue;
+		if (ev?.id === "reroll_frenzy" && data.freeRerolls < 4) {
+			data.freeRerolls = 4;
+		}
+		grantGoddessTreatIfNeeded(data, slot, c);
+		updatePlayerHUD(c, slot);
+		if (data.shopOpen) updateShopUI(slot);
+	}
+	refreshAllHksPrompts();
+	if (ev) {
+		announceActiveEvent(currentRoundId, true);
+		Console.Log(`[BarEvent] 已强制开启奇遇: ${ev.id} (${ev.tag})`);
+	} else {
+		hideAllHudToasts();
+		Console.Log("[BarEvent] 已切回普通回合");
+	}
 });
 
 Instance.OnActivate(() => {
