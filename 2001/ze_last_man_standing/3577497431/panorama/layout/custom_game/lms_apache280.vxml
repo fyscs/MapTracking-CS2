@@ -52,8 +52,15 @@
                     <Label id="ApacheCannonLegend268" text="左键 30mm 机炮" hittest="false" />
                     <Label id="ApacheRocketLegend268" text="右键 火箭弹" hittest="false" />
                 </Panel>
-                <Panel class="ApacheControlRow" hittest="false">
-                    <Label class="ApacheStatusKey" text="长按 R 3 秒  紧急弹出" hittest="false" />
+                <Panel id="ApacheEjectRow" class="ApacheControlRow" hittest="false">
+                    <Label id="ApacheEjectHint" class="ApacheStatusKey" text="长按 R 3 秒  紧急弹出" hittest="false" />
+                    <Panel id="ApacheEjectActive" hittest="false">
+                        <Label id="ApacheEjectCancel" text="松开 R 取消弹出" hittest="false" />
+                        <Label id="ApacheEjectTime" text="{s:held}" hittest="false" />
+                        <Panel id="ApacheEjectTrack" hittest="false">
+                            <Panel id="ApacheEjectFill" hittest="false" />
+                        </Panel>
+                    </Panel>
                 </Panel>
             </Panel>
         </Panel>

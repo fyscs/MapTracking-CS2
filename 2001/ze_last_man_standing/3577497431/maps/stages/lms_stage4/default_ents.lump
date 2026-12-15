@@ -2156,9 +2156,9 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Event_stage4_end",
+        "target": "[PR#]Glocal_Message_Selector",
+        "input": "InValue",
+        "param": "stage4_end",
         "delay": 0,
         "limit": 1
       },
@@ -5071,9 +5071,9 @@
       },
       {
         "output": "OnHitMax",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       },
@@ -7506,9 +7506,9 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       }
@@ -7656,9 +7656,9 @@
       },
       {
         "output": "OnUser1",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_activatethenuke",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "activatethenuke",
         "delay": 0,
         "limit": -1
       },
@@ -12696,9 +12696,9 @@
       },
       {
         "output": "OnBreak",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": -1
       }
@@ -13763,9 +13763,9 @@
       },
       {
         "output": "OnBreak",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_activatecoregenerator",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "activatecoregenerator",
         "delay": 0,
         "limit": 1
       }
@@ -19971,10 +19971,6 @@
     "Template11": "",
     "Template10": "",
     "Template09": "",
-    "Template08": "",
-    "Template07": "",
-    "Template06": "",
-    "Template05": "",
     "clientOnlyEntityBehavior": "CREATE_FOR_CURRENTLY_CONNECTED_CLIENTS_ONLY",
     "spawnGroupType": "INSERT_INTO_POINT_TEMPLATE_SPAWN_GROUP",
     "entityFilterName": "",
@@ -19987,6 +19983,10 @@
     "parentAttachmentName": "",
     "parentname": "",
     "vscripts": "",
+    "Template08": "[PR#]LMS_Apache_WreckGlow269",
+    "Template07": "[PR#]LMS_Apache_WreckFireD269",
+    "Template06": "[PR#]LMS_Apache_WreckFireC269",
+    "Template05": "[PR#]LMS_Apache_WreckFireB269",
     "Template04": "[PR#]LMS_Apache_WreckFar269",
     "Template03": "[PR#]LMS_Apache_WreckNear269",
     "Template02": "[PR#]LMS_Apache_WreckFire269",

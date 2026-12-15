@@ -2481,9 +2481,9 @@
       },
       {
         "output": "OnUser1",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_activatecoregenerator",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "activatecoregenerator",
         "delay": 0,
         "limit": 1
       },
@@ -4514,9 +4514,9 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       },
@@ -7314,9 +7314,9 @@
     "connections": [
       {
         "output": "OnUser1",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_defeatboss",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "defeatboss",
         "delay": 0,
         "limit": -1
       },

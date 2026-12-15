@@ -2859,17 +2859,17 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "TimerCancel",
+        "target": "[PR#]gametext_countdown*",
+        "input": "DestroyImmediately",
+        "param": "",
         "delay": 0,
         "limit": -1
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "TimerCancel",
+        "target": "[PR#]gametext_countdown*",
+        "input": "CancelPending",
+        "param": "",
         "delay": 0,
         "limit": -1
       }
@@ -3028,11 +3028,19 @@
       },
       {
         "output": "OnUser2",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_activategenerator",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "activategenerator",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Glocal_Message_Selector",
+        "input": "InValue",
+        "param": "stage_1_end",
+        "delay": 0,
+        "limit": 1
       },
       {
         "output": "OnStartTouch",
@@ -3040,14 +3048,6 @@
         "input": "FireUser2",
         "param": "",
         "delay": 1,
-        "limit": 1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Event_stage_1_end",
-        "delay": 0,
         "limit": 1
       },
       {
@@ -3953,9 +3953,9 @@
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": -1
       },
@@ -4186,9 +4186,9 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": -1
       }

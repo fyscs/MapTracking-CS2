@@ -377,8 +377,8 @@ const LangData = {
     CHS: { 
         cmd: {
             welcome: "当前语言: 中文 / 脚本: 红. / 版本: v4.2",
-            mapInfo1: "++ 地图制作: HANNIBAL[SPA] / Rafuron ++",
-            mapInfo2: "++ 特别感谢: George / Sgt.zuff ++",
+            mapinfo1: "++ 地图制作: HANNIBAL[SPA] / Rafuron ++",
+            mapinfo2: "++ 特别感谢: George / Sgt.zuff ++",
             mapinfo3: "++ CS2移植: Source2 ZE / 魔改&脚本: kou. ++",
             mapinfo4: "++ 本地图需启用推力修复 / 当前语言设置: 中文 ++",
             setstage1: "++ 载入第一关 ++",
@@ -888,8 +888,8 @@ const LangData = {
     ENG: { 
         cmd: {
             welcome: "Current language: English / Script v4.2 by kou.",
-            mapInfo1: "++ Map by HANNIBAL[SPA] / Rafuron ++",
-            mapInfo2: "++ Special thanks George / Sgt.zuff ++",
+            mapinfo1: "++ Map by HANNIBAL[SPA] / Rafuron ++",
+            mapinfo2: "++ Special thanks George / Sgt.zuff ++",
             mapinfo3: "++ CS2 port by Source2 ZE / Modify and script by kou. ++",
             mapinfo4: "++ Need to enable cs2f pushfix / Current language: English ++",
             setstage1: "++ Stage1 ++",
@@ -1944,7 +1944,7 @@ class BossHpSystem extends BaseSystem {
         
         utils.EntFire("BossSpriteHP", "DestroyImmediately", "");
         utils.EntFire("Zombie_Item_Boss_Super_Health", "Break");
-        utils.EntFire("LMS_PublicManager", "RunScriptInput", "GoalHide");
+        utils.EntFire("gametext_objectives", "FireUser4");
         utils.EntFire("Zombie_Item_Boss_Normal_Transformation", "Trigger");
     }
 
@@ -2584,6 +2584,15 @@ const apacheWreckAssets269 = [
     'particles/lms_particles_new/custom_particle_054.vpcf',
     'particles/burning_fx/barrel_burning_engine_fire.vpcf',
 ];
+// Inverse transform of stage 1's smashed helicopter (#1231), in (right, nose, up).
+// The point template emits one blast, two sounds and the following persistent effects.
+const apacheWreckSockets361 = {
+    Fire:  [ 1.510,  14.593, 37.363], // #193
+    FireB: [15.168, -11.813, 42.319], // #1543
+    FireC: [-5.999, -24.460, 40.241], // #1545
+    FireD: [30.553, -63.195, 43.638], // #1546
+    Glow:  [-9.623,   2.182, 68.400], // #305
+};
 const apacheNames254 = {
     path: 'Vehicle_Fake_Apache_Track_1',
     model: 'Vehicle_Fake_Apache_Model', sound: 'Vehicle_Fake_Apache_RotorSound',
@@ -3283,6 +3292,11 @@ class ApacheFlight254 {
             catch (error) { this.api.Msg('[LMS Apache] emergency ejection: '+error); }
         }
         const pilot=state.pilot;
+        // A normal crash keeps the pilot seated until impact, but locks the exit now.
+        if (pilot) {
+            pilot.emergencyHeldAt=null;
+            this.syncEjectHud(pilot);
+        }
         this.writeIntegrity269(state);
         this.detachReceiver269();
         this.showEntry(state,false);
@@ -3635,6 +3649,7 @@ class ApacheFlight254 {
             hud.SetHasClassForPlayer(pilot.slot,'ApacheReticle','Mounted',true);
             pilot.reticleBound273=this.writeIntegrity269(state);
             if (pilot.reticleBound273) {
+                this.syncEjectHud(pilot,time,true);
                 // A successful server write does not acknowledge registration on the client.
                 // Replay on a slow cadence even if the persistent layout handle is unchanged.
                 pilot.nextHudReplay295=time+2;
@@ -3772,17 +3787,44 @@ class ApacheFlight254 {
         return this.startCrash269(state,position);
     }
 
+    syncEjectHud(pilot,time,refresh=false) {
+        // Use the flight clock, including on HUD replay. Never round up to a completed hold.
+        const holding=pilot.emergencyArmed && pilot.emergencyHeldAt!=null;
+        const step=holding ? apacheClamp(Math.floor((time-pilot.emergencyHeldAt)*10+1e-7),0,apacheEmergencyHoldSeconds*10-1) : -1;
+        const old=pilot.ejectHudStep??-1;
+        if (step===old && (!refresh || step<0)) return;
+        if (!refresh && step>=0 && !pilot.reticleBound273) return;
+        const {hud,slot}=pilot;
+        try {
+            if (!this.valid(hud)) return;
+            if (step<0) hud.SetHasClassForPlayer(slot,'ApacheEjectRow','Holding',false);
+            else hud.SetDialogVariableStringForPlayer(slot,'ApacheEjectTime','held',(step/10).toFixed(1)+' / '+apacheEmergencyHoldSeconds+' 秒');
+            if (old>0 && old!==step) hud.SetHasClassForPlayer(slot,'ApacheEjectFill','Step'+old,false);
+            if (step>0) hud.SetHasClassForPlayer(slot,'ApacheEjectFill','Step'+step,true);
+            pilot.ejectHudStep=step;
+            if (step>=0 && (old<0 || refresh)) hud.SetHasClassForPlayer(slot,'ApacheEjectRow','Holding',true);
+        } catch {
+            // The UI can be missing during a layout rebuild. Keep the hold and flight alive.
+            pilot.reticleBound273=false;
+        }
+    }
+
     pollEmergencyEject(state,time) {
         const pilot=state.pilot;
         if (!pilot.pawn.IsInputPressed(CSInputs.RELOAD)) {
             pilot.emergencyArmed=true;
             pilot.emergencyHeldAt=null;
+            if (pilot.ejectHudStep>=0) this.syncEjectHud(pilot);
             return false;
         }
         if (!pilot.emergencyArmed) return false;
         pilot.emergencyHeldAt??=time;
-        if (time-pilot.emergencyHeldAt<apacheEmergencyHoldSeconds) return false;
+        if (time-pilot.emergencyHeldAt<apacheEmergencyHoldSeconds) {
+            this.syncEjectHud(pilot,time);
+            return false;
+        }
         pilot.emergencyArmed=false;
+        this.syncEjectHud(pilot);
         return this.emergencyEject(state);
     }
 
@@ -3848,7 +3890,7 @@ class ApacheFlight254 {
     watchWreck269(wreck) {
         this.api.Delay(1).then(()=>{
             if (this.wreck269!==wreck) return;
-            if (!this.valid(wreck.stage) ||
+            if (!this.valid(wreck.stage) || (wreck.shell && !this.valid(wreck.shell)) ||
                 !wreck.parts.some(part=>this.valid(part))) this.clearWreck269();
             else this.watchWreck269(wreck);
         });
@@ -3876,8 +3918,6 @@ class ApacheFlight254 {
             roll:Math.asin(apacheClamp(n.x*sy-n.y*cy,-1,1))/apacheRadians};
         const scale=.60, origin={x:center.x,y:center.y,z:center.z+.25};
         const basis=apacheBasis(angles);
-        // Local fire socket of the original stage-one entity 193.
-        const fire=apachePoint(origin,basis,1.5*scale,14.6*scale,37.4*scale);
         const blast={x:hit.x+4*n.x,y:hit.y+4*n.y,z:hit.z+4*n.z};
         const shell={classname:'prop_dynamic',targetname:'LMS_Apache_Wreck269',model:apacheWreckAssets269[0],
             solid:0,modelscale:scale,origin,angles};
@@ -3886,41 +3926,51 @@ class ApacheFlight254 {
         try {
             const [prop]=this.spawnWreck269([shell]);
             if (this.valid(prop)) {
+                wreck.shell=prop;
                 wreck.parts.push(prop);
                 prop.SetParent(state.path);
                 prop.Teleport({position:origin,angles});
                 this.fire(prop,'DisableCollision');
             }
-            // Native Entities.Spawn accepts the prop but rejects particle
-            // systems. The four passive Hammer members enable the normal
-            // Source2 particle/audio replication after ForceSpawn.
+            // One synchronous Hammer template. Keep its emitters off until positioned.
             const name='LMS_Apache_WreckFX_Template269';
             const matches=[...new Set([...this.api.FindEntitiesByName(name+'*'),...this.api.FindEntitiesByName('[PR#]'+name+'*')])]
                 .filter(e=>this.valid(e) && e.GetClassName()==='point_template' && this.wreckName269(e,name));
             if (matches.length!==1) throw Error('missing or ambiguous Apache wreck FX template');
             const tpl=matches[0];
             const parts=tpl.ForceSpawn(blast,{pitch:0,yaw:0,roll:0}) || [];
-            const roles=['Flash','Fire','Near','Far'];
             wreck.parts.push(...parts.filter(part=>this.valid(part)));
-            const effects=roles.map((role,i)=>parts.find(part=>this.valid(part) &&
-                part.GetClassName()===(i<2?'info_particle_system':'point_soundevent') &&
-                this.wreckName269(part,'LMS_Apache_Wreck'+role+'269')));
-            if (parts.length!==4 || effects.some(part=>!this.valid(part))) {
+            const member=(role,kind)=>parts.find(part=>this.valid(part) &&
+                part.GetClassName()===kind && this.wreckName269(part,'LMS_Apache_Wreck'+role+'269'));
+            const flash=member('Flash','info_particle_system');
+            const sounds=['Near','Far'].map(role=>member(role,'point_soundevent'));
+            const sockets=Object.entries(apacheWreckSockets361).map(([role,offset])=>({
+                part:member(role,role==='Glow'?'light_omni2':'info_particle_system'),role,offset
+            }));
+            // A missing optional light must not suppress the explosion or the fire.
+            if (!flash || sounds.some(s=>!s) || !sockets[0].part) {
                 for (const part of parts) if (this.valid(part)) part.Remove();
                 throw Error('incomplete Apache wreck FX template');
             }
-            for (let i=0;i<effects.length;i++) {
-                const part=effects[i];
-                if (!this.valid(part)) continue;
+            const place=(part,point)=>{
                 part.SetParent(state.path);
-                // Parent ownership handles submap unload. Reassert the measured
-                // absolute pose after parenting to a non-origin path_track.
-                part.Teleport({position:i===1?fire:blast,angles:{pitch:0,yaw:0,roll:0}});
-                this.api.EntFireAtTarget({target:part,input:'Kill',delay:i===1?14:8});
-                if (i<2) {
+                part.Teleport({position:point,angles:{pitch:0,yaw:0,roll:0}});
+            };
+            for (const part of [flash,...sounds]) {
+                place(part,blast);
+                this.api.EntFireAtTarget({target:part,input:'Kill',delay:8});
+                if (part===flash) {
                     this.api.EntFireAtTarget({target:part,input:'Start',delay:.03});
-                    this.api.EntFireAtTarget({target:part,input:'Stop',delay:i===0?.13:8});
+                    this.api.EntFireAtTarget({target:part,input:'Stop',delay:.13});
                 } else this.fire(part,'StartSound');
+            }
+            // Fires and light share the shell lifetime. No looping script or timed cutoff.
+            for (const {part,role,offset} of sockets) {
+                if (!part) continue;
+                if (!this.valid(wreck.shell)) { part.Remove(); continue; }
+                const [right,nose,up]=offset;
+                place(part,apachePoint(origin,basis,right*scale,nose*scale,up*scale));
+                this.api.EntFireAtTarget({target:part,input:role==='Glow'?'Enable':'Start',delay:.03});
             }
         } finally { this.watchWreck269(wreck); }
     }

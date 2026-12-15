@@ -3128,7 +3128,8 @@ function relocationTransforms(poses,source,target){
 }
 
 const poses={"MapStage1Extreme147": {"name": "Stage_x_Spawn_Tank_Teleport_2", "position": {"x": 2400.0, "y": 560.0, "z": -13392.0}, "angles": {"pitch": 0.0, "yaw": 10.0, "roll": 0.0}}, "MapStage1Spawn147": {"name": "Stage_x_Spawn_Tank_Teleport_1", "position": {"x": -181.71240234375, "y": 376.0, "z": -15192.0}, "angles": {"pitch": 0.0, "yaw": 270.0, "roll": 0.0}}, "MapStage4Spawn147": {"name": "Stage_4_Spawn_Tank_Teleport_2", "position": {"x": 2024.0, "y": 2624.0, "z": 3360.0}, "angles": {"pitch": 0.0, "yaw": 270.0, "roll": 0.0}}, "MapStage5Spawn147": {"name": "Spawn_Tank_Teleport_stage_5", "position": {"x": 8496.0, "y": -4600.0, "z": 9875.0}, "angles": {"pitch": 0.0, "yaw": 288.0, "roll": 0.0}}, "MapStage5Lift147": {"name": "stage5_tank_teleport_fix", "position": {"x": 8820.0, "y": -4626.0, "z": 12749.0}, "angles": {"pitch": 0.0, "yaw": 288.0, "roll": 0.0}}};
-const pending=[],ramps=new Set();
+const pending=[],scheduled=[],ramps=new Set();
+let extremePlaced=false;
 let locked=false,closed=false,parked=false,carry=null;
 let accepting=true,generation=0;
 const pose=e=>({position:{...e.GetAbsOrigin()},angles:{...e.GetAbsAngles()}});
@@ -3144,9 +3145,14 @@ function run(action,data={},round=generation){
   if(!accepting||round!==generation)return;
   if(!ready){pending.push([action,data,round]);return;}
   if(mapRetired)return;
+  if(action==='MapStage1Spawn147'&&extremePlaced)return;
   if(poses[action]){
     commands.clear();physics.stop();crew?.clear('map_teleport');carry=null;ramps.clear();
     physics.motion(false);move(pose(anchor),poses[action]);
+    if(action==='MapStage1Extreme147'){
+      extremePlaced=true;
+      Instance.Msg('[LMS EX1] tank moved '+JSON.stringify(anchor.GetAbsOrigin()));
+    }
     for(const k of ['root','front','rear'])physics.fire(k,'SetEnableCollisions','1');
     closed=false;parked=true;locked=false;tank.lockSpawn(now());entry();draw(now());
     if(action==='MapStage1Spawn147'||action==='MapStage1Extreme147'||action==='MapStage4Spawn147')bindTankContributions316();
@@ -3170,6 +3176,11 @@ function run(action,data={},round=generation){
 }
 function tick(){
   if(!ready||mapRetired)return;
+  const time=now();
+  while(scheduled.length&&scheduled[0].due<=time){
+    const job=scheduled.shift();
+    run(job.action,job.data,job.round);
+  }
   if(carry){
     if(!carry.holder.IsValid()){retireForMap();carry=null;return;}
     move(carry.source,pose(carry.holder),carry.bodies);
@@ -3180,7 +3191,7 @@ function reset(){locked=false;closed=false;parked=false;carry=null;ramps.clear()
 function endRound(){
   accepting=false;
   generation++;
-  pending.length=0;
+  pending.length=0;scheduled.length=0;extremePlaced=false;
   reset();
 }
 return {
@@ -3190,11 +3201,10 @@ return {
   flush(){for(const job of pending.splice(0))run(...job);},
   schedule(action,data,delay){
     if(!accepting)return;
-    // Hammer invokes the scheduler when the output fires. The job keeps that round's identity.
-    const round=generation;
-    Instance.Delay(delay).then(()=>run(action,data,round)).catch(error=>{
-      if(accepting&&round===generation)stop(error);
-    });
+    // Keep events in Hammer order for equal deadlines, including EX1 placement and park.
+    scheduled.push({action,data,round:generation,due:now()+delay});
+    scheduled.sort((a,b)=>a.due-b.due);
+    if(action==='MapStage1Extreme147')Instance.Msg('[LMS EX1] tank relocation scheduled');
   },
   status:()=>({locked,closed,parked,carried:!!carry,ramps:ramps.size})
 };

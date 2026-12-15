@@ -5884,10 +5884,18 @@
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_factory",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "factory",
         "delay": 0.5,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
+        "delay": 0,
         "limit": 1
       },
       {
@@ -5903,14 +5911,6 @@
         "target": "[PR#]antidelay_relay",
         "input": "Trigger",
         "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
         "delay": 0,
         "limit": 1
       },
@@ -6307,9 +6307,9 @@
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       },
@@ -6733,17 +6733,17 @@
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_factory",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "factory",
         "delay": 0,
         "limit": 1
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       },
@@ -7191,9 +7191,9 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 10,
         "limit": -1
       }
@@ -7790,9 +7790,9 @@
       },
       {
         "output": "OnUser1",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": -1
       },
@@ -9100,9 +9100,9 @@
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_powerroom",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "powerroom",
         "delay": 0,
         "limit": 1
       }
@@ -9744,9 +9744,9 @@
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       }
@@ -9874,17 +9874,17 @@
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_activatecoregenerator",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "activatecoregenerator",
         "delay": 5,
         "limit": 1
       }
@@ -10004,9 +10004,9 @@
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       }
@@ -19534,9 +19534,9 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_minifactionroom",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "minifactionroom",
         "delay": 0,
         "limit": -1
       },
@@ -19629,9 +19629,9 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_weaponsroom",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "weaponsroom",
         "delay": 0,
         "limit": -1
       },

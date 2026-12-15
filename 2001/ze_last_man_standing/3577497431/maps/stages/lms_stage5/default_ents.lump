@@ -1844,9 +1844,9 @@
       },
       {
         "output": "OnUser4",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_synchronizenorthgenerator",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "synchronizenorthgenerator",
         "delay": 0,
         "limit": 1
       },
@@ -2874,9 +2874,9 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Core_getout",
+        "target": "[PR#]gametext_core_case",
+        "input": "InValue",
+        "param": "getout",
         "delay": 0.10000000149011612,
         "limit": -1
       }
@@ -3112,26 +3112,18 @@
       },
       {
         "output": "OnHitMin",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       },
       {
         "output": "OnHitMin",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalKill",
+        "target": "[PR#]gametext_objective*",
+        "input": "Kill",
+        "param": "",
         "delay": 0.019999999552965164,
-        "limit": 1
-      },
-      {
-        "output": "OnHitMin",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
-        "delay": 0,
         "limit": 1
       },
       {
@@ -3583,9 +3575,9 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       }
@@ -4610,9 +4602,9 @@
       },
       {
         "output": "OnUser4",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_synchronizewestgenerator",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "synchronizewestgenerator",
         "delay": 0,
         "limit": 1
       },
@@ -4848,9 +4840,9 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       }
@@ -5686,9 +5678,9 @@
       },
       {
         "output": "OnHitMax",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_coregenerator",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "coregenerator",
         "delay": 0,
         "limit": 1
       },
@@ -5941,9 +5933,9 @@
       },
       {
         "output": "OnUser4",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_synchronizeeastgenerator",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "synchronizeeastgenerator",
         "delay": 0,
         "limit": 1
       },
@@ -6269,9 +6261,9 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       }
@@ -6323,10 +6315,18 @@
     "connections": [
       {
         "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Core_sacrifice",
+        "target": "[PR#]gametext_core_case",
+        "input": "InValue",
+        "param": "sacrifice",
         "delay": 0.25,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Global_Message_Top_Countdown",
+        "input": "FireUser1",
+        "param": "",
+        "delay": 0,
         "limit": -1
       },
       {
@@ -6359,14 +6359,6 @@
         "input": "Fade",
         "param": "",
         "delay": 24,
-        "limit": -1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Timer20",
-        "delay": 0,
         "limit": -1
       },
       {
@@ -6566,9 +6558,9 @@
       },
       {
         "output": "OnUser4",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_synchronizesouthgenerator",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "synchronizesouthgenerator",
         "delay": 0,
         "limit": 1
       },
@@ -6720,9 +6712,9 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Core_overloading",
+        "target": "[PR#]gametext_core_case",
+        "input": "InValue",
+        "param": "overloading",
         "delay": 0,
         "limit": -1
       },
@@ -7630,9 +7622,9 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       },
@@ -8701,9 +8693,9 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       },
@@ -8860,9 +8852,9 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       }
@@ -9239,9 +9231,25 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Timer40",
+        "target": "[PR#]Global_Message_Top_Countdown",
+        "input": "FireUser2",
+        "param": "",
+        "delay": 15,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Glocal_Message_Selector",
+        "input": "InValue",
+        "param": "stage5_end",
+        "delay": 15,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]gametext_core_case",
+        "input": "InValue",
+        "param": "survive",
         "delay": 15,
         "limit": -1
       },
@@ -9319,14 +9327,6 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Event_stage5_end",
-        "delay": 15,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
         "target": "[PR#]stage_5_core_hit_push",
         "input": "FireUser2",
         "param": "",
@@ -9379,14 +9379,6 @@
         "input": "Kill",
         "param": "",
         "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Core_survive",
-        "delay": 15,
         "limit": -1
       },
       {
@@ -9747,9 +9739,9 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Core_coredamaged",
+        "target": "[PR#]gametext_core_case",
+        "input": "InValue",
+        "param": "coredamaged",
         "delay": 0,
         "limit": -1
       },
@@ -10363,9 +10355,9 @@
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": -1
       }
@@ -10434,9 +10426,9 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       }
@@ -10497,9 +10489,9 @@
       },
       {
         "output": "OnUser1",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_reinforcementswest",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "reinforcementswest",
         "delay": 0,
         "limit": -1
       },
@@ -10929,9 +10921,9 @@
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": -1
       }
@@ -11008,9 +11000,9 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       }
@@ -11071,9 +11063,9 @@
       },
       {
         "output": "OnUser1",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_reinforcementseast",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "reinforcementseast",
         "delay": 0,
         "limit": -1
       },
@@ -11354,9 +11346,9 @@
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": -1
       }
@@ -11433,9 +11425,9 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "GoalHide",
+        "target": "[PR#]gametext_objectives",
+        "input": "FireUser4",
+        "param": "",
         "delay": 0,
         "limit": 1
       }
@@ -11496,9 +11488,9 @@
       },
       {
         "output": "OnUser1",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Goal_reinforcementssouth",
+        "target": "[PR#]gametext_objective_case",
+        "input": "InValue",
+        "param": "reinforcementssouth",
         "delay": 0,
         "limit": -1
       },
@@ -20694,9 +20686,9 @@
     "connections": [
       {
         "output": "OnUser1",
-        "target": "[PR#]LMS_PublicManager",
-        "input": "RunScriptInput",
-        "param": "Core_savetheworld",
+        "target": "[PR#]gametext_core_case",
+        "input": "InValue",
+        "param": "savetheworld",
         "delay": 0,
         "limit": -1
       },

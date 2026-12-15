@@ -762,7 +762,7 @@ function openMapMenu318(player) {
 }
 
 Instance.OnPlayerChat(({player,text})=>{
-  if (typeof text==='string' && text.trim().toLowerCase()==='mapstatus' && menuPlayer318(player))
+  if (typeof text==='string' && text.trim().toLowerCase()==='lms' && menuPlayer318(player))
     openMapMenu318(player);
 });
 Instance.OnCustomHudClicked(({player,layout,buttonId})=>{
