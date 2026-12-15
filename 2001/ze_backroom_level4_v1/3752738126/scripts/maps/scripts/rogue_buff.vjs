@@ -20,7 +20,8 @@
 //
 //   为什么不做"按 HOME 键抽"：cs_script 没有任何键盘事件 API，CSInputs 只给 13 个
 //   usercmd 按钮（FORWARD/BACK/.../USE/ATTACK/RELOAD/SHOW_SCORES/LOOK_AT_WEAPON），
-//   **没有 HOME，也没有任意键**。原计划靠"光标模式点按钮"，但那会短暂剥夺移动权，
+//   **没有 HOME，也没有任意键**。主动技能统一走 SKILL_KEY（CSInputs.USE，即 E 键）
+//   按 usercmd 按键监听（WasInputJustPressed）触发，不做客户端 bind。原计划靠"光标模式点按钮"，但那会短暂剥夺移动权，
 //   进区自动抽既不用按键也不会冻人，所以定为默认。
 //   真要手动点（比如想留个仪式感），把 AUTO_DRAW 改 false：面板里会出现「抽取」按钮，
 //   走官方 demo 那套 SetInputCaptureEnabled + OnCustomHudClicked。
@@ -39,7 +40,7 @@
 //   拆成两个 point_script 会抢同一份状态、抢输入捕获，还会在伤害回调里互相覆盖，
 //   那是会真出 bug 的架构。要"金色走另一个 IO"，用 rb_open_gold 就够了。
 
-import { Instance, Entities, Console, CSInputs, CSDamageTypes, CSHitGroup, CSWeaponType } from "cs_script/point_script";
+import { Instance, Entities, Console, CSInputs, CSDamageTypes, CSDamageFlags, CSHitGroup, CSGrenadeType, CSWeaponType } from "cs_script/point_script";
 
 // ------------------------------------------------------------------ 配置
 const LAYOUT_NAME = "buffhud";   // 必须和 Hammer 里 custom_hud_layout 的 targetname 一致
@@ -93,6 +94,9 @@ const MAX_HP_BONUS_CAP = 1.0;    // 最大生命加成上限：+100%（即 x2.0�
 // 只在这四个里选——CS2 的 usercmd 就这些，没有 HOME/任意键。
 const KEY_DRAW = "USE";
 const DRAW_KEYS = { NONE: 0, USE: CSInputs.USE, RELOAD: CSInputs.RELOAD, LOOK_AT_WEAPON: CSInputs.LOOK_AT_WEAPON };
+// 主动技能触发键：监听 usercmd 的 USE（默认 E 键）按下，用 WasInputJustPressed 判定；
+// 不需要也不做客户端 bind（不改玩家按键配置）。注意与地图 trigger 的 +use 共用 E 键。
+const SKILL_KEY = CSInputs.USE;
 
 // true = 进区立即抽（默认，推荐）；false = 弹窗等玩家点「抽取」按钮
 const AUTO_DRAW = true;
@@ -117,6 +121,13 @@ const BASE_SPEED = 250;          // 1 单位速；改过 sv_maxspeed 必须同�
 const KNOCKBACK_SPEED = 80;       // 震荡冲击基础击退初速度（水平，叠到僵尸速度上；EXG 自带击退（如 Nova 击退比例 0.600），这里只做少量追加）
 const GLASS_PELLET_WINDOW = 0.15; // 玻璃大炮：EXG 的 AWP 一发 15 颗弹丸，同一枪只让 1 颗生效的合并窗口（秒）
 const R8_PELLET_WINDOW = 0.10;   // 67连射：EXG 的 R8 同样一枪多颗弹丸，同一枪只限 2 颗吃 6767 的合并窗口（秒）
+// 核弹手雷（金色 g_nuke）：下一枚高爆手雷伤害按离爆心距离重算（中心 18888 → 最外围 2500）。
+// 爆炸范围不改（沿用高爆手雷原本半径），这里只做距离插值：爆心 32 单位内吃满，350 单位处 2500。
+const NUKE_CENTER_DAMAGE = 18888;
+const NUKE_EDGE_DAMAGE = 2500;
+const NUKE_CORE_RADIUS = 32;
+const NUKE_BLAST_RADIUS = 350;
+const NUKE_PENDING_TTL = 12.0;   // 手雷掷出后最多等爆炸多久（超时作废）
 const KNOCKBACK_SHOTGUN_MULT = 2.0; // 霰弹枪击退倍率
 const KNOCKBACK_DEDUPE = 0.08;     // 同一攻击者→同一僵尸的合并窗口（秒）：霰弹枪同发多弹丸只算一次
 // 64Hz 服务器一 tick ≈ 15.6ms，think 间隔改 10ms 保证几乎每个 tick 都能排一次后置加速
@@ -149,6 +160,10 @@ const NORMAL = [
     { id: "nade", name: "手雷补给", desc: "每 8 秒补 1 颗高爆手雷（已有则跳过）", rarity: "rare", group: null, w: 11, nadeEvery: 8 },
     // 电圈雷（EXG 社区特制诱饵弹）补给：诱饵弹就是电圈雷，已有则跳过。
     { id: "decoy", name: "电圈雷补给", desc: "每 12 秒补 1 颗诱饵弹（EXG 电圈雷，已有则跳过）", rarity: "rare", group: null, w: 10, decoyEvery: 12 },
+    // 投掷物增伤：只放大投掷物（高爆手雷 / 燃烧瓶等）造成的伤害，与枪械增伤分开计算
+    { id: "nadedmg1", name: "破片强化", desc: "投掷物伤害 x1.15（高爆手雷 / 燃烧瓶等）", rarity: "common", group: "nadedmg", w: 12, nadeDmg: 1.15 },
+    { id: "nadedmg2", name: "高爆强化", desc: "投掷物伤害 x1.35（高爆手雷 / 燃烧瓶等）", rarity: "rare", group: "nadedmg", w: 9, nadeDmg: 1.35 },
+    { id: "nadedmg3", name: "裂变装药", desc: "投掷物伤害 x1.60（高爆手雷 / 燃烧瓶等）", rarity: "epic", group: "nadedmg", w: 7, nadeDmg: 1.60 },
     // 备弹在 ZE 社区（EXG）里本来就是无限的，原来「备弹回流」没有意义 → 换成普通档通用增伤
     { id: "dmg0", name: "校准枪管", desc: "所有枪械子弹伤害 x1.10", rarity: "common", group: "dps", w: 12, dmg: 1.10 },
     // ---------------- 武器专精词条 ----------------
@@ -160,6 +175,8 @@ const NORMAL = [
     // EXG 社区常用武器：R8 左轮 / MP7
     { id: "w_r8", name: "R8 专精", desc: "使用 R8 左轮时总伤害 +35%", rarity: "epic", group: "weapon", w: 8, weaponDmg: { weapon_revolver: 1.35 } },
     { id: "w_mp7", name: "MP7 专精", desc: "使用 MP7 时总伤害 +25%", rarity: "rare", group: "weapon", w: 9, weaponDmg: { weapon_mp7: 1.25 } },
+    // 主动位移（紫色）：按 E 向前喷气飞跃一段距离，30 秒冷却；离开地面时触发效果更强（隐藏效果）
+    { id: "jetpack", name: "喷气背包", desc: "按 E 向前喷气飞跃一段距离（冷却 30 秒；跳跃/腾空时使用效果更强）", rarity: "epic", group: null, w: 8, jetpack: 1 },
 
     // ---------------- 僵尸词条（仅 T 阵营触发时抽取） ----------------
     // zombie:true 的条目只会出现在 T 的候选池里；CT 只抽人类词条。
@@ -186,6 +203,10 @@ const NORMAL = [
     { id: "z_regen3", name: "腐肉重生", desc: "最大生命 +50%，获得时回满生命；生命低于 5000 时恢复 25% 最大生命（12 秒冷却）", rarity: "epic", zombie: true, w: 9, maxHpBonus: 0.5, lowHpPct: 0.25, lowHpEvery: 12 },
     { id: "z_jump", name: "尸跃", desc: "空中可再跳一次（二段跳）", rarity: "epic", zombie: true, w: 8, airJumps: 1 },
     { id: "z_iron", name: "铁尸", desc: "受到伤害 -30%，每秒回复 1500 护甲", rarity: "epic", zombie: true, w: 9, drTaken: 0.70, armorRegen: 1500, armorRegenEvery: 1 },
+    // 亡语：被击杀时对周围一定范围内的人类造成一次爆炸伤害；携带期间红色描边发光
+    { id: "z_death1", name: "亡语·微爆", desc: "被击杀时对周围 200 范围内的人类造成 10 点爆炸伤害（携带时红色描边）", rarity: "common", zombie: true, group: "deathblast", w: 12, deathBlast: 10, deathBlastRadius: 200 },
+    { id: "z_death2", name: "亡语·腐爆", desc: "被击杀时对周围 250 范围内的人类造成 30 点爆炸伤害（携带时红色描边）", rarity: "rare", zombie: true, group: "deathblast", w: 10, deathBlast: 30, deathBlastRadius: 250 },
+    { id: "z_death3", name: "亡语·尸爆", desc: "被击杀时对周围 300 范围内的人类造成 50 点爆炸伤害（携带时红色描边）", rarity: "epic", zombie: true, group: "deathblast", w: 8, deathBlast: 50, deathBlastRadius: 300 },
 ];
 
 // ------------------------------------------------------------------ 词条池：金色（更强）
@@ -201,11 +222,14 @@ const GOLD = [
     { id: "g_r8", name: "67连射", desc: "使用 R8 左轮射击时每枪有 2 颗弹丸必定造成 6767 伤害，但每发有 5% 概率炸膛（当场猝死）", rarity: "gold", gold: true, group: "weapon", w: 10, flatWeapon: "weapon_revolver", flatDamage: 6767, flatPelletLimit: 2, misfireChance: 0.05 },
     // 武器金色：命中僵尸时沿远离攻击者的方向击退，霰弹枪 x2
     { id: "g_shock", name: "震荡冲击", desc: "命中僵尸时将其沿远离你的方向击退（霰弹枪击退 x2）", rarity: "gold", gold: true, group: null, w: 14, knockback: KNOCKBACK_SPEED, shotgunKnockbackMult: KNOCKBACK_SHOTGUN_MULT },
+    // 投掷物金色：下一枚高爆手雷变成核弹（中心 18888 → 最外围 2500，范围不变），掷出即消耗词条
+    { id: "g_nuke", name: "核弹手雷", desc: "下一枚高爆手雷中心伤害 18888，爆炸范围不变，伤害随距离衰减，最外围 2500 伤害；手雷掷出后词条消失", rarity: "gold", gold: true, group: null, w: 16, nukeNade: 1 },
 
     // 僵尸金色（仅 T 阵营）：权重只在僵尸子池内计算
     { id: "g_z_king", name: "不灭尸王", desc: "受到伤害 -40%，每 2 秒回复 4000 护甲；生命低于 5000 时恢复 50% 最大生命（10 秒冷却）", rarity: "gold", gold: true, zombie: true, w: 50, drTaken: 0.60, armorRegen: 4000, armorRegenEvery: 2, lowHpPct: 0.50, lowHpEvery: 10 },
     { id: "g_z_frenzy", name: "狂暴尸潮", desc: "地速 x1.56，生命低于 5000 时恢复 60% 最大生命（8 秒冷却）", rarity: "gold", gold: true, zombie: true, w: 50, group: "speed", speed: 1.56, lowHpPct: 0.60, lowHpEvery: 8 },
     { id: "g_z_jump", name: "尸跃·极", desc: "空中可再跳两次（三段跳）", rarity: "gold", gold: true, zombie: true, w: 50, airJumps: 2 },
+    { id: "g_z_chick", name: "自爆小鸡", desc: "按 E 一次放出 3 只自爆小鸡追向最近的人类，接触或被击毙都会自爆（伤害随距离衰减）；同时最多 3 只", rarity: "gold", gold: true, zombie: true, w: 40, summonChicken: 1 },
 ];
 
 // 两池合并，供"合并效果"和"画列表"遍历。
@@ -263,7 +287,10 @@ const knockbackAt = new Map();     // "攻slot:受slot" -> 上次击退时间（
 const knockbackLogAt = new Map();  // slot -> 上次击退日志时间（限流）
 const glassShotAt = new Map();      // slot -> 玻璃大炮上一颗生效弹丸的时间（同枪多弹丸只算一次）
 const r8ShotState = new Map();      // slot -> { at, count }：67连射本枪已给 6767 的弹丸数（上限 flatPelletLimit）
+const nukePending = new Map();      // slot -> { projectile, at, center }：已掷出、等待爆炸的核弹手雷
 const AIR_JUMP_SPEED = 300;        // 空中跳给的回弹向上速度
+const zombieHitMark = new Map();    // slot -> 最近一次被僵尸打伤的时间（区分感染换边与自杀换边）
+const zombieCompChance = new Set(); // 被感染成僵尸后的补偿机会：按 E 弹蓝/紫僵尸词条三选一，选完清空
 
 let layoutEntity = null;
 let lastWarnAt = -99;
@@ -355,6 +382,10 @@ function GetEff(slot) {
         lowHpEvery: 10,             // 残血回复冷却（秒）
         maxHpBonus: 0,              // 最大生命加成（0.5 = +50%）
         airJumps: 0,                // 僵尸空中额外跳跃次数（1 = 二段跳）
+        jetpack: 0,                 // 人类紫色「喷气背包」：按 E 向前喷气飞跃
+        summonChicken: 0,           // 僵尸金色「自爆小鸡」：按 E 召唤自爆小鸡
+        deathBlast: 0,              // 僵尸普通「亡语」：被击杀时对周围人类的爆炸伤害
+        deathBlastRadius: 0,        // 亡语爆炸半径
         knockback: 0,               // 命中僵尸时的击退初速度（0 = 无击退）
         knockbackShotgunMult: 1,    // 霰弹枪击退倍率
         armorRegen: 0,              // 定时回复护甲量
@@ -363,6 +394,8 @@ function GetEff(slot) {
         regenHp: 0, regenEvery: 3,
         nadeEvery: 0,
         decoyEvery: 0,
+        nadeDmg: 1,                 // 投掷物伤害倍率（普通池：破片/高爆/裂变装药）
+        nukeNade: 0,                // 金色「核弹手雷」：下一枚高爆手雷变成核弹
     };
     const rec = buffs.get(slot);
     if (!rec) {
@@ -454,6 +487,19 @@ function GetEff(slot) {
         if (b.airJumps) {
             eff.airJumps = Math.min(4, eff.airJumps + b.airJumps * n);
         }
+        if (b.jetpack) {
+            eff.jetpack = 1;
+        }
+        if (b.summonChicken) {
+            eff.summonChicken = 1;
+        }
+        if (b.deathBlast) {
+            // 亡语多档取最高伤害（不叠乘），范围跟着最高档走
+            if ((b.deathBlast || 0) > eff.deathBlast) {
+                eff.deathBlast = b.deathBlast;
+                eff.deathBlastRadius = b.deathBlastRadius || 0;
+            }
+        }
         if (b.knockback) {
             // 击退强度/霰弹枪倍率取最高（不叠乘）
             eff.knockback = Math.max(eff.knockback, b.knockback);
@@ -468,6 +514,12 @@ function GetEff(slot) {
         }
         if (b.decoyEvery) {
             eff.decoyEvery = eff.decoyEvery ? Math.min(eff.decoyEvery, b.decoyEvery) : b.decoyEvery;
+        }
+        if (b.nadeDmg) {
+            eff.nadeDmg = Math.min(2.5, eff.nadeDmg * Math.pow(b.nadeDmg, n));
+        }
+        if (b.nukeNade) {
+            eff.nukeNade = 1;
         }
     }
     return eff;
@@ -776,6 +828,9 @@ function GrantGold(slot, b) {
             evicted.push(old.name);
         }
     }
+    if (evicted.length > 0) {
+        ClearChickensOfSlot(slot, "替换金色词条");
+    }
     rec.set(b.id, 1);
     if (order.indexOf(b.id) < 0) {
         order.push(b.id);
@@ -944,8 +999,17 @@ function PaintList(slot) {
         for (const r of RARITIES) {
             layout.SetHasClassForPlayer(slot, row, r, !!(b && b.rarity === r));
         }
+        let countText = b && it.n > 1 ? "x" + it.n : "";
+        if (b && b.id === "g_z_chick") {
+            countText = ChickenCooldownLabel(slot);
+            chickenCdText.set(slot, countText);
+        }
+        if (b && b.id === "jetpack") {
+            countText = JetCooldownLabel(slot);
+            jetCdText.set(slot, countText);
+        }
         layout.SetDialogVariableStringForPlayer(slot, row, "Name", b ? b.name : "");
-        layout.SetDialogVariableStringForPlayer(slot, row, "Count", b && it.n > 1 ? "x" + it.n : "");
+        layout.SetDialogVariableStringForPlayer(slot, row, "Count", countText);
     }
 }
 
@@ -1447,6 +1511,101 @@ function OpenPick(slot, zone) {
     });
 }
 
+// 感染补偿候选：只从普通池的蓝(rare)/紫(epic)僵尸词条里随机抽 3 条互不重复
+function RollZombieCompChoices(slot) {
+    const rec = buffs.get(slot);
+    const cur = GetEff(slot);
+    const usable = NORMAL.filter((b) => {
+        if (!b.zombie) {
+            return false;
+        }
+        if (b.rarity !== "rare" && b.rarity !== "epic") {
+            return false;
+        }
+        if (b.speed && cur.speed >= b.speed - 0.001) {
+            return false;               // 已有同档或更快的地速，不再出更低档
+        }
+        if (rec && rec.get(b.id)) {
+            return false;               // 优先出未持有的
+        }
+        return true;
+    });
+    const pool = usable.slice();
+    if (pool.length < PICK_COUNT) {
+        // 蓝/紫僵尸词条持有太多时允许重复补位，保证补偿一定给得出来
+        for (const b of NORMAL) {
+            if (!b.zombie || (b.rarity !== "rare" && b.rarity !== "epic")) {
+                continue;
+            }
+            if (pool.indexOf(b) < 0) {
+                pool.push(b);
+            }
+        }
+    }
+    const picked = [];
+    let rest = pool;
+    while (picked.length < PICK_COUNT && rest.length > 0) {
+        const b = PickWeighted(rest);
+        if (!b) {
+            break;
+        }
+        picked.push(b);
+        rest = rest.filter((x) => x !== b);
+    }
+    return picked;
+}
+
+// 感染补偿面板：按 E 打开一次，选完才会清空这次机会（超时/被收起机会仍保留）
+function OpenZombieCompPick(slot) {
+    if (choosing.has(slot) || pending.has(slot) || rolling.has(slot)) {
+        return;
+    }
+    if (!zombieCompChance.has(slot)) {
+        return;
+    }
+    const options = RollZombieCompChoices(slot);
+    if (!options || options.length === 0) {
+        Console.Log("[rogue_buff] 感染补偿没有可用的蓝/紫僵尸词条（slot " + slot + "）");
+        return;
+    }
+    const layout = GetLayout();
+    if (!layout) {
+        return;
+    }
+    const choice = { kind: "normal", zone: "_", options, refreshed: true, comp: true };
+    choosing.set(slot, choice);
+    pickShown.delete(slot);
+    pickAt.set(slot, Instance.GetGameTime());
+
+    PaintPick(slot, options);
+    layout.SetDialogVariableStringForPlayer(slot, REFRESH_BUTTON_ID, "RefreshLabel", "感染补偿（一次性）");
+    layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", true);
+    layout.SetHasClassForPlayer(slot, PICK_ID, "Refresh", false);
+    layout.SetHasClassForPlayer(slot, PICK_ID, "Show", false);
+
+    Instance.Delay(POPUP_IN_DELAY).then(() => {
+        if (choosing.get(slot) !== choice) {
+            return;
+        }
+        const l2 = GetLayout();
+        if (l2) {
+            l2.SetHasClassForPlayer(slot, PICK_ID, "Show", true);
+            l2.SetInputCaptureEnabled(slot, true);
+            pickShown.add(slot);
+            pickAt.set(slot, Instance.GetGameTime());
+            Console.Log("[rogue_buff] 感染补偿三选一已弹出（slot " + slot + "）");
+        }
+    });
+
+    Instance.Delay(PICK_TIMEOUT).then(() => {
+        if (choosing.get(slot) !== choice) {
+            return;
+        }
+        HidePick(slot);
+        Console.Log("[rogue_buff] 感染补偿超时未选，机会保留（slot " + slot + "，按 E 可再次打开）");
+    });
+}
+
 function HidePick(slot) {
     choosing.delete(slot);
     pickShown.delete(slot);
@@ -1542,9 +1701,14 @@ function ChooseFor(slot, idx) {
     }
 
     const res = GrantChoice(slot, b);
-    DrawsOf(slot, choice.zone).normal += 1;
+    if (choice.comp) {
+        zombieCompChance.delete(slot);      // 选完清空这次感染补偿机会
+    } else {
+        DrawsOf(slot, choice.zone).normal += 1;
+    }
     PaintList(slot);
     Console.Log("[rogue_buff] 选择 " + b.name + "（" + b.id + "，区域 " + choice.zone + "）"
+        + (choice.comp ? "「感染补偿」" : "")
         + (res.evicted ? "，挤掉 " + res.evicted : ""));
 
     // 退场动画播完再收面板，然后弹「获得」提示（错开全屏遮罩，避免遮罩压在结算弹窗上）
@@ -1701,6 +1865,10 @@ function ClearBuffsOfSlot(slot, why) {
     airJumpLogAt.delete(slot);
     knockbackLogAt.delete(slot);
     ammoTrack.delete(slot);
+    ClearDeathGlow(slot, why);
+    chickenCdText.delete(slot);
+    ClearChickensOfSlot(slot, why);
+    ClearJetOfSlot(slot, why);
     try {
         HideListAnimated(slot);     // 列表整块淡出后再折叠
     } catch (err) {
@@ -1806,11 +1974,263 @@ Instance.OnGunFire((event) => {
     w.SetClipAmmo(maxClip);         // 金色无限子弹：每发都把弹匣补满
 });
 
+// ------------------------------------------------------------------ 效果 1b：核弹手雷 / 投掷物伤害判定
+// 核弹手雷词条在「高爆手雷掷出」的瞬间消耗；伤害要等爆炸才结算，
+// 用 nukePending 记住这枚投射物，爆炸时认出它 → 按离爆心距离重算（中心 18888 → 最外围 2500）。
+function RemoveNukeBuff(slot, why) {
+    const rec = buffs.get(slot);
+    if (!rec || !rec.has("g_nuke")) {
+        return false;
+    }
+    rec.delete("g_nuke");
+    const order = rowOrder.get(slot);
+    if (order) {
+        const idx = order.indexOf("g_nuke");
+        if (idx >= 0) {
+            order.splice(idx, 1);
+        }
+    }
+    if (rec.size === 0) {
+        buffs.delete(slot);
+    }
+    PaintList(slot);
+    Console.Log("[rogue_buff] 核弹手雷词条已消耗（" + why + "，slot " + slot + "）");
+    return true;
+}
+
+function IsHEGrenadeThrow(weapon, projectile) {
+    try {
+        if (projectile && typeof projectile.GetGrenadeType === "function"
+            && projectile.GetGrenadeType() === CSGrenadeType.HE) {
+            return true;
+        }
+    } catch (err) {
+        // 继续按武器名判断
+    }
+    try {
+        if (weapon && typeof weapon.IsValid === "function" && weapon.IsValid()
+            && typeof weapon.GetData === "function") {
+            const data = weapon.GetData();
+            if (data && typeof data.GetName === "function" && data.GetName() === "weapon_hegrenade") {
+                return true;
+            }
+        }
+    } catch (err) {
+        // 忽略
+    }
+    return false;
+}
+
+if (typeof Instance.OnGrenadeThrow === "function") {
+Instance.OnGrenadeThrow((event) => {
+    try {
+        if (!event || !IsHEGrenadeThrow(event.weapon, event.projectile)) {
+            return;
+        }
+        let thrower = null;
+        try {
+            if (event.projectile && typeof event.projectile.GetThrower === "function") {
+                thrower = event.projectile.GetThrower();
+            }
+        } catch (err) {
+            thrower = null;
+        }
+        if (!thrower && event.weapon && typeof event.weapon.GetOwner === "function") {
+            thrower = event.weapon.GetOwner();
+        }
+        if (!thrower || typeof thrower.GetPlayerController !== "function") {
+            return;
+        }
+        const c = thrower.GetPlayerController();
+        if (!c || !c.IsValid()) {
+            return;
+        }
+        const slot = c.GetPlayerSlot();
+        if (CountOf(slot, "g_nuke") <= 0) {
+            return;
+        }
+        RemoveNukeBuff(slot, "核弹手雷掷出");
+        nukePending.set(slot, {
+            projectile: event.projectile || null,
+            at: Instance.GetGameTime(),
+            center: null,
+        });
+        Console.Log("[rogue_buff] 核弹手雷已掷出，词条消耗（slot " + slot + "）");
+    } catch (err) {
+        Console.Log("[rogue_buff] 处理手雷投掷出错：" + err);
+    }
+});
+} else {
+    Console.Log("[rogue_buff] 当前版本不支持 OnGrenadeThrow，核弹手雷无法触发");
+}
+
+function IsGrenadeExplosion(event) {
+    if (!event) {
+        return false;
+    }
+    if ((event.damageTypes & CSDamageTypes.BLAST) === 0
+        && (event.damageTypes & CSDamageTypes.BURN) === 0) {
+        return false;
+    }
+    const inf = event.inflictor;
+    if (!inf || typeof inf.GetClassName !== "function") {
+        return false;
+    }
+    let cls = "";
+    try {
+        cls = String(inf.GetClassName() || "").toLowerCase();
+    } catch (err) {
+        return false;
+    }
+    return cls.indexOf("grenade") >= 0 || cls.indexOf("inferno") >= 0 || cls.indexOf("molotov") >= 0;
+}
+
+function OriginOf(ent) {
+    try {
+        if (ent && typeof ent.IsValid === "function" && ent.IsValid()
+            && typeof ent.GetAbsOrigin === "function") {
+            return ent.GetAbsOrigin();
+        }
+    } catch (err) {
+        return null;
+    }
+    return null;
+}
+
+function SamePoint(a, b, maxDist) {
+    if (!a || !b) {
+        return false;
+    }
+    const dx = a.x - b.x;
+    const dy = a.y - b.y;
+    const dz = a.z - b.z;
+    return dx * dx + dy * dy + dz * dz <= maxDist * maxDist;
+}
+
+// 若这次伤害来自某位玩家掷出的核弹手雷，返回 { damage, dist, slot }；否则返回 null
+function NukeDamageOf(event) {
+    if (!IsGrenadeExplosion(event)) {
+        return null;
+    }
+    const inf = event.inflictor;
+    const center = OriginOf(inf);
+    if (!center) {
+        return null;
+    }
+    let thrower = event.attacker;
+    if ((!thrower || typeof thrower.GetPlayerController !== "function")
+        && inf && typeof inf.GetThrower === "function") {
+        try {
+            thrower = inf.GetThrower();
+        } catch (err) {
+            thrower = null;
+        }
+    }
+    if (!thrower || typeof thrower.GetPlayerController !== "function") {
+        return null;
+    }
+    let slot = -1;
+    try {
+        const c = thrower.GetPlayerController();
+        slot = c ? c.GetPlayerSlot() : -1;
+    } catch (err) {
+        slot = -1;
+    }
+    if (slot < 0) {
+        return null;
+    }
+    const rec = nukePending.get(slot);
+    if (!rec) {
+        return null;
+    }
+    const now = Instance.GetGameTime();
+    if (now - rec.at > NUKE_PENDING_TTL) {
+        nukePending.delete(slot);
+        return null;
+    }
+    // 确认就是那枚核弹（不是更早掷出的另一颗雷）：
+    // 先比对投射物对象；不同包装对象就比位置；投射物已失效时比首次记录的爆心
+    let match = false;
+    if (rec.projectile && inf && rec.projectile === inf) {
+        match = true;
+    } else {
+        const pPos = OriginOf(rec.projectile);
+        if (pPos) {
+            match = SamePoint(pPos, center, 64);
+        } else if (rec.center) {
+            match = SamePoint(rec.center, center, 64);
+        } else {
+            match = true;       // 投射物已失效、也没记录过爆心：只能认这一发
+        }
+    }
+    if (!match) {
+        return null;
+    }
+    if (!rec.center) {
+        rec.center = { x: center.x, y: center.y, z: center.z };
+    }
+    // 同一发爆炸的所有受害者都在本 tick 内结算完；稍后把 pending 清掉，
+    // 避免同一玩家紧接着在相同位置掷出的普通手雷被误认成这颗核弹
+    if (!rec.expireScheduled) {
+        rec.expireScheduled = true;
+        Instance.Delay(0.2).then(() => {
+            if (nukePending.get(slot) === rec) {
+                nukePending.delete(slot);
+            }
+        });
+    }
+    const victim = event.player;
+    const vo = victim && typeof victim.GetAbsOrigin === "function" ? victim.GetAbsOrigin() : null;
+    if (!vo) {
+        return null;
+    }
+    const dx = vo.x - center.x;
+    const dy = vo.y - center.y;
+    const dz = vo.z - center.z;
+    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    let dmg;
+    if (dist <= NUKE_CORE_RADIUS) {
+        dmg = NUKE_CENTER_DAMAGE;
+    } else {
+        const t = Math.min(1, (dist - NUKE_CORE_RADIUS) / (NUKE_BLAST_RADIUS - NUKE_CORE_RADIUS));
+        dmg = Math.round(NUKE_CENTER_DAMAGE + (NUKE_EDGE_DAMAGE - NUKE_CENTER_DAMAGE) * t);
+    }
+    dmg = Math.max(NUKE_EDGE_DAMAGE, Math.min(NUKE_CENTER_DAMAGE, dmg));
+    return { damage: dmg, dist: dist, slot: slot };
+}
+
+function TickNukePending(now) {
+    if (nukePending.size === 0) {
+        return;
+    }
+    for (const [slot, rec] of Array.from(nukePending.entries())) {
+        if (now - rec.at > NUKE_PENDING_TTL) {
+            nukePending.delete(slot);
+            Console.Log("[rogue_buff] 核弹手雷等待爆炸超时，记录作废（slot " + slot + "）");
+        }
+    }
+}
+
 // ------------------------------------------------------------------ 效果 2：增伤 / 暴击 / 减伤（人类子弹 + 僵尸近战）
 Instance.OnModifyPlayerDamage((event) => {
+    // 特效手雷（自爆小鸡 / 亡语）的真实爆炸伤害全部取消：只留画面和音效，掉血由脚本自己算
+    if (IsBlastFxGrenade(event.inflictor)) {
+        return { abort: true };
+    }
     const isBullet = (event.damageTypes & CSDamageTypes.BULLET) !== 0;
     let dmg = event.damage;
     let changed = false;
+    let nuked = false;
+
+    // 核弹手雷：词条在掷出时已消耗，这里靠 nukePending 认出那枚雷并重算伤害
+    const nuke = NukeDamageOf(event);
+    if (nuke) {
+        dmg = nuke.damage;
+        changed = true;
+        nuked = true;
+        Console.Log("[rogue_buff] 核弹手雷命中：slot " + nuke.slot + " 距离 "
+            + Math.round(nuke.dist) + " → 伤害 " + nuke.damage);
+    }
 
     // 取当前使用的武器名/类型，供武器专精、AWP 处决与近战判定
     let wname = "";
@@ -1894,6 +2314,13 @@ Instance.OnModifyPlayerDamage((event) => {
         }
     }
 
+    // 投掷物增伤（普通池）：只放大投掷物造成的爆炸/燃烧伤害；
+    // 核弹手雷已按固定曲线重算，不再叠乘
+    if (atk && !nuked && atk.nadeDmg !== 1 && IsGrenadeExplosion(event)) {
+        dmg *= atk.nadeDmg;
+        changed = true;
+    }
+
     // 僵尸词条：近战抓伤（非子弹 / 刀类）伤害加成与撕裂暴击
     if (atk && (!isBullet || wtype === CSWeaponType.KNIFE)) {
         if (atk.zombieDmg !== 1) {
@@ -1913,7 +2340,12 @@ Instance.OnModifyPlayerDamage((event) => {
     }
 
     if (changed) {
-        return { damage: dmg };
+        const out = { damage: dmg };
+        if (nuked) {
+            // 核弹伤害按固定数值结算，穿甲保证中心真的打出 18888
+            out.damageFlags = event.damageFlags | CSDamageFlags.IGNORE_ARMOR;
+        }
+        return out;
     }
 });
 
@@ -1932,6 +2364,17 @@ Instance.OnPlayerDamage((event) => {
         }
         if (typeof victim.IsAlive === "function" && !victim.IsAlive()) {
             return;
+        }
+        // 记录"人类被僵尸打伤"：紧接着若 CT→T 换边，判定为感染（而不是自杀换边）
+        const injAtk = event.attacker;
+        if (injAtk && injAtk !== victim
+            && typeof victim.GetTeamNumber === "function" && victim.GetTeamNumber() !== TEAM_ZOMBIE
+            && typeof injAtk.GetTeamNumber === "function" && injAtk.GetTeamNumber() === TEAM_ZOMBIE) {
+            const ivc = typeof victim.GetPlayerController === "function"
+                ? victim.GetPlayerController() : null;
+            if (ivc) {
+                zombieHitMark.set(ivc.GetPlayerSlot(), Instance.GetGameTime());
+            }
         }
         if ((event.damageTypes & CSDamageTypes.BULLET) === 0 || !(event.damage > 0)) {
             return;
@@ -2018,6 +2461,16 @@ Instance.OnPlayerKill((event) => {
     // 死者：ZE 里死亡即变僵尸，人类 buff 必须当场清空（HUD 列表也一起隐藏）。
     // 不再只做"松开光标"——那是之前没清 buff，僵尸会继承人类词条。
     const victim = event.player;
+    const killAtk = event.attacker;
+    if (victim && killAtk && killAtk !== victim
+        && typeof killAtk.GetTeamNumber === "function"
+        && killAtk.GetTeamNumber() === TEAM_ZOMBIE) {
+        const kvc = typeof victim.GetPlayerController === "function"
+            ? victim.GetPlayerController() : null;
+        if (kvc) {
+            zombieHitMark.set(kvc.GetPlayerSlot(), Instance.GetGameTime());
+        }
+    }
     if (victim) {
         const vc = victim.GetPlayerController();
         if (vc) {
@@ -2027,6 +2480,9 @@ Instance.OnPlayerKill((event) => {
             if (vIsZombie) {
                 // 僵尸死亡保留自己的僵尸词条（等复活继续用），只把面板/光标收掉
                 CancelPending(vslot);
+                // 亡语：被击杀时对周围人类爆炸，同时取消红色描边（"死亡后消失"）
+                TriggerDeathBlastForSlot(vslot, victim);
+                ClearDeathGlow(vslot, "死亡");
             } else {
                 ClearBuffsOfSlot(vslot, "死亡");
                 // 人类死亡即变僵尸：重置本回合的区域抽取次数，
@@ -2075,6 +2531,13 @@ Instance.OnPlayerReset((event) => {
         nextLowHp.delete(slot);
         airJumpUsed.delete(slot);
         airJumpAt.delete(slot);
+        const jr = jetActive.get(slot);
+        if (jr) {
+            StopJetFxRec(jr);
+            StopJetSndEnt(jr.sndEnt);
+            jr.sndEnt = null;
+        }
+        jetActive.delete(slot);
     }
 });
 
@@ -2096,6 +2559,21 @@ Instance.OnPlayerJump((event) => {
 
 // 换队兜底：人类 → 僵尸（感染/处死换边）时同样清空。
 // 某些死亡路径 OnPlayerKill 的 pawn 可能拿不到 controller，这里补一刀。
+// 当前持有的词条是否全部为僵尸词条（换队时用于判断该不该保留）
+function HasOnlyZombieBuffs(slot) {
+    const rec = buffs.get(slot);
+    if (!rec || rec.size === 0) {
+        return false;
+    }
+    for (const id of rec.keys()) {
+        const b = BuffById(id);
+        if (!b || !b.zombie) {
+            return false;
+        }
+    }
+    return true;
+}
+
 Instance.OnPlayerTeamChanged((event) => {
     const pawn = event.player;
     if (!pawn || typeof pawn.GetPlayerController !== "function") {
@@ -2104,9 +2582,27 @@ Instance.OnPlayerTeamChanged((event) => {
     const c = pawn.GetPlayerController();
     if (c) {
         const slot = c.GetPlayerSlot();
+        const newTeam = typeof pawn.GetTeamNumber === "function" ? pawn.GetTeamNumber() : 0;
+        // 已经拿到词条的僵尸（被杀、回场、换边）保留僵尸词条，只收面板；
+        // 只有原本不是僵尸的玩家换到僵尸阵营（人类被杀变僵尸）才清空人类词条。
+        if (event.oldTeam === TEAM_ZOMBIE || (newTeam === TEAM_ZOMBIE && HasOnlyZombieBuffs(slot))) {
+            CancelPending(slot);
+            Console.Log("[rogue_buff] slot " + slot + " 换队保留僵尸词条（oldTeam=" + event.oldTeam + "）");
+            return;
+        }
         // 换阵营后重置本回合的区域抽取次数：人类按过按钮变成僵尸，要能再按一次领僵尸词条
         zoneDraws.delete(slot);
         ClearBuffsOfSlot(slot, "换队 oldTeam=" + event.oldTeam);
+        // 被僵尸感染（CT→T，且近期被僵尸打伤/击杀）补一次蓝/紫僵尸词条三选一机会；自杀换边不给
+        const nowT = Instance.GetGameTime();
+        const hitAt = zombieHitMark.get(slot);
+        const wasInfected = newTeam === TEAM_ZOMBIE && event.oldTeam !== TEAM_ZOMBIE
+            && typeof hitAt === "number" && nowT - hitAt <= 8.0;
+        zombieHitMark.delete(slot);
+        if (wasInfected) {
+            zombieCompChance.add(slot);
+            Console.Log("[rogue_buff] slot " + slot + " 被感染成僵尸：已清空人类词条，补偿一次蓝/紫僵尸词条选择机会（按 E 使用）");
+        }
         Console.Log("[rogue_buff] slot " + slot + " 换队，已重置本回合抽取次数");
     }
 });
@@ -2275,6 +2771,7 @@ function Tick() {
 function TickLoop(now) {
     const key = DRAW_KEYS[KEY_DRAW] || 0;
     ReconcileHud(now);
+    TickNukePending(now);
 
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid() || !c.IsConnected()) {
@@ -2291,16 +2788,28 @@ function TickLoop(now) {
             }
         }
 
-        if (!buffs.has(slot)) {
-            continue;
-        }
         const pawn = c.GetPlayerPawn();
         if (!pawn || !pawn.IsValid() || !pawn.IsAlive()) {
             continue;
         }
-        // 没有 buff 记录的直接跳过：死者变僵尸时 ClearBuffsOfSlot 已删掉记录，
-        // 所以僵尸这里根本进不来，不需要再判阵营。
+        // 感染补偿：CT 被僵尸感染换到 T 后的一次性机会，按 E 弹出蓝/紫僵尸词条三选一
+        if (zombieCompChance.has(slot)) {
+            if (typeof pawn.WasInputJustPressed === "function"
+                && pawn.WasInputJustPressed(SKILL_KEY)) {
+                OpenZombieCompPick(slot);
+            }
+        }
+        if (!buffs.has(slot)) {
+            continue;
+        }
         const eff = GetEff(slot);
+
+        // 亡语词条：携带者红色描边发光（死亡 / 失去词条时由清理逻辑取消）
+        if (eff.deathBlast > 0) {
+            ApplyDeathGlow(slot, pawn);
+        } else {
+            ClearDeathGlow(slot);
+        }
 
         // 最大生命加成：新 pawn / 回合复活后重套，获得时已由 GrantChoice 当场回满
         SyncMaxHp(slot, false);
@@ -2406,6 +2915,25 @@ function TickLoop(now) {
             airJumpUsed.delete(slot);
         }
 
+        // 喷气背包：按 E 向前喷气飞跃（人类紫色词条）
+        if (eff.jetpack > 0) {
+            if (typeof pawn.WasInputJustPressed === "function"
+                && pawn.WasInputJustPressed(SKILL_KEY)) {
+                TryStartJetpack(slot, pawn, now);
+            }
+            UpdateJetCooldownText(slot);
+        }
+
+        // 自爆小鸡：按 E 召唤（僵尸金色）
+        if (eff.summonChicken > 0 && typeof pawn.WasInputJustPressed === "function"
+            && pawn.WasInputJustPressed(SKILL_KEY)) {
+            TrySummonChicken(slot, pawn, now);
+        }
+        // 右下角列表里「自爆小鸡」后面显示冷却倒计时（文本变化才写面板）
+        if (eff.summonChicken > 0) {
+            UpdateChickenCooldownText(slot);
+        }
+
         if (eff.nadeEvery > 0 && now >= (nextNade.get(slot) || 0)) {
             nextNade.set(slot, now + eff.nadeEvery);
             if (!HasHE(pawn)) {
@@ -2421,6 +2949,1645 @@ function TickLoop(now) {
             }
         }
     }
+
+    TickChickens(now);
+    TickJetpack(now);
+    TickBlastFx(now);
+}
+
+
+// ------------------------------------------------------------------ 人类紫色：喷气背包（按 E 向前喷气飞跃）
+// 地面/空中都能按 E 触发，朝视角水平朝向喷一段；空中触发速度更快、时间更久（隐藏效果）。
+// 30 秒冷却；推进期间逐 tick 覆盖水平速度，避免引擎地面摩擦把位移吃掉。
+const JET_COOLDOWN = 30.0;          // 两次喷气之间的冷却（秒）
+const JET_GROUND_SPEED = 500;       // 地面触发：水平推进速度
+const JET_GROUND_TIME = 0.24;       // 地面触发：推进时长（秒）
+const JET_GROUND_LIFT = 100;        // 地面触发：起步上抬速度（原地按也能小跳一下）
+const JET_AIR_SPEED = 620;          // 空中触发：水平推进速度（比地面更快）
+const JET_AIR_TIME = 0.38;          // 空中触发：推进时长（比地面更久）
+const JET_AIR_LIFT = 45;            // 空中触发：最低上抬速度（浮空推进，不掉高度）
+const JET_SOUND_SECONDS = 1.85;     // 喷气音效占用的时长（sounds/jetpack_fire.mp3 时长约 1.73s，留一点尾音）
+const JET_SOUND_EVENT = "jetpack.fire";
+const JET_PARTICLE = "particles/custom/jetpack_exhaust.vpcf";
+// 尾焰粒子沿实体红轴（本地 +X）喷出，所以要把实体转向玩家身后：
+// yaw = 视角 yaw + 180，pitch 略微朝下，让尾焰从屁股后面斜向后下方喷
+const JET_FX_PITCH = 14;
+// 本版本 cs_script 的 Entities.Spawn 不能动态生成 point_soundevent / info_particle_system /
+// ambient_generic（会报 bad classname），所以音效和尾焰改为复用 Hammer 里手动放好的实体。
+// 实体可复制多份（同名），支持多人同时喷气；脚本会挑空闲的那一份。
+const JET_SOUND_ENTITY = "jet_fire_snd";   // 地图里 point_soundevent 的 targetname
+const JET_PARTICLE_ENTITY = "jet_fx_ps";   // 地图里 info_particle_system 的 targetname
+const JET_LOG_TAG = "[rogue_buff]";
+
+const jetActive = new Map();        // slot -> { pawn, air, dirX, dirY, speed, until, psEnt }
+const jetReadyAt = new Map();       // slot -> 下次可喷气时间
+const jetLogAt = new Map();         // slot -> 日志限流
+const jetCdText = new Map();        // slot -> 上次写入右下角列表的倒计时文本
+let jetSndPool = null;              // point_soundevent 实体池（null=还没查找过）
+let jetPsPool = null;               // info_particle_system 实体池
+const jetSndBusy = [];              // [{ ent, until }] 音效实体占用到什么时候（等尾音播完）
+const jetSndFollows = [];           // [{ slot, ent, pawn, dirX, dirY, until }] 推进结束后继续跟随玩家拉音源的音效实体
+let jetSndWarned = false;
+let jetPsWarned = false;
+let jetBusyWarned = false;
+
+// 右下角词条列表里「喷气背包」后面的倒计时：冷却中显示剩余秒数，就绪显示「就绪」
+function JetCooldownLabel(slot) {
+    const left = (jetReadyAt.get(slot) || 0) - Instance.GetGameTime();
+    if (left > 0.05) {
+        return Math.ceil(left) + "s";
+    }
+    return "就绪";
+}
+
+function JetRowOf(slot) {
+    const items = ListItems(slot);
+    for (let i = 0; i < items.length && i < ROW_IDS.length; i++) {
+        if (items[i].b && items[i].b.id === "jetpack") {
+            return ROW_IDS[i];
+        }
+    }
+    return null;
+}
+
+function UpdateJetCooldownText(slot) {
+    const layout = GetLayout();
+    if (!layout) {
+        return;
+    }
+    const row = JetRowOf(slot);
+    if (!row) {
+        return;
+    }
+    const text = JetCooldownLabel(slot);
+    if (jetCdText.get(slot) === text) {
+        return;                     // 同一秒内不重复写面板
+    }
+    jetCdText.set(slot, text);
+    layout.SetDialogVariableStringForPlayer(slot, row, "Count", text);
+}
+
+function ClearJetOfSlot(slot, why) {
+    const rec = jetActive.get(slot);
+    if (rec) {
+        StopJetSndEnt(rec.sndEnt);
+        rec.sndEnt = null;
+        StopJetFxRec(rec);
+    }
+    for (let i = jetSndFollows.length - 1; i >= 0; i--) {
+        if (jetSndFollows[i].slot === slot) {
+            StopJetSndEnt(jetSndFollows[i].ent);
+            jetSndFollows.splice(i, 1);
+        }
+    }
+    jetActive.delete(slot);
+    jetReadyAt.delete(slot);
+    jetLogAt.delete(slot);
+    jetCdText.delete(slot);
+}
+
+// 停掉音效实体并释放占用（玩家死亡 / 掉线 / 清词条时用）
+function StopJetSndEnt(ent) {
+    if (!ent) {
+        return;
+    }
+    try {
+        if (typeof ent.IsValid === "function" && ent.IsValid()) {
+            ent.FireInput({ input: "StopSound" });
+        }
+    } catch (err) {
+        // 忽略
+    }
+    for (let i = jetSndBusy.length - 1; i >= 0; i--) {
+        if (jetSndBusy[i].ent === ent) {
+            jetSndBusy.splice(i, 1);
+        }
+    }
+}
+
+// 移动实体（优先 Move 保留客户端插值，没有就退回 Teleport）
+function MoveJetEnt(ent, position, angles) {
+    if (!ent || typeof ent.IsValid !== "function" || !ent.IsValid()) {
+        return false;
+    }
+    const vals = angles ? { position: position, angles: angles } : { position: position };
+    try {
+        if (typeof ent.Move === "function") {
+            ent.Move(vals);
+        } else if (typeof ent.Teleport === "function") {
+            ent.Teleport(vals);
+        } else {
+            return false;
+        }
+        return true;
+    } catch (err) {
+        return false;
+    }
+}
+
+function StopJetFxRec(rec) {
+    if (!rec || !rec.psEnt) {
+        return;
+    }
+    try {
+        if (typeof rec.psEnt.IsValid === "function" && rec.psEnt.IsValid()) {
+            rec.psEnt.FireInput({ input: "Stop" });
+        }
+    } catch (err) {
+        // 忽略
+    }
+    rec.psEnt = null;
+}
+
+function ClearAllJetpack(why) {
+    for (const rec of jetActive.values()) {
+        StopJetFxRec(rec);
+    }
+    jetActive.clear();
+    jetReadyAt.clear();
+    jetLogAt.clear();
+    jetCdText.clear();
+    // 停掉所有地图实体上可能残留的尾焰 / 音效
+    if (jetPsPool) {
+        for (const ent of jetPsPool) {
+            try {
+                if (ent && typeof ent.IsValid === "function" && ent.IsValid()) {
+                    ent.FireInput({ input: "Stop" });
+                }
+            } catch (err) {
+                // 忽略
+            }
+        }
+    }
+    if (jetSndPool) {
+        for (const ent of jetSndPool) {
+            try {
+                if (ent && typeof ent.IsValid === "function" && ent.IsValid()) {
+                    ent.FireInput({ input: "StopSound" });
+                }
+            } catch (err) {
+                // 忽略
+            }
+        }
+    }
+    jetSndBusy.length = 0;
+    jetSndFollows.length = 0;
+    if (why) {
+        Console.Log(JET_LOG_TAG + " 已清空喷气背包状态与残留尾焰/音效（" + why + "）");
+    }
+}
+
+// 玩家屁股后面的喷气位置（取眼睛高度往下 24、往身后 18）
+function JetFxPosition(pawn, dx, dy) {
+    try {
+        let base = null;
+        if (typeof pawn.GetEyePosition === "function") {
+            base = pawn.GetEyePosition();
+        }
+        if (!base && typeof pawn.GetAbsOrigin === "function") {
+            const o = pawn.GetAbsOrigin();
+            if (o) {
+                base = { x: o.x, y: o.y, z: o.z + 50 };
+            }
+        }
+        if (!base) {
+            return null;
+        }
+        return {
+            x: base.x - dx * 18,
+            y: base.y - dy * 18,
+            z: base.z - 24,
+        };
+    } catch (err) {
+        return null;
+    }
+}
+
+// 查找地图里手动放置的同名实体（只查一次并缓存）
+function FindJetPool(kind) {
+    const isSnd = kind === "snd";
+    const name = isSnd ? JET_SOUND_ENTITY : JET_PARTICLE_ENTITY;
+    const cached = isSnd ? jetSndPool : jetPsPool;
+    if (cached) {
+        return cached;
+    }
+    const pool = [];
+    try {
+        const found = Entities.FindByName(name);
+        if (found) {
+            for (const e of found) {
+                if (e && typeof e.IsValid === "function" && e.IsValid()) {
+                    pool.push(e);
+                }
+            }
+        }
+    } catch (err) {
+        // 找不到就当没有
+    }
+    if (isSnd) {
+        jetSndPool = pool;
+        if (!pool.length && !jetSndWarned) {
+            jetSndWarned = true;
+            Console.Log(JET_LOG_TAG + " 喷气音效未播放：地图里找不到 targetname=" + JET_SOUND_ENTITY
+                + " 的 point_soundevent（请在 Hammer 放置并设 targetname=" + JET_SOUND_ENTITY
+                + "、soundName=" + JET_SOUND_EVENT + "、startOnSpawn=No）");
+        }
+    } else {
+        jetPsPool = pool;
+        if (!pool.length && !jetPsWarned) {
+            jetPsWarned = true;
+            Console.Log(JET_LOG_TAG + " 喷气尾焰未显示：地图里找不到 targetname=" + JET_PARTICLE_ENTITY
+                + " 的 info_particle_system（请在 Hammer 放置并设 targetname=" + JET_PARTICLE_ENTITY
+                + "、effect_name=" + JET_PARTICLE + "、start_active=No）");
+        }
+    }
+    return pool;
+}
+
+// 给这次喷气挑一个空闲的尾焰实体（同一时间一个实体只跟一个玩家）
+function AcquireJetFxEnt() {
+    const pool = FindJetPool("ps");
+    if (!pool.length) {
+        return null;
+    }
+    for (const e of pool) {
+        let used = false;
+        for (const rec of jetActive.values()) {
+            if (rec.psEnt === e) {
+                used = true;
+                break;
+            }
+        }
+        if (!used) {
+            return e;
+        }
+    }
+    if (!jetBusyWarned) {
+        jetBusyWarned = true;
+        Console.Log(JET_LOG_TAG + " 同时喷气的玩家超过尾焰实体数量，多出来的这次不显示尾焰"
+            + "（可在地图里复制几份 targetname=" + JET_PARTICLE_ENTITY + " 的 info_particle_system）");
+    }
+    return null;
+}
+
+// 给这次喷气挑一个空闲音效实体；都被占用到快播完时，抢占最早到期的那个
+function AcquireJetSndEnt(now) {
+    const pool = FindJetPool("snd");
+    if (!pool.length) {
+        return null;
+    }
+    for (let i = jetSndBusy.length - 1; i >= 0; i--) {
+        if (now >= jetSndBusy[i].until) {
+            jetSndBusy.splice(i, 1);
+        }
+    }
+    for (const e of pool) {
+        let busy = null;
+        for (const b of jetSndBusy) {
+            if (b.ent === e) {
+                busy = b;
+                break;
+            }
+        }
+        if (!busy) {
+            jetSndBusy.push({ ent: e, until: now + JET_SOUND_SECONDS });
+            return e;
+        }
+    }
+    let oldest = null;
+    for (const b of jetSndBusy) {
+        if (!oldest || b.until < oldest.until) {
+            oldest = b;
+        }
+    }
+    if (oldest) {
+        oldest.until = now + JET_SOUND_SECONDS;
+        return oldest.ent;
+    }
+    return pool[0];
+}
+
+// 脚本/回合启动时把地图里预置的喷气粒子与音效先停掉：
+// 这样在 Hammer 里把 info_particle_system 的 Start Active 设成 Yes（方便看预览）也不会在游戏里一直喷
+function PrimeJetMapFx() {
+    try {
+        const psList = Entities.FindByName(JET_PARTICLE_ENTITY);
+        if (psList) {
+            for (const e of psList) {
+                if (e && typeof e.IsValid === "function" && e.IsValid()) {
+                    e.FireInput({ input: "Stop" });
+                }
+            }
+        }
+    } catch (err) {
+        // 忽略
+    }
+    try {
+        const sndList = Entities.FindByName(JET_SOUND_ENTITY);
+        if (sndList) {
+            for (const e of sndList) {
+                if (e && typeof e.IsValid === "function" && e.IsValid()) {
+                    e.FireInput({ input: "StopSound" });
+                }
+            }
+        }
+    } catch (err) {
+        // 忽略
+    }
+}
+
+function TryStartJetpack(slot, pawn, now) {
+    if (now < (jetReadyAt.get(slot) || 0)) {
+        return;
+    }
+    if (jetActive.has(slot)) {
+        return;
+    }
+    if (!pawn || typeof pawn.IsValid !== "function" || !pawn.IsValid()) {
+        return;
+    }
+    if (typeof pawn.IsAlive === "function" && !pawn.IsAlive()) {
+        return;
+    }
+    if (typeof pawn.GetAbsVelocity !== "function" || typeof pawn.Teleport !== "function") {
+        return;
+    }
+    let yaw = 0;
+    try {
+        if (typeof pawn.GetEyeAngles === "function") {
+            const ang = pawn.GetEyeAngles();
+            if (ang && typeof ang.yaw === "number") {
+                yaw = ang.yaw;
+            }
+        }
+    } catch (err) {
+        yaw = 0;
+    }
+    const rad = yaw * Math.PI / 180;
+    const dx = Math.cos(rad);
+    const dy = Math.sin(rad);
+    let grounded = false;
+    try {
+        grounded = !!pawn.GetGroundEntity();
+    } catch (err) {
+        grounded = false;
+    }
+    const air = !grounded;
+    const speed = air ? JET_AIR_SPEED : JET_GROUND_SPEED;
+    const duration = air ? JET_AIR_TIME : JET_GROUND_TIME;
+    let v = null;
+    try {
+        v = pawn.GetAbsVelocity();
+    } catch (err) {
+        v = null;
+    }
+    const vz = (v && typeof v.z === "number") ? v.z : 0;
+    const lift = air ? Math.max(vz, JET_AIR_LIFT) : JET_GROUND_LIFT;
+    const rec = {
+        pawn: pawn, air: air,
+        dirX: dx, dirY: dy,
+        speed: speed,
+        until: now + duration,
+        startedAt: now,
+        psEnt: null,
+        sndEnt: null,
+        sndUntil: now + JET_SOUND_SECONDS,
+    };
+    try {
+        pawn.Teleport({
+            velocity: { x: dx * speed, y: dy * speed, z: lift },
+        });
+    } catch (err) {
+        Console.Log(JET_LOG_TAG + " 喷气推进失败：" + err);
+        return;
+    }
+    const fxPos = JetFxPosition(pawn, dx, dy);
+    if (fxPos) {
+        // 尾焰：让地图里放好的 info_particle_system 跟着玩家喷
+        const psEnt = AcquireJetFxEnt();
+        if (psEnt) {
+            try {
+                // 红轴（本地 +X）指向玩家身后偏下，尾焰沿红轴喷出
+                rec.fxAngles = { pitch: JET_FX_PITCH, yaw: yaw + 180, roll: 0 };
+                psEnt.Teleport({ position: fxPos, angles: rec.fxAngles });
+                psEnt.FireInput({ input: "Start" });
+                rec.psEnt = psEnt;
+            } catch (err) {
+                rec.psEnt = null;
+            }
+        }
+        // 音效：把地图里放好的 point_soundevent 挪到屁股后面播，推进期间跟着玩家走
+        const sndEnt = AcquireJetSndEnt(now);
+        if (sndEnt) {
+            try {
+                sndEnt.Teleport({ position: fxPos });
+                sndEnt.FireInput({ input: "StopSound" });
+                sndEnt.FireInput({ input: "StartSound" });
+                rec.sndEnt = sndEnt;
+            } catch (err) {
+                rec.sndEnt = null;
+            }
+        }
+    }
+    jetActive.set(slot, rec);
+    jetReadyAt.set(slot, now + JET_COOLDOWN);
+    if (now - (jetLogAt.get(slot) || -99) >= 1.0) {
+        jetLogAt.set(slot, now);
+        Console.Log(JET_LOG_TAG + " 喷气背包触发（" + (air ? "空中强化" : "地面") + "，slot " + slot + "）");
+    }
+}
+
+function TickJetpack(now) {
+    if (jetActive.size > 0) {
+        for (const [slot, rec] of Array.from(jetActive.entries())) {
+            const pawn = rec.pawn;
+            let ok = true;
+            try {
+                if (!pawn || typeof pawn.IsValid !== "function" || !pawn.IsValid()
+                    || (typeof pawn.IsAlive === "function" && !pawn.IsAlive())) {
+                    ok = false;
+                }
+            } catch (err) {
+                ok = false;
+            }
+            if (!ok || now >= rec.until) {
+                StopJetFxRec(rec);
+                if (ok && rec.sndEnt && now < rec.sndUntil
+                    && typeof rec.sndEnt.IsValid === "function" && rec.sndEnt.IsValid()) {
+                    // 推进结束但音效尾音还在播：继续让音源跟着玩家，直到音效结束或被再次抢占
+                    jetSndFollows.push({
+                        slot: slot, ent: rec.sndEnt, pawn: pawn,
+                        dirX: rec.dirX, dirY: rec.dirY, until: rec.sndUntil,
+                    });
+                }
+                jetActive.delete(slot);
+                continue;
+            }
+            try {
+                if (typeof pawn.GetAbsVelocity === "function" && typeof pawn.Teleport === "function") {
+                    const v = pawn.GetAbsVelocity();
+                    const vz = (v && typeof v.z === "number") ? v.z : 0;
+                    const minZ = rec.air ? JET_AIR_LIFT * 0.55 : 0;
+                    pawn.Teleport({
+                        velocity: {
+                            x: rec.dirX * rec.speed,
+                            y: rec.dirY * rec.speed,
+                            z: Math.max(vz, minZ),
+                        },
+                    });
+                }
+            } catch (err) {
+                // 忽略单帧推进异常
+            }
+            if (rec.psEnt) {
+                if (typeof rec.psEnt.IsValid === "function" && rec.psEnt.IsValid()) {
+                    const p2 = JetFxPosition(pawn, rec.dirX, rec.dirY);
+                    if (p2) {
+                        MoveJetEnt(rec.psEnt, p2, rec.fxAngles);
+                    }
+                } else {
+                    rec.psEnt = null;
+                }
+            }
+            if (rec.sndEnt) {
+                if (typeof rec.sndEnt.IsValid === "function" && rec.sndEnt.IsValid()) {
+                    const p3 = JetFxPosition(pawn, rec.dirX, rec.dirY);
+                    if (p3) {
+                        MoveJetEnt(rec.sndEnt, p3, null);
+                    }
+                } else {
+                    rec.sndEnt = null;
+                }
+            }
+        }
+    }
+    // 音效尾音期间音源继续跟随玩家（被别的喷气抢占或超时后移除）
+    for (let i = jetSndFollows.length - 1; i >= 0; i--) {
+        const f = jetSndFollows[i];
+        let stolen = false;
+        for (const rec of jetActive.values()) {
+            if (rec.sndEnt === f.ent) {
+                stolen = true;
+                break;
+            }
+        }
+        let ok = !stolen && now < f.until && !!f.pawn;
+        let p = null;
+        if (ok) {
+            try {
+                ok = typeof f.pawn.IsValid === "function" && f.pawn.IsValid()
+                    && !(typeof f.pawn.IsAlive === "function" && !f.pawn.IsAlive());
+                if (ok) {
+                    p = JetFxPosition(f.pawn, f.dirX, f.dirY);
+                }
+            } catch (err) {
+                ok = false;
+            }
+        }
+        if (!ok || !p || !MoveJetEnt(f.ent, p, null)) {
+            jetSndFollows.splice(i, 1);
+        }
+    }
+}
+
+// ------------------------------------------------------------------ 僵尸金色：自爆小鸡（按 E 召唤）
+// 僵尸抽到 g_z_chick 后按 E 一次同时放出 3 只小鸡（冷却 80 秒，同一僵尸同时最多 3 只），
+// 召唤时从存活 CT 里随机抽取最多 3 个目标分给 3 只小鸡（只有 1 个人类时 3 只都追他）。
+// 小鸡以 190 地速追向各自目标，贴到目标身边后不会立刻炸：先原地定身 + 浮空 1 秒
+// （黄光警示，给人类反应时间），倒计时结束才自爆；被击毙 / 超时或实体消失也会自爆。
+// 目标中途死亡/掉线时自动重新随机选一个存活 CT，没有人类时沿当前朝向继续按 190 地速跑。
+// 爆炸伤害按距离衰减：中心（<= FULL_DIST）吃满 35，向外线性衰减，到半径边缘为 0。
+const CHICKEN_COOLDOWN = 80.0;        // 两次召唤的冷却（秒）
+const CHICKEN_CHARGE_TIME = 1.0;      // 选中目标后定身+浮空的时间（秒），结束后自爆
+const CHICKEN_HOVER_HEIGHT = 72;      // 浮空升起的最大高度
+const CHICKEN_CHARGE_GLOW = { r: 255, g: 220, b: 40, a: 255 };   // 定身浮空时的黄色警示描边
+const CHICKEN_SUMMON_COUNT = 3;       // 一次按 E 同时放出 3 只
+const CHICKEN_MAX_ACTIVE = 3;         // 同一僵尸同时最多存在 3 只
+const CHICKEN_TOTAL_MAX = 12;         // 全场同时上限，防多僵尸叠太多实体
+const CHICKEN_HP = 300;               // 小鸡血量：人类需要开枪击毙
+const CHICKEN_SPEED = 190;            // 小鸡地速（水平速度）
+const CHICKEN_TRIGGER_DIST = 72;      // 距人类多近时引爆（水平）
+const CHICKEN_TRIGGER_DZ = 110;       // 引爆的垂直容差
+const CHICKEN_BLAST_RADIUS = 300;     // 爆炸伤害半径
+const CHICKEN_BLAST_FULL_DIST = 80;   // 此距离内吃满伤害
+const CHICKEN_BLAST_DAMAGE = 35;      // 中心最大伤害（单只小鸡炸满 35 血）
+const CHICKEN_LIFETIME = 25.0;        // 存活超时自动引爆
+const CHICKEN_LOOKAHEAD = 90;         // 绕障探路距离
+const CHICKEN_PROBE_HIT = 0.6;        // 方盒探路命中比例低于此值视为前方被挡
+const CHICKEN_MAX_DROP = 42;          // 前方地面落差超过此值视为悬崖/坑，绕开
+const CHICKEN_STEP_UP = 24;           // 前方地面高出此值视为高台，绕开
+const CHICKEN_FALL_RESCUE = 80;       // 意外跌落超过此高度，拉回最近安全点
+const CHICKEN_GLOW = { r: 255, g: 36, b: 36, a: 255 };   // 红色描边高亮
+const CHICKEN_LOG_TAG = "[rogue_buff]";
+
+// 右下角词条列表里「自爆小鸡」后面的倒计时：冷却中显示剩余秒数，就绪显示「就绪」
+function ChickenCooldownLabel(slot) {
+    const left = (chickenReadyAt.get(slot) || 0) - Instance.GetGameTime();
+    if (left > 0.05) {
+        return Math.ceil(left) + "s";
+    }
+    return "就绪";
+}
+
+// 找到该玩家右下角列表里「自爆小鸡」所在的那一行
+function ChickenRowOf(slot) {
+    const items = ListItems(slot);
+    for (let i = 0; i < items.length && i < ROW_IDS.length; i++) {
+        if (items[i].b && items[i].b.id === "g_z_chick") {
+            return ROW_IDS[i];
+        }
+    }
+    return null;
+}
+
+function UpdateChickenCooldownText(slot) {
+    const layout = GetLayout();
+    if (!layout) {
+        return;
+    }
+    const row = ChickenRowOf(slot);
+    if (!row) {
+        return;
+    }
+    const text = ChickenCooldownLabel(slot);
+    if (chickenCdText.get(slot) === text) {
+        return;                     // 同一秒内不重复写面板
+    }
+    chickenCdText.set(slot, text);
+    layout.SetDialogVariableStringForPlayer(slot, row, "Count", text);
+}
+
+const chickenReadyAt = new Map();     // slot -> 下次可召唤时间
+const chickenLogAt = new Map();       // slot -> 召唤/上限日志限流
+const chickenCdText = new Map();      // slot -> 上一次写给右下角列表的倒计时文本
+let activeChickens = [];              // [{ ent, ownerSlot, ownerPawn, bornAt, side, dir, lastPos, lastMoveAt }]
+
+function IsHumanPawn(pawn) {
+    if (!pawn || typeof pawn.IsValid !== "function" || !pawn.IsValid()) {
+        return false;
+    }
+    if (typeof pawn.IsAlive === "function" && !pawn.IsAlive()) {
+        return false;
+    }
+    return typeof pawn.GetTeamNumber === "function" && pawn.GetTeamNumber() !== TEAM_ZOMBIE;
+}
+
+// 当前所有存活人类列表：[{ slot, pawn }]
+function ListAliveHumans() {
+    const out = [];
+    for (const c of Instance.GetAllPlayerControllers()) {
+        if (!c || !c.IsValid() || !c.IsConnected()) {
+            continue;
+        }
+        const p = typeof c.GetPlayerPawn === "function" ? c.GetPlayerPawn() : null;
+        if (!IsHumanPawn(p)) {
+            continue;
+        }
+        out.push({ slot: typeof c.GetPlayerSlot === "function" ? c.GetPlayerSlot() : -1, pawn: p });
+    }
+    return out;
+}
+
+// Fisher-Yates 洗牌：给小鸡随机分配不同的 CT 目标
+function ShuffleList(list) {
+    for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = list[i];
+        list[i] = list[j];
+        list[j] = t;
+    }
+    return list;
+}
+
+// 随机挑一个存活人类（目标中途死亡/掉线时重新选目标用）
+function RandomHumanPawn() {
+    const hs = ListAliveHumans();
+    if (hs.length === 0) {
+        return null;
+    }
+    return hs[Math.floor(Math.random() * hs.length)].pawn;
+}
+
+function CountChickensOf(slot) {
+    let n = 0;
+    for (const rec of activeChickens) {
+        if (rec.ownerSlot === slot) {
+            n++;
+        }
+    }
+    return n;
+}
+
+function RemoveChicken(rec, removeEnt) {
+    const i = activeChickens.indexOf(rec);
+    if (i >= 0) {
+        activeChickens.splice(i, 1);
+    }
+    if (removeEnt && rec.ent) {
+        try {
+            if (typeof rec.ent.IsValid === "function" && rec.ent.IsValid()
+                && typeof rec.ent.Remove === "function") {
+                rec.ent.Remove();
+            }
+        } catch (err) {
+            // 实体已被引擎回收时忽略
+        }
+    }
+}
+
+function ClearChickensOfSlot(slot, why) {
+    for (const rec of activeChickens.slice()) {
+        if (rec.ownerSlot === slot) {
+            RemoveChicken(rec, true);
+            Console.Log(CHICKEN_LOG_TAG + " 自爆小鸡已清除（" + why + "，owner slot " + slot + "）");
+        }
+    }
+    chickenReadyAt.delete(slot);
+    chickenLogAt.delete(slot);
+    chickenCdText.delete(slot);
+}
+
+function ClearAllChickens(why) {
+    if (activeChickens.length > 0) {
+        Console.Log(CHICKEN_LOG_TAG + " 清除全部自爆小鸡 " + activeChickens.length + " 只（" + why + "）");
+    }
+    for (const rec of activeChickens.slice()) {
+        RemoveChicken(rec, true);
+    }
+    activeChickens = [];
+    chickenReadyAt.clear();
+    chickenLogAt.clear();
+    chickenCdText.clear();
+}
+
+function SpawnChicken(slot, pawn, yawOffsetDeg, targetPawn) {
+    if (activeChickens.length >= CHICKEN_TOTAL_MAX) {
+        return false;
+    }
+    const now = Instance.GetGameTime();
+    const o = pawn.GetAbsOrigin();
+    let yaw = 0;
+    try {
+        if (typeof pawn.GetEyeAngles === "function") {
+            const ang = pawn.GetEyeAngles();
+            if (ang && typeof ang.yaw === "number") {
+                yaw = ang.yaw;
+            }
+        }
+    } catch (err) {
+        yaw = 0;
+    }
+    if (typeof yawOffsetDeg === "number" && yawOffsetDeg !== 0) {
+        yaw += yawOffsetDeg;
+    }
+    const rad = yaw * Math.PI / 180;
+    const fx = Math.cos(rad);
+    const fy = Math.sin(rad);
+    let dist = 44;
+    try {
+        const tr = Instance.TraceLine({
+            start: { x: o.x, y: o.y, z: o.z + 24 },
+            end: { x: o.x + fx * 44, y: o.y + fy * 44, z: o.z + 24 },
+            ignoreEntity: pawn,
+            ignorePlayers: true,
+        });
+        if (tr && tr.didHit && tr.fraction < 1) {
+            dist = Math.max(6, tr.fraction * 44 - 12);     // 贴墙召唤时往身前缩一点，别刷进墙里
+        }
+    } catch (err) {
+        dist = 44;
+    }
+    const pos = { x: o.x + fx * dist, y: o.y + fy * dist, z: o.z + 6 };
+    let ent = null;
+    try {
+        const spawned = Entities.Spawn([{
+            classname: "chicken",
+            origin: pos,
+            angles: { pitch: 0, yaw: yaw, roll: 0 },
+        }]);
+        if (spawned && spawned.length > 0 && spawned[0]) {
+            ent = spawned[0];
+        }
+    } catch (err) {
+        Console.Log(CHICKEN_LOG_TAG + " 召唤小鸡出错：" + err);
+    }
+    if (!ent || typeof ent.IsValid !== "function" || !ent.IsValid()) {
+        Console.Log(CHICKEN_LOG_TAG + " 小鸡实体创建失败（Entities.Spawn chicken 无有效返回）");
+        return false;
+    }
+    try {
+        if (typeof ent.SetMaxHealth === "function") {
+            ent.SetMaxHealth(CHICKEN_HP);
+        }
+        if (typeof ent.SetHealth === "function") {
+            ent.SetHealth(CHICKEN_HP);
+        }
+    } catch (err) {
+        Console.Log(CHICKEN_LOG_TAG + " 设置小鸡血量出错：" + err);
+    }
+    try {
+        if (typeof ent.Glow === "function") {
+            ent.Glow(CHICKEN_GLOW);         // 红色描边高亮，方便人类找目标
+        }
+    } catch (err) {
+        Console.Log(CHICKEN_LOG_TAG + " 小鸡描边高亮失败：" + err);
+    }
+    activeChickens.push({
+        ent: ent, ownerSlot: slot, ownerPawn: pawn, bornAt: now,
+        side: (typeof yawOffsetDeg === "number" && yawOffsetDeg < 0) ? -1 : 1,
+        dir: rad, lastPos: pos, lastMoveAt: now,
+        aimPos: { x: pos.x, y: pos.y, z: pos.z },
+        targetPawn: IsHumanPawn(targetPawn) ? targetPawn : null,   // 随机分配到的 CT 目标
+        charging: false, chargeStart: 0, chargeUntil: 0, chargeBase: null,
+        lastSafePos: { x: pos.x, y: pos.y, z: pos.z },     // 最近一次确认站得住的位置
+        progressPos: { x: pos.x, y: pos.y }, progressAt: now, stuckCount: 0,
+    });
+    return true;
+}
+
+function TrySummonChicken(slot, pawn, now) {
+    if (now < (chickenReadyAt.get(slot) || 0)) {
+        return;
+    }
+    const layout = GetLayout();
+    if (layout && typeof layout.IsInputCaptureEnabled === "function"
+        && layout.IsInputCaptureEnabled(slot)) {
+        return;                     // 选卡/光标模式中，E 被界面占用
+    }
+    const mine = CountChickensOf(slot);
+    if (mine >= CHICKEN_MAX_ACTIVE) {
+        if (now - (chickenLogAt.get(slot) || -99) >= 2.0) {
+            chickenLogAt.set(slot, now);
+            Console.Log(CHICKEN_LOG_TAG + " 自爆小鸡已达上限 " + CHICKEN_MAX_ACTIVE + " 只（slot " + slot + "）");
+        }
+        return;
+    }
+    // 一次按 E 同时放出最多 3 只，呈扇形排开（左 / 中 / 右）；
+    // 从存活 CT 里随机抽取不同目标分给每只小鸡（人类不足 3 个时循环分配，只有 1 人则都选他）
+    const offsets = [-26, 0, 26];
+    const roomOwn = CHICKEN_MAX_ACTIVE - mine;
+    const roomAll = CHICKEN_TOTAL_MAX - activeChickens.length;
+    const want = Math.min(CHICKEN_SUMMON_COUNT, roomOwn, roomAll);
+    const targets = ShuffleList(ListAliveHumans());
+    let spawned = 0;
+    for (let i = 0; i < want; i++) {
+        const tgt = targets.length > 0 ? targets[i % targets.length].pawn : null;
+        if (SpawnChicken(slot, pawn, offsets[i] || 0, tgt)) {
+            spawned++;
+        }
+    }
+    if (spawned <= 0) {
+        return;
+    }
+    chickenReadyAt.set(slot, now + CHICKEN_COOLDOWN);
+    Console.Log(CHICKEN_LOG_TAG + " 自爆小鸡已召唤 " + spawned + " 只（slot " + slot
+        + "，当前 " + CountChickensOf(slot) + " 只）");
+}
+
+// 探一下 (x, y) 脚下有没有可站的地面：返回地面高度，探不到（虚空/深坑）或出错返回 null
+function ChickenGroundZ(rec, x, y, z) {
+    const top = z + 18;
+    const bottom = z - CHICKEN_MAX_DROP - 16;
+    try {
+        const tr = Instance.TraceLine({
+            start: { x: x, y: y, z: top },
+            end: { x: x, y: y, z: bottom },
+            ignoreEntity: rec.ent,
+            ignorePlayers: true,
+        });
+        if (!tr || !tr.didHit || tr.fraction >= 1) {
+            return null;
+        }
+        const f = Math.max(0, Math.min(1, tr.fraction));
+        return top + (bottom - top) * f;
+    } catch (err) {
+        return z;               // 探测 API 不可用时保守当平地，至少别把小鸡卡死
+    }
+}
+
+// 方盒探测某个方向有没有墙挡路；返回 { ok, frac }
+function ChickenWallTrace(rec, pos, half, end) {
+    const start = { x: pos.x, y: pos.y, z: pos.z + 26 };
+    try {
+        const tr = Instance.TraceBox({
+            mins: { x: -half, y: -half, z: -20 },
+            maxs: { x: half, y: half, z: 20 },
+            start: start,
+            end: end,
+            ignoreEntity: rec.ent,
+            ignorePlayers: true,
+        });
+        if (!tr || !tr.didHit) {
+            return { ok: true, frac: 1 };
+        }
+        return { ok: tr.fraction >= CHICKEN_PROBE_HIT, frac: tr.fraction };
+    } catch (err) {
+        return { ok: true, frac: 1 };           // 探测 API 不可用时不当挡路
+    }
+}
+
+// (x, y) 相对于当前脚下的高度是否安全：有实地，且落差/台阶在可接受范围内
+function ChickenGroundOk(rec, posZ, x, y) {
+    const gz = ChickenGroundZ(rec, x, y, posZ);
+    if (gz === null) {
+        return false;               // 悬空 / 虚空 / 深坑
+    }
+    if (gz < posZ - CHICKEN_MAX_DROP) {
+        return false;               // 落差太大，走下去会掉
+    }
+    if (gz > posZ + CHICKEN_STEP_UP) {
+        return false;               // 高台 / 台阶太高，上不去
+    }
+    return true;
+}
+
+// 判断朝 yaw 方向能不能走：先方盒前探挡墙，再往前下方探地面（虚空/断崖/高台都算不能走）
+function ChickenCanWalk(rec, pos, yaw) {
+    const cs = Math.cos(yaw);
+    const sn = Math.sin(yaw);
+    const end = {
+        x: pos.x + cs * CHICKEN_LOOKAHEAD,
+        y: pos.y + sn * CHICKEN_LOOKAHEAD,
+        z: pos.z + 26,
+    };
+    let wall = ChickenWallTrace(rec, pos, 7, end);
+    if (!wall.ok) {
+        // 起步位置已经贴着墙（落在探测盒余量内）时，TraceBox 可能一出发就报 fraction≈0：
+        // 缩小探测盒再确认，避免把“离墙走 / 平行沿墙走”也误判成被挡
+        if (wall.frac <= 0.02) {
+            for (const half of [3, 1, 0.3]) {
+                wall = ChickenWallTrace(rec, pos, half, end);
+                if (wall.ok || wall.frac > 0.02) {
+                    break;
+                }
+            }
+        }
+        if (!wall.ok) {
+            return false;
+        }
+    }
+    // 沿前进方向连探几个落点（近端防贴坑边一步踩空，远端提前发现断崖/高台）
+    for (const frac of [0.14, 0.3, 0.5, 0.8]) {
+        const ax = pos.x + cs * CHICKEN_LOOKAHEAD * frac;
+        const ay = pos.y + sn * CHICKEN_LOOKAHEAD * frac;
+        if (!ChickenGroundOk(rec, pos.z, ax, ay)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// 绕障：按当前偏好一侧依次扫 0°→±150°→180°，先找能走的方向；
+// 贴墙时优先沿墙走，拐角/死胡同会逐步转到反向脱困
+function ChickenSteer(rec, pos, baseYaw) {
+    const order = rec.side >= 0
+        ? [0, 30, 60, 90, 120, 150, 180, -30, -60, -90, -120, -150]
+        : [0, -30, -60, -90, -120, -150, 180, 30, 60, 90, 120, 150];
+    for (const deg of order) {
+        const a = baseYaw + deg * Math.PI / 180;
+        if (ChickenCanWalk(rec, pos, a)) {
+            if (deg > 0 && deg < 180) {
+                rec.side = 1;
+            } else if (deg < 0 && deg > -180) {
+                rec.side = -1;
+            }
+            return a;
+        }
+    }
+    return null;            // 四周都没有安全可走的方向：原地停住，别硬往墙/坑里怼
+}
+
+
+// ------------------------------------------------------------------ 爆炸特效（亡语 / 自爆小鸡共用）
+// cs_script 没有直接播放粒子/音效的 API，这里用 Entities.Spawn 生成一次性 env_explosion
+// （带 No Damage 旗标：只出原版手雷爆炸粒子+音效，伤害仍由脚本自己结算）再触发 Explode。
+// env_explosion 不可用时退回 info_particle_system 只播爆炸粒子（无音效）。
+const BLAST_FX_PARTICLE = "particles/explosions_fx/explosion_hegrenade.vpcf";
+const blastFxList = [];                 // [{ ent, dieAt }] 粒子回退实体，到期后由 TickBlastFx 清掉
+const blastFxGrenades = [];             // [{ ent, x, y, z, bornAt, until }] 只做特效的真 HE 手雷
+let blastFxWarned = false;
+
+// 用真实 HE 手雷做爆炸特效：Instance.SpawnGrenadeProjectile 生成一枚无主手雷，原地立刻 Detonate()，
+// 画面/音效和真人丢手雷完全一致。它的真实伤害在 OnModifyPlayerDamage 里被 IsBlastFxGrenade 取消，
+// 实际掉血仍由脚本按词条数值结算，不会双倍扣血。
+function SpawnHeGrenadeFx(at, tag) {
+    if (typeof Instance.SpawnGrenadeProjectile !== "function") {
+        return false;
+    }
+    let proj = null;
+    try {
+        proj = Instance.SpawnGrenadeProjectile({
+            type: CSGrenadeType.HE,
+            position: at,
+            velocity: { x: 0, y: 0, z: 0 },
+        });
+    } catch (err) {
+        proj = null;
+    }
+    if (!proj) {
+        return false;
+    }
+    const now = Instance.GetGameTime();
+    blastFxGrenades.push({
+        ent: proj, x: at.x, y: at.y, z: at.z, bornAt: now, until: now + 3.0,
+    });
+    try {
+        if (typeof proj.Detonate === "function") {
+            proj.Detonate();
+        } else if (typeof proj.FireInput === "function") {
+            proj.FireInput({ input: "Detonate" });
+        } else {
+            blastFxGrenades.pop();
+            return false;
+        }
+    } catch (err) {
+        blastFxGrenades.pop();
+        Console.Log(tag + " 手雷特效引爆失败：" + err);
+        return false;
+    }
+    return true;
+}
+
+// event.inflictor 是不是我们生成的特效手雷（是则取消这次伤害）
+function IsBlastFxGrenade(inf) {
+    if (!inf || blastFxGrenades.length === 0) {
+        return false;
+    }
+    const now = Instance.GetGameTime();
+    let hit = false;
+    for (let i = blastFxGrenades.length - 1; i >= 0; i--) {
+        const rec = blastFxGrenades[i];
+        if (now > rec.until) {
+            blastFxGrenades.splice(i, 1);
+            continue;
+        }
+        if (rec.ent === inf) {
+            hit = true;
+            continue;
+        }
+        // 有些 build 的 inflictor 是新的包装对象，按爆心位置 + 极短时间窗兜底匹配
+        try {
+            if (typeof inf.GetAbsOrigin === "function" && now - rec.bornAt < 0.6) {
+                const o = inf.GetAbsOrigin();
+                const dx = o.x - rec.x;
+                const dy = o.y - rec.y;
+                const dz = o.z - rec.z;
+                if (dx * dx + dy * dy + dz * dz < 24 * 24) {
+                    hit = true;
+                }
+            }
+        } catch (err) {
+            // 忽略
+        }
+    }
+    return hit;
+}
+
+function SpawnBlastFx(pos, radius, tag) {
+    if (!pos) {
+        return;
+    }
+    const at = { x: pos.x, y: pos.y, z: pos.z + 8 };
+    // 首选：真 HE 手雷原地引爆（最稳，粒子+音效齐全）
+    if (SpawnHeGrenadeFx(at, tag)) {
+        return;
+    }
+    let fx = null;
+    try {
+        const spawned = Entities.Spawn([{
+            classname: "env_explosion",
+            origin: at,
+            spawnflags: 1,              // No Damage：只出画面和声音
+            iMagnitude: 40,
+            iRadiusOverride: Math.max(64, Math.round(radius || 200)),
+        }]);
+        if (spawned && spawned.length > 0 && spawned[0]
+            && typeof spawned[0].IsValid === "function" && spawned[0].IsValid()) {
+            fx = spawned[0];
+        }
+    } catch (err) {
+        fx = null;
+    }
+    if (fx) {
+        try {
+            if (typeof fx.FireInput === "function") {
+                fx.FireInput({ input: "Explode" });
+            } else if (typeof Instance.EntFireAtTarget === "function") {
+                Instance.EntFireAtTarget({ target: fx, input: "Explode" });
+            }
+        } catch (err) {
+            Console.Log(tag + " 爆炸特效触发失败：" + err);
+        }
+        return;                     // env_explosion 触发后自行移除，无需清理
+    }
+    try {
+        const spawned = Entities.Spawn([{
+            classname: "info_particle_system",
+            origin: at,
+            effect_name: BLAST_FX_PARTICLE,
+            start_active: 1,
+        }]);
+        if (spawned && spawned.length > 0 && spawned[0]) {
+            blastFxList.push({ ent: spawned[0], dieAt: Instance.GetGameTime() + 2.4 });
+            if (!blastFxWarned) {
+                blastFxWarned = true;
+                Console.Log(tag + " env_explosion 不可用，爆炸特效改用粒子回退");
+            }
+            return;
+        }
+    } catch (err) {
+        // 忽略，走下面的失败日志
+    }
+    if (!blastFxWarned) {
+        blastFxWarned = true;
+        Console.Log(tag + " 爆炸特效生成失败（env_explosion / info_particle_system 均不可用）");
+    }
+}
+
+function TickBlastFx(now) {
+    for (let i = blastFxList.length - 1; i >= 0; i--) {
+        const rec = blastFxList[i];
+        if (now < rec.dieAt) {
+            continue;
+        }
+        blastFxList.splice(i, 1);
+        try {
+            const ent = rec.ent;
+            if (ent && typeof ent.IsValid === "function" && ent.IsValid()) {
+                if (typeof ent.Kill === "function") {
+                    ent.Kill();
+                } else if (typeof ent.Remove === "function") {
+                    ent.Remove();
+                }
+            }
+        } catch (err) {
+            // 忽略
+        }
+    }
+}
+
+function ClearAllBlastFx(why) {
+    const n = blastFxList.length;
+    for (const rec of blastFxList) {
+        try {
+            const ent = rec.ent;
+            if (ent && typeof ent.IsValid === "function" && ent.IsValid()
+                && typeof ent.Kill === "function") {
+                ent.Kill();
+            }
+        } catch (err) {
+            // 忽略
+        }
+    }
+    blastFxList.length = 0;
+    blastFxGrenades.length = 0;
+    if (n > 0) {
+        Console.Log("[blast_fx] 清除残留爆炸特效 " + n + " 个（" + why + "）");
+    }
+}
+
+function ExplodeChicken(rec, why) {
+    RemoveChicken(rec, false);
+    const ent = rec.ent;
+    let pos = null;
+    let inflictor = undefined;
+    try {
+        if (ent && typeof ent.IsValid === "function" && ent.IsValid()) {
+            pos = ent.GetAbsOrigin();
+            inflictor = ent;
+        }
+    } catch (err) {
+        pos = null;
+    }
+    if (!pos && rec.lastPos) {
+        pos = rec.lastPos;          // 实体已被引擎回收时用最后记录的位置爆炸
+    }
+    // 定身浮空阶段引爆时，伤害仍按地面定身点结算，避免浮空高度吞掉伤害；特效仍在小鸡当前位置
+    const dmgPos = rec.chargeBase || pos;
+    const ownerPawn = (rec.ownerPawn && typeof rec.ownerPawn.IsValid === "function"
+        && rec.ownerPawn.IsValid()) ? rec.ownerPawn : undefined;
+    let hitCount = 0;
+    let hitLog = "";
+    if (dmgPos) {
+        for (const c of Instance.GetAllPlayerControllers()) {
+            if (!c || !c.IsValid() || !c.IsConnected()) {
+                continue;
+            }
+            const p = typeof c.GetPlayerPawn === "function" ? c.GetPlayerPawn() : null;
+            if (!IsHumanPawn(p)) {
+                continue;
+            }
+            const o = p.GetAbsOrigin();
+            const dx = o.x - dmgPos.x;
+            const dy = o.y - dmgPos.y;
+            const dz = o.z - dmgPos.z;
+            const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (d > CHICKEN_BLAST_RADIUS) {
+                continue;
+            }
+            let factor = 1;
+            if (d > CHICKEN_BLAST_FULL_DIST) {
+                factor = (CHICKEN_BLAST_RADIUS - d) / (CHICKEN_BLAST_RADIUS - CHICKEN_BLAST_FULL_DIST);
+            }
+            factor = Math.max(0, Math.min(1, factor));
+            const dmg = Math.round(CHICKEN_BLAST_DAMAGE * factor);
+            if (dmg <= 0) {
+                continue;
+            }
+            try {
+                p.TakeDamage({
+                    damage: dmg,
+                    damageTypes: CSDamageTypes.BLAST,
+                    damageFlags: CSDamageFlags.IGNORE_ARMOR,
+                    inflictor: inflictor,
+                    attacker: ownerPawn,
+                });
+                hitCount++;
+                hitLog += " slot" + c.GetPlayerSlot() + ":" + dmg + "@" + Math.round(d);
+            } catch (err) {
+                Console.Log(CHICKEN_LOG_TAG + " 小鸡爆炸伤害出错：" + err);
+            }
+        }
+    }
+    SpawnBlastFx(pos, CHICKEN_BLAST_RADIUS, CHICKEN_LOG_TAG);
+    try {
+        if (ent && typeof ent.IsValid === "function" && ent.IsValid()) {
+            if (typeof ent.Kill === "function") {
+                ent.Kill();
+            } else if (typeof ent.Remove === "function") {
+                ent.Remove();
+            }
+        }
+    } catch (err) {
+        // 忽略
+    }
+    Console.Log(CHICKEN_LOG_TAG + " 自爆小鸡引爆（" + why + "，owner slot " + rec.ownerSlot
+        + "，命中 " + hitCount + " 人" + (hitLog ? "：" + hitLog : "") + "）");
+}
+
+function TickChickens(now) {
+    if (activeChickens.length === 0) {
+        return;
+    }
+    for (const rec of activeChickens.slice()) {
+        if (activeChickens.indexOf(rec) < 0) {
+            continue;               // 本轮已被前面的逻辑清掉
+        }
+        const ent = rec.ent;
+        if (!ent || typeof ent.IsValid !== "function" || !ent.IsValid()) {
+            // 实体被引擎回收 / 自然消失：也在最后位置炸一下，别无声无息没了
+            ExplodeChicken(rec, "实体消失");
+            continue;
+        }
+        let hp = 1;
+        try {
+            if (typeof ent.GetHealth === "function") {
+                hp = ent.GetHealth();
+            }
+        } catch (err) {
+            hp = 1;
+        }
+        let alive = true;
+        try {
+            if (typeof ent.IsAlive === "function") {
+                alive = ent.IsAlive();
+            }
+        } catch (err) {
+            alive = true;
+        }
+        if (!alive || hp <= 0) {
+            // 被人类打死后同样引爆（在倒下的位置结算爆炸）
+            ExplodeChicken(rec, "被击毙");
+            continue;
+        }
+        if (now - rec.bornAt >= CHICKEN_LIFETIME) {
+            ExplodeChicken(rec, "超时");
+            continue;
+        }
+        let pos = null;
+        try {
+            pos = ent.GetAbsOrigin();
+        } catch (err) {
+            pos = null;
+        }
+        if (!pos) {
+            continue;
+        }
+        rec.lastPos = pos;
+        // 防掉虚空兜底：万一被挤下 / 绕障失败掉下去，拉回最近一次站过的安全地面并掉头重找路
+        if (!rec.charging && rec.lastSafePos
+            && pos.z < rec.lastSafePos.z - CHICKEN_FALL_RESCUE) {
+            const back = rec.lastSafePos;
+            rec.side = rec.side >= 0 ? -1 : 1;
+            rec.dir = (typeof rec.dir === "number" ? rec.dir : 0) + Math.PI;
+            rec.aimPos = { x: back.x, y: back.y, z: back.z };
+            rec.lastPos = back;
+            rec.lastMoveAt = now;
+            rec.progressPos = { x: back.x, y: back.y };
+            rec.progressAt = now;
+            rec.stuckCount = 0;
+            try {
+                const rescueVals = {
+                    position: back,
+                    velocity: { x: 0, y: 0, z: 0 },
+                    angles: { pitch: 0, yaw: rec.dir * 180 / Math.PI, roll: 0 },
+                };
+                if (typeof ent.Move === "function") {
+                    ent.Move(rescueVals);
+                } else if (typeof ent.Teleport === "function") {
+                    ent.Teleport(rescueVals);
+                }
+            } catch (err) {
+                // 忽略
+            }
+            Console.Log(CHICKEN_LOG_TAG + " 自爆小鸡跌出地面，已拉回安全点并掉头");
+            continue;
+        }
+        // 定身 + 浮空阶段：位置锁死在定身点，只沿 Z 轴升起，倒计时结束自爆
+        if (rec.charging) {
+            if (now >= rec.chargeUntil) {
+                ExplodeChicken(rec, "锁定自爆");
+                continue;
+            }
+            const t = Math.max(0, Math.min(1, (now - rec.chargeStart) / CHICKEN_CHARGE_TIME));
+            // 先快后慢升起（ease-out），叠加轻微上下浮动，提示人类准备跑或开枪
+            const lift = CHICKEN_HOVER_HEIGHT * (1 - (1 - t) * (1 - t))
+                + Math.sin(t * Math.PI * 4) * 4;
+            const base = rec.chargeBase || pos;
+            const hoverPos = { x: base.x, y: base.y, z: base.z + lift };
+            rec.lastPos = hoverPos;
+            rec.aimPos = { x: hoverPos.x, y: hoverPos.y, z: hoverPos.z };
+            const holdVals = {
+                position: hoverPos,
+                velocity: { x: 0, y: 0, z: 0 },
+                angles: { pitch: 0, yaw: rec.dir * 180 / Math.PI, roll: 0 },
+            };
+            try {
+                if (typeof ent.Move === "function") {
+                    ent.Move(holdVals);
+                } else if (typeof ent.Teleport === "function") {
+                    ent.Teleport(holdVals);
+                }
+            } catch (err) {
+                // 忽略单帧移动异常
+            }
+            try {
+                if (typeof ent.Glow === "function"
+                    && (typeof ent.IsGlowing !== "function" || !ent.IsGlowing())) {
+                    ent.Glow(CHICKEN_CHARGE_GLOW);
+                }
+            } catch (err) {
+                // 忽略
+            }
+            continue;
+        }
+        // 磨墙检测：0.6 秒内几乎没挪动就换一侧绕；连续两次没进展则暂时反向脱困
+        if (typeof rec.progressAt !== "number") {
+            rec.progressAt = now;
+            rec.progressPos = { x: pos.x, y: pos.y };
+            rec.stuckCount = 0;
+        }
+        if (now - rec.progressAt >= 0.6) {
+            const pdx = pos.x - rec.progressPos.x;
+            const pdy = pos.y - rec.progressPos.y;
+            if (pdx * pdx + pdy * pdy < 12 * 12) {
+                rec.side = rec.side >= 0 ? -1 : 1;
+                rec.stuckCount = (rec.stuckCount || 0) + 1;
+                if (rec.stuckCount === 2) {
+                    // 连续两次没进展：记住这是一条死路，脱困后先斜着绕开一段时间，别退出去又一头钻回来
+                    rec.detourUntil = now + 2.5;
+                    rec.detourSide = rec.side >= 0 ? 1 : -1;
+                }
+                if (rec.stuckCount >= 3 && rec.lastSafePos) {
+                    const sx = rec.lastSafePos.x - pos.x;
+                    const sy = rec.lastSafePos.y - pos.y;
+                    if (sx * sx + sy * sy > 16 * 16) {
+                        // 连续卡住 1.8 秒：退回上一安全点，换个方向重新绕
+                        const back = rec.lastSafePos;
+                        pos = { x: back.x, y: back.y, z: back.z };
+                        rec.lastPos = pos;
+                        rec.aimPos = { x: pos.x, y: pos.y, z: pos.z };
+                        rec.dir = (typeof rec.dir === "number" ? rec.dir : 0) + Math.PI;
+                        rec.stuckCount = 0;
+                        rec.progressPos = { x: pos.x, y: pos.y };
+                        try {
+                            const backVals = {
+                                position: pos,
+                                velocity: { x: 0, y: 0, z: 0 },
+                                angles: { pitch: 0, yaw: rec.dir * 180 / Math.PI, roll: 0 },
+                            };
+                            if (typeof ent.Move === "function") {
+                                ent.Move(backVals);
+                            } else if (typeof ent.Teleport === "function") {
+                                ent.Teleport(backVals);
+                            }
+                        } catch (err) {
+                            // 忽略
+                        }
+                        Console.Log(CHICKEN_LOG_TAG + " 自爆小鸡卡住，退回上一安全点重新绕路");
+                    }
+                }
+            } else {
+                rec.stuckCount = 0;
+            }
+            rec.progressAt = now;
+            rec.progressPos = { x: pos.x, y: pos.y };
+        }
+        // 目标死亡 / 掉线 / 换边：自动重新随机选一个存活 CT；没有人类时目标为空
+        if (!IsHumanPawn(rec.targetPawn)) {
+            rec.targetPawn = RandomHumanPawn();
+        }
+        const target = rec.targetPawn;
+        let dir = 0;
+        if (target) {
+            const to = target.GetAbsOrigin();
+            const dx = to.x - pos.x;
+            const dy = to.y - pos.y;
+            const hd = Math.sqrt(dx * dx + dy * dy);
+            const dz = Math.abs(to.z - pos.z);
+            if (hd <= CHICKEN_TRIGGER_DIST && dz <= CHICKEN_TRIGGER_DZ) {
+                // 选中目标：原地定身 + 浮空 1 秒（黄光警示），给人类反应时间，倒计时结束再自爆
+                rec.charging = true;
+                rec.chargeStart = now;
+                rec.chargeUntil = now + CHICKEN_CHARGE_TIME;
+                rec.chargeBase = { x: pos.x, y: pos.y, z: pos.z };
+                rec.lastMoveAt = now;
+                try {
+                    if (typeof ent.Glow === "function") {
+                        ent.Glow(CHICKEN_CHARGE_GLOW);
+                    }
+                } catch (err) {
+                    // 忽略
+                }
+                Console.Log(CHICKEN_LOG_TAG + " 自爆小鸡锁定目标，定身浮空 "
+                    + CHICKEN_CHARGE_TIME.toFixed(1) + " 秒（owner slot " + rec.ownerSlot + "）");
+                continue;
+            }
+            let steerYaw = Math.atan2(dy, dx);
+            if (rec.stuckCount >= 2) {
+                steerYaw += Math.PI;        // 连续磨墙：先朝反方向退出来，再重新找路
+            } else if (typeof rec.detourUntil === "number" && now < rec.detourUntil) {
+                steerYaw += (rec.detourSide >= 0 ? 1 : -1) * Math.PI * 0.42;   // 约 75° 斜向绕开刚卡过的死路
+            }
+            dir = ChickenSteer(rec, pos, steerYaw);
+        } else {
+            // 没有存活人类：不原地发呆，沿当前朝向继续跑（遇墙/断崖由 ChickenSteer 绕开）
+            let baseYaw = typeof rec.dir === "number" ? rec.dir : 0;
+            if (rec.stuckCount >= 2) {
+                baseYaw += Math.PI;
+            }
+            dir = ChickenSteer(rec, pos, baseYaw);
+        }
+        if (dir === null) {
+            // 周围没有安全可走的方向（被墙/坑围死）：原地停住，等下一帧环境变化再找路
+            rec.aimPos = { x: pos.x, y: pos.y, z: pos.z };
+            rec.lastMoveAt = now;
+            try {
+                if (typeof ent.Glow === "function"
+                    && (typeof ent.IsGlowing !== "function" || !ent.IsGlowing())) {
+                    ent.Glow(CHICKEN_GLOW);
+                }
+            } catch (err) {
+                // 忽略
+            }
+            continue;
+        }
+        rec.dir = dir;
+        let vz = 0;
+        try {
+            if (typeof ent.GetAbsVelocity === "function") {
+                const v = ent.GetAbsVelocity();
+                if (v && typeof v.z === "number") {
+                    vz = v.z;
+                }
+            }
+        } catch (err) {
+            vz = 0;
+        }
+        // 用真实帧间隔算步长（think 间隔与 TICK_INTERVAL 不一定一致，固定步长会让地速偏慢）
+        let dt = TICK_INTERVAL;
+        if (typeof rec.lastMoveAt === "number") {
+            dt = now - rec.lastMoveAt;
+        }
+        rec.lastMoveAt = now;
+        if (!(dt > 0) || dt > 0.12) {
+            dt = TICK_INTERVAL;
+        }
+        // 目标位移 = 190 地速 × 真实帧间隔。实测位置和"上次设定落点"对不上，说明
+        // 小鸡实体自身在这两帧之间被引擎/AI 推过一段（原来又把 190 当速度传进去，
+        // 等于自己走 190 + 引擎再推 190 ≈ 380，比人类还快）。这里把多出来的位移从
+        // 本帧步长里扣掉，并把水平速度清零，保证对地速度就是 CHICKEN_SPEED。
+        const wantStep = CHICKEN_SPEED * dt;
+        let step = wantStep;
+        if (rec.aimPos) {
+            const driftAlong = (pos.x - rec.aimPos.x) * Math.cos(dir)
+                + (pos.y - rec.aimPos.y) * Math.sin(dir);
+            step = Math.max(0, Math.min(wantStep * 1.25, wantStep - driftAlong));
+        }
+        const nx = pos.x + Math.cos(dir) * step;
+        const ny = pos.y + Math.sin(dir) * step;
+        if (!ChickenGroundOk(rec, pos.z, nx, ny)) {
+            // 这一步落点会踩空/掉坑：本帧不动，换一侧重新找方向
+            rec.side = rec.side >= 0 ? -1 : 1;
+            rec.aimPos = { x: pos.x, y: pos.y, z: pos.z };
+            rec.lastMoveAt = now;
+            continue;
+        }
+        rec.aimPos = { x: nx, y: ny, z: pos.z };
+        const moveVals = {
+            position: { x: nx, y: ny, z: pos.z },
+            velocity: { x: 0, y: 0, z: vz },     // 水平速度清零，避免引擎再补一段位移
+            angles: { pitch: 0, yaw: dir * 180 / Math.PI, roll: 0 },
+        };
+        try {
+            if (typeof ent.Move === "function") {
+                ent.Move(moveVals);         // 保留客户端插值，走位更顺
+            } else if (typeof ent.Teleport === "function") {
+                ent.Teleport(moveVals);
+            }
+            rec.lastSafePos = { x: nx, y: ny, z: pos.z };   // 沿途探测过地面，记为新安全点
+        } catch (err) {
+            // 忽略单帧移动异常
+        }
+        try {
+            if (typeof ent.Glow === "function"
+                && (typeof ent.IsGlowing !== "function" || !ent.IsGlowing())) {
+                ent.Glow(CHICKEN_GLOW);
+            }
+        } catch (err) {
+            // 忽略
+        }
+    }
+}
+
+// ------------------------------------------------------------------ 僵尸普通：亡语（被击杀后爆炸）
+// 三档：普通 10 / 稀有 30 / 史诗 50 点爆炸伤害，范围 200 / 250 / 300。
+// 携带者存活期间红色描边发光；被击杀时触发一次爆炸并立刻取消描边
+// （僵尸词条在死亡后仍保留，复活后下一 tick 会重新点亮）。
+const DEATH_BLAST_GLOW = { r: 255, g: 36, b: 36, a: 255 };
+const deathGlowPawns = new Map();   // slot -> 已点亮描边的 pawn
+let deathBlastActive = false;       // 防重入（爆炸伤害若再触发死亡回调）
+
+function ApplyDeathGlow(slot, pawn) {
+    const prev = deathGlowPawns.get(slot);
+    if (prev === pawn) {
+        try {
+            if (typeof pawn.IsGlowing === "function" && !pawn.IsGlowing()
+                && typeof pawn.Glow === "function") {
+                pawn.Glow(DEATH_BLAST_GLOW);
+            }
+        } catch (err) {
+            // 忽略
+        }
+        return;
+    }
+    if (prev) {
+        ClearDeathGlow(slot, "换 pawn");
+    }
+    try {
+        if (typeof pawn.Glow === "function") {
+            pawn.Glow(DEATH_BLAST_GLOW);
+            deathGlowPawns.set(slot, pawn);
+        }
+    } catch (err) {
+        Console.Log("[rogue_buff] 亡语描边发光失败：" + err);
+    }
+}
+
+function ClearDeathGlow(slot, why) {
+    const pawn = deathGlowPawns.get(slot);
+    if (!pawn) {
+        return;
+    }
+    deathGlowPawns.delete(slot);
+    try {
+        if (typeof pawn.IsValid === "function" && pawn.IsValid()
+            && typeof pawn.Unglow === "function") {
+            pawn.Unglow();
+        }
+    } catch (err) {
+        // 忽略
+    }
+    if (why) {
+        Console.Log("[rogue_buff] 亡语描边已取消（" + why + "，slot " + slot + "）");
+    }
+}
+
+function ClearAllDeathGlow(why) {
+    for (const slot of Array.from(deathGlowPawns.keys())) {
+        ClearDeathGlow(slot, why);
+    }
+}
+
+function TriggerDeathBlastForSlot(slot, victim) {
+    if (deathBlastActive) {
+        return;
+    }
+    const eff = GetEff(slot);
+    if (!eff || !(eff.deathBlast > 0)) {
+        return;
+    }
+    let origin = null;
+    try {
+        origin = victim && typeof victim.GetAbsOrigin === "function" ? victim.GetAbsOrigin() : null;
+    } catch (err) {
+        origin = null;
+    }
+    if (!origin) {
+        return;
+    }
+    deathBlastActive = true;
+    const radius = eff.deathBlastRadius || 0;
+    const dmg = eff.deathBlast;
+    let hitCount = 0;
+    let hitLog = "";
+    try {
+        for (const c of Instance.GetAllPlayerControllers()) {
+            if (!c || !c.IsValid() || !c.IsConnected()) {
+                continue;
+            }
+            const p = typeof c.GetPlayerPawn === "function" ? c.GetPlayerPawn() : null;
+            if (!p || (typeof p.IsValid === "function" && !p.IsValid())) {
+                continue;
+            }
+            if (typeof p.IsAlive === "function" && !p.IsAlive()) {
+                continue;
+            }
+            if (typeof p.GetTeamNumber === "function" && p.GetTeamNumber() === TEAM_ZOMBIE) {
+                continue;               // 只炸人类，不伤其它僵尸
+            }
+            const o = typeof p.GetAbsOrigin === "function" ? p.GetAbsOrigin() : null;
+            if (!o) {
+                continue;
+            }
+            const dx = o.x - origin.x;
+            const dy = o.y - origin.y;
+            const dz = o.z - origin.z;
+            const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dist > radius) {
+                continue;
+            }
+            try {
+                p.TakeDamage({
+                    damage: dmg,
+                    damageTypes: CSDamageTypes.BLAST,
+                    damageFlags: CSDamageFlags.IGNORE_ARMOR,
+                    inflictor: victim,
+                    attacker: victim,
+                });
+                hitCount++;
+                hitLog += " slot" + c.GetPlayerSlot() + ":" + dmg + "@" + Math.round(dist);
+            } catch (err) {
+                Console.Log("[rogue_buff] 亡语爆炸伤害出错：" + err);
+            }
+        }
+    } finally {
+        deathBlastActive = false;
+    }
+    SpawnBlastFx(origin, radius, "[rogue_buff] 亡语");
+    Console.Log("[rogue_buff] 亡语触发：slot " + slot + " 爆炸 " + dmg
+        + "（半径 " + radius + "，命中 " + hitCount + " 人"
+        + (hitLog ? "：" + hitLog : "") + "）");
 }
 
 // ------------------------------------------------------------------ 对外输入
@@ -2512,6 +4679,13 @@ Instance.OnScriptInput("rb_reset", () => {
     glassShotAt.clear();
     r8ShotState.clear();
     ammoTrack.clear();
+    nukePending.clear();
+    ClearAllDeathGlow("回合重置");
+    ClearAllChickens("回合重置");
+    ClearAllJetpack("回合重置");
+    ClearAllBlastFx("回合重置");
+    zombieCompChance.clear();
+    zombieHitMark.clear();
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid()) {
             continue;
@@ -2533,6 +4707,111 @@ Instance.OnScriptInput("rb_dump", () => {
         Console.Log("[rogue_buff] slot " + slot + " = " + parts.join(","));
     }
 });
+
+// 调试：把触发者（没有 activator 时就全服已连接玩家）当前词条整个替换成「自爆小鸡」。
+// 控制台：ent_fire buffscript RunScriptInput rb_test_chick
+Instance.OnScriptInput("rb_test_chick", (input) => {
+    const c0 = input ? ControllerOf(input.activator) : null;
+    const slots = [];
+    if (c0 && c0.IsValid() && c0.IsConnected()) {
+        slots.push(c0.GetPlayerSlot());
+    } else {
+        for (const c of Instance.GetAllPlayerControllers()) {
+            if (c && c.IsValid() && c.IsConnected()) {
+                slots.push(c.GetPlayerSlot());
+            }
+        }
+    }
+    const b = BuffById("g_z_chick");
+    if (!b) {
+        Console.Log("[rogue_buff] rb_test_chick：词条表里找不到 g_z_chick");
+        return;
+    }
+    for (const slot of slots) {
+        ClearBuffsOfSlot(slot, "测试替换");
+        const rec = new Map();
+        rec.set(b.id, 1);
+        buffs.set(slot, rec);
+        rowOrder.set(slot, [b.id]);
+        chickenCdText.delete(slot);
+        PaintList(slot);
+        Console.Log("[rogue_buff] rb_test_chick：slot " + slot + " 词条已替换为「" + b.name + "」");
+    }
+});
+
+// 调试：清空当前场上所有自爆小鸡（静默移除，不触发爆炸），同时重置所有人的小鸡冷却。
+// 控制台：ent_fire buffscript RunScriptInput rb_clear_chick
+Instance.OnScriptInput("rb_clear_chick", () => {
+    const n = activeChickens.length;
+    ClearAllChickens("调试清空");
+    Console.Log("[rogue_buff] rb_clear_chick：已清空 " + n + " 只自爆小鸡并重置小鸡冷却");
+});
+
+// 调试：给触发者（没有 activator 时就全服已连接玩家）发放「喷气背包」词条，并重置冷却方便立刻测试。
+// 控制台：ent_fire buffscript RunScriptInput rb_test_jet
+Instance.OnScriptInput("rb_test_jet", (input) => {
+    const c0 = input ? ControllerOf(input.activator) : null;
+    const slots = [];
+    if (c0 && c0.IsValid() && c0.IsConnected()) {
+        slots.push(c0.GetPlayerSlot());
+    } else {
+        for (const c of Instance.GetAllPlayerControllers()) {
+            if (c && c.IsValid() && c.IsConnected()) {
+                slots.push(c.GetPlayerSlot());
+            }
+        }
+    }
+    const b = BuffById("jetpack");
+    if (!b) {
+        Console.Log("[rogue_buff] rb_test_jet：词条表里找不到 jetpack");
+        return;
+    }
+    for (const slot of slots) {
+        const res = GrantChoice(slot, b);
+        jetReadyAt.delete(slot);
+        UpdateJetCooldownText(slot);
+        PaintList(slot);
+        Console.Log("[rogue_buff] rb_test_jet：slot " + slot + " 已获得「" + b.name + "」"
+            + (res.evicted ? "（挤掉 " + res.evicted + "）" : "") + "，冷却已重置");
+    }
+});
+
+// 通用调试：为 NORMAL 池每条词条注册指令 rb_give_<id>，给触发者（无 activator 则全服已连接玩家）
+// 发放对应词条（保留已有词条，满槽按普通规则挤掉最差一条）。
+// 控制台：ent_fire buffscript RunScriptInput rb_give_<id>
+for (const b of NORMAL) {
+    Instance.OnScriptInput("rb_give_" + b.id, (input) => {
+        const c0 = input ? ControllerOf(input.activator) : null;
+        const slots = [];
+        if (c0 && c0.IsValid() && c0.IsConnected()) {
+            slots.push(c0.GetPlayerSlot());
+        } else {
+            for (const c of Instance.GetAllPlayerControllers()) {
+                if (c && c.IsValid() && c.IsConnected()) {
+                    slots.push(c.GetPlayerSlot());
+                }
+            }
+        }
+        const target = BuffById(b.id);
+        if (!target) {
+            Console.Log("[rogue_buff] rb_give_" + b.id + "：词条表里找不到 " + b.id);
+            return;
+        }
+        for (const slot of slots) {
+            const res = GrantChoice(slot, target);
+            if (target.jetpack) {
+                jetReadyAt.delete(slot);
+                UpdateJetCooldownText(slot);
+            }
+            if (target.summonChicken) {
+                chickenCdText.delete(slot);
+            }
+            PaintList(slot);
+            Console.Log("[rogue_buff] rb_give_" + b.id + "：slot " + slot + " 已获得「" + target.name + "」"
+                + (res.evicted ? "（挤掉 " + res.evicted + "）" : ""));
+        }
+    });
+}
 
 // ------------------------------------------------------------------ 生命周期
 Instance.OnRoundStart(() => {
@@ -2564,6 +4843,13 @@ Instance.OnRoundStart(() => {
     glassShotAt.clear();
     r8ShotState.clear();
     ammoTrack.clear();
+    nukePending.clear();
+    ClearAllDeathGlow("回合重置");
+    ClearAllChickens("回合重置");
+    ClearAllJetpack("回合重置");
+    ClearAllBlastFx("回合重置");
+    zombieCompChance.clear();
+    zombieHitMark.clear();
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid()) {
             continue;
@@ -2604,6 +4890,11 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     airJumpAt.delete(playerSlot);
     airJumpLogAt.delete(playerSlot);
     ammoTrack.delete(playerSlot);
+    nukePending.delete(playerSlot);
+    ClearDeathGlow(playerSlot, "掉线");
+    ClearJetOfSlot(playerSlot, "掉线");
+    zombieCompChance.delete(playerSlot);
+    zombieHitMark.delete(playerSlot);
     speedApplied.delete(playerSlot);
     openSeq.delete(playerSlot);
 });
@@ -2614,6 +4905,13 @@ Instance.SetThink(Tick);
 Instance.OnScriptReload({
     after: () => {
         tickStarted = false;
+        nukePending.clear();
+        ClearAllDeathGlow("脚本重载");
+        ClearAllChickens("脚本重载");
+        ClearAllJetpack("脚本重载");
+        ClearAllBlastFx("脚本重载");
+        zombieCompChance.clear();
+        zombieHitMark.clear();
         Console.Log("[rogue_buff] 脚本热重载：重新启动 tick 循环");
         // 热重载会清空模块内状态（choosing / pending / buffs），但 HUD 上的类名和
         // 鼠标捕获还留在实体上：不收干净的话，三选一面板会变成"看得见但点不动"
@@ -2644,6 +4942,30 @@ Instance.OnScriptReload({
 
 Instance.OnActivate(() => {
     Console.Log("[rogue_buff] OnActivate：启动 tick 循环");
+    try {
+        if (typeof Instance.Precache === "function") {
+            Instance.Precache({ entities: ["chicken"], resources: ["models/chicken/chicken.vmdl"] });
+        }
+    } catch (err) {
+        Console.Log("[rogue_buff] 预载小鸡资源失败：" + err);
+    }
+    try {
+        if (typeof Instance.Precache === "function") {
+            Instance.Precache({ entities: ["env_explosion", "info_particle_system"], resources: [BLAST_FX_PARTICLE] });
+        }
+    } catch (err) {
+        Console.Log("[rogue_buff]" + " 预载爆炸特效资源失败：" + err);
+    }
+    try {
+        if (typeof Instance.Precache === "function") {
+            Instance.Precache({
+                resources: [JET_PARTICLE, "sounds/jetpack_fire.vsnd"],
+            });
+        }
+    } catch (err) {
+        Console.Log("[rogue_buff] 预载喷气背包资源失败：" + err);
+    }
+    PrimeJetMapFx();
     // 布局探测绝不能连累下面的 think 循环：就算 GetLayout 抛了，
     // HUD 也要继续跑（think 里会再试一次连接）。
     try {
