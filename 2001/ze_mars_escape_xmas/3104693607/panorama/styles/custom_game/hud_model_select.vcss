@@ -409,3 +409,18 @@
 .AdminBtn.Unavailable Label {
     color: #555555;
 }
+.AdminNukeConfirm,.AdminNukeCancel {
+    visibility: collapse;
+}
+.Menu.NukeArmed .AdminNuke {
+    visibility: collapse;
+}
+.Menu.NukeArmed .AdminNukeConfirm,.Menu.NukeArmed .AdminNukeCancel {
+    visibility: visible;
+}
+.AdminNuke,.AdminNukeConfirm {
+    background-color: #5a0f12;
+}
+.AdminNukeConfirm {
+    border: 1px solid #ff2a2a;
+}

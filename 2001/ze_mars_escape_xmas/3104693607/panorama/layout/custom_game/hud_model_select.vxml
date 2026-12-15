@@ -190,6 +190,18 @@
                                 <Label hittest="false" text="REROLL" />
                             </Button>
                         </Panel>
+                        <Label class="AdminHeading" text="NUKE (SLAY ALL)" />
+                        <Panel class="AdminButtons">
+                            <Button id="admin_nuke" class="AdminBtn AdminNuke">
+                                <Label hittest="false" text="NUKE" />
+                            </Button>
+                            <Button id="admin_nuke_confirm" class="AdminBtn AdminNukeConfirm">
+                                <Label hittest="false" text="CONFIRM NUKE" />
+                            </Button>
+                            <Button id="admin_nuke_cancel" class="AdminBtn AdminClear AdminNukeCancel">
+                                <Label hittest="false" text="CANCEL" />
+                            </Button>
+                        </Panel>
                         <Label class="AdminHeading" text="LEVEL (NEXT ROUND)" />
                         <Panel class="AdminButtons">
                             <Button id="admin_level_1" class="AdminBtn">
