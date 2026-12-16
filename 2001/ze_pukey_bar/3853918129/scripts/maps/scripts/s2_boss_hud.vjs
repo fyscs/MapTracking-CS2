@@ -160,6 +160,9 @@ Instance.OnScriptInput("BossStart", () => {
 	bossMax = 40;
 	bossCur = 40;
 	hudActive = true;
+	try {
+		Instance.EntFireAtName("s2_bar_shop_script", "RunScriptInput", "bar_boss_started");
+	} catch (e) {}
 	const layout = getLayout();
 	if (layout) {
 		layout.SetHasClass("boss_hud", "Hidden", false);

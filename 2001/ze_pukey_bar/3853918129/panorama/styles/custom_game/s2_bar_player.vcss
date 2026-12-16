@@ -61,12 +61,12 @@
     color: #fff2c6;
     text-shadow: 0px 2px 4px #000000ff;
 }
-.PlayersContainer {
+.WalletDock {
     horizontal-align: right;
     vertical-align: center;
     margin-right: 24px;
 }
-.PlayerPanel {
+.WalletCard {
     min-width: 190px;
     max-width: 340px;
     flow-children: down;
@@ -76,33 +76,33 @@
     border-radius: 6px;
     opacity: 1;
 }
-.PlayerPanel.Hidden {
+.WalletCard.Hidden {
     opacity: 0;
     visibility: collapse;
 }
-.CoinRow {
+.WalletCoins {
     font-size: 18px;
     font-weight: bold;
     color: #ffffff;
     text-shadow: 0px 1px 3px #000000ff;
 }
-.PerksRow {
+.WalletAugments {
     margin-top: 3px;
     font-size: 13px;
     font-weight: bold;
     color: #ff9ee8;
     text-shadow: 0px 1px 2px #000000ff;
 }
-.PerksRow.Hidden {
+.WalletAugments.Hidden {
     visibility: collapse;
 }
-.GachaRow {
+.WalletNote {
     margin-top: 3px;
     font-size: 13px;
     font-weight: bold;
     color: #ffdd77;
     text-shadow: 0px 1px 2px #000000ff;
 }
-.GachaRow.Hidden {
+.WalletNote.Hidden {
     visibility: collapse;
 }
