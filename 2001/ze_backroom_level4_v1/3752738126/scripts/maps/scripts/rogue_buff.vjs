@@ -14,7 +14,8 @@
 //     - 点击卡片按钮 = 选中该词条；面板下方「刷新」按钮每组候选仅可点 1 次
 //     - 每人当前普通词条总槽位上限 3 个；满槽获得新词条时自动挤掉品质最差的那条
 //     - 选完展示"获得"面板约 3.5 秒 → 词条常驻右下角列表
-//   每个触发区域每类每回合最多 1 次（MAX_DRAWS 可改）：来回蹭同一区域不会重复抽，
+//   每人每回合各档总触发次数（MAX_DRAWS 可改：普通 6 / 金色 6），跨所有触发点累计；
+//   同一个触摸按钮踩完要离开 TRIGGER_REARM_DIST 以上再回来才算新一次，防止站着连抽，
 //   放了多个区域（buff1 / buff2 ...）则每个区域都能各抽一次。
 //   金色（GOLD 池 / rogue_gold.js）保持原来的纯随机，不走三选一也不受这里槽位逻辑影响。
 //
@@ -60,7 +61,8 @@ const LIST_ID = "rb_list";
 const ROW_IDS = ["rb_r1", "rb_r2", "rb_r3", "rb_r4", "rb_r5", "rb_r6", "rb_r7", "rb_r8"];
 
 // 每个触发区域、每回合、每类最多抽几次（0 = 不限）。按区域分开计数，金色和普通也分开计数。
-const MAX_DRAWS = { normal: 1, gold: 1 };
+const MAX_DRAWS = { normal: 6, gold: 6 };   // 每人每回合总抽取次数（跨所有触发点累计）
+const TRIGGER_REARM_DIST = 64;            // 同一个触摸按钮触发后，玩家水平走开超过这个距离再回来才算新一次
 
 // 普通池的当前词条总槽位上限：每人最多同时持有 3 条普通词条。
 // 满槽后再获得新词条时，自动挤掉品质最差的那一条（同品质则挤掉最早获得的）。
@@ -88,7 +90,8 @@ const ALLOW_DUPLICATE = true;
 const TEAM_ZOMBIE = 2;
 const ZOMBIE_ARMOR_CAP = 5000;
 const ZOMBIE_LOW_HP = 5000;      // 僵尸残血回复触发血线：生命低于 5000 才触发
-const MAX_HP_BONUS_CAP = 1.0;    // 最大生命加成上限：+100%（即 x2.0）
+const MAX_HP_FLAT_CAP = 100000;  // 僵尸最大生命固定增加值上限（防异常叠加）
+const GOLD_ZHP_FLAT = 15000;     // 僵尸金色「不朽尸躯」最大生命 +15000（与 rogue_gold.js 保持一致）
 
 // 键盘兜底：CSInputs 里的名字；"NONE" 关掉。
 // 只在这四个里选——CS2 的 usercmd 就这些，没有 HOME/任意键。
@@ -118,6 +121,21 @@ const ROLL_SECONDS = 1.0;        // 抽取蓄力总时长
 // 避免撤类时回落到 .Show 的入场动画（rb_line）把细线再拉一次。
 // Land 会在下一次切态时被清掉（HidePopup / PaintPopup / StartRollingPopup / ForceHideAll）。
 const BASE_SPEED = 250;          // 1 单位速；改过 sv_maxspeed 必须同步
+const SHADOW_COOLDOWN = 30.0;    // 暗影芭比隐身冷却（秒）
+const SHADOW_DURATION = 10.0;    // 暗影芭比隐身持续（秒）
+const SHADOW_ALPHA = 130;        // 半透明 alpha（0 全透明 / 255 不透明），仍能看见轮廓
+const SHADOW_SPEED = 290;        // 持有暗影芭比时固定地速
+const SHADOW_SPEED_MULT = SHADOW_SPEED / BASE_SPEED;   // keyvalue speed 是 250 的倍率 → 290 = 1.16
+const TANK_HP_TARGET = 800;      // 超级血牛生命上限
+const TANK_HP_BASE_FALLBACK = 100;
+const TANK_FORBIDDEN_TYPES = new Set([
+    CSWeaponType.RIFLE, CSWeaponType.SNIPER_RIFLE, CSWeaponType.MACHINEGUN, CSWeaponType.TASER,
+]);
+const TANK_BLOCK_CLASSES = [
+    "weapon_ak47", "weapon_m4a1", "weapon_m4a1_silencer", "weapon_famas", "weapon_galilar",
+    "weapon_aug", "weapon_sg556", "weapon_awp", "weapon_ssg08", "weapon_scar20", "weapon_g3sg1",
+    "weapon_m249", "weapon_negev", "weapon_taser",
+];
 const KNOCKBACK_SPEED = 80;       // 震荡冲击基础击退初速度（水平，叠到僵尸速度上；EXG 自带击退（如 Nova 击退比例 0.600），这里只做少量追加）
 const GLASS_PELLET_WINDOW = 0.15; // 玻璃大炮：EXG 的 AWP 一发 15 颗弹丸，同一枪只让 1 颗生效的合并窗口（秒）
 const R8_PELLET_WINDOW = 0.10;   // 67连射：EXG 的 R8 同样一枪多颗弹丸，同一枪只限 2 颗吃 6767 的合并窗口（秒）
@@ -145,10 +163,10 @@ const TICK_INTERVAL = 0.01;
 const NORMAL = [
     { id: "ammo1", name: "弹药回收", desc: "射击 12% 概率不扣弹并 +1 发", rarity: "common", group: "ammo", w: 20, ammoChance: 0.12 },
     { id: "ammo2", name: "弹匣余韵", desc: "射击 22% 概率不扣弹并 +1 发", rarity: "rare", group: "ammo", w: 10, ammoChance: 0.22 },
-    // 地速三档：白 1.06 / 蓝 1.10 / 紫 1.30（蓝白档已按需求削弱）
-    { id: "spd1", name: "疾行", desc: "地速 x1.06", rarity: "common", group: "speed", w: 14, speed: 1.06 },
-    { id: "spd2", name: "疾行·迅", desc: "地速 x1.10", rarity: "rare", group: "speed", w: 11, speed: 1.10 },
-    { id: "spd3", name: "疾行·极", desc: "地速 x1.30", rarity: "epic", group: "speed", w: 8, speed: 1.30 },
+    // 地速三档：白 1.04 / 蓝 1.08 / 紫 1.20（全部地速词条已整体下调）
+    { id: "spd1", name: "疾行", desc: "地速 x1.04", rarity: "common", group: "speed", w: 14, speed: 1.04 },
+    { id: "spd2", name: "疾行·迅", desc: "地速 x1.08", rarity: "rare", group: "speed", w: 11, speed: 1.08 },
+    { id: "spd3", name: "疾行·极", desc: "地速 x1.20", rarity: "epic", group: "speed", w: 8, speed: 1.20 },
     { id: "dmg1", name: "强化弹头", desc: "所有枪械子弹伤害 x1.25（击退更狠、赏金更多）", rarity: "rare", group: "dps", w: 14, dmg: 1.25 },
     { id: "crit", name: "暴击弹头", desc: "每发 20% 概率 x2.5 伤害", rarity: "epic", group: "dps", w: 10, critChance: 0.20, critMult: 2.5 },
     { id: "headshot", name: "爆头强化", desc: "爆头伤害 x1.6", rarity: "rare", group: "dps", w: 10, headshotMult: 1.6 },
@@ -183,30 +201,27 @@ const NORMAL = [
     // 数值依据 EXG 普通小僵尸：约 24000 血 / 默认地速 290（=250×1.16，由服务器插件给）/ G 键加速约 330（=250×1.32）/ 护甲上限 5000。
     // 注意 keyvalue speed 是「250 的倍率」，会直接覆盖服务器的 1.16，所以僵尸地速倍率必须按 290/250 折算：
     //   例如要让僵尸从 290 提到 300，倍率要发 1.20 而不是 1.03。
-    // 档位克制：白 300（略快于默认）/ 蓝 320（≈G 键 330 以下）/ 紫 345（刚过 G 键）/ 金 390，
-    // 金色稍高于人类金色「疾风」375（人类基础 250，紫 1.30=325、金 1.5=375）。
+    // 档位克制（已整体下调）：白 1.18≈295（略快于默认 290）/ 蓝 1.24=310 / 紫 1.32=330 / 金 1.44=360，
+    // 金色稍高于人类金色「疾风」340（人类基础 250，紫 1.20=300、金 1.36=340）。
     // 抓人一般直接感染，只有人类穿「免抓套」（30% 免抓）时才吃爪伤，所以池子里不放爪伤类词条。
     // EXG 自带的僵尸回血已经是每秒几千（还有回血技能），固定每几秒回 1~3% 完全被盖掉；
     // 这里换成两种真正跑得起来的效果：
     //   1) 残血触发（lowHpPct）：生命低于 5000 时一次性恢复比例生命，带冷却
-    //   2) 生命上限（maxHpBonus）：最大生命 +50% 并当场回满
+    //   2) 生命上限（maxHpFlat）：最大生命固定增加（普通 +3000 / 稀有 +5000 / 史诗 +8000 / 金色 +15000）并当场回满
     { id: "z_dr1", name: "腐皮", desc: "受到伤害 -15%", rarity: "common", zombie: true, w: 14, drTaken: 0.85 },
-    { id: "z_speed1", name: "蹒跚", desc: "地速 x1.20", rarity: "common", zombie: true, group: "speed", w: 14, speed: 1.20 },
+    { id: "z_speed1", name: "蹒跚", desc: "地速 x1.18", rarity: "common", zombie: true, group: "speed", w: 14, speed: 1.18 },
     { id: "z_regen1", name: "食腐", desc: "生命低于 5000 时恢复 20% 最大生命（12 秒冷却）", rarity: "common", zombie: true, w: 13, lowHpPct: 0.20, lowHpEvery: 12 },
     { id: "z_armor1", name: "骨甲", desc: "每 3 秒回复 900 护甲", rarity: "common", zombie: true, w: 13, armorRegen: 900, armorRegenEvery: 3 },
-    { id: "z_speed2", name: "疾行尸", desc: "地速 x1.28", rarity: "rare", zombie: true, group: "speed", w: 11, speed: 1.28 },
-    { id: "z_regen2", name: "血肉再生", desc: "最大生命 +50%，获得时回满生命", rarity: "rare", zombie: true, w: 10, maxHpBonus: 0.5 },
+    { id: "z_hp1", name: "血肉增生", desc: "最大生命 +3000，获得时回满生命", rarity: "common", zombie: true, w: 12, maxHpFlat: 3000 },
+    { id: "z_speed2", name: "疾行尸", desc: "地速 x1.24", rarity: "rare", zombie: true, group: "speed", w: 11, speed: 1.24 },
+    { id: "z_regen2", name: "血肉再生", desc: "最大生命 +5000，获得时回满生命", rarity: "rare", zombie: true, w: 10, maxHpFlat: 5000 },
     { id: "z_heal1", name: "浴血重生", desc: "生命低于 5000 时恢复 35% 最大生命（10 秒冷却）", rarity: "rare", zombie: true, w: 11, lowHpPct: 0.35, lowHpEvery: 10 },
     { id: "z_armor2", name: "钢骨", desc: "每 2 秒回复 1800 护甲", rarity: "rare", zombie: true, w: 10, armorRegen: 1800, armorRegenEvery: 2 },
     { id: "z_tough", name: "厚皮", desc: "受到伤害 -25%", rarity: "rare", zombie: true, w: 10, drTaken: 0.75 },
-    { id: "z_speed3", name: "尸王狂奔", desc: "地速 x1.38", rarity: "epic", zombie: true, group: "speed", w: 8, speed: 1.38 },
-    { id: "z_regen3", name: "腐肉重生", desc: "最大生命 +50%，获得时回满生命；生命低于 5000 时恢复 25% 最大生命（12 秒冷却）", rarity: "epic", zombie: true, w: 9, maxHpBonus: 0.5, lowHpPct: 0.25, lowHpEvery: 12 },
+    { id: "z_speed3", name: "尸王狂奔", desc: "地速 x1.32", rarity: "epic", zombie: true, group: "speed", w: 8, speed: 1.32 },
+    { id: "z_regen3", name: "腐肉重生", desc: "最大生命 +8000，获得时回满生命；生命低于 5000 时恢复 25% 最大生命（12 秒冷却）", rarity: "epic", zombie: true, w: 9, maxHpFlat: 8000, lowHpPct: 0.25, lowHpEvery: 12 },
     { id: "z_jump", name: "尸跃", desc: "空中可再跳一次（二段跳）", rarity: "epic", zombie: true, w: 8, airJumps: 1 },
     { id: "z_iron", name: "铁尸", desc: "受到伤害 -30%，每秒回复 1500 护甲", rarity: "epic", zombie: true, w: 9, drTaken: 0.70, armorRegen: 1500, armorRegenEvery: 1 },
-    // 亡语：被击杀时对周围一定范围内的人类造成一次爆炸伤害；携带期间红色描边发光
-    { id: "z_death1", name: "亡语·微爆", desc: "被击杀时对周围 200 范围内的人类造成 10 点爆炸伤害（携带时红色描边）", rarity: "common", zombie: true, group: "deathblast", w: 12, deathBlast: 10, deathBlastRadius: 200 },
-    { id: "z_death2", name: "亡语·腐爆", desc: "被击杀时对周围 250 范围内的人类造成 30 点爆炸伤害（携带时红色描边）", rarity: "rare", zombie: true, group: "deathblast", w: 10, deathBlast: 30, deathBlastRadius: 250 },
-    { id: "z_death3", name: "亡语·尸爆", desc: "被击杀时对周围 300 范围内的人类造成 50 点爆炸伤害（携带时红色描边）", rarity: "epic", zombie: true, group: "deathblast", w: 8, deathBlast: 50, deathBlastRadius: 300 },
 ];
 
 // ------------------------------------------------------------------ 词条池：金色（更强）
@@ -215,21 +230,24 @@ const GOLD = [
     { id: "g_ammo", name: "无限子弹", desc: "弹匣永远满，无需换弹", rarity: "gold", gold: true, group: "ammo", w: 20, ammoFull: true },
     { id: "g_crit", name: "致命暴击", desc: "60% 概率打出 x3.0 伤害", rarity: "gold", gold: true, group: "dps", w: 18, critChance: 0.6, critMult: 3.0 },
     { id: "g_nade", name: "手雷工厂", desc: "每 2 秒补一颗高爆手雷", rarity: "gold", gold: true, group: null, w: 20, nadeEvery: 2 },
-    { id: "g_speed", name: "疾风", desc: "地速 x1.5（不与其他加速叠加）", rarity: "gold", gold: true, group: "speed", w: 20, speed: 1.5 },
+    { id: "g_speed", name: "疾风", desc: "地速 x1.36（不与其他加速叠加）", rarity: "gold", gold: true, group: "speed", w: 20, speed: 1.36 },
     // 武器金色：玻璃大炮——AWP 每枪 11451 伤害（一发 15 颗弹丸只让 1 颗生效），每射一发随机扣 2~10 血
-    { id: "g_awp", name: "玻璃大炮", desc: "使用 AWP 射击时每枪有 1 颗弹丸必定造成 11451 伤害（其余弹丸保留原本伤害），但每射一发随机扣除 2~10 点生命", rarity: "gold", gold: true, group: "weapon", w: 12, glassWeapon: "weapon_awp", glassDamage: 11451, selfShotHpMin: 2, selfShotHpMax: 10 },
+    { id: "g_awp", name: "玻璃大炮", desc: "使用 AWP 射击时每枪有 1 颗弹丸必定造成 11451 伤害（其余弹丸保留原本伤害），但每射一发随机扣除 2~10 点生命", rarity: "gold", gold: true, group: "weapon", w: 10, glassWeapon: "weapon_awp", glassDamage: 11451, selfShotHpMin: 2, selfShotHpMax: 10 },
     // 武器金色：R8 每发固定 6767 伤害，但每发 5% 概率炸膛猝死
     { id: "g_r8", name: "67连射", desc: "使用 R8 左轮射击时每枪有 2 颗弹丸必定造成 6767 伤害，但每发有 5% 概率炸膛（当场猝死）", rarity: "gold", gold: true, group: "weapon", w: 10, flatWeapon: "weapon_revolver", flatDamage: 6767, flatPelletLimit: 2, misfireChance: 0.05 },
     // 武器金色：命中僵尸时沿远离攻击者的方向击退，霰弹枪 x2
     { id: "g_shock", name: "震荡冲击", desc: "命中僵尸时将其沿远离你的方向击退（霰弹枪击退 x2）", rarity: "gold", gold: true, group: null, w: 14, knockback: KNOCKBACK_SPEED, shotgunKnockbackMult: KNOCKBACK_SHOTGUN_MULT },
     // 投掷物金色：下一枚高爆手雷变成核弹（中心 18888 → 最外围 2500，范围不变），掷出即消耗词条
-    { id: "g_nuke", name: "核弹手雷", desc: "下一枚高爆手雷中心伤害 18888，爆炸范围不变，伤害随距离衰减，最外围 2500 伤害；手雷掷出后词条消失", rarity: "gold", gold: true, group: null, w: 16, nukeNade: 1 },
+    { id: "g_nuke", name: "核弹手雷", desc: "下一枚高爆手雷中心伤害 18888，爆炸范围不变，伤害随距离衰减，最外围 2500 伤害；手雷掷出后词条消失", rarity: "gold", gold: true, group: null, w: 10, nukeNade: 1 },
+    { id: "g_tank", name: "超级血牛", desc: "最大生命提升至 800 点，但无法购买手枪/冲锋枪/霰弹枪/手雷以外的武器", rarity: "gold", gold: true, group: null, w: 12, tankHp: 800 },
 
     // 僵尸金色（仅 T 阵营）：权重只在僵尸子池内计算
     { id: "g_z_king", name: "不灭尸王", desc: "受到伤害 -40%，每 2 秒回复 4000 护甲；生命低于 5000 时恢复 50% 最大生命（10 秒冷却）", rarity: "gold", gold: true, zombie: true, w: 50, drTaken: 0.60, armorRegen: 4000, armorRegenEvery: 2, lowHpPct: 0.50, lowHpEvery: 10 },
-    { id: "g_z_frenzy", name: "狂暴尸潮", desc: "地速 x1.56，生命低于 5000 时恢复 60% 最大生命（8 秒冷却）", rarity: "gold", gold: true, zombie: true, w: 50, group: "speed", speed: 1.56, lowHpPct: 0.60, lowHpEvery: 8 },
+    { id: "g_z_hp", name: "不朽尸躯", desc: "最大生命 +15000，获得时回满生命", rarity: "gold", gold: true, zombie: true, w: 30, maxHpFlat: GOLD_ZHP_FLAT },
+    { id: "g_z_frenzy", name: "狂暴尸潮", desc: "地速 x1.44，生命低于 5000 时恢复 60% 最大生命（8 秒冷却）", rarity: "gold", gold: true, zombie: true, w: 50, group: "speed", speed: 1.44, lowHpPct: 0.60, lowHpEvery: 8 },
     { id: "g_z_jump", name: "尸跃·极", desc: "空中可再跳两次（三段跳）", rarity: "gold", gold: true, zombie: true, w: 50, airJumps: 2 },
-    { id: "g_z_chick", name: "自爆小鸡", desc: "按 E 一次放出 3 只自爆小鸡追向最近的人类，接触或被击毙都会自爆（伤害随距离衰减）；同时最多 3 只", rarity: "gold", gold: true, zombie: true, w: 40, summonChicken: 1 },
+    { id: "g_z_chick", name: "自爆小鸡", desc: "按 E 一次放出 2 只自爆小鸡追向最近的人类，接触或被击毙都会自爆（伤害随距离衰减）；同时最多 2 只", rarity: "gold", gold: true, zombie: true, w: 8, summonChicken: 1 },
+    { id: "g_z_shadow", name: "暗影芭比", desc: "按 E 进入半透明隐身 10 秒（仍可被看见），冷却 30 秒；地速固定为 290，无视其它地速加成", rarity: "gold", gold: true, zombie: true, w: 30, shadow: 1 },
 ];
 
 // 两池合并，供"合并效果"和"画列表"遍历。
@@ -252,6 +270,8 @@ const rolling = new Map();
 const choosing = new Map();
 // slot -> Map(zone -> { normal: n, gold: n }) 本回合各区域已抽次数
 const zoneDraws = new Map();
+// slot -> { zone, pos } 上一次生效的按钮触发（同按钮需走开再踩）
+const lastZoneTrigger = new Map();
 // slot -> 当前这次过渡所属的区域（BeginRoll 写入，FinishRoll 读取后清掉）
 const rollZone = new Map();
 // slot -> 手动模式下待抽取所属的区域
@@ -280,6 +300,7 @@ const nextLowHp = new Map();       // slot -> 下次可触发残血回复的时�
 const lowHpLogAt = new Map();
 const maxHpState = new Map();      // slot -> { pawn, base, target, lastAt, tries }
 const maxHpLogAt = new Map();
+const goldHpMirror = new Set();    // slot：rogue_gold.js 持有的金色「不朽尸躯」经 rb_gold_zhp_on/off 镜像过来
 const airJumpUsed = new Map();     // slot -> 本次离地后已用掉的空中跳次数
 const airJumpAt = new Map();       // slot -> 上次地面起跳时间（给起跳留 0.15s 宽限）
 const airJumpLogAt = new Map();
@@ -288,6 +309,12 @@ const knockbackLogAt = new Map();  // slot -> 上次击退日志时间（限流�
 const glassShotAt = new Map();      // slot -> 玻璃大炮上一颗生效弹丸的时间（同枪多弹丸只算一次）
 const r8ShotState = new Map();      // slot -> { at, count }：67连射本枪已给 6767 的弹丸数（上限 flatPelletLimit）
 const nukePending = new Map();      // slot -> { projectile, at, center }：已掷出、等待爆炸的核弹手雷
+const tankHpState = new Map();      // slot -> { pawn, base }：超级血牛的原生命上限
+const tankNextSweep = new Map();    // slot -> 上次扫背包时间
+const tankLogAt = new Map();        // slot -> 日志限流
+const shadowReadyAt = new Map();    // slot -> 下次可隐身时间
+const shadowActive = new Map();     // slot -> { pawn, until }：正在进行中的隐身
+const shadowCdText = new Map();     // slot -> 上次写入列表的倒计时文本
 const AIR_JUMP_SPEED = 300;        // 空中跳给的回弹向上速度
 const zombieHitMark = new Map();    // slot -> 最近一次被僵尸打伤的时间（区分感染换边与自杀换边）
 const zombieCompChance = new Set(); // 被感染成僵尸后的补偿机会：按 E 弹蓝/紫僵尸词条三选一，选完清空
@@ -380,12 +407,10 @@ function GetEff(slot) {
         regenPct: 0,                // 每秒回复最大生命百分比
         lowHpPct: 0,                // 生命低于 5000 时一次性回复最大生命百分比
         lowHpEvery: 10,             // 残血回复冷却（秒）
-        maxHpBonus: 0,              // 最大生命加成（0.5 = +50%）
+        maxHpFlat: 0,               // 最大生命固定增加值（普通 +3000 / 稀有 +5000 / 史诗 +8000 / 金色 +15000）
         airJumps: 0,                // 僵尸空中额外跳跃次数（1 = 二段跳）
         jetpack: 0,                 // 人类紫色「喷气背包」：按 E 向前喷气飞跃
         summonChicken: 0,           // 僵尸金色「自爆小鸡」：按 E 召唤自爆小鸡
-        deathBlast: 0,              // 僵尸普通「亡语」：被击杀时对周围人类的爆炸伤害
-        deathBlastRadius: 0,        // 亡语爆炸半径
         knockback: 0,               // 命中僵尸时的击退初速度（0 = 无击退）
         knockbackShotgunMult: 1,    // 霰弹枪击退倍率
         armorRegen: 0,              // 定时回复护甲量
@@ -396,6 +421,8 @@ function GetEff(slot) {
         decoyEvery: 0,
         nadeDmg: 1,                 // 投掷物伤害倍率（普通池：破片/高爆/裂变装药）
         nukeNade: 0,                // 金色「核弹手雷」：下一枚高爆手雷变成核弹
+        tankHp: 0,                  // 金色「超级血牛」：生命上限
+        shadow: 0,                  // 金色「暗影芭比」：按 E 半透明隐身
     };
     const rec = buffs.get(slot);
     if (!rec) {
@@ -481,8 +508,8 @@ function GetEff(slot) {
             eff.lowHpPct = Math.min(1.0, eff.lowHpPct + b.lowHpPct * n);
             eff.lowHpEvery = Math.min(eff.lowHpEvery, b.lowHpEvery || 10);
         }
-        if (b.maxHpBonus) {
-            eff.maxHpBonus = Math.min(MAX_HP_BONUS_CAP, eff.maxHpBonus + b.maxHpBonus * n);
+        if (b.maxHpFlat) {
+            eff.maxHpFlat = Math.min(MAX_HP_FLAT_CAP, eff.maxHpFlat + b.maxHpFlat * n);
         }
         if (b.airJumps) {
             eff.airJumps = Math.min(4, eff.airJumps + b.airJumps * n);
@@ -492,13 +519,6 @@ function GetEff(slot) {
         }
         if (b.summonChicken) {
             eff.summonChicken = 1;
-        }
-        if (b.deathBlast) {
-            // 亡语多档取最高伤害（不叠乘），范围跟着最高档走
-            if ((b.deathBlast || 0) > eff.deathBlast) {
-                eff.deathBlast = b.deathBlast;
-                eff.deathBlastRadius = b.deathBlastRadius || 0;
-            }
         }
         if (b.knockback) {
             // 击退强度/霰弹枪倍率取最高（不叠乘）
@@ -520,6 +540,12 @@ function GetEff(slot) {
         }
         if (b.nukeNade) {
             eff.nukeNade = 1;
+        }
+        if (b.tankHp) {
+            eff.tankHp = Math.max(eff.tankHp, b.tankHp);
+        }
+        if (b.shadow) {
+            eff.shadow = 1;
         }
     }
     return eff;
@@ -589,14 +615,25 @@ function RestoreMaxHp(slot, why) {
     }
 }
 
-// 最大生命 +X%（0.5 = +50%）：实时检测僵尸当前血量上限作为基数，再按百分比提升。
-// 只有普通脚本改 SetMaxHealth（金色/普通僵尸词条不会两边抢同一个上限）。
+// 最大生命固定增加（普通 +3000 / 稀有 +5000 / 史诗 +8000 / 金色 +15000）：
+// 实时检测僵尸当前血量上限作为基数，再加固定值。
+// 本脚本是僵尸生命上限的唯一写入方：gold 脚本（rogue_gold.js）的「不朽尸躯」通过
+// rb_gold_zhp_on / rb_gold_zhp_off 输入镜像到 goldHpMirror，避免两个脚本各写 SetMaxHealth 互相顶掉。
 // 注意：EXG 职业/技能可能随时重算僵尸血量上限。这里不写死 24000，也不限制重试次数，
 // 每次 tick 检测到的当前上限只要不是我们的目标值，就以当前值为新基数重新套加成。
+function MaxHpFlatBonusOf(slot, eff) {
+    // eff.maxHpFlat 已包含本脚本自己持有的金色 g_z_hp（如果金色链路走的是 buffscript）；
+    // goldHpMirror 只补另一份脚本持有的 15000，避免两份都持有时重复计算。
+    const ownGold = CountOf(slot, "g_z_hp") > 0 ? GOLD_ZHP_FLAT : 0;
+    const normalPart = Math.max(0, eff.maxHpFlat - Math.min(ownGold, eff.maxHpFlat));
+    const hasGold = ownGold > 0 || goldHpMirror.has(slot);
+    return Math.min(MAX_HP_FLAT_CAP, normalPart + (hasGold ? GOLD_ZHP_FLAT : 0));
+}
+
 function SyncMaxHp(slot, healFull) {
     const pawn = PawnOfSlot(slot);
     const eff = GetEff(slot);
-    const bonus = eff.maxHpBonus > 0 ? Math.min(MAX_HP_BONUS_CAP, eff.maxHpBonus) : 0;
+    const bonus = MaxHpFlatBonusOf(slot, eff);
     if (bonus <= 0.001) {
         RestoreMaxHp(slot, "无生命上限加成");
         return;
@@ -623,7 +660,7 @@ function SyncMaxHp(slot, healFull) {
         // EXG 改了上限（职业技能 / 复活重置 / 顶掉我们的加成）：以它当前给的值为新基数
         st.base = curMax;
     }
-    const target = Math.max(1, Math.round(st.base * (1 + bonus)));
+    const target = Math.max(1, Math.round(st.base + bonus));
     if (curMax !== target && now - st.lastAt >= 0.25) {
         st.lastAt = now;
         try {
@@ -632,7 +669,7 @@ function SyncMaxHp(slot, healFull) {
             if (now - (maxHpLogAt.get(slot) || -99) >= 2.0) {
                 maxHpLogAt.set(slot, now);
                 Console.Log("[rogue_buff] 最大生命上限 " + st.base + "→" + target
-                    + "（+" + Math.round(bonus * 100) + "%，slot " + slot + "）");
+                    + "（+" + Math.round(bonus) + "，slot " + slot + "）");
             }
         } catch (err) {
             Console.Log("[rogue_buff] SetMaxHealth 失败：" + err);
@@ -813,7 +850,7 @@ function GrantGold(slot, b) {
     }
     // 抽到同一条金色：不替换自己，保持 1 层
     if (rec.has(b.id)) {
-        SyncMaxHp(slot, !!b.maxHpBonus);
+        SyncMaxHp(slot, !!b.maxHpFlat);
         return { evicted: "", count: rec.get(b.id) };
     }
     const evicted = [];
@@ -830,12 +867,14 @@ function GrantGold(slot, b) {
     }
     if (evicted.length > 0) {
         ClearChickensOfSlot(slot, "替换金色词条");
+        RestoreTankHp(slot, "替换金色词条");
+        ClearShadowOfSlot(slot, "替换金色词条");
     }
     rec.set(b.id, 1);
     if (order.indexOf(b.id) < 0) {
         order.push(b.id);
     }
-    SyncMaxHp(slot, !!b.maxHpBonus);
+    SyncMaxHp(slot, !!b.maxHpFlat);
     return { evicted: evicted.join("、"), count: 1 };
 }
 
@@ -859,7 +898,7 @@ function Grant(slot, b) {
             order.push(b.id);
         }
     }
-    SyncMaxHp(slot, !!b.maxHpBonus);
+    SyncMaxHp(slot, !!b.maxHpFlat);
 }
 
 // 普通池自选后的发放：总槽位上限 MAX_SLOTS，满槽自动挤掉品质最差的一条。
@@ -880,7 +919,7 @@ function GrantChoice(slot, b) {
     // 抽到已持有的同一条：叠层，不占新槽，也不挤人
     if (rec.has(b.id)) {
         rec.set(b.id, rec.get(b.id) + 1);
-        SyncMaxHp(slot, !!b.maxHpBonus);
+        SyncMaxHp(slot, !!b.maxHpFlat);
         return { evicted: "", count: rec.get(b.id) };
     }
 
@@ -935,7 +974,7 @@ function GrantChoice(slot, b) {
     if (order.indexOf(b.id) < 0) {
         order.push(b.id);
     }
-    SyncMaxHp(slot, !!b.maxHpBonus);
+    SyncMaxHp(slot, !!b.maxHpFlat);
     return { evicted: evicted.join("、"), count: 1 };
 }
 
@@ -1003,6 +1042,10 @@ function PaintList(slot) {
         if (b && b.id === "g_z_chick") {
             countText = ChickenCooldownLabel(slot);
             chickenCdText.set(slot, countText);
+        }
+        if (b && b.id === "g_z_shadow") {
+            countText = ShadowCooldownLabel(slot);
+            shadowCdText.set(slot, countText);
         }
         if (b && b.id === "jetpack") {
             countText = JetCooldownLabel(slot);
@@ -1296,33 +1339,84 @@ function DrawsOf(slot, zone) {
     return d;
 }
 
+// 总抽取次数 = 该玩家在所有触发区域累计的次数（不再按单个区域限制）
+function TotalDrawsOf(slot, kind) {
+    const byZone = zoneDraws.get(slot);
+    if (!byZone) {
+        return 0;
+    }
+    let n = 0;
+    for (const d of byZone.values()) {
+        n += (d[kind] || 0);
+    }
+    return n;
+}
+
 function CanDraw(slot, kind, zone) {
     const cap = MAX_DRAWS[kind];
     if (cap === 0) {
         return true;
     }
-    return DrawsOf(slot, zone)[kind] < cap;
+    return TotalDrawsOf(slot, kind) < cap;
+}
+
+function PlayerOriginOf(c) {
+    try {
+        const pawn = c && typeof c.GetPlayerPawn === "function" ? c.GetPlayerPawn() : null;
+        const ent = (pawn && typeof pawn.IsValid === "function" && pawn.IsValid()) ? pawn : c;
+        if (ent && typeof ent.GetAbsOrigin === "function") {
+            const p = ent.GetAbsOrigin();
+            if (p) {
+                return { x: p.x, y: p.y, z: p.z };
+            }
+        }
+    } catch (err) {
+        // 忽略
+    }
+    return null;
+}
+
+// 同一个触摸式 func_button 在玩家站着不动时会每帧触发 OnPressed：
+// 必须水平走开 TRIGGER_REARM_DIST 以上再回来才算新的一次，否则次数会被瞬间耗光。
+// 没有 activator 的调用（控制台 / 全服指令）不做这个限制。
+function BuffTriggerRearmOk(slot, zone, input, c) {
+    if (!input || !input.activator) {
+        return true;
+    }
+    const rec = lastZoneTrigger.get(slot);
+    if (!rec || rec.zone !== zone) {
+        return true;
+    }
+    const nowPos = PlayerOriginOf(c);
+    if (!rec.pos || !nowPos) {
+        return false;
+    }
+    const dx = rec.pos.x - nowPos.x;
+    const dy = rec.pos.y - nowPos.y;
+    return dx * dx + dy * dy >= TRIGGER_REARM_DIST * TRIGGER_REARM_DIST;
 }
 
 function StartFor(slot, kind, zone) {
     const area = zone || "_";
     if (!CanDraw(slot, kind, area)) {
-        Console.Log("[rogue_buff] 区域 " + area + " 本回合已抽过 " + kind + "，跳过");
-        return;                     // 这个区域本回合已抽过（去另一个区域或下回合再来）
+        Console.Log("[rogue_buff] 本回合 " + kind + " 总抽取次数已用完（"
+            + TotalDrawsOf(slot, kind) + "/" + MAX_DRAWS[kind] + "，区域 " + area + "，跳过）");
+        return false;
     }
     if (pending.has(slot) || rolling.has(slot) || choosing.has(slot)) {
-        return;                     // 弹窗已经开着 / 正在播抽取过渡 / 正在三选一：都不会多抽
+        return false;               // 弹窗已经开着 / 正在播抽取过渡 / 正在三选一：都不会多抽
     }
     const layout = GetLayout();
     if (!layout) {
-        return;
+        return false;
     }
     Console.Log("[rogue_buff] 开始抽取 " + kind + "（区域 " + area + "，"
-        + (IsZombieSlot(slot) ? "T/僵尸" : "CT/人类") + "）");
+        + (IsZombieSlot(slot) ? "T/僵尸" : "CT/人类") + "，第 "
+        + (TotalDrawsOf(slot, kind) + 1) + "/" + MAX_DRAWS[kind] + " 次）");
 
     if (AUTO_DRAW) {
         BeginRoll(slot, kind, area);    // 默认：进区先播"正在抽取"过渡，落结果后弹"获得"面板
-        return;
+        return true;
     }
 
     // 手动模式：先给提示面板 + 光标模式，等玩家点「抽取」
@@ -1339,6 +1433,7 @@ function StartFor(slot, kind, zone) {
             HidePopup(slot);
         }
     });
+    return true;
 }
 
 function RollAndGrant(slot, kind, zone) {
@@ -1837,6 +1932,8 @@ function CancelPending(slot) {
 // 只清 buff 与效果计时，不清 draws（每回合抽取次数仍按回合算，死一次转回来不能白嫖重抽）。
 function ClearBuffsOfSlot(slot, why) {
     ResetSpeed(slot, why);
+    RestoreTankHp(slot, why);
+    ClearShadowOfSlot(slot, why);
     const had = buffs.has(slot) || pending.has(slot) || rolling.has(slot) || choosing.has(slot);
     rolling.delete(slot);           // 过渡途中死亡：立刻作废，结果不会再发
     rollZone.delete(slot);
@@ -1851,6 +1948,7 @@ function ClearBuffsOfSlot(slot, why) {
         HidePopup(slot);            // "获得 xxx" 展示态 / 抽取中：有动画地收起
     }
     buffs.delete(slot);
+    goldHpMirror.delete(slot);
     RestoreMaxHp(slot, why);
     rowOrder.delete(slot);
     nextNade.delete(slot);
@@ -1865,7 +1963,6 @@ function ClearBuffsOfSlot(slot, why) {
     airJumpLogAt.delete(slot);
     knockbackLogAt.delete(slot);
     ammoTrack.delete(slot);
-    ClearDeathGlow(slot, why);
     chickenCdText.delete(slot);
     ClearChickensOfSlot(slot, why);
     ClearJetOfSlot(slot, why);
@@ -2213,7 +2310,7 @@ function TickNukePending(now) {
 
 // ------------------------------------------------------------------ 效果 2：增伤 / 暴击 / 减伤（人类子弹 + 僵尸近战）
 Instance.OnModifyPlayerDamage((event) => {
-    // 特效手雷（自爆小鸡 / 亡语）的真实爆炸伤害全部取消：只留画面和音效，掉血由脚本自己算
+    // 特效手雷（自爆小鸡）的真实爆炸伤害全部取消：只留画面和音效，掉血由脚本自己算
     if (IsBlastFxGrenade(event.inflictor)) {
         return { abort: true };
     }
@@ -2479,15 +2576,14 @@ Instance.OnPlayerKill((event) => {
                 && victim.GetTeamNumber() === TEAM_ZOMBIE;
             if (vIsZombie) {
                 // 僵尸死亡保留自己的僵尸词条（等复活继续用），只把面板/光标收掉
+                EndShadow(vslot, "死亡", false);
                 CancelPending(vslot);
-                // 亡语：被击杀时对周围人类爆炸，同时取消红色描边（"死亡后消失"）
-                TriggerDeathBlastForSlot(vslot, victim);
-                ClearDeathGlow(vslot, "死亡");
             } else {
                 ClearBuffsOfSlot(vslot, "死亡");
                 // 人类死亡即变僵尸：重置本回合的区域抽取次数，
                 // 不然按过按钮变僵尸后会被 "本回合已抽过" 挡住，领不到僵尸词条
                 zoneDraws.delete(vslot);
+                lastZoneTrigger.delete(vslot);
             }
         }
     }
@@ -2528,6 +2624,8 @@ Instance.OnPlayerReset((event) => {
         // 复活时 pawn / 最大生命可能被重置：先还原基础上限再清状态，
         // 下一个 tick 会按新 pawn 的当前基础血量重新套生命上限
         RestoreMaxHp(slot, "复活重置");
+        RestoreTankHp(slot, "复活重置");
+        ClearShadowOfSlot(slot, "复活重置");
         nextLowHp.delete(slot);
         airJumpUsed.delete(slot);
         airJumpAt.delete(slot);
@@ -2592,6 +2690,7 @@ Instance.OnPlayerTeamChanged((event) => {
         }
         // 换阵营后重置本回合的区域抽取次数：人类按过按钮变成僵尸，要能再按一次领僵尸词条
         zoneDraws.delete(slot);
+        lastZoneTrigger.delete(slot);
         ClearBuffsOfSlot(slot, "换队 oldTeam=" + event.oldTeam);
         // 被僵尸感染（CT→T，且近期被僵尸打伤/击杀）补一次蓝/紫僵尸词条三选一机会；自杀换边不给
         const nowT = Instance.GetGameTime();
@@ -2693,13 +2792,14 @@ function SendSpeedKey(pawn, mult) {
     }
 }
 
-function ApplySpeed(slot, pawn, mult) {
+function ApplySpeed(slot, pawn, mult, force) {
     const now = Instance.GetGameTime();
     const prev = speedApplied.get(slot);
     if (prev && prev.pawn === pawn && Math.abs(prev.mult - mult) < 0.001) {
-        // 高于 G 键加速（330 = 250×1.32）的档位每秒补发一次：
-        // 免得按 G 键或其它速度指令把词条地速顶掉后直接掉档。
-        if (mult > 1.33 && now - (prev.at || 0) >= 1.0) {
+        // 高于 G 键加速（330 = 250×1.32）的档位每秒补发一次；
+        // 暗影芭比强制 290（force）时缩短到 0.35 秒重发，压过其它加速词条。
+        const interval = force ? 0.35 : 1.0;
+        if ((force || mult > 1.33) && now - (prev.at || 0) >= interval) {
             if (SendSpeedKey(pawn, mult)) {
                 prev.at = now;
             }
@@ -2800,21 +2900,27 @@ function TickLoop(now) {
             }
         }
         if (!buffs.has(slot)) {
+            // 只持有金色「不朽尸躯」（从 gold 脚本镜像过来）的僵尸：普通词条为空，也要持续同步生命上限
+            if (goldHpMirror.has(slot)) {
+                SyncMaxHp(slot, false);
+            }
             continue;
         }
         const eff = GetEff(slot);
 
-        // 亡语词条：携带者红色描边发光（死亡 / 失去词条时由清理逻辑取消）
-        if (eff.deathBlast > 0) {
-            ApplyDeathGlow(slot, pawn);
+        // 超级血牛：生命上限 800 + 移除禁用武器
+        if (eff.tankHp > 0) {
+            SyncTankHp(slot, pawn, now);
         } else {
-            ClearDeathGlow(slot);
+            RestoreTankHp(slot, "无超级血牛");
         }
 
         // 最大生命加成：新 pawn / 回合复活后重套，获得时已由 GrantChoice 当场回满
         SyncMaxHp(slot, false);
 
-        ApplySpeed(slot, pawn, eff.speed > 1.001 ? eff.speed : 1);
+        // 暗影芭比：持有期间地速强制 290（1.16 倍率），压过其它加速
+        const speedMult = eff.shadow > 0 ? SHADOW_SPEED_MULT : (eff.speed > 1.001 ? eff.speed : 1);
+        ApplySpeed(slot, pawn, speedMult, eff.shadow > 0);
 
         // 无限子弹：tick 兜底，弹匣保持满
         // 只靠 OnGunFire 里 SetClipAmmo 不稳（事件可能早于扣弹结算 / 被客户端预测覆盖）
@@ -2932,6 +3038,18 @@ function TickLoop(now) {
         // 右下角列表里「自爆小鸡」后面显示冷却倒计时（文本变化才写面板）
         if (eff.summonChicken > 0) {
             UpdateChickenCooldownText(slot);
+        }
+
+        // 暗影芭比：按 E 开启半透明隐身（僵尸金色）
+        if (eff.shadow > 0) {
+            if (typeof pawn.WasInputJustPressed === "function"
+                && pawn.WasInputJustPressed(SKILL_KEY)) {
+                TryStartShadow(slot, pawn, now);
+            }
+            TickShadow(slot, pawn, now);
+            UpdateShadowCooldownText(slot);
+        } else if (shadowActive.has(slot) || shadowReadyAt.has(slot)) {
+            ClearShadowOfSlot(slot, "无暗影芭比");
         }
 
         if (eff.nadeEvery > 0 && now >= (nextNade.get(slot) || 0)) {
@@ -3490,27 +3608,370 @@ function TickJetpack(now) {
     }
 }
 
+// ------------------------------------------------------------------ 金色：超级血牛 / 暗影芭比
+function TankLog(slot, text) {
+    const now = Instance.GetGameTime();
+    if (now - (tankLogAt.get(slot) || -99) >= 1.5) {
+        tankLogAt.set(slot, now);
+        Console.Log("[rogue_buff] " + text);
+    }
+}
+
+function TankWeaponAllowed(w) {
+    try {
+        const data = w && typeof w.GetData === "function" ? w.GetData() : null;
+        if (!data || typeof data.GetType !== "function") {
+            return true;
+        }
+        return !TANK_FORBIDDEN_TYPES.has(data.GetType());
+    } catch (err) {
+        return true;
+    }
+}
+
+function DestroyTankWeapon(slot, pawn, w, why) {
+    if (!w || (typeof w.IsValid === "function" && !w.IsValid())) {
+        return false;
+    }
+    const data = typeof w.GetData === "function" ? w.GetData() : null;
+    const wn = data && typeof data.GetName === "function" ? data.GetName()
+        : (typeof w.GetClassName === "function" ? w.GetClassName() : "?");
+    try {
+        if (typeof pawn.DestroyWeapon === "function") {
+            pawn.DestroyWeapon(w);
+        } else if (typeof w.Remove === "function") {
+            w.Remove();
+        } else if (typeof pawn.DropWeapon === "function") {
+            pawn.DropWeapon(w);
+        }
+        TankLog(slot, "超级血牛：禁用的武器 " + wn + " 已移除（" + why + "）");
+        return true;
+    } catch (err) {
+        try {
+            if (typeof pawn.DropWeapon === "function") {
+                pawn.DropWeapon(w);
+                return true;
+            }
+        } catch (err2) {
+            // 忽略
+        }
+        return false;
+    }
+}
+
+function StripTankActiveWeapon(slot, pawn) {
+    try {
+        if (typeof pawn.GetActiveWeapon !== "function") {
+            return;
+        }
+        const w = pawn.GetActiveWeapon();
+        if (!w || !w.IsValid() || TankWeaponAllowed(w)) {
+            return;
+        }
+        DestroyTankWeapon(slot, pawn, w, "当前武器");
+    } catch (err) {
+        // 忽略
+    }
+}
+
+function StripTankWeapons(slot, pawn) {
+    for (const cls of TANK_BLOCK_CLASSES) {
+        let list = [];
+        try {
+            list = Entities.FindByClass(cls) || [];
+        } catch (err) {
+            continue;
+        }
+        for (const w of list) {
+            try {
+                if (!w || !w.IsValid()) {
+                    continue;
+                }
+                const owner = typeof w.GetOwner === "function" ? w.GetOwner() : null;
+                if (owner !== pawn || TankWeaponAllowed(w)) {
+                    continue;
+                }
+                DestroyTankWeapon(slot, pawn, w, "背包扫描");
+            } catch (err) {
+                // 忽略单个武器
+            }
+        }
+    }
+}
+
+function SyncTankHp(slot, pawn, now) {
+    if (!IsHumanPawn(pawn)) {
+        RestoreTankHp(slot, "非人类");
+        return;
+    }
+    if (typeof pawn.GetMaxHealth !== "function" || typeof pawn.SetMaxHealth !== "function") {
+        return;
+    }
+    try {
+        const curMax = pawn.GetMaxHealth();
+        let st = tankHpState.get(slot);
+        let fresh = false;
+        if (!st || st.pawn !== pawn) {
+            const base = (curMax > 0 && curMax < TANK_HP_TARGET) ? curMax : TANK_HP_BASE_FALLBACK;
+            st = { pawn: pawn, base: base };
+            tankHpState.set(slot, st);
+            fresh = true;
+        } else if (curMax > 0 && curMax < TANK_HP_TARGET && curMax !== st.base) {
+            st.base = curMax;
+        }
+        if (curMax !== TANK_HP_TARGET) {
+            pawn.SetMaxHealth(TANK_HP_TARGET);
+            if (fresh && typeof pawn.GetHealth === "function" && typeof pawn.SetHealth === "function") {
+                if (pawn.GetHealth() > 0) {
+                    pawn.SetHealth(TANK_HP_TARGET);
+                }
+            }
+        } else if (fresh && typeof pawn.GetHealth === "function"
+            && typeof pawn.SetHealth === "function") {
+            const hp = pawn.GetHealth();
+            if (hp > 0 && hp < TANK_HP_TARGET) {
+                pawn.SetHealth(TANK_HP_TARGET);
+            }
+        }
+        if (typeof pawn.GetHealth === "function" && typeof pawn.SetHealth === "function") {
+            const hp = pawn.GetHealth();
+            if (hp > TANK_HP_TARGET) {
+                pawn.SetHealth(TANK_HP_TARGET);
+            }
+        }
+        if (fresh) {
+            Console.Log("[rogue_buff] 超级血牛：生命上限 → " + TANK_HP_TARGET + "（slot " + slot + "）");
+        }
+    } catch (err) {
+        TankLog(slot, "超级血牛设置生命出错：" + err);
+    }
+    StripTankActiveWeapon(slot, pawn);
+    if (now - (tankNextSweep.get(slot) || -99) >= 1.0) {
+        tankNextSweep.set(slot, now);
+        StripTankWeapons(slot, pawn);
+    }
+}
+
+function RestoreTankHp(slot, why) {
+    const st = tankHpState.get(slot);
+    tankNextSweep.delete(slot);
+    if (!st) {
+        return;
+    }
+    tankHpState.delete(slot);
+    const pawn = st.pawn;
+    try {
+        if (!pawn || typeof pawn.IsValid !== "function" || !pawn.IsValid()) {
+            return;
+        }
+        if (typeof pawn.IsAlive === "function" && !pawn.IsAlive()) {
+            return;
+        }
+        if (typeof pawn.GetMaxHealth !== "function" || typeof pawn.SetMaxHealth !== "function") {
+            return;
+        }
+        const cur = pawn.GetMaxHealth();
+        if (cur === TANK_HP_TARGET) {
+            const base = st.base > 0 ? st.base : TANK_HP_BASE_FALLBACK;
+            pawn.SetMaxHealth(base);
+            if (typeof pawn.GetHealth === "function" && typeof pawn.SetHealth === "function") {
+                const hp = pawn.GetHealth();
+                if (hp > base) {
+                    pawn.SetHealth(base);
+                }
+            }
+            Console.Log("[rogue_buff] 超级血牛：生命上限已复位 " + TANK_HP_TARGET + "→" + base + "（" + why + "）");
+        }
+    } catch (err) {
+        // 忽略
+    }
+}
+
+function RestoreAllTankHp(why) {
+    for (const slot of Array.from(tankHpState.keys())) {
+        RestoreTankHp(slot, why);
+    }
+    tankHpState.clear();
+    tankNextSweep.clear();
+}
+
+// 半透明：CS2 的 SetColor 带 alpha 通道；半透明仍保留模型可见，不是完全隐身。
+function SetPawnAlpha(pawn, alpha) {
+    if (!pawn || typeof pawn.IsValid !== "function" || !pawn.IsValid()) {
+        return false;
+    }
+    if (typeof pawn.IsAlive === "function" && !pawn.IsAlive()) {
+        return false;
+    }
+    try {
+        if (typeof pawn.SetColor === "function") {
+            pawn.SetColor({ r: 255, g: 255, b: 255, a: alpha });
+            return true;
+        }
+    } catch (err) {
+        // 忽略
+    }
+    return false;
+}
+
+function ShadowCooldownLabel(slot) {
+    const now = Instance.GetGameTime();
+    const act = shadowActive.get(slot);
+    if (act && now < act.until) {
+        return "隐身" + Math.ceil(act.until - now) + "s";
+    }
+    const left = (shadowReadyAt.get(slot) || 0) - now;
+    if (left > 0.05) {
+        return Math.ceil(left) + "s";
+    }
+    return "就绪";
+}
+
+function ShadowRowOf(slot) {
+    const items = ListItems(slot);
+    for (let i = 0; i < items.length && i < ROW_IDS.length; i++) {
+        if (items[i].b && items[i].b.id === "g_z_shadow") {
+            return ROW_IDS[i];
+        }
+    }
+    return null;
+}
+
+function UpdateShadowCooldownText(slot) {
+    const layout = GetLayout();
+    if (!layout) {
+        return;
+    }
+    const row = ShadowRowOf(slot);
+    if (!row) {
+        return;
+    }
+    const text = ShadowCooldownLabel(slot);
+    if (shadowCdText.get(slot) === text) {
+        return;
+    }
+    shadowCdText.set(slot, text);
+    layout.SetDialogVariableStringForPlayer(slot, row, "Count", text);
+}
+
+function TryStartShadow(slot, pawn, now) {
+    const act = shadowActive.get(slot);
+    if (act && now < act.until) {
+        return;
+    }
+    if (now < (shadowReadyAt.get(slot) || 0)) {
+        return;
+    }
+    if (!pawn || typeof pawn.IsAlive !== "function" || !pawn.IsAlive()) {
+        return;
+    }
+    shadowReadyAt.set(slot, now + SHADOW_COOLDOWN);
+    shadowActive.set(slot, { pawn: pawn, until: now + SHADOW_DURATION });
+    const ok = SetPawnAlpha(pawn, SHADOW_ALPHA);
+    Console.Log("[rogue_buff] 暗影芭比：隐身开始（" + SHADOW_DURATION + "s，slot " + slot
+        + (ok ? "" : "，SetColor 失败") + "）");
+}
+
+function EndShadow(slot, why, restore) {
+    const act = shadowActive.get(slot);
+    if (!act) {
+        return;
+    }
+    shadowActive.delete(slot);
+    if (restore) {
+        SetPawnAlpha(act.pawn, 255);
+    }
+    Console.Log("[rogue_buff] 暗影芭比：隐身结束（" + why + "，slot " + slot + "）");
+}
+
+function ClearShadowOfSlot(slot, why) {
+    const act = shadowActive.get(slot);
+    if (act) {
+        SetPawnAlpha(act.pawn, 255);
+        shadowActive.delete(slot);
+        Console.Log("[rogue_buff] 暗影芭比：隐身已清除（" + why + "，slot " + slot + "）");
+    }
+    shadowReadyAt.delete(slot);
+    shadowCdText.delete(slot);
+}
+
+function ClearAllShadow(why) {
+    for (const slot of Array.from(shadowActive.keys())) {
+        const act = shadowActive.get(slot);
+        if (act) {
+            SetPawnAlpha(act.pawn, 255);
+        }
+    }
+    shadowActive.clear();
+    shadowReadyAt.clear();
+    shadowCdText.clear();
+    Console.Log("[rogue_buff] 暗影芭比：已清理全部隐身与冷却状态（" + why + "）");
+}
+
+function TickShadow(slot, pawn, now) {
+    const act = shadowActive.get(slot);
+    if (!act) {
+        return;
+    }
+    if (act.pawn !== pawn) {
+        EndShadow(slot, "换 pawn", true);
+        return;
+    }
+    if (now >= act.until) {
+        EndShadow(slot, "时间到", true);
+    }
+}
+
+// 拾取/购买武器时立刻拦截：超级血牛只允许手枪/冲锋枪/霰弹枪/手雷等非步枪类武器
+if (typeof Instance.OnWeaponPickup === "function") {
+    Instance.OnWeaponPickup((event) => {
+        try {
+            const w = event && event.weapon;
+            if (!w || (typeof w.IsValid === "function" && !w.IsValid())) {
+                return;
+            }
+            const owner = typeof w.GetOwner === "function" ? w.GetOwner() : null;
+            if (!owner || (typeof owner.IsValid === "function" && !owner.IsValid())) {
+                return;
+            }
+            const c = typeof owner.GetPlayerController === "function"
+                ? owner.GetPlayerController() : null;
+            if (!c) {
+                return;
+            }
+            const slot = c.GetPlayerSlot();
+            if (!GetEff(slot).tankHp || !IsHumanPawn(owner) || TankWeaponAllowed(w)) {
+                return;
+            }
+            DestroyTankWeapon(slot, owner, w, "购买/拾取拦截");
+        } catch (err) {
+            // 忽略
+        }
+    });
+}
+
 // ------------------------------------------------------------------ 僵尸金色：自爆小鸡（按 E 召唤）
-// 僵尸抽到 g_z_chick 后按 E 一次同时放出 3 只小鸡（冷却 80 秒，同一僵尸同时最多 3 只），
+// 僵尸抽到 g_z_chick 后按 E 一次同时放出 2 只小鸡（冷却 80 秒，同一僵尸同时最多 2 只），
 // 召唤时从存活 CT 里随机抽取最多 3 个目标分给 3 只小鸡（只有 1 个人类时 3 只都追他）。
 // 小鸡以 190 地速追向各自目标，贴到目标身边后不会立刻炸：先原地定身 + 浮空 1 秒
 // （黄光警示，给人类反应时间），倒计时结束才自爆；被击毙 / 超时或实体消失也会自爆。
 // 目标中途死亡/掉线时自动重新随机选一个存活 CT，没有人类时沿当前朝向继续按 190 地速跑。
-// 爆炸伤害按距离衰减：中心（<= FULL_DIST）吃满 35，向外线性衰减，到半径边缘为 0。
+// 爆炸伤害按距离衰减：中心（<= FULL_DIST）吃满 45，向外线性衰减，到半径边缘仍为 15。
 const CHICKEN_COOLDOWN = 80.0;        // 两次召唤的冷却（秒）
 const CHICKEN_CHARGE_TIME = 1.0;      // 选中目标后定身+浮空的时间（秒），结束后自爆
 const CHICKEN_HOVER_HEIGHT = 72;      // 浮空升起的最大高度
 const CHICKEN_CHARGE_GLOW = { r: 255, g: 220, b: 40, a: 255 };   // 定身浮空时的黄色警示描边
-const CHICKEN_SUMMON_COUNT = 3;       // 一次按 E 同时放出 3 只
-const CHICKEN_MAX_ACTIVE = 3;         // 同一僵尸同时最多存在 3 只
+const CHICKEN_SUMMON_COUNT = 2;       // 一次按 E 同时放出 2 只
+const CHICKEN_MAX_ACTIVE = 2;         // 同一僵尸同时最多存在 2 只
 const CHICKEN_TOTAL_MAX = 12;         // 全场同时上限，防多僵尸叠太多实体
-const CHICKEN_HP = 300;               // 小鸡血量：人类需要开枪击毙
+const CHICKEN_HP = 150;               // 小鸡血量：人类需要开枪击毙（300 → 150）
 const CHICKEN_SPEED = 190;            // 小鸡地速（水平速度）
 const CHICKEN_TRIGGER_DIST = 72;      // 距人类多近时引爆（水平）
 const CHICKEN_TRIGGER_DZ = 110;       // 引爆的垂直容差
-const CHICKEN_BLAST_RADIUS = 300;     // 爆炸伤害半径
-const CHICKEN_BLAST_FULL_DIST = 80;   // 此距离内吃满伤害
-const CHICKEN_BLAST_DAMAGE = 35;      // 中心最大伤害（单只小鸡炸满 35 血）
+const CHICKEN_BLAST_RADIUS = 175;     // 爆炸伤害半径（高爆手雷 350 的一半）
+const CHICKEN_BLAST_FULL_DIST = 40;   // 此距离内吃满伤害
+const CHICKEN_BLAST_DAMAGE = 40;      // 中心最大伤害（单只小鸡炸满 40 血）
+const CHICKEN_BLAST_MIN_DAMAGE = 12;  // 最外围（半径边缘）最低伤害
 const CHICKEN_LIFETIME = 25.0;        // 存活超时自动引爆
 const CHICKEN_LOOKAHEAD = 90;         // 绕障探路距离
 const CHICKEN_PROBE_HIT = 0.6;        // 方盒探路命中比例低于此值视为前方被挡
@@ -3898,7 +4359,7 @@ function ChickenSteer(rec, pos, baseYaw) {
 }
 
 
-// ------------------------------------------------------------------ 爆炸特效（亡语 / 自爆小鸡共用）
+// ------------------------------------------------------------------ 爆炸特效（自爆小鸡）
 // cs_script 没有直接播放粒子/音效的 API，这里用 Entities.Spawn 生成一次性 env_explosion
 // （带 No Damage 旗标：只出原版手雷爆炸粒子+音效，伤害仍由脚本自己结算）再触发 Explode。
 // env_explosion 不可用时退回 info_particle_system 只播爆炸粒子（无音效）。
@@ -4130,7 +4591,8 @@ function ExplodeChicken(rec, why) {
                 factor = (CHICKEN_BLAST_RADIUS - d) / (CHICKEN_BLAST_RADIUS - CHICKEN_BLAST_FULL_DIST);
             }
             factor = Math.max(0, Math.min(1, factor));
-            const dmg = Math.round(CHICKEN_BLAST_DAMAGE * factor);
+            const dmg = Math.round(CHICKEN_BLAST_MIN_DAMAGE
+                + (CHICKEN_BLAST_DAMAGE - CHICKEN_BLAST_MIN_DAMAGE) * factor);
             if (dmg <= 0) {
                 continue;
             }
@@ -4460,136 +4922,6 @@ function TickChickens(now) {
     }
 }
 
-// ------------------------------------------------------------------ 僵尸普通：亡语（被击杀后爆炸）
-// 三档：普通 10 / 稀有 30 / 史诗 50 点爆炸伤害，范围 200 / 250 / 300。
-// 携带者存活期间红色描边发光；被击杀时触发一次爆炸并立刻取消描边
-// （僵尸词条在死亡后仍保留，复活后下一 tick 会重新点亮）。
-const DEATH_BLAST_GLOW = { r: 255, g: 36, b: 36, a: 255 };
-const deathGlowPawns = new Map();   // slot -> 已点亮描边的 pawn
-let deathBlastActive = false;       // 防重入（爆炸伤害若再触发死亡回调）
-
-function ApplyDeathGlow(slot, pawn) {
-    const prev = deathGlowPawns.get(slot);
-    if (prev === pawn) {
-        try {
-            if (typeof pawn.IsGlowing === "function" && !pawn.IsGlowing()
-                && typeof pawn.Glow === "function") {
-                pawn.Glow(DEATH_BLAST_GLOW);
-            }
-        } catch (err) {
-            // 忽略
-        }
-        return;
-    }
-    if (prev) {
-        ClearDeathGlow(slot, "换 pawn");
-    }
-    try {
-        if (typeof pawn.Glow === "function") {
-            pawn.Glow(DEATH_BLAST_GLOW);
-            deathGlowPawns.set(slot, pawn);
-        }
-    } catch (err) {
-        Console.Log("[rogue_buff] 亡语描边发光失败：" + err);
-    }
-}
-
-function ClearDeathGlow(slot, why) {
-    const pawn = deathGlowPawns.get(slot);
-    if (!pawn) {
-        return;
-    }
-    deathGlowPawns.delete(slot);
-    try {
-        if (typeof pawn.IsValid === "function" && pawn.IsValid()
-            && typeof pawn.Unglow === "function") {
-            pawn.Unglow();
-        }
-    } catch (err) {
-        // 忽略
-    }
-    if (why) {
-        Console.Log("[rogue_buff] 亡语描边已取消（" + why + "，slot " + slot + "）");
-    }
-}
-
-function ClearAllDeathGlow(why) {
-    for (const slot of Array.from(deathGlowPawns.keys())) {
-        ClearDeathGlow(slot, why);
-    }
-}
-
-function TriggerDeathBlastForSlot(slot, victim) {
-    if (deathBlastActive) {
-        return;
-    }
-    const eff = GetEff(slot);
-    if (!eff || !(eff.deathBlast > 0)) {
-        return;
-    }
-    let origin = null;
-    try {
-        origin = victim && typeof victim.GetAbsOrigin === "function" ? victim.GetAbsOrigin() : null;
-    } catch (err) {
-        origin = null;
-    }
-    if (!origin) {
-        return;
-    }
-    deathBlastActive = true;
-    const radius = eff.deathBlastRadius || 0;
-    const dmg = eff.deathBlast;
-    let hitCount = 0;
-    let hitLog = "";
-    try {
-        for (const c of Instance.GetAllPlayerControllers()) {
-            if (!c || !c.IsValid() || !c.IsConnected()) {
-                continue;
-            }
-            const p = typeof c.GetPlayerPawn === "function" ? c.GetPlayerPawn() : null;
-            if (!p || (typeof p.IsValid === "function" && !p.IsValid())) {
-                continue;
-            }
-            if (typeof p.IsAlive === "function" && !p.IsAlive()) {
-                continue;
-            }
-            if (typeof p.GetTeamNumber === "function" && p.GetTeamNumber() === TEAM_ZOMBIE) {
-                continue;               // 只炸人类，不伤其它僵尸
-            }
-            const o = typeof p.GetAbsOrigin === "function" ? p.GetAbsOrigin() : null;
-            if (!o) {
-                continue;
-            }
-            const dx = o.x - origin.x;
-            const dy = o.y - origin.y;
-            const dz = o.z - origin.z;
-            const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (dist > radius) {
-                continue;
-            }
-            try {
-                p.TakeDamage({
-                    damage: dmg,
-                    damageTypes: CSDamageTypes.BLAST,
-                    damageFlags: CSDamageFlags.IGNORE_ARMOR,
-                    inflictor: victim,
-                    attacker: victim,
-                });
-                hitCount++;
-                hitLog += " slot" + c.GetPlayerSlot() + ":" + dmg + "@" + Math.round(dist);
-            } catch (err) {
-                Console.Log("[rogue_buff] 亡语爆炸伤害出错：" + err);
-            }
-        }
-    } finally {
-        deathBlastActive = false;
-    }
-    SpawnBlastFx(origin, radius, "[rogue_buff] 亡语");
-    Console.Log("[rogue_buff] 亡语触发：slot " + slot + " 爆炸 " + dmg
-        + "（半径 " + radius + "，命中 " + hitCount + " 人"
-        + (hitLog ? "：" + hitLog : "") + "）");
-}
-
 // ------------------------------------------------------------------ 对外输入
 function ControllerOf(ent) {
     if (!ent) {
@@ -4620,18 +4952,29 @@ Instance.OnScriptInput("rb_open_gold", () => {
     }
 });
 
-Instance.OnScriptInput("rb_open_self", (input) => {
-    const c = ControllerOf(input.activator);
-    if (c) {
-        StartFor(c.GetPlayerSlot(), "normal", ZoneOf(input));
+// 地图按钮（func_button OnPressed → RunScriptInput）走这里：只给触发者抽，
+// 并用 lastZoneTrigger 做"同一按钮必须走开再踩"的去抖。
+function OpenSelfFromInput(input, kind) {
+    const c = ControllerOf(input && input.activator);
+    if (!c) {
+        return;
     }
+    const slot = c.GetPlayerSlot();
+    const zone = ZoneOf(input);
+    if (!BuffTriggerRearmOk(slot, zone, input, c)) {
+        return;
+    }
+    if (StartFor(slot, kind, zone)) {
+        lastZoneTrigger.set(slot, { zone: zone, pos: PlayerOriginOf(c) });
+    }
+}
+
+Instance.OnScriptInput("rb_open_self", (input) => {
+    OpenSelfFromInput(input, "normal");
 });
 
 Instance.OnScriptInput("rb_open_gold_self", (input) => {
-    const c = ControllerOf(input.activator);
-    if (c) {
-        StartFor(c.GetPlayerSlot(), "gold", ZoneOf(input));
-    }
+    OpenSelfFromInput(input, "gold");
 });
 
 Instance.OnScriptInput("rb_hide", () => {
@@ -4651,9 +4994,14 @@ Instance.OnScriptInput("rb_hide", () => {
 });
 
 Instance.OnScriptInput("rb_reset", () => {
+    RestoreAllTankHp("rb_reset");
+    ClearAllShadow("rb_reset");
+    tankLogAt.clear();
     buffs.clear();
     rowOrder.clear();
+    goldHpMirror.clear();
     zoneDraws.clear();
+    lastZoneTrigger.clear();
     pending.clear();
     rolling.clear();
     choosing.clear();
@@ -4680,7 +5028,6 @@ Instance.OnScriptInput("rb_reset", () => {
     r8ShotState.clear();
     ammoTrack.clear();
     nukePending.clear();
-    ClearAllDeathGlow("回合重置");
     ClearAllChickens("回合重置");
     ClearAllJetpack("回合重置");
     ClearAllBlastFx("回合重置");
@@ -4697,6 +5044,43 @@ Instance.OnScriptInput("rb_reset", () => {
     }
     maxHpState.clear();
 });
+
+// gold 脚本（rogue_gold.js）持有的金色「不朽尸躯」最大生命 +15000：
+// 生命上限只由本脚本写入（避免两个脚本各写 SetMaxHealth 互相顶掉），gold 脚本在
+// 获得 / 失去该词条时用 RunScriptInput 通知这里；激活期间每秒重发一次 on 做自愈。
+function OnGoldZhpSignal(input, on) {
+    const c = input && input.activator ? ControllerOf(input.activator) : null;
+    if (!c || typeof c.IsValid !== "function" || !c.IsValid() || !c.IsConnected()) {
+        return;
+    }
+    const slot = c.GetPlayerSlot();
+    const had = goldHpMirror.has(slot);
+    if (on) {
+        if (had) {
+            return;
+        }
+        goldHpMirror.add(slot);
+        Console.Log("[rogue_buff] 收到金色生命上限 +" + GOLD_ZHP_FLAT + "（slot " + slot + "）");
+        try {
+            SyncMaxHp(slot, true);
+        } catch (err) {
+            Console.Log("[rogue_buff] 金色生命上限应用出错：" + err);
+        }
+    } else {
+        if (!had) {
+            return;
+        }
+        goldHpMirror.delete(slot);
+        Console.Log("[rogue_buff] 金色生命上限 +" + GOLD_ZHP_FLAT + " 已移除（slot " + slot + "）");
+        try {
+            SyncMaxHp(slot, false);
+        } catch (err) {
+            Console.Log("[rogue_buff] 金色生命上限移除出错：" + err);
+        }
+    }
+}
+Instance.OnScriptInput("rb_gold_zhp_on", (input) => OnGoldZhpSignal(input, true));
+Instance.OnScriptInput("rb_gold_zhp_off", (input) => OnGoldZhpSignal(input, false));
 
 Instance.OnScriptInput("rb_dump", () => {
     for (const [slot, rec] of buffs) {
@@ -4815,9 +5199,14 @@ for (const b of NORMAL) {
 
 // ------------------------------------------------------------------ 生命周期
 Instance.OnRoundStart(() => {
+    RestoreAllTankHp("回合重置");
+    ClearAllShadow("回合重置");
+    tankLogAt.clear();
     buffs.clear();
     rowOrder.clear();
+    goldHpMirror.clear();
     zoneDraws.clear();
+    lastZoneTrigger.clear();
     pending.clear();
     rolling.clear();
     choosing.clear();
@@ -4844,7 +5233,6 @@ Instance.OnRoundStart(() => {
     r8ShotState.clear();
     ammoTrack.clear();
     nukePending.clear();
-    ClearAllDeathGlow("回合重置");
     ClearAllChickens("回合重置");
     ClearAllJetpack("回合重置");
     ClearAllBlastFx("回合重置");
@@ -4866,6 +5254,7 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     buffs.delete(playerSlot);
     rowOrder.delete(playerSlot);
     zoneDraws.delete(playerSlot);
+    lastZoneTrigger.delete(playerSlot);
     pending.delete(playerSlot);
     rolling.delete(playerSlot);
     choosing.delete(playerSlot);
@@ -4886,12 +5275,17 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     lowHpLogAt.delete(playerSlot);
     maxHpLogAt.delete(playerSlot);
     maxHpState.delete(playerSlot);
+    goldHpMirror.delete(playerSlot);
     airJumpUsed.delete(playerSlot);
     airJumpAt.delete(playerSlot);
     airJumpLogAt.delete(playerSlot);
     ammoTrack.delete(playerSlot);
     nukePending.delete(playerSlot);
-    ClearDeathGlow(playerSlot, "掉线");
+    RestoreTankHp(playerSlot, "掉线");
+    ClearShadowOfSlot(playerSlot, "掉线");
+    tankHpState.delete(playerSlot);
+    tankNextSweep.delete(playerSlot);
+    tankLogAt.delete(playerSlot);
     ClearJetOfSlot(playerSlot, "掉线");
     zombieCompChance.delete(playerSlot);
     zombieHitMark.delete(playerSlot);
@@ -4906,10 +5300,13 @@ Instance.OnScriptReload({
     after: () => {
         tickStarted = false;
         nukePending.clear();
-        ClearAllDeathGlow("脚本重载");
+        RestoreAllTankHp("脚本重载");
+        ClearAllShadow("脚本重载");
+        tankLogAt.clear();
         ClearAllChickens("脚本重载");
         ClearAllJetpack("脚本重载");
         ClearAllBlastFx("脚本重载");
+        goldHpMirror.clear();
         zombieCompChance.clear();
         zombieHitMark.clear();
         Console.Log("[rogue_buff] 脚本热重载：重新启动 tick 循环");
