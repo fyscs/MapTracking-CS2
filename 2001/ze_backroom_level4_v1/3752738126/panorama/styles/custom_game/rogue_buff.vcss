@@ -802,7 +802,7 @@
         transform: scale3d( 1, 1, 1 );
     }
 }
-.RbPick.Picking .RbPickTopOrn,.RbPick.Picking .RbPickTitle,.RbPick.Picking .RbPickSub,.RbPick.Picking .RbRefreshBtn {
+.RbPick.Picking .RbPickTopOrn,.RbPick.Picking .RbPickTitle,.RbPick.Picking .RbPickSub,.RbPick.Picking .RbRefreshBtn,.RbPick.Picking .RbCloseBtn {
     opacity: 0.00;
     transition-property: opacity;
     transition-duration: .16s;
@@ -1080,4 +1080,87 @@
 }
 .RbRefreshBtn.Used:hover .RbRefreshLabel {
     color: #ffffff80;
+}
+.RbCloseBtn {
+    horizontal-align: center;
+    margin-top: 10px;
+    padding: 5px 24px 5px 24px;
+    background-color: #ffffff08;
+    border: 1px solid #ffffff2c;
+    border-radius: 16px;
+    transition-property: opacity, background-color, border-color;
+    transition-duration: .12s;
+}
+.RbCloseLabel {
+    font-family: Stratum2, Noto Sans SC;
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: #ffffffa8;
+    text-shadow: 1px 1px 4px #000000e0;
+}
+.RbCloseBtn:hover {
+    background-color: #ffffff1a;
+    border-color: #ffffff70;
+}
+.RbCloseBtn:hover .RbCloseLabel {
+    color: #ffffff;
+}
+.RbWait {
+    horizontal-align: right;
+    vertical-align: bottom;
+    margin-right: 18px;
+    margin-bottom: 58px;
+    flow-children: down;
+    visibility: collapse;
+}
+.RbWait.Show {
+    visibility: visible;
+    animation-name: rb_wait_in;
+    animation-duration: .32s;
+    animation-delay: 0s;
+    animation-timing-function: ease-out;
+    animation-iteration-count: 1;
+}
+@keyframes 'rb_wait_in' {
+    0% {
+        opacity: 0.00;
+        transform: translate3d( 0px, 8px, 0px ) scale3d( 0.96, 0.96, 1 );
+    }
+100% {
+        opacity: 1.00;
+        transform: translate3d( 0px, 0px, 0px ) scale3d( 1, 1, 1 );
+    }
+}
+.RbWaitTitle {
+    font-family: Stratum2, Noto Sans SC;
+    font-size: 16px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: #f2dda9;
+    horizontal-align: right;
+    text-shadow: 1px 1px 6px #000000f2;
+    animation-name: rb_wait_breath;
+    animation-duration: 1.5s;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+}
+.RbWaitHint {
+    font-family: Stratum2, Noto Sans SC;
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: #ffffffc8;
+    horizontal-align: right;
+    margin-top: 2px;
+    text-shadow: 1px 1px 4px #000000e6;
+}
+@keyframes 'rb_wait_breath' {
+    0% {
+        opacity: 0.62;
+    }
+50% {
+        opacity: 1.00;
+    }
+100% {
+        opacity: 0.62;
+    }
 }

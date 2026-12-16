@@ -56,6 +56,8 @@ const DRAW_BUTTON_ID = "rb_draw_btn";
 const PICK_ID = "rb_pick";
 const PICK_BUTTON_IDS = ["rb_pick_1", "rb_pick_2", "rb_pick_3"];
 const REFRESH_BUTTON_ID = "rb_refresh_btn";
+const CLOSE_BUTTON_ID = "rb_close_btn";     // 三选一面板「暂不抽取」关闭按钮
+const WAIT_ID = "rb_wait";                  // 右下角「待抽取词条」常驻提示
 const PICK_COUNT = 3;            // 每次触发展示 3 个候选词条，玩家点选 1 个
 const LIST_ID = "rb_list";
 const ROW_IDS = ["rb_r1", "rb_r2", "rb_r3", "rb_r4", "rb_r5", "rb_r6", "rb_r7", "rb_r8"];
@@ -63,6 +65,13 @@ const ROW_IDS = ["rb_r1", "rb_r2", "rb_r3", "rb_r4", "rb_r5", "rb_r6", "rb_r7", 
 // 每个触发区域、每回合、每类最多抽几次（0 = 不限）。按区域分开计数，金色和普通也分开计数。
 const MAX_DRAWS = { normal: 6, gold: 6 };   // 每人每回合总抽取次数（跨所有触发点累计）
 const TRIGGER_REARM_DIST = 64;            // 同一个触摸按钮触发后，玩家水平走开超过这个距离再回来才算新一次
+
+// 抽签档位（由 rogue_mode.js 经 RunScriptInput 通知；默认 off，未收到信号前一律不开放抽取）：
+//   "off"   不开放抽取（热身 / 普通模式 / 手雷模式）
+//   "all"   词条模式：普通池 / 金色池全部词条
+//   "speed" 急速模式：人类与僵尸都只出带地速加成的词条（b.speed > 1）
+let drawMode = "off";
+const MODE_LOCKED_LOG_INTERVAL = 5.0;     // "当前模式不开放抽取"日志每 slot 限流（秒）
 
 // 普通池的当前词条总槽位上限：每人最多同时持有 3 条普通词条。
 // 满槽后再获得新词条时，自动挤掉品质最差的那一条（同品质则挤掉最早获得的）。
@@ -268,10 +277,15 @@ const pending = new Map();
 const rolling = new Map();
 // slot -> { kind, zone, options, refreshed }，正在等待玩家三选一
 const choosing = new Map();
+// slot -> { zone, options, refreshed }，三选一被玩家主动关闭后暂存为「待抽取」
+// （在本回合内一直保留，右下角显示 rb_wait，按 E 重新呼出同一组选项；回合结束/死亡清空时重置）
+const deferredPick = new Map();
+const waitShown = new Set();        // slot -> 右下角待抽取提示当前是否已 Show
 // slot -> Map(zone -> { normal: n, gold: n }) 本回合各区域已抽次数
 const zoneDraws = new Map();
 // slot -> { zone, pos } 上一次生效的按钮触发（同按钮需走开再踩）
 const lastZoneTrigger = new Map();
+const drawModeLogAt = new Map();   // slot -> 上次写"未开放抽取"日志的时间（限流）
 // slot -> 当前这次过渡所属的区域（BeginRoll 写入，FinishRoll 读取后清掉）
 const rollZone = new Map();
 // slot -> 手动模式下待抽取所属的区域
@@ -754,7 +768,7 @@ function PickWeighted(list) {
 
 function WeightedPick(slot, pool) {
     const z = IsZombieSlot(slot);
-    const usable = pool.filter((b) => (!!b.zombie === z) && CanPick(slot, b));
+    const usable = pool.filter((b) => (!!b.zombie === z) && DrawModeAllows(b) && CanPick(slot, b));
     if (usable.length === 0) {
         return null;
     }
@@ -775,6 +789,9 @@ function RollChoices(slot, avoid) {
     const usable = NORMAL.filter((b) => {
         if (!!b.zombie !== z) {
             return false;               // 阵营隔离：T 只出僵尸词条，CT 只出人类词条
+        }
+        if (!DrawModeAllows(b)) {
+            return false;               // 当前模式不允许这条（急速模式只出地速词条）
         }
         if (b.speed && cur.speed >= b.speed - 0.001) {
             return false;               // 已有同档或更快的速度，不再出更低档
@@ -1296,6 +1313,8 @@ function ForceHideAll(slot) {
     }
     layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", false);
     layout.SetInputCaptureEnabled(slot, false);
+    layout.SetHasClassForPlayer(slot, WAIT_ID, "Show", false);
+    waitShown.delete(slot);
     layout.SetHasClassForPlayer(slot, LIST_ID, "Show", false);
     layout.SetHasClassForPlayer(slot, LIST_ID, "Out", false);
     for (const row of ROW_IDS) {
@@ -1396,15 +1415,83 @@ function BuffTriggerRearmOk(slot, zone, input, c) {
     return dx * dx + dy * dy >= TRIGGER_REARM_DIST * TRIGGER_REARM_DIST;
 }
 
+// 当前抽签档位是否允许该词条进入候选池
+function DrawModeAllows(b) {
+    if (!b) {
+        return false;
+    }
+    if (drawMode === "all") {
+        return true;
+    }
+    if (drawMode === "speed") {
+        return typeof b.speed === "number" && b.speed > 1.001;
+    }
+    return false;
+}
+
+function SetDrawMode(mode, why) {
+    if (drawMode === mode) {
+        return;
+    }
+    drawMode = mode;
+    Console.Log("[rogue_buff] 抽签档位 → " + mode + "（" + why + "）");
+}
+
+// 当前模式关闭抽签时，通知模式脚本（rogue_mode.js）给该玩家弹「XX模式无法抽取词条」提示
+function NotifyDrawDenied(slot) {
+    try {
+        let c = null;
+        if (typeof Instance.GetPlayerController === "function") {
+            c = Instance.GetPlayerController(slot);
+        }
+        if (!c) {
+            for (const x of Instance.GetAllPlayerControllers()) {
+                if (x && x.IsValid && x.IsValid() && x.IsConnected && x.IsConnected()
+                    && x.GetPlayerSlot() === slot) {
+                    c = x;
+                    break;
+                }
+            }
+        }
+        if (!c || !c.IsValid || !c.IsValid()) {
+            return;
+        }
+        Entities.FireInput({
+            name: "rb_mode_script",
+            input: "RunScriptInput",
+            value: "rgm_draw_denied",
+            activator: c,
+        });
+    } catch (err) {
+        // 提示发不出去不影响主流程
+    }
+}
+
+function LogDrawClosed(slot, where) {
+    NotifyDrawDenied(slot);
+    const now = Instance.GetGameTime();
+    const last = drawModeLogAt.get(slot);
+    if (typeof last === "number" && now - last < MODE_LOCKED_LOG_INTERVAL) {
+        return;
+    }
+    drawModeLogAt.set(slot, now);
+    Console.Log("[rogue_buff] 当前模式不开放抽取（档位 " + drawMode + "），忽略" + where
+        + "（slot " + slot + "）");
+}
+
 function StartFor(slot, kind, zone) {
     const area = zone || "_";
+    if (drawMode === "off") {
+        LogDrawClosed(slot, "抽取");
+        return false;
+    }
     if (!CanDraw(slot, kind, area)) {
         Console.Log("[rogue_buff] 本回合 " + kind + " 总抽取次数已用完（"
             + TotalDrawsOf(slot, kind) + "/" + MAX_DRAWS[kind] + "，区域 " + area + "，跳过）");
         return false;
     }
-    if (pending.has(slot) || rolling.has(slot) || choosing.has(slot)) {
-        return false;               // 弹窗已经开着 / 正在播抽取过渡 / 正在三选一：都不会多抽
+    if (pending.has(slot) || rolling.has(slot) || choosing.has(slot) || deferredPick.has(slot)) {
+        return false;               // 弹窗开着 / 抽取过渡 / 三选一 / 有待抽取未领：都不会多抽
     }
     const layout = GetLayout();
     if (!layout) {
@@ -1557,6 +1644,123 @@ function PaintPick(slot, options) {
     }
 }
 
+// ------------------------------------------------------------------ 暂不抽取（待抽取）
+// 右下角常驻提示：有暂存的三选一就 Show
+function SyncWaitBadge(slot, on) {
+    const layout = GetLayout();
+    if (!layout) {
+        return;
+    }
+    try {
+        layout.SetHasClassForPlayer(slot, WAIT_ID, "Show", !!on);
+    } catch (err) {
+        // 忽略
+    }
+    if (on) {
+        waitShown.add(slot);
+    } else {
+        waitShown.delete(slot);
+    }
+}
+
+// 三选一面板点「暂不抽取」：收起面板并把这组选项存成待抽取（不消耗抽取次数、不重掷）
+function ClosePickDeferred(slot) {
+    const choice = choosing.get(slot);
+    if (!choice) {
+        return;
+    }
+    if (choice.comp) {
+        // 感染补偿：机会本来就保留，关掉面板后按 E 还能再开
+        HidePick(slot);
+        Console.Log("[rogue_buff] 关闭感染补偿面板（机会保留，按 E 可再次打开，slot " + slot + "）");
+        return;
+    }
+    deferredPick.set(slot, {
+        zone: choice.zone || "_",
+        options: choice.options,
+        refreshed: !!choice.refreshed,
+    });
+    HidePick(slot);                 // 收起面板、释放光标、清 choosing
+    SyncWaitBadge(slot, true);
+    Console.Log("[rogue_buff] 关闭三选一，暂存为待抽取（slot " + slot + "，区域 " + (choice.zone || "_")
+        + "，按 E 呼出，本回合内有效，回合结束/死亡清空重置）");
+}
+
+// 按 E 重新呼出待抽取的三选一面板（沿用关闭时的那组选项与刷新状态）
+function ReopenDeferredPick(slot) {
+    const rec = deferredPick.get(slot);
+    if (!rec) {
+        return false;
+    }
+    if (pending.has(slot) || rolling.has(slot) || choosing.has(slot)) {
+        return false;
+    }
+    const layout = GetLayout();
+    if (!layout) {
+        return false;
+    }
+    deferredPick.delete(slot);
+    SyncWaitBadge(slot, false);
+    const choice = {
+        kind: "normal",
+        zone: rec.zone || "_",
+        options: rec.options,
+        refreshed: !!rec.refreshed,
+        deferredOrigin: true,
+    };
+    choosing.set(slot, choice);
+    pickShown.delete(slot);
+    pickAt.set(slot, Instance.GetGameTime());
+
+    PaintPick(slot, choice.options);
+    layout.SetDialogVariableStringForPlayer(slot, REFRESH_BUTTON_ID, "RefreshLabel",
+        choice.refreshed ? "已刷新" : "刷 新（1/1）");
+    layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", choice.refreshed);
+    layout.SetHasClassForPlayer(slot, PICK_ID, "Refresh", false);
+    layout.SetHasClassForPlayer(slot, PICK_ID, "Show", false);
+
+    Instance.Delay(POPUP_IN_DELAY).then(() => {
+        if (choosing.get(slot) !== choice) {
+            return;
+        }
+        const l2 = GetLayout();
+        if (l2) {
+            l2.SetHasClassForPlayer(slot, PICK_ID, "Show", true);
+            l2.SetInputCaptureEnabled(slot, true);
+            pickShown.add(slot);
+            pickAt.set(slot, Instance.GetGameTime());
+            Console.Log("[rogue_buff] 待抽取三选一面板已按 E 呼出（slot " + slot + "）");
+        }
+    });
+
+    // 呼出后超时没选：重新回到待抽取（选项保留，不消耗次数）
+    Instance.Delay(PICK_TIMEOUT).then(() => {
+        if (choosing.get(slot) !== choice) {
+            return;
+        }
+        const cur = choosing.get(slot);
+        if (cur && cur.deferredOrigin) {
+            deferredPick.set(slot, {
+                zone: cur.zone || "_",
+                options: cur.options,
+                refreshed: !!cur.refreshed,
+            });
+        }
+        HidePick(slot);
+        SyncWaitBadge(slot, deferredPick.has(slot));
+        Console.Log("[rogue_buff] 待抽取面板超时未选，保留待抽取状态（slot " + slot + "，按 E 可再次呼出）");
+    });
+    return true;
+}
+
+function ClearDeferredPick(slot) {
+    if (deferredPick.has(slot)) {
+        deferredPick.delete(slot);
+        Console.Log("[rogue_buff] 待抽取已清除（slot " + slot + "）");
+    }
+    SyncWaitBadge(slot, false);
+}
+
 function OpenPick(slot, zone) {
     const options = RollChoices(slot);
     if (!options || options.length === 0) {
@@ -1610,12 +1814,18 @@ function OpenPick(slot, zone) {
 function RollZombieCompChoices(slot) {
     const rec = buffs.get(slot);
     const cur = GetEff(slot);
+    if (drawMode === "off") {
+        return [];
+    }
     const usable = NORMAL.filter((b) => {
         if (!b.zombie) {
             return false;
         }
         if (b.rarity !== "rare" && b.rarity !== "epic") {
             return false;
+        }
+        if (!DrawModeAllows(b)) {
+            return false;               // 当前模式不允许这条（急速模式只出地速词条）
         }
         if (b.speed && cur.speed >= b.speed - 0.001) {
             return false;               // 已有同档或更快的地速，不再出更低档
@@ -1627,9 +1837,12 @@ function RollZombieCompChoices(slot) {
     });
     const pool = usable.slice();
     if (pool.length < PICK_COUNT) {
-        // 蓝/紫僵尸词条持有太多时允许重复补位，保证补偿一定给得出来
+        // 蓝/紫僵尸词条持有太多时允许重复补位，保证补偿一定给得出来（仍受当前模式限制）
         for (const b of NORMAL) {
             if (!b.zombie || (b.rarity !== "rare" && b.rarity !== "epic")) {
+                continue;
+            }
+            if (!DrawModeAllows(b)) {
                 continue;
             }
             if (pool.indexOf(b) < 0) {
@@ -1652,6 +1865,10 @@ function RollZombieCompChoices(slot) {
 
 // 感染补偿面板：按 E 打开一次，选完才会清空这次机会（超时/被收起机会仍保留）
 function OpenZombieCompPick(slot) {
+    if (drawMode === "off") {
+        LogDrawClosed(slot, "感染补偿");
+        return;
+    }
     if (choosing.has(slot) || pending.has(slot) || rolling.has(slot)) {
         return;
     }
@@ -1779,6 +1996,10 @@ function ChooseFor(slot, idx) {
     choosing.delete(slot);
     pickShown.delete(slot);
     pickAt.delete(slot);
+    if (deferredPick.has(slot)) {
+        deferredPick.delete(slot);
+        SyncWaitBadge(slot, false);
+    }
     const outToken = (pickOut.get(slot) || 0) + 1;
     pickOut.set(slot, outToken);
 
@@ -1866,6 +2087,22 @@ function ReconcileHud(now) {
             continue;
         }
         const slot = c.GetPlayerSlot();
+        // 待抽取提示常驻右下角：状态丢了/重载/换边后自动补回或收起
+        if (deferredPick.has(slot)) {
+            try {
+                layout.SetHasClassForPlayer(slot, WAIT_ID, "Show", true);
+            } catch (err) {
+                // 忽略
+            }
+            waitShown.add(slot);
+        } else if (waitShown.has(slot)) {
+            try {
+                layout.SetHasClassForPlayer(slot, WAIT_ID, "Show", false);
+            } catch (err) {
+                // 忽略
+            }
+            waitShown.delete(slot);
+        }
         if (choosing.has(slot)) {
             if (now - (pickAt.get(slot) || 0) < 0.5) {
                 continue;               // 刚打开：Show / 光标还在正常的下发延迟里
@@ -1935,6 +2172,7 @@ function ClearBuffsOfSlot(slot, why) {
     RestoreTankHp(slot, why);
     ClearShadowOfSlot(slot, why);
     const had = buffs.has(slot) || pending.has(slot) || rolling.has(slot) || choosing.has(slot);
+    ClearDeferredPick(slot);        // 待抽取和已获得词条一样：死亡 / 换队 / 清空时一起清掉
     rolling.delete(slot);           // 过渡途中死亡：立刻作废，结果不会再发
     rollZone.delete(slot);
     pendingZone.delete(slot);
@@ -1988,6 +2226,10 @@ Instance.OnCustomHudClicked((event) => {
             + (choosing.has(slot) ? "三选一中" : "无三选一") + "）");
         if (event.buttonId === REFRESH_BUTTON_ID) {
             RefreshPick(slot);
+            return;
+        }
+        if (event.buttonId === CLOSE_BUTTON_ID) {
+            ClosePickDeferred(slot);
             return;
         }
         const pickIdx = PICK_BUTTON_IDS.indexOf(event.buttonId);
@@ -2632,7 +2874,7 @@ Instance.OnPlayerReset((event) => {
         const jr = jetActive.get(slot);
         if (jr) {
             StopJetFxRec(jr);
-            StopJetSndEnt(jr.sndEnt);
+            StopJetSndEnt(jr.sndEnt, slot);
             jr.sndEnt = null;
         }
         jetActive.delete(slot);
@@ -2698,9 +2940,11 @@ Instance.OnPlayerTeamChanged((event) => {
         const wasInfected = newTeam === TEAM_ZOMBIE && event.oldTeam !== TEAM_ZOMBIE
             && typeof hitAt === "number" && nowT - hitAt <= 8.0;
         zombieHitMark.delete(slot);
-        if (wasInfected) {
+        if (wasInfected && drawMode !== "off") {
             zombieCompChance.add(slot);
             Console.Log("[rogue_buff] slot " + slot + " 被感染成僵尸：已清空人类词条，补偿一次蓝/紫僵尸词条选择机会（按 E 使用）");
+        } else if (wasInfected) {
+            Console.Log("[rogue_buff] slot " + slot + " 被感染成僵尸：当前模式不开放抽取，本次不给感染补偿");
         }
         Console.Log("[rogue_buff] slot " + slot + " 换队，已重置本回合抽取次数");
     }
@@ -2892,8 +3136,16 @@ function TickLoop(now) {
         if (!pawn || !pawn.IsValid() || !pawn.IsAlive()) {
             continue;
         }
+        // 待抽取词条：按 E 呼出之前关闭的三选一面板（优先占用这次 E，避免同时喷气/召唤）
+        let skillKeyUsed = false;
+        if (deferredPick.has(slot) && typeof pawn.WasInputJustPressed === "function"
+            && pawn.WasInputJustPressed(SKILL_KEY)) {
+            if (ReopenDeferredPick(slot)) {
+                skillKeyUsed = true;
+            }
+        }
         // 感染补偿：CT 被僵尸感染换到 T 后的一次性机会，按 E 弹出蓝/紫僵尸词条三选一
-        if (zombieCompChance.has(slot)) {
+        if (!skillKeyUsed && zombieCompChance.has(slot)) {
             if (typeof pawn.WasInputJustPressed === "function"
                 && pawn.WasInputJustPressed(SKILL_KEY)) {
                 OpenZombieCompPick(slot);
@@ -3023,7 +3275,7 @@ function TickLoop(now) {
 
         // 喷气背包：按 E 向前喷气飞跃（人类紫色词条）
         if (eff.jetpack > 0) {
-            if (typeof pawn.WasInputJustPressed === "function"
+            if (!skillKeyUsed && typeof pawn.WasInputJustPressed === "function"
                 && pawn.WasInputJustPressed(SKILL_KEY)) {
                 TryStartJetpack(slot, pawn, now);
             }
@@ -3031,7 +3283,7 @@ function TickLoop(now) {
         }
 
         // 自爆小鸡：按 E 召唤（僵尸金色）
-        if (eff.summonChicken > 0 && typeof pawn.WasInputJustPressed === "function"
+        if (!skillKeyUsed && eff.summonChicken > 0 && typeof pawn.WasInputJustPressed === "function"
             && pawn.WasInputJustPressed(SKILL_KEY)) {
             TrySummonChicken(slot, pawn, now);
         }
@@ -3042,7 +3294,7 @@ function TickLoop(now) {
 
         // 暗影芭比：按 E 开启半透明隐身（僵尸金色）
         if (eff.shadow > 0) {
-            if (typeof pawn.WasInputJustPressed === "function"
+            if (!skillKeyUsed && typeof pawn.WasInputJustPressed === "function"
                 && pawn.WasInputJustPressed(SKILL_KEY)) {
                 TryStartShadow(slot, pawn, now);
             }
@@ -3093,8 +3345,10 @@ const JET_FX_PITCH = 14;
 // 本版本 cs_script 的 Entities.Spawn 不能动态生成 point_soundevent / info_particle_system /
 // ambient_generic（会报 bad classname），所以音效和尾焰改为复用 Hammer 里手动放好的实体。
 // 实体可复制多份（同名），支持多人同时喷气；脚本会挑空闲的那一份。
-const JET_SOUND_ENTITY = "jet_fire_snd";   // 地图里 point_soundevent 的 targetname
-const JET_PARTICLE_ENTITY = "jet_fx_ps";   // 地图里 info_particle_system 的 targetname
+const JET_SOUND_ENTITY = "jet_fire_snd";   // 地图里 point_soundevent 的 targetname（建议 8 份同名）
+const JET_PARTICLE_ENTITY = "jet_fx_ps";   // 地图里 info_particle_system 的 targetname（5 份同名，最多同时 5 个尾焰避免掉帧）
+const JET_FX_MAX = 5;                      // 同时最多播放的尾焰数量（粒子实体池硬上限）
+const JET_SND_MAX = 8;                     // 音效实体池硬上限（超出时抢占最早到期的那个，保证每次触发都有声）
 const JET_LOG_TAG = "[rogue_buff]";
 
 const jetActive = new Map();        // slot -> { pawn, air, dirX, dirY, speed, until, psEnt }
@@ -3107,7 +3361,7 @@ const jetSndBusy = [];              // [{ ent, until }] 音效实体占用到什
 const jetSndFollows = [];           // [{ slot, ent, pawn, dirX, dirY, until }] 推进结束后继续跟随玩家拉音源的音效实体
 let jetSndWarned = false;
 let jetPsWarned = false;
-let jetBusyWarned = false;
+let jetBusyLogAt = -99;             // 「尾焰同时播放已满」日志限流
 
 // 右下角词条列表里「喷气背包」后面的倒计时：冷却中显示剩余秒数，就绪显示「就绪」
 function JetCooldownLabel(slot) {
@@ -3148,13 +3402,13 @@ function UpdateJetCooldownText(slot) {
 function ClearJetOfSlot(slot, why) {
     const rec = jetActive.get(slot);
     if (rec) {
-        StopJetSndEnt(rec.sndEnt);
+        StopJetSndEnt(rec.sndEnt, slot);
         rec.sndEnt = null;
         StopJetFxRec(rec);
     }
     for (let i = jetSndFollows.length - 1; i >= 0; i--) {
         if (jetSndFollows[i].slot === slot) {
-            StopJetSndEnt(jetSndFollows[i].ent);
+            StopJetSndEnt(jetSndFollows[i].ent, slot);
             jetSndFollows.splice(i, 1);
         }
     }
@@ -3164,10 +3418,17 @@ function ClearJetOfSlot(slot, why) {
     jetCdText.delete(slot);
 }
 
-// 停掉音效实体并释放占用（玩家死亡 / 掉线 / 清词条时用）
-function StopJetSndEnt(ent) {
+// 停掉音效实体并释放占用（玩家死亡 / 掉线 / 清词条时用；slot 传入时先确认实体没被别人抢占）
+function StopJetSndEnt(ent, slot) {
     if (!ent) {
         return;
+    }
+    if (typeof slot === "number") {
+        for (const b of jetSndBusy) {
+            if (b.ent === ent && typeof b.slot === "number" && b.slot !== slot) {
+                return;
+            }
+        }
     }
     try {
         if (typeof ent.IsValid === "function" && ent.IsValid()) {
@@ -3281,14 +3542,15 @@ function JetFxPosition(pawn, dx, dy) {
     }
 }
 
-// 查找地图里手动放置的同名实体（只查一次并缓存）
-function FindJetPool(kind) {
+// 查找地图里手动放置的同名实体（缓存；refresh=true 时重新查找并剔除失效实体）
+function FindJetPool(kind, refresh) {
     const isSnd = kind === "snd";
     const name = isSnd ? JET_SOUND_ENTITY : JET_PARTICLE_ENTITY;
     const cached = isSnd ? jetSndPool : jetPsPool;
-    if (cached) {
+    if (cached && !refresh) {
         return cached;
     }
+    const limit = isSnd ? JET_SND_MAX : JET_FX_MAX;
     const pool = [];
     try {
         const found = Entities.FindByName(name);
@@ -3296,6 +3558,9 @@ function FindJetPool(kind) {
             for (const e of found) {
                 if (e && typeof e.IsValid === "function" && e.IsValid()) {
                     pool.push(e);
+                    if (pool.length >= limit) {
+                        break;
+                    }
                 }
             }
         }
@@ -3322,13 +3587,26 @@ function FindJetPool(kind) {
     return pool;
 }
 
-// 给这次喷气挑一个空闲的尾焰实体（同一时间一个实体只跟一个玩家）
+// 给这次喷气挑一个空闲的尾焰实体（同一时间一个实体只跟一个玩家；最多 JET_FX_MAX 个同时播放）
 function AcquireJetFxEnt() {
-    const pool = FindJetPool("ps");
-    if (!pool.length) {
-        return null;
-    }
+    let pool = FindJetPool("ps");
+    let alive = [];
     for (const e of pool) {
+        if (e && typeof e.IsValid === "function" && e.IsValid()) {
+            alive.push(e);
+        }
+    }
+    if (!alive.length) {
+        // 缓存的实体全失效了（例如地图重载）：重查一次
+        jetPsPool = null;
+        pool = FindJetPool("ps", true);
+        for (const e of pool) {
+            if (e && typeof e.IsValid === "function" && e.IsValid()) {
+                alive.push(e);
+            }
+        }
+    }
+    for (const e of alive) {
         let used = false;
         for (const rec of jetActive.values()) {
             if (rec.psEnt === e) {
@@ -3340,26 +3618,45 @@ function AcquireJetFxEnt() {
             return e;
         }
     }
-    if (!jetBusyWarned) {
-        jetBusyWarned = true;
-        Console.Log(JET_LOG_TAG + " 同时喷气的玩家超过尾焰实体数量，多出来的这次不显示尾焰"
-            + "（可在地图里复制几份 targetname=" + JET_PARTICLE_ENTITY + " 的 info_particle_system）");
+    // 同时喷气人数超过尾焰实体数量（上限 5）：本次不显示尾焰，避免临时多开粒子掉帧
+    const t = Instance.GetGameTime();
+    if (t - jetBusyLogAt >= 2.0) {
+        jetBusyLogAt = t;
+        Console.Log(JET_LOG_TAG + " 尾焰同时播放已满（上限 " + JET_FX_MAX
+            + " 个），本次喷气不显示尾焰（玩家仍正常推进）");
     }
     return null;
 }
 
-// 给这次喷气挑一个空闲音效实体；都被占用到快播完时，抢占最早到期的那个
-function AcquireJetSndEnt(now) {
-    const pool = FindJetPool("snd");
-    if (!pool.length) {
+// 给这次喷气挑一个空闲音效实体；都被占用到快播完时，抢占最早到期的那个（保证每次触发都有声）
+function AcquireJetSndEnt(now, slot) {
+    let pool = FindJetPool("snd");
+    let alive = [];
+    for (const e of pool) {
+        if (e && typeof e.IsValid === "function" && e.IsValid()) {
+            alive.push(e);
+        }
+    }
+    if (!alive.length) {
+        jetSndPool = null;
+        pool = FindJetPool("snd", true);
+        for (const e of pool) {
+            if (e && typeof e.IsValid === "function" && e.IsValid()) {
+                alive.push(e);
+            }
+        }
+    }
+    if (!alive.length) {
         return null;
     }
     for (let i = jetSndBusy.length - 1; i >= 0; i--) {
-        if (now >= jetSndBusy[i].until) {
+        const b = jetSndBusy[i];
+        const stillValid = b.ent && typeof b.ent.IsValid === "function" && b.ent.IsValid();
+        if (now >= b.until || !stillValid) {
             jetSndBusy.splice(i, 1);
         }
     }
-    for (const e of pool) {
+    for (const e of alive) {
         let busy = null;
         for (const b of jetSndBusy) {
             if (b.ent === e) {
@@ -3368,21 +3665,24 @@ function AcquireJetSndEnt(now) {
             }
         }
         if (!busy) {
-            jetSndBusy.push({ ent: e, until: now + JET_SOUND_SECONDS });
+            jetSndBusy.push({ ent: e, until: now + JET_SOUND_SECONDS, slot: slot });
             return e;
         }
     }
     let oldest = null;
     for (const b of jetSndBusy) {
-        if (!oldest || b.until < oldest.until) {
-            oldest = b;
+        for (const e of alive) {
+            if (b.ent === e && (!oldest || b.until < oldest.until)) {
+                oldest = b;
+            }
         }
     }
     if (oldest) {
         oldest.until = now + JET_SOUND_SECONDS;
+        oldest.slot = slot;         // 抢占后归属换人，旧主人的清理不再停掉新声音
         return oldest.ent;
     }
-    return pool[0];
+    return alive[0];
 }
 
 // 脚本/回合启动时把地图里预置的喷气粒子与音效先停掉：
@@ -3487,7 +3787,16 @@ function TryStartJetpack(slot, pawn, now) {
             try {
                 // 红轴（本地 +X）指向玩家身后偏下，尾焰沿红轴喷出
                 rec.fxAngles = { pitch: JET_FX_PITCH, yaw: yaw + 180, roll: 0 };
-                psEnt.Teleport({ position: fxPos, angles: rec.fxAngles });
+                if (typeof psEnt.Move === "function") {
+                    psEnt.Move({ position: fxPos, angles: rec.fxAngles });
+                } else {
+                    psEnt.Teleport({ position: fxPos, angles: rec.fxAngles });
+                }
+                // 关键：必须先把 Stop 发出去再 Start。
+                // info_particle_system 的 Start 在服务器认为系统仍在运行时不会生效，
+                // 之前只发了 Start，一旦上一次的 Stop 没生效（或粒子被挪走/中断），
+                // 之后每次按 E 都不会再出尾焰，表现为「只有第一次有特效」。
+                psEnt.FireInput({ input: "Stop" });
                 psEnt.FireInput({ input: "Start" });
                 rec.psEnt = psEnt;
             } catch (err) {
@@ -3495,7 +3804,7 @@ function TryStartJetpack(slot, pawn, now) {
             }
         }
         // 音效：把地图里放好的 point_soundevent 挪到屁股后面播，推进期间跟着玩家走
-        const sndEnt = AcquireJetSndEnt(now);
+        const sndEnt = AcquireJetSndEnt(now, slot);
         if (sndEnt) {
             try {
                 sndEnt.Teleport({ position: fxPos });
@@ -3511,7 +3820,8 @@ function TryStartJetpack(slot, pawn, now) {
     jetReadyAt.set(slot, now + JET_COOLDOWN);
     if (now - (jetLogAt.get(slot) || -99) >= 1.0) {
         jetLogAt.set(slot, now);
-        Console.Log(JET_LOG_TAG + " 喷气背包触发（" + (air ? "空中强化" : "地面") + "，slot " + slot + "）");
+        Console.Log(JET_LOG_TAG + " 喷气背包触发（" + (air ? "空中强化" : "地面") + "，slot " + slot
+            + "，尾焰 " + (rec.psEnt ? "OK" : "无") + "，音效 " + (rec.sndEnt ? "OK" : "无") + "）");
     }
 }
 
@@ -4977,6 +5287,11 @@ Instance.OnScriptInput("rb_open_gold_self", (input) => {
     OpenSelfFromInput(input, "gold");
 });
 
+// 肉鸽模式总控（rogue_mode.js）经 RunScriptInput 通知的抽签档位
+Instance.OnScriptInput("rb_draw_off", () => SetDrawMode("off", "模式关闭（热身/普通/手雷）"));
+Instance.OnScriptInput("rb_draw_all", () => SetDrawMode("all", "词条模式"));
+Instance.OnScriptInput("rb_draw_speed", () => SetDrawMode("speed", "急速模式（只出地速词条）"));
+
 Instance.OnScriptInput("rb_hide", () => {
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid()) {
@@ -5002,9 +5317,12 @@ Instance.OnScriptInput("rb_reset", () => {
     goldHpMirror.clear();
     zoneDraws.clear();
     lastZoneTrigger.clear();
+    drawModeLogAt.clear();
     pending.clear();
     rolling.clear();
     choosing.clear();
+    deferredPick.clear();
+    waitShown.clear();
     pickShown.clear();
     pickAt.clear();
     pickOut.clear();
@@ -5207,9 +5525,12 @@ Instance.OnRoundStart(() => {
     goldHpMirror.clear();
     zoneDraws.clear();
     lastZoneTrigger.clear();
+    drawModeLogAt.clear();
     pending.clear();
     rolling.clear();
     choosing.clear();
+    deferredPick.clear();
+    waitShown.clear();
     pickShown.clear();
     pickAt.clear();
     pickOut.clear();
@@ -5255,9 +5576,12 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     rowOrder.delete(playerSlot);
     zoneDraws.delete(playerSlot);
     lastZoneTrigger.delete(playerSlot);
+    drawModeLogAt.delete(playerSlot);
     pending.delete(playerSlot);
     rolling.delete(playerSlot);
     choosing.delete(playerSlot);
+    deferredPick.delete(playerSlot);
+    waitShown.delete(playerSlot);
     pickShown.delete(playerSlot);
     pickAt.delete(playerSlot);
     rollZone.delete(playerSlot);

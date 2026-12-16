@@ -52,6 +52,13 @@ const ROW_IDS = ["rg_r1", "rg_r2", "rg_r3", "rg_r4", "rg_r5", "rg_r6"];
  *  金色始终只有 1 个槽位：每次抽到新金色都会替换掉手里原来的那条（同一条不再重复出）。 */
 const MAX_DRAWS = 4;
 const TRIGGER_REARM_DIST = 64;  // 同一个按钮触发后，玩家水平走开超过这个距离再回来才算新的一次
+
+// 抽签档位（由 rogue_mode.js 经 RunScriptInput 通知；默认 off，未收到信号前一律不开放抽取）：
+//   "off"   不开放抽取（热身 / 普通模式 / 手雷模式）
+//   "all"   词条模式：金色池全部词条
+//   "speed" 急速模式：人类与僵尸都只出带地速加成的金色词条
+let drawMode = "off";
+const MODE_LOCKED_LOG_INTERVAL = 5.0;   // "当前模式不开放抽取"日志每 slot 限流（秒）
 const ALLOW_DUPLICATE = false;   // 单槽替换制：已持有的金色不再抽到（抽到也没意义，只会白冒炸空风险）
 
 const AUTO_DRAW = true;          // true = 进区立即抽；false = 弹窗等人点按钮
@@ -206,6 +213,7 @@ const BY_ID = new Map(POOL.map((b) => [b.id, b]));
 const buffs = new Map();          // slot -> Map(id -> 层数)
 const draws = new Map();          // slot -> 已抽次数
 const lastTriggerSource = new Map(); // slot -> { key, pos } 上一次生效的按钮触发（同按钮需走开再踩）
+const drawModeLogAt = new Map();   // slot -> 上次写"未开放抽取"日志的时间（限流）
 const pending = new Map();        // slot -> true（手动模式下等点击）
 const openSeq = new Map();        // slot -> 展示序号，防止旧定时器关掉新面板
 const nextNade = new Map();
@@ -422,6 +430,9 @@ function WeightedPick(slot) {
     const pool = POOL.filter((b) => {
         if (!!b.zombie !== z) {
             return false;           // 阵营隔离：T 只抽僵尸金色，CT 只抽人类金色
+        }
+        if (!DrawModeAllows(b)) {
+            return false;           // 当前模式不允许这条（急速模式只出地速词条）
         }
         // 单槽替换制：手里正拿着的那条不再出，保证每次金色都是「换一条新的」
         if (!ALLOW_DUPLICATE && rec && rec.get(b.id)) {
@@ -1141,6 +1152,70 @@ function HideReveal(slot) {
 }
 
 // ------------------------------------------------------------------ 抽取流程
+// 当前抽签档位是否允许该词条进入候选池
+function DrawModeAllows(b) {
+    if (!b) {
+        return false;
+    }
+    if (drawMode === "all") {
+        return true;
+    }
+    if (drawMode === "speed") {
+        return typeof b.speed === "number" && b.speed > 1.001;
+    }
+    return false;
+}
+
+function SetDrawMode(mode, why) {
+    if (drawMode === mode) {
+        return;
+    }
+    drawMode = mode;
+    Console.Log("[rogue_gold] 抽签档位 → " + mode + "（" + why + "）");
+}
+
+// 当前模式关闭抽签时，通知模式脚本（rogue_mode.js）给该玩家弹「XX模式无法抽取词条」提示
+function NotifyDrawDenied(slot) {
+    try {
+        let c = null;
+        if (typeof Instance.GetPlayerController === "function") {
+            c = Instance.GetPlayerController(slot);
+        }
+        if (!c) {
+            for (const x of Instance.GetAllPlayerControllers()) {
+                if (x && x.IsValid && x.IsValid() && x.IsConnected && x.IsConnected()
+                    && x.GetPlayerSlot() === slot) {
+                    c = x;
+                    break;
+                }
+            }
+        }
+        if (!c || !c.IsValid || !c.IsValid()) {
+            return;
+        }
+        Entities.FireInput({
+            name: "rb_mode_script",
+            input: "RunScriptInput",
+            value: "rgm_draw_denied",
+            activator: c,
+        });
+    } catch (err) {
+        // 提示发不出去不影响主流程
+    }
+}
+
+function LogDrawClosed(slot, where) {
+    NotifyDrawDenied(slot);
+    const now = Instance.GetGameTime();
+    const last = drawModeLogAt.get(slot);
+    if (typeof last === "number" && now - last < MODE_LOCKED_LOG_INTERVAL) {
+        return;
+    }
+    drawModeLogAt.set(slot, now);
+    Console.Log("[rogue_gold] 当前模式不开放抽取（档位 " + drawMode + "），忽略" + where
+        + "（slot " + slot + "）");
+}
+
 function CanDraw(slot) {
     if (MAX_DRAWS === 0) {
         return true;
@@ -1366,6 +1441,10 @@ function ShowRevealFor(slot) {
 }
 
 function StartFor(slot) {
+    if (drawMode === "off") {
+        LogDrawClosed(slot, "金色抽取");
+        return false;
+    }
     if (!CanDraw(slot)) {
         Console.Log("[rogue_gold] 本回合抽取次数已用完，跳过（slot " + slot + "）");
         return false;               // 本回合次数已用完
@@ -3166,6 +3245,7 @@ function ResetAll() {
     buffs.clear();
     draws.clear();
     lastTriggerSource.clear();
+    drawModeLogAt.clear();
     pending.clear();
     // openSeq 只增不清：清空后重新从 1 开始，可能和上一回合还在途的 Delay 撞号
     rolling.clear();
@@ -3370,6 +3450,7 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     tankLogAt.delete(playerSlot);
     zhpActive.delete(playerSlot);
     zhpSentAt.delete(playerSlot);
+    drawModeLogAt.delete(playerSlot);
 });
 
 // 地面起跳（第一跳）：重置空中跳次数并记时间，给 0.15s 宽限
@@ -3488,6 +3569,10 @@ function TriggerRearmOk(slot, key, input, c) {
 }
 
 function TryGoldFromTrigger(slot, input, c) {
+    if (drawMode === "off") {
+        LogDrawClosed(slot, "金色抽取");
+        return;
+    }
     if (!CanDraw(slot)) {
         Console.Log("[rogue_gold] 本回合金色抽取总次数已用完（" + MAX_DRAWS + " 次，slot " + slot + "）");
         return;
@@ -3533,6 +3618,11 @@ for (const name of ["rb_gold_open_self", "rb_open_gold_self", "rb_open_self", "r
 for (const name of ["rb_gold_open_all", "rb_open_gold_all", "rb_open"]) {
     Instance.OnScriptInput(name, OnGoldOpenAll);
 }
+
+// 肉鸽模式总控（rogue_mode.js）经 RunScriptInput 通知的抽签档位
+Instance.OnScriptInput("rb_draw_off", () => SetDrawMode("off", "模式关闭（热身/普通/手雷）"));
+Instance.OnScriptInput("rb_draw_all", () => SetDrawMode("all", "词条模式"));
+Instance.OnScriptInput("rb_draw_speed", () => SetDrawMode("speed", "急速模式（只出地速词条）"));
 
 // 调试：把触发者（没有 activator 时就全服已连接玩家）当前金色词条整个替换成「自爆小鸡」。
 // 控制台：ent_fire rb_gold_script RunScriptInput rb_gold_test_chick

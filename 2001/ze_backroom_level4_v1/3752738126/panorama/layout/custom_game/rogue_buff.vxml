@@ -138,6 +138,9 @@
                 <Button id="rb_refresh_btn" class="RbRefreshBtn">
                     <Label class="RbRefreshLabel" text="{s:RefreshLabel}" />
                 </Button>
+                <Button id="rb_close_btn" class="RbCloseBtn">
+                    <Label class="RbCloseLabel" text="暂不抽取 · 关闭（稍后按 E 可再次打开）" />
+                </Button>
             </Panel>
         </Panel>
         <Panel id="rb_list" class="RbList" hittest="false">
@@ -173,6 +176,10 @@
                 <Label class="RbRowName" text="{s:Name}" />
                 <Label class="RbRowCount" text="{s:Count}" />
             </Panel>
+        </Panel>
+        <Panel id="rb_wait" class="RbWait" hittest="false">
+            <Label class="RbWaitTitle" text="◆ 待抽取词条" />
+            <Label class="RbWaitHint" text="按 E 呼出选择界面" />
         </Panel>
     </Panel>
 </root>
