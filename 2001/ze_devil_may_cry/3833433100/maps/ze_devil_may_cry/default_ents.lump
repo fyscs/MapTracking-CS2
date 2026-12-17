@@ -51325,6 +51325,22 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Global_TF_Tri",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Global_TF_Tri",
+        "input": "Disable",
+        "param": "",
+        "delay": 0.5,
+        "limit": 1
       }
     ]
   },
@@ -62227,6 +62243,14 @@
         "param": "",
         "delay": 1,
         "limit": 1
+      },
+      {
+        "output": "OnHitMin",
+        "target": "[PR#]Global_Award_Case",
+        "input": "InValue",
+        "param": "ACT1",
+        "delay": 1,
+        "limit": 1
       }
     ]
   },
@@ -68015,6 +68039,14 @@
         "input": "Command",
         "param": "say \u003E All Perks has been clear. \u003C",
         "delay": 3,
+        "limit": 1
+      },
+      {
+        "output": "OnHitMin",
+        "target": "[PR#]Global_Award_Case",
+        "input": "InValue",
+        "param": "ACT2",
+        "delay": 1,
         "limit": 1
       }
     ]
@@ -74824,7 +74856,7 @@
         "target": "[PR#]Item_Zombie_Queen_Sfx_Physbox",
         "input": "SetDamageFilter",
         "param": "[PR#]FilterMulti_Human_Damage",
-        "delay": 4,
+        "delay": 5,
         "limit": -1
       },
       {
@@ -145970,6 +146002,14 @@
         "param": "say \u003E All Perks has been clear. \u003C",
         "delay": 3,
         "limit": 1
+      },
+      {
+        "output": "OnHitMin",
+        "target": "[PR#]Global_Award_Case",
+        "input": "InValue",
+        "param": "ACT3",
+        "delay": 1,
+        "limit": 1
       }
     ]
   },
@@ -166875,6 +166915,14 @@
         "input": "RunScriptInput",
         "param": "cinema_close",
         "delay": 42,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Global_TF_R",
+        "input": "Trigger",
+        "param": "",
+        "delay": 35,
         "limit": 1
       }
     ]
@@ -188327,6 +188375,14 @@
         "input": "CountPlayersInZone",
         "param": "",
         "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Global_Award_Case",
+        "input": "InValue",
+        "param": "ACT4",
+        "delay": 3,
         "limit": 1
       }
     ]
@@ -348273,6 +348329,22 @@
         "param": "targetname Filter_Vergil_Hit",
         "delay": 8,
         "limit": -1
+      },
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]Item_Zombie_Vergil_Counter_Hit",
+        "input": "KeyValues",
+        "param": "targetname Item_Zombie_Vergil_Counter_Hit_NO",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]Item_Zombie_Vergil_Counter_Hit_NO",
+        "input": "KeyValues",
+        "param": "targetname Item_Zombie_Vergil_Counter_Hit",
+        "delay": 8,
+        "limit": -1
       }
     ]
   },
@@ -348826,7 +348898,7 @@
       },
       {
         "output": "OnHitMax",
-        "target": "[PR#]Item_Zombie_Vergil_Counter_Hit",
+        "target": "[PR#]Item_Zombie_Vergil_Counter_Hit*",
         "input": "Enable",
         "param": "",
         "delay": 10,
@@ -362609,6 +362681,14 @@
         "param": "6",
         "delay": 16,
         "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]Global_Award_Case",
+        "input": "InValue",
+        "param": "ACT5",
+        "delay": 15,
+        "limit": 1
       }
     ]
   },
@@ -363333,6 +363413,14 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_disable_exo_it",
+        "delay": 1,
+        "limit": -1
       }
     ]
   },
@@ -370659,6 +370747,14 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Global_Award_Case",
+        "input": "InValue",
+        "param": "ACT5",
+        "delay": 15,
+        "limit": 1
       }
     ]
   },
@@ -376404,6 +376500,14 @@
         "param": "",
         "delay": 0.009999999776482582,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]RS_ToggleEXO_Act2",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": 1
       }
     ]
   },
@@ -380805,6 +380909,14 @@
       {
         "output": "OnStartTouch",
         "target": "[PR#]YOSHI",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 1,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]MIZU",
         "input": "TestActivator",
         "param": "",
         "delay": 1,
@@ -405036,5 +405148,524 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "21960",
     "model": "maps/ze_devil_may_cry/entities/act5_teleport_fall_21960.vmdl"
+  },
+  {
+    "Case32": "",
+    "Case31": "",
+    "Case30": "",
+    "Case29": "",
+    "Case28": "UnpressedDuck",
+    "Case27": "UnpressedSpeed",
+    "Case26": "UnpressedAttack2",
+    "Case25": "UnpressedAttack",
+    "Case24": "UnpressedMoveRight",
+    "Case23": "UnpressedBack",
+    "Case22": "UnpressedMoveLeft",
+    "Case21": "UnpressedForward",
+    "Case20": "",
+    "Case19": "",
+    "Case18": "PressedDuck",
+    "Case17": "PressedSpeed",
+    "Case16": "PressedAttack2",
+    "Case15": "PressedAttack",
+    "Case14": "PressedMoveRight",
+    "Case13": "PressedBack",
+    "Case12": "PressedMoveLeft",
+    "Case11": "PressedForward",
+    "Case10": "",
+    "Case09": "",
+    "Case08": "",
+    "Case07": "",
+    "Case06": "",
+    "Case05": "ACT5",
+    "Case04": "ACT4",
+    "Case03": "ACT3",
+    "Case02": "ACT2",
+    "Case01": "ACT1",
+    "spawnflags": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]Global_Award_Case",
+    "vscripts": "",
+    "classname": "logic_case",
+    "origin": "13754.000000 -11857.000000 5561.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21961",
+    "connections": [
+      {
+        "output": "OnCase01",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase01",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.009999999776482582,
+        "limit": -1
+      },
+      {
+        "output": "OnCase02",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase02",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.009999999776482582,
+        "limit": -1
+      },
+      {
+        "output": "OnCase02",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.019999999552965164,
+        "limit": -1
+      },
+      {
+        "output": "OnCase02",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.029999999329447746,
+        "limit": -1
+      },
+      {
+        "output": "OnCase03",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase03",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.009999999776482582,
+        "limit": -1
+      },
+      {
+        "output": "OnCase03",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.019999999552965164,
+        "limit": -1
+      },
+      {
+        "output": "OnCase03",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.029999999329447746,
+        "limit": -1
+      },
+      {
+        "output": "OnCase03",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.03999999910593033,
+        "limit": -1
+      },
+      {
+        "output": "OnCase03",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.05000000074505806,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.009999999776482582,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.019999999552965164,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.029999999329447746,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.03999999910593033,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.05000000074505806,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.05999999865889549,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all_10",
+        "delay": 0.07000000029802322,
+        "limit": -1
+      },
+      {
+        "output": "OnCase05",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase05",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_all",
+        "delay": 0.009999999776482582,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "check_if_dest_clear_for_player": "0",
+    "mirror_player": "0",
+    "use_landmark_angles": "1",
+    "landmark": "",
+    "target": "[PR#]Global_Spawn_Tp_Z",
+    "StartDisabled": "0",
+    "filtername": "",
+    "spawnflags": "4097",
+    "globalname": "",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "",
+    "vscripts": "",
+    "classname": "trigger_teleport",
+    "origin": "5015.000000 8028.000000 5715.500000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21966",
+    "model": "maps/ze_devil_may_cry/entities/unnamed_21966.vmdl"
+  },
+  {
+    "StartDisabled": "1",
+    "filtername": "",
+    "spawnflags": "4097",
+    "wait": "1.000000",
+    "globalname": "",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]Global_TF_Tri",
+    "vscripts": "",
+    "classname": "trigger_multiple",
+    "origin": "-4462.438477 -4764.352539 -14273.562500",
+    "angles": "0.000000 345.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21968",
+    "model": "maps/ze_devil_may_cry/entities/global_tf_tri_21968.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Global_TF_Tri2",
+        "input": "Add",
+        "param": "1",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "max": "25",
+    "min": "0",
+    "startvalue": "0",
+    "StartDisabled": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]Global_TF_Tri2",
+    "vscripts": "",
+    "classname": "math_counter",
+    "origin": "-4710.000000 -4776.000000 -13796.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21969",
+    "connections": [
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]Global_TF_R",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
+  },
+  {
+    "check_if_dest_clear_for_player": "0",
+    "mirror_player": "0",
+    "use_landmark_angles": "1",
+    "landmark": "",
+    "target": "[PR#]Act0_Tps_3s",
+    "StartDisabled": "1",
+    "filtername": "[PR#]Filter_Skin_Zombie",
+    "spawnflags": "4097",
+    "globalname": "",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]Global_TF_Tri3",
+    "vscripts": "",
+    "classname": "trigger_teleport",
+    "origin": "-816.000000 -11700.500000 -10882.999023",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21971",
+    "model": "maps/ze_devil_may_cry/entities/global_tf_tri3_21971.vmdl"
+  },
+  {
+    "spawnflags": "0",
+    "health": "0",
+    "target": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "1",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]Global_TF_R",
+    "vscripts": "",
+    "classname": "logic_relay",
+    "origin": "-4710.001953 -4750.000000 -13796.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21972",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Global_TF_Tri3",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Global_TF_Tri3",
+        "input": "Disable",
+        "param": "",
+        "delay": 1,
+        "limit": 1
+      }
+    ]
+  },
+  {
+    "Case32": "",
+    "Case31": "",
+    "Case30": "",
+    "Case29": "",
+    "Case28": "UnpressedDuck",
+    "Case27": "UnpressedSpeed",
+    "Case26": "UnpressedAttack2",
+    "Case25": "UnpressedAttack",
+    "Case24": "UnpressedMoveRight",
+    "Case23": "UnpressedBack",
+    "Case22": "UnpressedMoveLeft",
+    "Case21": "UnpressedForward",
+    "Case20": "",
+    "Case19": "",
+    "Case18": "PressedDuck",
+    "Case17": "PressedSpeed",
+    "Case16": "PressedAttack2",
+    "Case15": "PressedAttack",
+    "Case14": "PressedMoveRight",
+    "Case13": "PressedBack",
+    "Case12": "PressedMoveLeft",
+    "Case11": "PressedForward",
+    "Case10": "",
+    "Case09": "",
+    "Case08": "",
+    "Case07": "",
+    "Case06": "",
+    "Case05": "A5",
+    "Case04": "A4",
+    "Case03": "A3",
+    "Case02": "A2",
+    "Case01": "A1",
+    "spawnflags": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]Global_Killsomeshlt",
+    "vscripts": "",
+    "classname": "logic_case",
+    "origin": "13686.000000 -11818.837891 5660.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21973",
+    "connections": [
+      {
+        "output": "OnCase04",
+        "target": "[PR#]Act5_Defend_Part_*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]Act5_Part_Firearea3*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]Act5_Part_Firearea2*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]Act5_Part_Firearea1*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]Act5_Part_Firearea0*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]Act5_Part_Firearea4*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]Act5_Teleport_*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase04",
+        "target": "[PR#]Act5_Defend_*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase05",
+        "target": "[PR#]Act3_Firearea_*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase05",
+        "target": "[PR#]Act2_Part_Firearea",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase05",
+        "target": "[PR#]Act2_Part_Firearea",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnCase05",
+        "target": "[PR#]Act1_Defend_*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   }
 ]
