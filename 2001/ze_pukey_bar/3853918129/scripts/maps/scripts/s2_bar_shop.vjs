@@ -33,6 +33,7 @@ const CFG = {
 	SHOTS_PER_COIN_GREED: 10,       // 贪婪之杯：每 10 发 = 1 硬币（翻倍效率）
 	VAMP_HITS_PER_HEAL: 6,          // 血腥玛丽：每 6 发命中回 1 HP
 	WEAPON_PRICE: 50,               // 军火快捷购单价
+	INF_AMMO_PITY_PRICE: 300,       // 奇遇限时直购：300 币全枪真无限子弹
 	CT_BUY_COSTS: [50, 100, 200],   // 人类无免费海克斯，最多购买 3 次
 	ZM_BUY_COSTS: [40, 60, 80, 100, 130, 160, 200, 250, 300], // 僵尸免费 1 次 + 最多加购 9 次 = 上限 10 张（阶梯涨价）
 	ZM_PRE_BOSS_EXTRA_CAP: 6,       // 打 Boss 前最多加购 6 次（含免费 1 张合计 7 张），Boss 开始后解锁后 3 张
@@ -46,7 +47,7 @@ const CFG = {
 	// 数值上下限
 	MAX_GENERAL_DMG_BONUS: 0.25,
 	MAX_CT_SPEED: 1.30,
-	MAX_ZM_SPEED: 1.30,
+	MAX_ZM_SPEED: 1.25,
 	MIN_GRAVITY: 0.70,
 	MIN_ZM_GRAVITY: 0.75,
 	MAX_ZM_TANK_REDUCE: 0.70,
@@ -83,10 +84,11 @@ const CFG = {
 	HUD_SHOP_ENT: "s2_bar_shop_hud",
 	SPEEDMOD_ENT: "s2_bar_speedmod",
 	CMD_ENT: "cmd",
-	INPUT_STEP: 0.0625,
+	INPUT_STEP: 0.125,
 	TICK_STEP: 0.25,
 	EFFECT_STEP: 1.0,
-	HUD_STEP: 0.25,
+	HUD_STEP: 1.0,
+	HUD_BATCH_PER_TICK: 12,
 	GC_STEP: 5.0,
 };
 
@@ -107,7 +109,7 @@ const QUICK_WEAPONS = {
 };
 const QUICK_WEAPON_LIST = Object.values(QUICK_WEAPONS);
 
-// ==================== 人类海克斯卡池（43 张：白银 14 / 黄金 13 / 棱彩 16） ====================
+// ==================== 人类海克斯卡池（47 张：白银 15 / 黄金 16 / 棱彩 16） ====================
 const HUMAN_CARDS = [
 	// 白银阶
 	{ id: "s_small_ammo",    tier: "silver", tag: "弹药", icon: "弹", name: "稀释波本", desc: "每 30 秒自动补满当前弹匣" },
@@ -124,6 +126,7 @@ const HUMAN_CARDS = [
 	{ id: "s_env_shield",    tier: "silver", tag: "防护", icon: "膜", name: "解酒护膜", desc: "受到 Boss 技能、吐酒、毒杯等非僵尸环境伤害 -25%" },
 	{ id: "s_vip_reroll",    tier: "silver", tag: "经济", icon: "刷", name: "洗牌熟客", desc: "立刻获得 +3 次免费刷新，并额外赠送 +20 硬币" },
 	{ id: "s_mystery_drink", tier: "silver", tag: "整活", icon: "盲", name: "盲盒调酒", desc: "立刻随机开出 20 ～ 100 枚硬币（欧皇非酋一念间）" },
+	{ id: "s_cd_reduce",     tier: "silver", tag: "冷却", icon: "冷", name: "清醒节拍", desc: "主动技能（按 E 加速 / 弹射）冷却时间 -2 秒（不可叠加）" },
 
 	// 黄金阶
 	{ id: "g_half_ammo",       tier: "gold", tag: "弹药", icon: "连", name: "半无限魔弹", desc: "开枪 50% 概率不耗弹，立刻补满备弹" },
@@ -139,6 +142,9 @@ const HUMAN_CARDS = [
 	{ id: "g_vamp",            tier: "gold", tag: "生存", icon: "血", name: "血腥玛丽", desc: "枪械每命中僵尸 6 发回 1 HP，血上限 125" },
 	{ id: "g_greed",           tier: "gold", tag: "经济", icon: "贪", name: "贪婪之杯", desc: "获币翻倍（10发=1币），击杀僵尸额外 +10 币" },
 	{ id: "g_undying",         tier: "gold", tag: "生存", icon: "盾", name: "不死酒徒", desc: "血上限 200 + 每秒回 2 HP + 抵挡 1 次非僵尸致命伤并加速 3s" },
+	{ id: "g_glide",           tier: "gold", tag: "滑翔", icon: "翼", name: "微醺滑翔", desc: "空中下落时按住空格键缓降滑翔，松开或落地恢复正常重力" },
+	{ id: "g_dash_mini",       tier: "gold", tag: "突进", icon: "喷", name: "威龙小喷", desc: "按 E 键朝准星方向小幅飞跃突进（冷却 8 秒）｜切勿用于卡bug！" },
+	{ id: "g_cd_reduce",       tier: "gold", tag: "冷却", icon: "速", name: "极速续杯", desc: "主动技能（按 E 加速 / 弹射）冷却时间 -3 秒（不可叠加，可与白银减CD共存）" },
 
 	// 棱彩阶
 	{ id: "p_inf_ammo",    tier: "prismatic", tag: "弹药", icon: "∞", name: "别西卜波本·极", desc: "全枪械真无限子弹！开枪瞬补弹匣与备弹，永不换弹" },
@@ -154,34 +160,34 @@ const HUMAN_CARDS = [
 	{ id: "p_juggernaut",  tier: "prismatic", tag: "火力", icon: "炮", name: "重炮狂潮", desc: "发放内格夫 + 真无限子弹 + 每 8s 发高爆雷（0.95× 移速）" },
 	{ id: "p_bundle",      tier: "prismatic", tag: "整活", icon: "三", name: "买一送二", desc: "立刻随机额外获得 2 张白银 + 1 张黄金海克斯" },
 	{ id: "p_roulette",    tier: "prismatic", tag: "赌狗", icon: "赌", name: "酒鬼女神轮盘", desc: "60% 概率中奖：无限子弹+1.25×速+20%伤｜40% 假酒返 120 币" },
-	{ id: "p_russian_r8",  tier: "prismatic", tag: "赌命", icon: "命", name: "轮盘大狙", desc: "发放 AWP(无限弹)；每次开火 60% 全弹丸秒杀僵尸，40% 当场炸膛自爆！" },
+	{ id: "p_dash_launch", tier: "prismatic", tag: "飞跃", icon: "喷", name: "嘉豪大喷", desc: "按 E 键朝准星方向高速飞跃弹射（冷却 10 秒）｜切勿用于卡bug！" },
 	{ id: "p_nuke_nade",   tier: "prismatic", tag: "核爆", icon: "核", name: "核弹雷", desc: "每次丢出高爆雷有 20% 概率化作核弹，炸中的僵尸全部直接秒杀！" },
-	{ id: "p_e_sprint",    tier: "prismatic", tag: "爆发", icon: "飙", name: "烈酒超频", desc: "按 E 键立刻爆发 2.0× 移速，持续 8 秒（冷却 30 秒）" },
+	{ id: "p_e_sprint",    tier: "prismatic", tag: "爆发", icon: "飙", name: "烈酒超频", desc: "按 E 键立刻爆发 2.0× 移速，持续 8 秒（冷却 20 秒）" },
 ];
 
 // ==================== 僵尸海克斯卡池（16 张：白银 4 / 黄金 5 / 棱彩 7） ====================
 const ZOMBIE_CARDS = [
 	// 白银阶
-	{ id: "zm_s_speed", tier: "silver", tag: "地速", icon: "速", name: "微醺轻步", desc: "僵尸地速 +5%（可叠加，上限 1.30×）" },
+	{ id: "zm_s_speed", tier: "silver", tag: "地速", icon: "速", name: "微醺轻步", desc: "僵尸地速 +5%（可叠加，上限 1.25×）" },
 	{ id: "zm_s_hp",    tier: "silver", tag: "血量", icon: "血", name: "微醺厚皮", desc: "当前血量与血量上限 +50%（可叠加无上限，复活保留）" },
 	{ id: "zm_s_grab",  tier: "silver", tag: "抓人", icon: "抓", name: "利爪赏金", desc: "抓中人类回 5% 血，并额外 +5 硬币（可叠加）" },
 	{ id: "zm_s_tank",  tier: "silver", tag: "承伤", icon: "奖", name: "耐打补贴", desc: "承伤获币所需伤害 -20%（8000伤=1币，可叠加无上限）" },
 
 	// 黄金阶
-	{ id: "zm_g_speed", tier: "gold", tag: "地速", icon: "疾", name: "疾风追猎", desc: "僵尸地速 +10%（可叠加，上限 1.30×）" },
+	{ id: "zm_g_speed", tier: "gold", tag: "地速", icon: "疾", name: "疾风追猎", desc: "僵尸地速 +10%（可叠加，上限 1.25×）" },
 	{ id: "zm_g_hp",    tier: "gold", tag: "血量", icon: "肉", name: "酒囊肉盾", desc: "当前血量与血量上限 +60%（可叠加无上限，复活保留）" },
 	{ id: "zm_g_feast", tier: "gold", tag: "抓人", icon: "噬", name: "嗜血抓捕", desc: "抓中人类回 10% 血 + 2 秒 +8% 冲刺（可叠加）" },
 	{ id: "zm_g_tank",  tier: "gold", tag: "承伤", icon: "酬", name: "肉盾回扣", desc: "承伤获币所需伤害 -35%（6500伤=1币，可叠加无上限）" },
 	{ id: "zm_g_jump",  tier: "gold", tag: "高跳", icon: "轻", name: "轻影跃袭", desc: "僵尸重力 -0.10（可叠加，最低 0.75×，复活保留）" },
 
 	// 棱彩阶
-	{ id: "zm_p_speed", tier: "prismatic", tag: "地速", icon: "神", name: "血月狂奔", desc: "僵尸地速 +15%（可叠加，上限 1.30×）" },
+	{ id: "zm_p_speed", tier: "prismatic", tag: "地速", icon: "神", name: "血月狂奔", desc: "僵尸地速 +15%（可叠加，上限 1.25×）" },
 	{ id: "zm_p_hp",    tier: "prismatic", tag: "血量", icon: "王", name: "暴君体魄", desc: "当前血量与血量上限 +75%（可叠加无上限，复活保留）" },
 	{ id: "zm_p_regen",   tier: "prismatic", tag: "回血", icon: "愈", name: "血宴再生", desc: "每秒自动恢复 50,000 点生命值（不超过当前血量上限，复活保留）" },
-	{ id: "zm_p_tank",  tier: "prismatic", tag: "承伤", icon: "赏", name: "铁骨赏金", desc: "承伤获币所需伤害 -50%（最低 3000伤=1币），每承 1 万伤触发 1.5s +6% 冲刺" },
+	{ id: "zm_p_bundle",  tier: "prismatic", tag: "整活", icon: "二", name: "买一送一", desc: "立刻随机额外获得 1 张白银 + 1 张黄金僵尸海克斯（复活保留）" },
 	{ id: "zm_p_jump",    tier: "prismatic", tag: "高跳", icon: "跃", name: "月影飞跃", desc: "僵尸重力 -0.15（可叠加，最低 0.75×，复活保留）" },
-	{ id: "zm_p_stealth", tier: "prismatic", tag: "隐匿", icon: "隐", name: "醉影幽灵", desc: "僵尸身形半透明化（Alpha = 122），大幅降低存在感（复活保留）" },
-	{ id: "zm_p_sprint",  tier: "prismatic", tag: "冲锋", icon: "飙", name: "狂暴冲锋", desc: "按 E 键立刻爆发 1.5× 移速，持续 3 秒（冷却 30 秒，复活保留）" },
+	{ id: "zm_p_tycoon",  tier: "prismatic", tag: "经济", icon: "财", name: "尸王印钞机", desc: "立刻 +100 硬币 + 2 次免费刷新，承伤获币门槛 -50%（5000伤=1币，复活保留）" },
+	{ id: "zm_p_sprint",  tier: "prismatic", tag: "冲锋", icon: "飙", name: "狂暴冲锋", desc: "按 E 键立刻爆发 1.5× 移速，持续 3 秒（冷却 20 秒，复活保留）" },
 ];
 
 const CARD_INDEX = new Map([...HUMAN_CARDS, ...ZOMBIE_CARDS].map((c) => [c.id, c]));
@@ -197,11 +203,12 @@ const EMB_TIER_CLASSES   = ["EmbSilver", "EmbGold", "EmbPrism"];
 const PICK_TIER_CLASSES  = ["PickSilver", "PickGold", "PickPrism"];
 const TOAST_CLASSES      = ["ToastDanger", "ToastGold", "ToastPrism"];
 
-// ==================== 酒馆奇遇回合池（保底曲线：0% -> 50% -> 75% -> 100%） ====================
+// ==================== 酒馆奇遇回合池（回合触发概率 0%->50%->75%->100% 不变；小/大活动 6:4 开 + 出小后下次必大） ====================
 const ENCOUNTERS = [
+	// 小活动（常规池，60% 档）
 	{
 		id: "half_price",
-		weight: 8,
+		tier: "small",
 		tag: "酒馆半价日",
 		toastClass: "ToastGold",
 		shortDesc: "买海克斯 / 刷新 / 军火全场 5 折",
@@ -209,17 +216,8 @@ const ENCOUNTERS = [
 		toastMsg: "【酒馆奇遇 · 半价日】买卡 / 刷新 / 军火全场 5 折！",
 	},
 	{
-		id: "prism_party",
-		weight: 6,
-		tag: "棱彩狂欢夜",
-		toastClass: "ToastPrism",
-		shortDesc: "卡池概率变为 银35% / 金35% / 彩30%",
-		chatMsg: "★【酒馆奇遇 · 棱彩狂欢夜】梵·醺儿：「今晚酒神附体！棱彩海克斯出率暴涨至 30%♪」",
-		toastMsg: "【酒馆奇遇 · 棱彩狂欢夜】棱彩海克斯出率暴涨至 30%！",
-	},
-	{
 		id: "goddess_treat",
-		weight: 6,
+		tier: "small",
 		tag: "女神请客",
 		toastClass: "ToastGold",
 		shortDesc: "人类首张海克斯免费 · 僵尸每人送 +30 币",
@@ -228,7 +226,7 @@ const ENCOUNTERS = [
 	},
 	{
 		id: "reroll_frenzy",
-		weight: 6,
+		tier: "small",
 		tag: "狂刷之夜",
 		toastClass: "ToastGold",
 		shortDesc: "全员开局免费刷新提升至 4 次",
@@ -237,43 +235,16 @@ const ENCOUNTERS = [
 	},
 	{
 		id: "double_coin",
-		weight: 6,
+		tier: "big",
 		tag: "黄金财神夜",
-		toastClass: "ToastGold",
-		shortDesc: "本回合人类与僵尸赚币全部 ×2",
-		chatMsg: "★【酒馆奇遇 · 黄金财神夜】梵·醺儿：「酒馆撒币啦～本回合人类与僵尸赚币全部翻倍♪」",
-		toastMsg: "【酒馆奇遇 · 黄金财神夜】本回合人类与僵尸赚币全部翻倍！",
-	},
-	{
-		id: "all_prismatic",
-		weight: 3,
-		tag: "纯彩宿命夜",
 		toastClass: "ToastPrism",
-		shortDesc: "全卡池 100% 必出棱彩海克斯",
-		chatMsg: "★【超级奇遇 · 纯彩宿命夜】梵·醺儿：「全员失控警告！！本回合全卡池 100% 棱彩海克斯♪」",
-		toastMsg: "【超级奇遇 · 纯彩宿命夜】本回合全卡池 100% 棱彩海克斯！",
-	},
-	{
-		id: "no_silver",
-		weight: 6,
-		tag: "无白银之夜",
-		toastClass: "ToastGold",
-		shortDesc: "卡池移除白银，仅出 黄金75% / 棱彩25%",
-		chatMsg: "★【酒馆奇遇 · 无白银之夜】梵·醺儿：「今晚绝不兑水！白银卡全部下架，只出黄金 75% / 棱彩 25%♪」",
-		toastMsg: "【酒馆奇遇 · 无白银之夜】卡池移除白银，仅出黄金 75% / 棱彩 25%！",
-	},
-	{
-		id: "extra_slot",
-		weight: 6,
-		tag: "豪饮加杯",
-		toastClass: "ToastGold",
-		shortDesc: "人类上限 +1（共4张）· 僵尸上限 +1（Boss前8张/满11张）",
-		chatMsg: "★【酒馆奇遇 · 豪饮加杯】梵·醺儿：「今晚多喝一杯！人类与僵尸海克斯上限全部 +1♪」",
-		toastMsg: "【酒馆奇遇 · 豪饮加杯】人类上限增至 4 张 · 僵尸上限增至 8/11 张！",
+		shortDesc: "本回合人类与僵尸赚币全部 ×2",
+		chatMsg: "★【大奇遇 · 黄金财神夜】梵·醺儿：「酒馆撒币啦～本回合人类与僵尸赚币全部翻倍♪」",
+		toastMsg: "【大奇遇 · 黄金财神夜】本回合人类与僵尸赚币全部翻倍！",
 	},
 	{
 		id: "blood_bounty",
-		weight: 6,
+		tier: "small",
 		tag: "血腥赏金夜",
 		toastClass: "ToastGold",
 		shortDesc: "人类击杀僵尸额外 +15 币 · 僵尸承伤获币翻倍",
@@ -282,7 +253,7 @@ const ENCOUNTERS = [
 	},
 	{
 		id: "turbo_party",
-		weight: 6,
+		tier: "small",
 		tag: "极速酒局",
 		toastClass: "ToastGold",
 		shortDesc: "全员（人类+僵尸）基础移速 +10%，上限放宽至 1.40×",
@@ -290,32 +261,73 @@ const ENCOUNTERS = [
 		toastMsg: "【酒馆奇遇 · 极速酒局】全员基础移速 +10%（上限 1.40×）！",
 	},
 	{
+		id: "no_silver",
+		tier: "small",
+		tag: "无白银之夜",
+		toastClass: "ToastGold",
+		shortDesc: "卡池移除白银，仅出 黄金75% / 棱彩25%",
+		chatMsg: "★【酒馆奇遇 · 无白银之夜】梵·醺儿：「今晚绝不兑水！白银卡全部下架，只出黄金 75% / 棱彩 25%♪」",
+		toastMsg: "【酒馆奇遇 · 无白银之夜】卡池移除白银，仅出黄金 75% / 棱彩 25%！",
+	},
+	{
 		id: "firepower_feast",
-		weight: 6,
+		tier: "small",
 		tag: "火力倾泻夜",
-		toastClass: "ToastPrism",
+		toastClass: "ToastGold",
 		shortDesc: "人类全枪伤害额外 +25% · 僵尸基础血量上限额外 +60%",
 		chatMsg: "★【酒馆奇遇 · 火力倾泻夜】梵·醺儿：「尽管倾泻火力吧！人类全枪额外 +25% 伤，僵尸血量上限 +60%♪」",
 		toastMsg: "【酒馆奇遇 · 火力倾泻夜】人类全枪额外 +25% 伤害 · 僵尸血量上限 +60%！",
 	},
+	// 大活动（稀有池，40% 档，且每次小活动后的下一场活动必出大活动）
 	{
-		id: "midnight_stealth",
-		weight: 5,
-		tag: "午夜隐身潮",
+		id: "extra_slot",
+		tier: "small",
+		tag: "豪饮加杯",
+		toastClass: "ToastGold",
+		shortDesc: "人类上限 +1（共4张）· 僵尸上限 +1（Boss前8张/满11张）",
+		chatMsg: "★【酒馆奇遇 · 豪饮加杯】梵·醺儿：「今晚多喝一杯！人类与僵尸海克斯上限全部 +1♪」",
+		toastMsg: "【酒馆奇遇 · 豪饮加杯】人类上限增至 4 张 · 僵尸上限增至 8/11 张！",
+	},
+	{
+		id: "prism_party",
+		tier: "big",
+		tag: "棱彩狂欢夜",
 		toastClass: "ToastPrism",
-		shortDesc: "全僵尸半透明隐匿 (Alpha 160) · 全人类全枪 +10% 伤 + 赠手雷",
-		chatMsg: "★【酒馆奇遇 · 午夜隐身潮】梵·醺儿：「夜深影动～全僵尸半透明化(Alpha 160)，人类全枪 +10% 伤并送高爆雷♪」",
-		toastMsg: "【酒馆奇遇 · 午夜隐身潮】全僵尸半隐 (Alpha 160) · 全人类 +10% 伤 + 赠手雷！",
+		shortDesc: "卡池概率变为 银35% / 金35% / 彩30%",
+		chatMsg: "★【大奇遇 · 棱彩狂欢夜】梵·醺儿：「今晚酒神附体！棱彩海克斯出率暴涨至 30%♪」",
+		toastMsg: "【大奇遇 · 棱彩狂欢夜】棱彩海克斯出率暴涨至 30%！",
+	},
+	{
+		id: "free_reroll",
+		tier: "big",
+		tag: "十连洗牌夜",
+		toastClass: "ToastPrism",
+		shortDesc: "本回合每次选海克斯各赠 10 次免费刷新（刷新间隔 1 秒防卡顿）",
+		chatMsg: "★【大奇遇 · 十连洗牌夜】梵·醺儿：「今晚洗牌管够～每次选海克斯都送你 10 次免费刷新（刷新间隔 1 秒），尽情挑最心仪的海克斯吧♪」",
+		toastMsg: "【大奇遇 · 十连洗牌夜】每次选海克斯各赠 10 次免费刷新（防卡顿间隔 1 秒）！",
+	},
+	{
+		id: "inf_ammo_pity",
+		tier: "big",
+		tag: "无限弹直购夜",
+		toastClass: "ToastPrism",
+		shortDesc: "人类商店限时开放 300 币直购全枪无限子弹 · 僵尸血量 +40% 且 +40 币",
+		chatMsg: "★【大奇遇 · 无限弹直购夜】梵·醺儿：「今晚限时特供～人类商店开放 300 币直购全枪无限子弹，僵尸同步 +40 币与 +40% 血量♪」",
+		toastMsg: "【大奇遇 · 无限弹直购夜】人类限时开放 300 币直购全枪无限子弹 · 僵尸血量 +40% & +40 币！",
+	},
+	{
+		id: "all_prismatic",
+		tier: "big",
+		tag: "纯彩宿命夜",
+		toastClass: "ToastPrism",
+		shortDesc: "全卡池 100% 必出棱彩海克斯",
+		chatMsg: "★【大奇遇 · 纯彩宿命夜】梵·醺儿：「全员失控警告！！本回合全卡池 100% 棱彩海克斯♪」",
+		toastMsg: "【大奇遇 · 纯彩宿命夜】本回合全卡池 100% 棱彩海克斯！",
 	},
 ];
 const ENCOUNTER_BY_ID = new Map(ENCOUNTERS.map((e) => [e.id, e]));
-const ENCOUNTER_WEIGHT_TOTAL = ENCOUNTERS.reduce((acc, e) => acc + e.weight, 0);
-
-const R8_BOOM_LINES = [
-	"【轮盘大狙】「噗嗤～有人扣下扳机，大狙当场炸膛升天啦♪」",
-	"【轮盘大狙】「有人扣下了赌命扳机……结果把自己送走了呢～」",
-	"【轮盘大狙】「有人在酒馆里表演了一发大狙原地烟花秀♪」",
-];
+const SMALL_ENCOUNTERS = ENCOUNTERS.filter((e) => e.tier === "small");
+const BIG_ENCOUNTERS = ENCOUNTERS.filter((e) => e.tier === "big");
 
 const COPY = {
 	welcomeHuman: "梵·醺儿：「欢迎光临酒诡海克斯～人类需花硬币开启三选一（50/100/200币，仅限本回合有效）♪」",
@@ -407,6 +419,13 @@ class VaultStorage {
 		this.ensureLoaded();
 		const acc = this.resolveAccount(controller);
 		if (!acc) return 0;
+		const rec = this.data.accounts[acc.key];
+		return rec ? rec.b : 0;
+	}
+
+	getBalanceByAcc(acc) {
+		if (!acc) return 0;
+		this.ensureLoaded();
 		const rec = this.data.accounts[acc.key];
 		return rec ? rec.b : 0;
 	}
@@ -554,10 +573,13 @@ class PlayerSession {
 		this.slot = slot;
 		this.controller = controller;
 		this.team = team;
+		this.isBot = !!(controller && typeof controller.IsBot === "function" && controller.IsBot());
+		this.vaultAcc = this.isBot ? null : vault.resolveAccount(controller);
 		this.wallet = new TavernWallet();
 		this.roundId = roundState.id;
 		this.zombieRoundId = (team === TEAM_T) ? roundState.id : -1;
 		this.lifeToken = 0;
+		this.lastSyncScheduledAt = -1;
 		this.syncedZmMaxHp = 0;
 		this.roundPickedCards = new Set();
 		this.lastDealtCards = [];
@@ -567,7 +589,6 @@ class PlayerSession {
 		this.shopOpen = false;
 		this.shortcutHeld = false;
 		this.shortcutCdUntil = 0;
-		this.alphaApplied = false;
 		this.speedApplied = false;
 		this.lastFeedback = COPY.welcomeHuman;
 		this.hudCache = {
@@ -612,12 +633,13 @@ class PlayerSession {
 		this.freeOfferUsed = false;
 		this.freeRerolls = roundState.startingFreeRerolls();
 		this.paidRerolls = 0;
+		this.rerollCdUntil = 0;
 		this.extraPurchases = 0;
 		this.goddessZmGifted = false;
-		this.midnightHeGifted = false;
 
 		// 人类强化属性
 		this.ammoMode = 0; // 0 无 / 1 30s 补匣 / 2 全枪真无限
+		this.infPityBought = false;
 		this.infTypes = new Set();
 		this.infClasses = new Set();
 		this.specWeaponBonus = new Map();
@@ -630,6 +652,7 @@ class PlayerSession {
 		this.heDmgBonus = 0;
 		this.nukeGrenade = false;
 		this.envDmgReduce = 0;
+		this.hasDmgMod = false;
 		this.gunDmgBonus = 0;
 		this.hsDmgBonus = 0;
 		this.hsDoubleShot = false;
@@ -643,12 +666,6 @@ class PlayerSession {
 		this.sawedoffCoinBoost = false;
 		this.killBounty = 0;
 		this.undyingCharges = 0;
-		this.russianR8 = false;
-		this.r8LastFireAt = -1;
-		this.r8KillUntil = -1;
-		this.r8MisfireUntil = -1;
-		this.r8BoomActive = false;
-		this.r8BoomUntil = -1;
 		this.juggernautSlow = false;
 		this.fakeWine = false;
 		this.hpCapped50 = false;
@@ -680,11 +697,50 @@ class PlayerSession {
 		this.eSprintCd = 0;
 		this.eSprintReadyAt = 0;
 		this.eSprintHeld = false;
+		this.eDashEnabled = false;
+		this.eDashH = 0;
+		this.eDashZ = 0;
+		this.eDashCd = 0;
+		this.eDashReadyAt = 0;
+		this.cdReduceSilver = false;
+		this.cdReduceGold = false;
+		this.glideEnabled = false;
+		this.glideActive = false;
+		this.glideGrav = 0.20;
+		this.glideMaxFall = 100;
+		this.glideBrakeAt = 0;
+		this.wallKickEnabled = false;
+		this.wallKickFwd = 520;
+		this.wallKickOut = 260;
+		this.wallKickZ = 320;
+		this.wallKickCd = 0.35;
+		this.wallKickReadyAt = 0;
+		this.wallJumpHeld = false;
+		this.wallRunEnabled = false;
+		this.wallRunActive = false;
+		this.wallRunNx = 0;
+		this.wallRunNy = 0;
+		this.wallRunStartAt = 0;
+		this.wallRunLockUntil = 0;
+		this.wallRunJumpHeld = false;
+		this.wallRunSpeed = 420;
+		this.wallRunMaxDur = 3.5;
+		this.wallRunKickFwd = 540;
+		this.wallRunKickOut = 280;
+		this.wallRunKickZ = 340;
 		this.gravity = 1.0;
-		this.zmAlpha = 255;
 		this.statusNote = "";
 		this.syncedZmMaxHp = 0;
 		this.lastFeedback = this.team === TEAM_T ? COPY.welcomeZombie : COPY.welcomeHuman;
+	}
+
+	activeCdReduce() {
+		return (this.cdReduceSilver ? 2 : 0) + (this.cdReduceGold ? 3 : 0);
+	}
+
+	effectiveActiveCd(baseCd) {
+		if (baseCd <= 0) return 0;
+		return Math.max(1.0, Number((baseCd - this.activeCdReduce()).toFixed(2)));
 	}
 
 	hasSpeedMod() {
@@ -692,19 +748,7 @@ class PlayerSession {
 	}
 
 	hasGravityMod() {
-		return Math.abs(this.gravity - 1.0) > 0.001;
-	}
-
-	hasAlphaMod() {
-		return this.effectiveAlpha() < 255;
-	}
-
-	effectiveAlpha() {
-		let a = this.zmAlpha;
-		if (this.team === TEAM_T && roundState.encounter?.id === "midnight_stealth") {
-			a = Math.min(a, 160);
-		}
-		return a;
+		return Math.abs(this.gravity - 1.0) > 0.001 || this.glideActive || this.wallRunActive;
 	}
 
 	computeSpeed(now = Instance.GetGameTime()) {
@@ -726,8 +770,9 @@ class PlayerSession {
 	}
 
 	ownedSummary() {
-		if (this.ownedCards.length === 0) return "";
-		return this.ownedCards.map((id) => CARD_INDEX.get(id)?.name || id).join(" · ");
+		const names = this.ownedCards.map((id) => CARD_INDEX.get(id)?.name || id);
+		if (this.infPityBought) names.push("直购无限弹");
+		return names.join(" · ");
 	}
 }
 
@@ -749,11 +794,15 @@ const roundState = {
 	zmBaseHpMap: new Map(), // slot -> { hp, maxHp }
 	encounter: null,
 	nextEncounterChance: 0.50,
+	nextEncounterMustBeBig: false,
+	lastEncounterId: "",
 	toastVersion: 0,
 	r8ToastCdUntil: 0,
 
 	startingFreeRerolls() {
-		return this.encounter?.id === "reroll_frenzy" ? 4 : CFG.FREE_REROLLS_DEFAULT;
+		if (this.encounter?.id === "free_reroll") return 10;
+		if (this.encounter?.id === "reroll_frenzy") return 4;
+		return CFG.FREE_REROLLS_DEFAULT;
 	},
 	coinMult() {
 		return this.encounter?.id === "double_coin" ? 2 : 1;
@@ -771,16 +820,16 @@ const roundState = {
 		return this.encounter?.id === "turbo_party" ? 0.10 : 0;
 	},
 	speedCap(team) {
-		if (this.encounter?.id === "turbo_party") return 1.40;
-		return team === TEAM_T ? CFG.MAX_ZM_SPEED : CFG.MAX_CT_SPEED;
+		const baseCap = team === TEAM_T ? CFG.MAX_ZM_SPEED : CFG.MAX_CT_SPEED;
+		return this.encounter?.id === "turbo_party" ? Number((baseCap + 0.10).toFixed(2)) : baseCap;
 	},
 	humanGunBonusExtra() {
-		if (this.encounter?.id === "firepower_feast") return 0.25;
-		if (this.encounter?.id === "midnight_stealth") return 0.10;
-		return 0;
+		return this.encounter?.id === "firepower_feast" ? 0.25 : 0;
 	},
 	zmHpBonusExtra() {
-		return this.encounter?.id === "firepower_feast" ? 0.60 : 0;
+		if (this.encounter?.id === "firepower_feast") return 0.60;
+		if (this.encounter?.id === "inf_ammo_pity") return 0.40;
+		return 0;
 	},
 	weaponPrice() {
 		return this.encounter?.id === "half_price" ? Math.round(CFG.WEAPON_PRICE / 2) : CFG.WEAPON_PRICE;
@@ -792,6 +841,10 @@ const roundState = {
 			this.afterTeleport = false;
 			closeHumanPanels();
 			refreshAllPrompts();
+			if (this.encounter) {
+				++this.toastVersion;
+				hideAllHudToasts();
+			}
 			return false;
 		}
 		return true;
@@ -802,7 +855,9 @@ class SessionRegistry {
 	constructor() {
 		this.bySlot = new Map();
 		this.byController = new WeakMap();
+		this.byPawn = new WeakMap();
 		this.hudDirty = new Set();
+		this.zmSyncQueue = new Map(); // slot -> { stage, nextAt, token, roundId, stagger }
 		this.fullInfAmmo = new Set();
 		this.partialInfAmmo = new Set();
 		this.halfAmmo = new Set();
@@ -812,6 +867,7 @@ class SessionRegistry {
 		this.burstSet = new Set();
 		this.wepSpeedSet = new Set();
 		this.eSprintSet = new Set();
+		this.wallRunSet = new Set();
 	}
 
 	getBySlot(slot) {
@@ -832,6 +888,23 @@ class SessionRegistry {
 		return null;
 	}
 
+	getByPawn(pawn) {
+		if (!pawn) return null;
+		const cached = this.byPawn.get(pawn);
+		if (cached) return cached;
+		if (!pawn.IsValid()) return null;
+		const c = pawn.GetPlayerController();
+		if (!c || !c.IsValid()) return null;
+		const s = this.getByController(c);
+		if (s) this.byPawn.set(pawn, s);
+		return s;
+	}
+
+	markHudDirty(slot, s = null) {
+		if (s && s.isBot) return;
+		this.hudDirty.add(slot);
+	}
+
 	ensure(pawn, controller, slot) {
 		if (!controller) controller = pawn?.GetPlayerController();
 		if (!controller || !controller.IsValid()) return null;
@@ -843,11 +916,17 @@ class SessionRegistry {
 			s = new PlayerSession(slot, controller, team);
 			this.bySlot.set(slot, s);
 			this.byController.set(controller, s);
+			if (pawn && pawn.IsValid()) this.byPawn.set(pawn, s);
 			grantGoddessGift(s, controller);
 		} else {
-			s.controller = controller;
+			if (s.controller !== controller) {
+				s.controller = controller;
+				s.isBot = !!(typeof controller.IsBot === "function" && controller.IsBot());
+				s.vaultAcc = s.isBot ? null : vault.resolveAccount(controller);
+			}
 			s.team = team;
 			this.byController.set(controller, s);
+			if (pawn && pawn.IsValid()) this.byPawn.set(pawn, s);
 			if (s.roundId !== roundState.id) {
 				s.archiveRoundHistory();
 				s.roundId = roundState.id;
@@ -862,6 +941,7 @@ class SessionRegistry {
 	}
 
 	detachSets(slot) {
+		this.zmSyncQueue.delete(slot);
 		this.fullInfAmmo.delete(slot);
 		this.partialInfAmmo.delete(slot);
 		this.halfAmmo.delete(slot);
@@ -871,6 +951,7 @@ class SessionRegistry {
 		this.burstSet.delete(slot);
 		this.wepSpeedSet.delete(slot);
 		this.eSprintSet.delete(slot);
+		this.wallRunSet.delete(slot);
 	}
 
 	removeSlot(slot) {
@@ -893,6 +974,7 @@ const sessions = new SessionRegistry();
 let cachedPlayerHud = null;
 let cachedShopHud = null;
 let cachedSpeedMod = null;
+let speedModSpawnTried = false;
 
 function getPlayerHud() {
 	if (cachedPlayerHud && cachedPlayerHud.IsValid()) return cachedPlayerHud;
@@ -918,6 +1000,8 @@ function getShopHud() {
 function getSpeedMod() {
 	if (cachedSpeedMod && cachedSpeedMod.IsValid()) return cachedSpeedMod;
 	cachedSpeedMod = null;
+	if (speedModSpawnTried) return null;
+	speedModSpawnTried = true;
 	const found = Entities.FindByName(CFG.SPEEDMOD_ENT);
 	if (found && found.length > 0 && found[0].IsValid()) {
 		cachedSpeedMod = found[0];
@@ -956,6 +1040,7 @@ function broadcastHudToast(text, styleCls = "ToastGold", durationSec = 4.0) {
 	const ver = ++roundState.toastVersion;
 	for (const c of Instance.GetAllPlayerControllers()) {
 		if (!c || !c.IsValid() || !c.IsConnected()) continue;
+		if (typeof c.IsBot === "function" && c.IsBot()) continue;
 		const slot = c.GetPlayerSlot();
 		hud.SetDialogVariableStringForPlayer(slot, "bar_toast_text", "toast_msg", text);
 		for (const cls of TOAST_CLASSES) {
@@ -1004,7 +1089,7 @@ function renderPlayerHud(controller, slot) {
 	if (!controller || !controller.IsValid()) return;
 	if (slot === undefined) slot = controller.GetPlayerSlot();
 	const s = sessions.getBySlot(slot);
-	if (!s) return;
+	if (!s || s.isBot) return;
 	const hud = getPlayerHud();
 	if (!hud) return;
 
@@ -1080,9 +1165,10 @@ function applyEffectiveSpeed(pawn, s) {
 	s.speedApplied = Math.abs(spd - 1.0) > 0.001;
 }
 
-function applyGravityRaw(pawn, mult) {
+function applyGravityRaw(pawn, mult, allowGlide = false) {
 	if (!pawn || !pawn.IsValid() || !pawn.IsAlive()) return;
-	const clamped = Math.max(CFG.MIN_GRAVITY, Math.min(1.5, Number(mult.toFixed(2))));
+	const minG = allowGlide ? 0.05 : CFG.MIN_GRAVITY;
+	const clamped = Math.max(minG, Math.min(1.5, Number(mult.toFixed(2))));
 	try {
 		pawn.FireInput({ input: "KeyValue", value: `gravity ${clamped}`, activator: pawn, caller: pawn });
 	} catch (e) {
@@ -1090,36 +1176,18 @@ function applyGravityRaw(pawn, mult) {
 	}
 }
 
-function applyAlphaRaw(pawn, alpha, s = null) {
-	if (!pawn || !pawn.IsValid() || !pawn.IsAlive()) return;
-	const a = Math.max(0, Math.min(255, Math.round(alpha)));
-	try {
-		const cur = pawn.GetColor();
-		const r = (cur && typeof cur.r === "number") ? cur.r : 255;
-		const g = (cur && typeof cur.g === "number") ? cur.g : 255;
-		const b = (cur && typeof cur.b === "number") ? cur.b : 255;
-		pawn.SetColor({ r, g, b, a });
-	} catch (e) {
-		try { pawn.SetColor({ r: 255, g: 255, b: 255, a }); } catch (_) {}
-	}
-	try {
-		pawn.FireInput({ input: "Alpha", value: a, activator: pawn, caller: pawn });
-	} catch (_) {}
-	if (s) s.alphaApplied = (a < 255);
-}
-
 function computeWeaponSpeedBonus(pawn, s) {
 	if (!pawn || !pawn.IsValid() || !pawn.IsAlive() || pawn.GetTeamNumber() !== TEAM_CT) return 0;
 	const wep = pawn.GetActiveWeapon();
 	if (!wep || !wep.IsValid()) return 0;
-	const wd = wep.GetData();
-	if (!wd) return 0;
-	const wt = wd.GetType();
+	const meta = getWeaponMeta(wep);
+	if (!meta) return 0;
+	const wt = meta.type;
 	let add = 0;
 	if (wt === CSWeaponType.KNIFE) add += s.knifeSpeed;
 	if (wt === CSWeaponType.SUBMACHINEGUN || wt === CSWeaponType.PISTOL) add += s.lightSpeed;
 	if (wt === CSWeaponType.MACHINEGUN || wt === CSWeaponType.SNIPER_RIFLE) add += s.heavySpeed;
-	if (FIREARM_TYPES.has(wt)) add += s.gunSpeed;
+	if (meta.isGun) add += s.gunSpeed;
 	return add;
 }
 
@@ -1202,46 +1270,76 @@ function refreshZombieHpAfterBuy(pawn, slot, s) {
 	s.syncedZmMaxHp = targetMax;
 }
 
-/** 僵尸复活 / 变尸三段抗 ZR 覆盖同步（0.25s / 0.75s / 1.45s） */
+/** 僵尸复活 / 变尸三段抗 ZR 覆盖同步（零 Promise 错峰队列：0.25s / 0.75s / 1.45s + 槽位错峰 + 0.15s 去重） */
 function scheduleZombieSync(controller, slot, s) {
 	if (!controller || !controller.IsValid() || !s) return;
-	const rId = roundState.id;
+	const now = Instance.GetGameTime();
+	if (now - s.lastSyncScheduledAt < 0.15 && sessions.zmSyncQueue.has(slot)) return;
+	s.lastSyncScheduledAt = now;
 	const token = ++s.lifeToken;
 	s.syncedZmMaxHp = 0;
-
-	CFG.ZM_RESPAWN_SYNC_DELAYS.forEach((delaySec, idx) => {
-		const isFinalStage = (idx === CFG.ZM_RESPAWN_SYNC_DELAYS.length - 1);
-		Instance.Delay(delaySec).then(() => {
-			if (rId !== roundState.id || roundState.ended) return;
-			if (s.lifeToken !== token) return;
-			if (!controller.IsValid()) return;
-			const p = controller.GetPlayerPawn();
-			if (!p || !p.IsValid() || !p.IsAlive() || p.GetTeamNumber() !== TEAM_T) return;
-
-			if (s.hasSpeedMod()) applyEffectiveSpeed(p, s);
-			if (s.hasGravityMod()) applyGravityRaw(p, s.gravity);
-			if (s.hasAlphaMod()) applyAlphaRaw(p, s.effectiveAlpha(), s);
-			if (s.zmRegenPerSec > 0) {
-				sessions.regenSet.add(slot);
-				scheduler.wake();
-			}
-			syncZombieHpIdempotent(p, slot, s, isFinalStage);
-		});
+	const stagger = (slot & 7) * 0.025;
+	sessions.zmSyncQueue.set(slot, {
+		stage: 0,
+		baseAt: now,
+		nextAt: now + CFG.ZM_RESPAWN_SYNC_DELAYS[0] + stagger,
+		token,
+		roundId: roundState.id,
+		stagger,
 	});
+	scheduler.wake();
+}
+
+function processZombieSyncQueue(now) {
+	if (sessions.zmSyncQueue.size === 0) return;
+	const delays = CFG.ZM_RESPAWN_SYNC_DELAYS;
+	for (const [slot, job] of sessions.zmSyncQueue) {
+		if (job.roundId !== roundState.id || roundState.ended) {
+			sessions.zmSyncQueue.delete(slot);
+			continue;
+		}
+		if (now < job.nextAt) continue;
+		const s = sessions.getBySlot(slot);
+		if (!s || s.lifeToken !== job.token) {
+			sessions.zmSyncQueue.delete(slot);
+			continue;
+		}
+		const c = s.controller;
+		if (!c || !c.IsValid() || !c.IsConnected()) {
+			sessions.zmSyncQueue.delete(slot);
+			continue;
+		}
+		const p = c.GetPlayerPawn();
+		if (p && p.IsValid() && p.IsAlive() && p.GetTeamNumber() === TEAM_T) {
+			sessions.byPawn.set(p, s);
+			const isFinalStage = (job.stage === delays.length - 1);
+			const prevSynced = s.syncedZmMaxHp;
+			syncZombieHpIdempotent(p, slot, s, isFinalStage);
+			const needReapply = (job.stage < 2) || (s.syncedZmMaxHp !== prevSynced);
+			if (needReapply) {
+				if (s.hasSpeedMod()) applyEffectiveSpeed(p, s);
+				if (s.hasGravityMod()) applyGravityRaw(p, s.gravity);
+			}
+			if (s.zmRegenPerSec > 0) sessions.regenSet.add(slot);
+		}
+		job.stage += 1;
+		if (job.stage >= delays.length) {
+			sessions.zmSyncQueue.delete(slot);
+		} else {
+			job.nextAt = job.baseAt + delays[job.stage] + job.stagger;
+		}
+	}
 }
 
 function resetSessionPerks(slot, s, pawn) {
 	const hadSpeed = s.hasSpeedMod() || s.speedApplied;
 	const hadGravity = s.hasGravityMod();
-	const hadAlpha = s.hasAlphaMod() || s.alphaApplied;
 	s.clearRoundAugments(true);
 	sessions.detachSets(slot);
 	if (pawn && pawn.IsValid() && pawn.IsAlive()) {
 		if (s.hasSpeedMod()) applyEffectiveSpeed(pawn, s);
 		else if (hadSpeed) { applySpeedRaw(pawn, 1.0); s.speedApplied = false; }
 		if (hadGravity) applyGravityRaw(pawn, 1.0);
-		if (s.hasAlphaMod()) applyAlphaRaw(pawn, s.effectiveAlpha(), s);
-		else if (hadAlpha) applyAlphaRaw(pawn, 255, s);
 	}
 }
 
@@ -1251,31 +1349,28 @@ function resetSessionPerks(slot, s, pawn) {
 function grantGoddessGift(s, controller) {
 	if (!s) return;
 	const evId = roundState.encounter?.id;
-	if (evId === "goddess_treat" && s.team === TEAM_T && !s.goddessZmGifted) {
+	if ((evId === "goddess_treat" || evId === "inf_ammo_pity") && s.team === TEAM_T && !s.goddessZmGifted) {
 		s.goddessZmGifted = true;
-		s.wallet.deposit(30);
+		s.wallet.deposit(evId === "inf_ammo_pity" ? 40 : 30);
 		if (controller && controller.IsValid()) {
 			sessions.hudDirty.delete(s.slot);
 			renderPlayerHud(controller, s.slot);
 			if (s.shopOpen) renderShopPanel(s.slot);
 		}
 	}
-	if (evId === "midnight_stealth" && s.team === TEAM_CT && !s.midnightHeGifted && controller && controller.IsValid()) {
-		const p = controller.GetPlayerPawn();
-		if (p && p.IsValid() && p.IsAlive() && p.GetTeamNumber() === TEAM_CT) {
-			s.midnightHeGifted = true;
-			giveHeIfMissing(p);
-		}
-	}
 }
 
 function pickWeightedEncounter() {
-	let r = Math.random() * ENCOUNTER_WEIGHT_TOTAL;
-	for (const ev of ENCOUNTERS) {
-		r -= ev.weight;
-		if (r <= 0) return ev;
-	}
-	return ENCOUNTERS[0];
+	const mustBig = roundState.nextEncounterMustBeBig;
+	const pickBig = mustBig || Math.random() >= 0.60; // 6:4 开（小 60% / 大 40%），出小后下次必大
+	let pool = pickBig ? BIG_ENCOUNTERS : SMALL_ENCOUNTERS;
+	if (pool.length === 0) pool = ENCOUNTERS;
+	const fresh = pool.length > 1 ? pool.filter((e) => e.id !== roundState.lastEncounterId) : pool;
+	const src = fresh.length > 0 ? fresh : pool;
+	const chosen = src[Math.floor(Math.random() * src.length)];
+	roundState.lastEncounterId = chosen.id;
+	roundState.nextEncounterMustBeBig = (chosen.tier === "small");
+	return chosen;
 }
 
 function rollRoundEncounter(forcedId = null) {
@@ -1295,9 +1390,11 @@ function rollRoundEncounter(forcedId = null) {
 
 	const chance = roundState.nextEncounterChance;
 	if (chance > 0 && Math.random() < chance) {
+		const wasPityBig = roundState.nextEncounterMustBeBig;
 		roundState.encounter = pickWeightedEncounter();
 		roundState.nextEncounterChance = 0.0;
-		Console.Log(`[BarEvent] 触发奇遇【${roundState.encounter.tag}】（本把 ${Math.round(chance * 100)}%），下把必定普通 (0%)`);
+		const tierLabel = roundState.encounter.tier === "big" ? (wasPityBig ? "大活动·保底必出" : "大活动") : "小活动";
+		Console.Log(`[BarEvent] 触发${tierLabel}【${roundState.encounter.tag}】（本把 ${Math.round(chance * 100)}%），下把必定普通 (0%) | 下次奇遇必大=${roundState.nextEncounterMustBeBig ? "是" : "否"}`);
 	} else {
 		roundState.encounter = null;
 		roundState.nextEncounterChance = (chance <= 0.001)
@@ -1315,7 +1412,11 @@ function announceEncounter(roundId, immediate = false) {
 		if (!immediate && (roundState.ended || roundState.id !== roundId)) return;
 		if (roundState.encounter !== ev) return;
 		broadcastServerSay(ev.chatMsg);
-		broadcastHudToast(ev.toastMsg, ev.toastClass, 6.0);
+		const now = Instance.GetGameTime();
+		const dur = roundState.humanDeadline > now
+			? Math.max(4.0, roundState.humanDeadline - now)
+			: CFG.HUMAN_WINDOW_SEC;
+		broadcastHudToast(ev.toastMsg, ev.toastClass, dur);
 	};
 	if (immediate) fire();
 	else Instance.Delay(2.0).then(fire);
@@ -1340,8 +1441,8 @@ function rollTier(team = TEAM_CT) {
 		if (r < 0.80) return "gold";
 		return "prismatic";
 	}
-	if (r < 0.62) return "silver";
-	if (r < 0.92) return "gold";
+	if (r < 0.60) return "silver";
+	if (r < 0.90) return "gold";
 	return "prismatic";
 }
 
@@ -1349,10 +1450,28 @@ function cardPoolForTeam(team) {
 	return team === TEAM_T ? ZOMBIE_CARDS : HUMAN_CARDS;
 }
 
+const MUTUAL_EXCLUDE_PAIRS = [
+	["p_dash_launch", "g_dash_mini"],
+];
+
+function expandExclusions(excludeSet) {
+	let expanded = excludeSet;
+	for (const [a, b] of MUTUAL_EXCLUDE_PAIRS) {
+		const hasA = excludeSet.has(a);
+		const hasB = excludeSet.has(b);
+		if (hasA !== hasB) {
+			if (expanded === excludeSet) expanded = new Set(excludeSet);
+			expanded.add(hasA ? b : a);
+		}
+	}
+	return expanded;
+}
+
 function drawCard(team, excludeSet, forcedTier = null, primaryAvoid = null, secondaryAvoid = null) {
+	const blocked = expandExclusions(excludeSet);
 	const tier = forcedTier || rollTier(team);
 	const src = cardPoolForTeam(team);
-	const inTier = src.filter((c) => c.tier === tier && !excludeSet.has(c.id));
+	const inTier = src.filter((c) => c.tier === tier && !blocked.has(c.id));
 	let pool = inTier;
 	if (pool.length > 0 && (primaryAvoid?.size > 0 || secondaryAvoid?.size > 0)) {
 		const freshBoth = pool.filter((c) => !(primaryAvoid && primaryAvoid.has(c.id)) && !(secondaryAvoid && secondaryAvoid.has(c.id)));
@@ -1363,7 +1482,7 @@ function drawCard(team, excludeSet, forcedTier = null, primaryAvoid = null, seco
 			if (freshPrimary.length > 0) pool = freshPrimary;
 		}
 	}
-	if (pool.length === 0) pool = src.filter((c) => !excludeSet.has(c.id));
+	if (pool.length === 0) pool = src.filter((c) => !blocked.has(c.id));
 	if (pool.length === 0) return null;
 	return pool[Math.floor(Math.random() * pool.length)];
 }
@@ -1448,6 +1567,23 @@ function renderShopPanel(slot, feedbackMsg) {
 		(isZm ? `僵尸海克斯 · 已选 ${s.ownedCards.length}/${zmCap} 个${zmCapHint}` : `人类海克斯 · 已选 ${s.ownedCards.length}/${ctMax} 个`) + evTag
 	);
 	hud.SetHasClassForPlayer(slot, "weapon_box", "Hidden", isZm);
+	const showPity = !isZm && roundState.encounter?.id === "inf_ammo_pity";
+	hud.SetHasClassForPlayer(slot, "inf_pity_bar", "Hidden", !showPity);
+	if (showPity) {
+		const hasFullInf = s.ammoMode === 2;
+		hud.SetDialogVariableStringForPlayer(
+			slot,
+			"inf_pity_lbl",
+			"inf_pity_lbl",
+			hasFullInf ? "已拥有无限子弹" : `购买无限子弹 (${CFG.INF_AMMO_PITY_PRICE}币)`
+		);
+		hud.SetHasClassForPlayer(
+			slot,
+			"buy_inf_ammo_pity",
+			"Disabled",
+			hasFullInf || s.wallet.balance < CFG.INF_AMMO_PITY_PRICE
+		);
+	}
 
 	const wepPrice = roundState.weaponPrice();
 	hud.SetDialogVariableStringForPlayer(
@@ -1474,7 +1610,7 @@ function renderShopPanel(slot, feedbackMsg) {
 			? `★ 奇遇【${roundState.encounter.tag}】：${roundState.encounter.shortDesc}`
 			: (isZm
 				? "僵尸 5:3:2（银50% / 金30% / 彩20%）· 僵尸半价 · 每次刷新翻倍（无封顶）"
-				: "全池概率（银62% / 金30% / 彩8%）· 已选不重复 · 15币起每次翻倍（无封顶）");
+				: "全池概率（银60% / 金30% / 彩10%）· 已选不重复 · 15币起每次翻倍（无封顶）");
 		hud.SetDialogVariableStringForPlayer(slot, "reroll_hint", "rr_hint", hint);
 		hud.SetDialogVariableStringForPlayer(slot, "reroll_all_lbl", "rr_all", aLbl);
 		hud.SetHasClassForPlayer(slot, "hex_reroll_all", "Disabled", !canAll);
@@ -1533,7 +1669,7 @@ function renderShopPanel(slot, feedbackMsg) {
 	}
 
 	// 金库栏
-	const vBal = vault.getBalance(s.controller);
+	const vBal = vault.getBalanceByAcc(s.vaultAcc);
 	const remainWd = Math.max(0, CFG.VAULT_WITHDRAW_ROUND_CAP - s.wallet.withdrawnThisRound);
 	const depNeed = Math.min(CFG.VAULT_DEPOSIT_STEP, Math.max(0, CFG.VAULT_CAP - vBal));
 	hud.SetDialogVariableStringForPlayer(slot, "bank_balance_label", "bank", String(vBal));
@@ -1568,9 +1704,17 @@ function renderShopBalanceQuick(slot) {
 	} else if (s.extraPurchases < maxExtraBuys(s)) {
 		hud.SetHasClassForPlayer(slot, "hex_buy_extra", "Disabled", s.wallet.balance < nextBuyCost(s));
 	}
-	const vBal = vault.getBalance(s.controller);
+	const vBal = vault.getBalanceByAcc(s.vaultAcc);
 	const depNeed = Math.min(CFG.VAULT_DEPOSIT_STEP, Math.max(0, CFG.VAULT_CAP - vBal));
 	hud.SetHasClassForPlayer(slot, "bank_deposit", "Disabled", !(vBal < CFG.VAULT_CAP && s.wallet.balance >= depNeed));
+	if (s.team === TEAM_CT && roundState.encounter?.id === "inf_ammo_pity") {
+		hud.SetHasClassForPlayer(
+			slot,
+			"buy_inf_ammo_pity",
+			"Disabled",
+			s.ammoMode === 2 || s.wallet.balance < CFG.INF_AMMO_PITY_PRICE
+		);
+	}
 }
 
 function openShopPanel(pawn, controller, slot) {
@@ -1622,55 +1766,75 @@ function closeAllPanels() {
 }
 
 // ============================================================================
-//  9. 武器、弹药、手雷与海克斯效果
+//  9. 武器、弹药、手雷与海克斯效果（WeakMap 零分配元数据缓存）
 // ============================================================================
-function weaponKeys(weapon) {
-	const out = [];
-	if (!weapon || !weapon.IsValid()) return out;
+const weaponMetaCache = new WeakMap();
+
+function getWeaponMeta(weapon) {
+	if (!weapon) return null;
+	const cached = weaponMetaCache.get(weapon);
+	if (cached !== undefined) return cached;
+	if (!weapon.IsValid()) return null;
+	const keys = [];
 	const cn = String(weapon.GetClassName() || "").toLowerCase();
-	if (cn) out.push(cn);
+	if (cn) keys.push(cn);
 	const wd = weapon.GetData();
+	const type = wd ? wd.GetType() : -1;
 	const dn = wd && typeof wd.GetName === "function" ? String(wd.GetName() || "").toLowerCase() : "";
 	if (dn) {
-		if (!out.includes(dn)) out.push(dn);
+		if (!keys.includes(dn)) keys.push(dn);
 		if (!dn.startsWith("weapon_")) {
 			const pref = `weapon_${dn}`;
-			if (!out.includes(pref)) out.push(pref);
+			if (!keys.includes(pref)) keys.push(pref);
 		}
 	}
-	return out;
+	const isGun = !!(wd && FIREARM_TYPES.has(type));
+	const meta = {
+		type,
+		isGun,
+		isAwp: keys.includes("weapon_awp") || keys.includes("awp"),
+		isSawedOff: keys.includes("weapon_sawedoff") || keys.includes("sawedoff"),
+		maxClip: wd ? (wd.GetMaxClipAmmo() || 0) : 0,
+		maxReserve: wd ? (wd.GetMaxReserveAmmo() || 0) : 0,
+		keys,
+	};
+	weaponMetaCache.set(weapon, meta);
+	return meta;
+}
+
+function weaponKeys(weapon) {
+	return getWeaponMeta(weapon)?.keys || [];
 }
 
 function isAwp(weapon) {
-	return weaponKeys(weapon).some((k) => k === "weapon_awp" || k === "awp");
+	return !!getWeaponMeta(weapon)?.isAwp;
 }
 
 function isSawedOff(weapon) {
-	return weaponKeys(weapon).some((k) => k === "weapon_sawedoff" || k === "sawedoff");
+	return !!getWeaponMeta(weapon)?.isSawedOff;
 }
 
-function hasInfiniteFor(s, weapon) {
-	if (!s || !s.active || !weapon || !weapon.IsValid()) return false;
+function hasInfiniteFor(s, weapon, meta = null) {
+	if (!s || !s.active || !weapon) return false;
 	if (s.ammoMode === 2) return true;
-	const wd = weapon.GetData();
-	if (wd && s.infTypes.has(wd.GetType())) return true;
+	const m = meta || getWeaponMeta(weapon);
+	if (!m) return false;
+	if (s.infTypes.has(m.type)) return true;
 	if (s.infClasses.size > 0) {
-		for (const k of weaponKeys(weapon)) {
+		for (const k of m.keys) {
 			if (s.infClasses.has(k)) return true;
 		}
 	}
 	return false;
 }
 
-function fillWeapon(weapon, withReserve = false) {
+function fillWeapon(weapon, withReserve = false, meta = null) {
 	if (!weapon || !weapon.IsValid()) return;
-	const wd = weapon.GetData();
-	if (!wd || !FIREARM_TYPES.has(wd.GetType())) return;
-	const maxClip = wd.GetMaxClipAmmo();
-	if (maxClip > 0 && weapon.GetClipAmmo() < maxClip) weapon.SetClipAmmo(maxClip);
-	if (withReserve) {
-		const maxRes = wd.GetMaxReserveAmmo();
-		if (maxRes > 0 && weapon.GetReserveAmmo() < maxRes) weapon.SetReserveAmmo(maxRes);
+	const m = meta || getWeaponMeta(weapon);
+	if (!m || !m.isGun) return;
+	if (m.maxClip > 0 && weapon.GetClipAmmo() < m.maxClip) weapon.SetClipAmmo(m.maxClip);
+	if (withReserve && m.maxReserve > 0 && weapon.GetReserveAmmo() < m.maxReserve) {
+		weapon.SetReserveAmmo(m.maxReserve);
 	}
 }
 
@@ -1684,7 +1848,10 @@ function fillAllPawnGuns(pawn, withReserve = true) {
 function fillMatchingInfinite(pawn, s) {
 	if (!pawn || !pawn.IsValid() || !pawn.IsAlive() || pawn.GetTeamNumber() !== TEAM_CT) return;
 	for (const w of [pawn.FindWeaponBySlot(CSGearSlot.RIFLE), pawn.FindWeaponBySlot(CSGearSlot.PISTOL), pawn.GetActiveWeapon()]) {
-		if (w && w.IsValid() && hasInfiniteFor(s, w)) fillWeapon(w, true);
+		if (w && w.IsValid()) {
+			const m = getWeaponMeta(w);
+			if (m && hasInfiniteFor(s, w, m)) fillWeapon(w, true, m);
+		}
 	}
 }
 
@@ -1692,21 +1859,17 @@ function ownerSessionOfGun(weapon) {
 	if (!weapon || !weapon.IsValid()) return null;
 	const owner = weapon.GetOwner();
 	if (!owner || !owner.IsValid() || !owner.IsAlive() || owner.GetTeamNumber() !== TEAM_CT) return null;
-	const c = owner.GetPlayerController();
-	const s = sessions.getByController(c);
+	const s = sessions.getByPawn(owner);
 	return (s && s.active) ? s : null;
 }
 
 function refillIfInfinite(weapon) {
 	if (sessions.fullInfAmmo.size === 0 && sessions.partialInfAmmo.size === 0) return;
 	const s = ownerSessionOfGun(weapon);
-	if (!s || !hasInfiniteFor(s, weapon)) return;
-	fillWeapon(weapon, true);
-	Instance.QueueAfterThinks(() => {
-		if (!weapon || !weapon.IsValid()) return;
-		const s2 = ownerSessionOfGun(weapon);
-		if (s2 && hasInfiniteFor(s2, weapon)) fillWeapon(weapon, true);
-	});
+	if (!s) return;
+	const m = getWeaponMeta(weapon);
+	if (!m || !hasInfiniteFor(s, weapon, m)) return;
+	fillWeapon(weapon, true, m);
 }
 
 function giveGun(pawn, info, s) {
@@ -1847,6 +2010,14 @@ function activateCard(cardId, slot, s, pawn) {
 					: `梵·醺儿：「盲盒调酒开箱成功！获得 +${reward} 硬币♪」`);
 			break;
 		}
+		case "s_cd_reduce":
+			if (!s.cdReduceSilver) {
+				s.cdReduceSilver = true;
+				if (s.eSprintReadyAt > now) s.eSprintReadyAt = Math.max(now, s.eSprintReadyAt - 2.0);
+				if (s.eDashReadyAt > now) s.eDashReadyAt = Math.max(now, s.eDashReadyAt - 2.0);
+			}
+			msg = `梵·醺儿：「清醒节拍生效！主动技能冷却 -2 秒（当前总计减免 ${s.activeCdReduce()} 秒）♪」`;
+			break;
 
 		// ---- 人类 · 黄金 ----
 		case "g_half_ammo":
@@ -1925,6 +2096,35 @@ function activateCard(cardId, slot, s, pawn) {
 			s.greedCup = true;
 			s.killBounty += 10;
 			msg = "梵·醺儿：「贪婪之杯！获币翻倍（10发=1币），击杀僵尸再赏 +10 币！」";
+			break;
+		case "g_glide":
+			s.glideEnabled = true;
+			s.glideActive = false;
+			s.glideGrav = 0.20;
+			s.glideMaxFall = 100;
+			s.statusNote = "空中按住空格滑翔缓降";
+			msg = "梵·醺儿：「微醺滑翔生效！空中下落时按住空格键展开缓降滑翔，松开或落地恢复♪」";
+			break;
+		case "g_dash_mini":
+			if (!s.eDashEnabled || s.eDashH < 325) {
+				s.eDashEnabled = true;
+				s.eDashH = 325;
+				s.eDashZ = 150;
+				s.eDashCd = 8.0;
+				s.eDashReadyAt = 0;
+				s.eSprintHeld = false;
+				sessions.eSprintSet.add(slot);
+				s.statusNote = `按E小喷 (CD ${Math.round(s.effectiveActiveCd(8.0))}s) 就绪`;
+			}
+			msg = `梵·醺儿：「威龙小喷就绪！按 E 键朝准星方向小幅飞跃突进（冷却 ${Math.round(s.effectiveActiveCd(8.0))} 秒）｜切勿用于卡bug！♪」`;
+			break;
+		case "g_cd_reduce":
+			if (!s.cdReduceGold) {
+				s.cdReduceGold = true;
+				if (s.eSprintReadyAt > now) s.eSprintReadyAt = Math.max(now, s.eSprintReadyAt - 3.0);
+				if (s.eDashReadyAt > now) s.eDashReadyAt = Math.max(now, s.eDashReadyAt - 3.0);
+			}
+			msg = `梵·醺儿：「极速续杯生效！主动技能冷却 -3 秒（当前总计减免 ${s.activeCdReduce()} 秒）♪」`;
 			break;
 
 		// ---- 人类 · 棱彩 ----
@@ -2071,13 +2271,16 @@ function activateCard(cardId, slot, s, pawn) {
 				msg = "梵·醺儿：「噗嗤……喝到地狱假酒（0.9×/50血），返你 120 硬币再去翻本吧～」";
 			}
 			break;
-		case "p_russian_r8":
-			s.russianR8 = true;
-			s.infClasses.add("weapon_awp");
-			sessions.partialInfAmmo.add(slot);
-			giveGun(pawn, QUICK_WEAPONS.buy_wep_awp, s);
-			s.statusNote = "轮盘大狙就绪：60%全弹秒杀 / 40%自爆";
-			msg = "梵·醺儿：「棱彩 · 轮盘大狙！AWP 上手，扣下扳机吧——每次开火 60% 全弹丸秒杀僵尸，40% 当场升天♪」";
+		case "p_dash_launch":
+			s.eDashEnabled = true;
+			s.eDashH = 650;
+			s.eDashZ = 300;
+			s.eDashCd = 10.0;
+			s.eDashReadyAt = 0;
+			s.eSprintHeld = false;
+			sessions.eSprintSet.add(slot);
+			s.statusNote = `按E大喷 (CD ${Math.round(s.effectiveActiveCd(10.0))}s) 就绪`;
+			msg = `梵·醺儿：「棱彩 · 嘉豪大喷就绪！按 E 键朝准星方向高速飞跃弹射（冷却 ${Math.round(s.effectiveActiveCd(10.0))} 秒）｜切勿用于卡bug！♪」`;
 			break;
 		case "p_nuke_nade":
 			s.nukeGrenade = true;
@@ -2088,12 +2291,12 @@ function activateCard(cardId, slot, s, pawn) {
 			s.eSprintEnabled = true;
 			s.eSprintSpeed = 2.0;
 			s.eSprintDur = 8.0;
-			s.eSprintCd = 30.0;
+			s.eSprintCd = 20.0;
 			s.eSprintReadyAt = 0;
 			s.eSprintHeld = false;
 			sessions.eSprintSet.add(slot);
 			s.statusNote = "按E超频 (2.0×/8s) 就绪";
-			msg = "梵·醺儿：「棱彩 · 烈酒超频就绪！按 E 键立刻爆发 2.0× 移速 8 秒（冷却 30 秒）♪」";
+			msg = `梵·醺儿：「棱彩 · 烈酒超频就绪！按 E 键立刻爆发 2.0× 移速 8 秒（冷却 ${Math.round(s.effectiveActiveCd(20.0))} 秒）♪」`;
 			break;
 
 		// ---- 僵尸海克斯 ----
@@ -2103,7 +2306,7 @@ function activateCard(cardId, slot, s, pawn) {
 			const add = cardId === "zm_p_speed" ? 0.15 : (cardId === "zm_g_speed" ? 0.10 : 0.05);
 			s.baseSpeed = Math.min(CFG.MAX_ZM_SPEED, Number((s.baseSpeed + add).toFixed(3)));
 			applyEffectiveSpeed(pawn, s);
-			msg = `梵·醺儿：「地速 +${Math.round(add * 100)}%！当前僵尸地速 ${s.baseSpeed.toFixed(2)}×（上限 1.30×）！」`;
+			msg = `梵·醺儿：「地速 +${Math.round(add * 100)}%！当前僵尸地速 ${s.baseSpeed.toFixed(2)}×（上限 1.25×）！」`;
 			break;
 		}
 		case "zm_s_hp":
@@ -2133,13 +2336,25 @@ function activateCard(cardId, slot, s, pawn) {
 			msg = `梵·醺儿：「棱彩 · 血宴再生！每秒自动恢复 ${s.zmRegenPerSec.toLocaleString()} 点生命值（复活保留）♪」`;
 			break;
 		case "zm_s_tank":
-		case "zm_g_tank":
-		case "zm_p_tank": {
-			const red = cardId === "zm_p_tank" ? 0.50 : (cardId === "zm_g_tank" ? 0.35 : 0.20);
+		case "zm_g_tank": {
+			const red = cardId === "zm_g_tank" ? 0.35 : 0.20;
 			s.zmTankReduce = Math.min(CFG.MAX_ZM_TANK_REDUCE, Number((s.zmTankReduce + red).toFixed(2)));
-			if (cardId === "zm_p_tank") s.zmTankSprint = true;
 			const unit = Math.max(3000, Math.round(CFG.ZM_TANK_DMG_UNIT * (1 - s.zmTankReduce)));
 			msg = `梵·醺儿：「承伤奖励升级！当前每承受 ${unit} 伤害 = +1 币（无上限）！」`;
+			break;
+		}
+		case "zm_p_bundle": {
+			const extraNames = [];
+			for (const tier of ["silver", "gold"]) {
+				const extra = drawCard(TEAM_T, new Set(s.ownedCards), tier);
+				if (extra) {
+					activateCard(extra.id, slot, s, pawn);
+					extraNames.push(extra.name);
+				}
+			}
+			msg = extraNames.length > 0
+				? `梵·醺儿：「棱彩 · 买一送一！额外激活僵尸海克斯【${extraNames.join("】【")}】♪」`
+				: "梵·醺儿：「棱彩 · 买一送一触发啦♪」";
 			break;
 		}
 		case "zm_g_jump":
@@ -2151,25 +2366,32 @@ function activateCard(cardId, slot, s, pawn) {
 			msg = `梵·醺儿：「${title}！僵尸重力 -${sub.toFixed(2)}，当前 ${s.gravity.toFixed(2)}×（最低 0.75×，复活保留）♪」`;
 			break;
 		}
-		case "zm_p_stealth":
-			s.zmAlpha = 122;
-			applyAlphaRaw(pawn, s.effectiveAlpha(), s);
-			s.statusNote = "醉影幽灵 (Alpha 122)";
-			msg = "梵·醺儿：「棱彩 · 醉影幽灵！你的身形已半透明化（Alpha 122），复活也会保留哦♪」";
+		case "zm_p_tycoon": {
+			s.wallet.deposit(100);
+			s.freeRerolls += 2;
+			s.zmTankReduce = Math.min(CFG.MAX_ZM_TANK_REDUCE, Number((s.zmTankReduce + 0.50).toFixed(2)));
+			const unit = Math.max(3000, Math.round(CFG.ZM_TANK_DMG_UNIT * (1 - s.zmTankReduce)));
+			msg = `梵·醺儿：「棱彩 · 尸王印钞机！立刻 +100 硬币、+2 次免费刷新，当前每承受 ${unit} 伤害 = +1 币（复活保留）♪」`;
 			break;
+		}
 		case "zm_p_sprint":
 			s.eSprintEnabled = true;
 			s.eSprintSpeed = 1.5;
 			s.eSprintDur = 3.0;
-			s.eSprintCd = 30.0;
+			s.eSprintCd = 20.0;
 			s.eSprintReadyAt = 0;
 			s.eSprintHeld = false;
 			sessions.eSprintSet.add(slot);
 			s.statusNote = "按E冲锋 (1.5×/3s) 就绪";
-			msg = "梵·醺儿：「棱彩 · 狂暴冲锋就绪！按 E 键爆发 1.5× 移速 3 秒（冷却 30 秒，复活保留）♪」";
+			msg = "梵·醺儿：「棱彩 · 狂暴冲锋就绪！按 E 键爆发 1.5× 移速 3 秒（冷却 20 秒，复活保留）♪」";
 			break;
 	}
 
+	s.hasDmgMod = !!(
+		s.gunDmgBonus > 0 || s.hsDmgBonus > 0 || s.closeBonus > 0 ||
+		s.critChance > 0 || s.heDmgBonus > 0 || s.pierceArmor ||
+		s.specWeaponBonus.size > 0 || s.nukeGrenade
+	);
 	scheduler.wake();
 	return msg;
 }
@@ -2188,6 +2410,7 @@ const scheduler = {
 		return (
 			(!roundState.ended && sessions.bySlot.size > 0) ||
 			roundState.humanOpen ||
+			sessions.zmSyncQueue.size > 0 ||
 			sessions.hudDirty.size > 0 ||
 			sessions.fullInfAmmo.size > 0 ||
 			sessions.partialInfAmmo.size > 0 ||
@@ -2224,11 +2447,15 @@ const scheduler = {
 		if (roundState.ended || sessions.bySlot.size === 0) return;
 		const humanOk = roundState.isHumanWindowOpen(now);
 		for (const [slot, s] of sessions.bySlot) {
+			if (s.isBot) continue;
 			const canShortcut = s.shopOpen || s.team === TEAM_T || (s.team === TEAM_CT && humanOk);
-			const canESprint = s.active && s.eSprintEnabled && !s.shopOpen;
-			if (!canShortcut && !canESprint) {
+			const canESkill = s.active && (s.eSprintEnabled || s.eDashEnabled) && !s.shopOpen;
+			const canGlide = s.active && s.glideEnabled;
+			const canWallKick = s.active && s.wallKickEnabled;
+			if (!canShortcut && !canESkill && !canGlide && !canWallKick) {
 				s.shortcutHeld = false;
 				s.eSprintHeld = false;
+				s.wallJumpHeld = false;
 				continue;
 			}
 			const c = s.controller;
@@ -2237,6 +2464,8 @@ const scheduler = {
 			if (!p || !p.IsValid() || !p.IsAlive()) {
 				s.shortcutHeld = false;
 				s.eSprintHeld = false;
+				s.wallJumpHeld = false;
+				s.glideActive = false;
 				continue;
 			}
 			if (canShortcut) {
@@ -2258,24 +2487,274 @@ const scheduler = {
 					s.shortcutHeld = false;
 				}
 			}
-			if (canESprint) {
+			if (canESkill) {
 				const pressE = p.IsInputPressed(CSInputs.USE);
 				if (pressE) {
 					if (!s.eSprintHeld) {
 						s.eSprintHeld = true;
-						if (now >= s.eSprintReadyAt) {
+						let fired = false;
+						if (s.eSprintEnabled && now >= s.eSprintReadyAt) {
+							const sprintCd = s.effectiveActiveCd(s.eSprintCd);
 							s.burstSpeed = s.eSprintSpeed;
 							s.burstUntil = now + s.eSprintDur;
-							s.eSprintReadyAt = now + s.eSprintCd;
+							s.eSprintReadyAt = now + sprintCd;
 							const tag = s.team === TEAM_T ? "冲锋" : "超频";
 							s.statusNote = `⚡ ${tag} ${s.eSprintSpeed.toFixed(1)}× (${Math.ceil(s.eSprintDur)}s)`;
 							sessions.burstSet.add(slot);
-							sessions.hudDirty.add(slot);
 							applyEffectiveSpeed(p, s);
+							fired = true;
 						}
+						if (s.eDashEnabled && now >= s.eDashReadyAt) {
+							const ang = p.GetEyeAngles();
+							const rad = (ang.yaw * Math.PI) / 180;
+							const vx = Math.cos(rad) * s.eDashH;
+							const vy = Math.sin(rad) * s.eDashH;
+							const curVel = p.GetAbsVelocity();
+							const vz = Math.min(Math.max(450, s.eDashZ), Math.max(curVel.z, 0) + s.eDashZ);
+							try { p.Teleport({ velocity: { x: vx, y: vy, z: vz } }); } catch (e) {}
+							const dashCd = s.effectiveActiveCd(s.eDashCd);
+							s.eDashReadyAt = now + dashCd;
+							const dTag = s.eDashH >= 500 ? "嘉豪大喷" : "威龙小喷";
+							if (!fired) s.statusNote = dashCd > 0 ? `⚡ ${dTag}！CD ${Math.ceil(dashCd)}s` : `⚡ ${dTag}！(0 CD)`;
+							fired = true;
+						}
+						if (fired) sessions.markHudDirty(slot, s);
 					}
 				} else if (s.eSprintHeld) {
 					s.eSprintHeld = false;
+				}
+			}
+			if (canGlide) {
+				const inAir = !p.GetGroundEntity();
+				const holdJump = inAir && p.IsInputPressed(CSInputs.JUMP);
+				const vel = holdJump ? p.GetAbsVelocity() : null;
+				const wantGlide = !!(vel && vel.z < 10);
+				if (wantGlide) {
+					if (!s.glideActive) {
+						s.glideActive = true;
+						applyGravityRaw(p, s.glideGrav, true);
+						if (vel.z < -s.glideMaxFall) {
+							try { p.Teleport({ velocity: { x: vel.x, y: vel.y, z: -s.glideMaxFall } }); } catch (e) {}
+							s.glideBrakeAt = now + 0.5;
+						}
+					} else if (vel.z < -(s.glideMaxFall + 60) && now >= s.glideBrakeAt) {
+						try { p.Teleport({ velocity: { x: vel.x, y: vel.y, z: -s.glideMaxFall } }); } catch (e) {}
+						s.glideBrakeAt = now + 0.5;
+					}
+				} else if (s.glideActive) {
+					s.glideActive = false;
+					applyGravityRaw(p, s.gravity);
+				}
+			}
+			if (canWallKick) {
+				const pressJump = p.IsInputPressed(CSInputs.JUMP);
+				if (pressJump) {
+					if (!s.wallJumpHeld) {
+						s.wallJumpHeld = true;
+						if (!p.GetGroundEntity() && now >= s.wallKickReadyAt) {
+							const orig = p.GetAbsOrigin();
+							const start = { x: orig.x, y: orig.y, z: orig.z + 36 };
+							const ang = p.GetEyeAngles();
+							const rad = (ang.yaw * Math.PI) / 180;
+							const fx = Math.cos(rad);
+							const fy = Math.sin(rad);
+							const rx = Math.sin(rad);
+							const ry = -Math.cos(rad);
+							const dirs = [
+								[-rx, -ry],
+								[rx, ry],
+								[(fx - rx) * 0.7071, (fy - ry) * 0.7071],
+								[(fx + rx) * 0.7071, (fy + ry) * 0.7071],
+								[fx, fy],
+							];
+							let bestHit = null;
+							for (const [dx, dy] of dirs) {
+								const tr = Instance.TraceLine({
+									start,
+									end: { x: start.x + dx * 46, y: start.y + dy * 46, z: start.z },
+									ignoreEntity: p,
+									ignorePlayers: true,
+								});
+								if (tr && tr.didHit && Math.abs(tr.normal.z) < 0.45) {
+									if (!bestHit || tr.fraction < bestHit.fraction) bestHit = tr;
+								}
+							}
+							if (bestHit) {
+								const nLen = Math.hypot(bestHit.normal.x, bestHit.normal.y) || 1;
+								const nx = bestHit.normal.x / nLen;
+								const ny = bestHit.normal.y / nLen;
+								const dot = fx * nx + fy * ny;
+								let tx = fx;
+								let ty = fy;
+								if (dot < 0) {
+									tx = fx - dot * nx;
+									ty = fy - dot * ny;
+									const tLen = Math.hypot(tx, ty);
+									if (tLen > 0.05) { tx /= tLen; ty /= tLen; }
+									else { tx = nx; ty = ny; }
+								}
+								const vx = tx * s.wallKickFwd + nx * s.wallKickOut;
+								const vy = ty * s.wallKickFwd + ny * s.wallKickOut;
+								const vz = s.wallKickZ;
+								try { p.Teleport({ velocity: { x: vx, y: vy, z: vz } }); } catch (e) {}
+								s.wallKickReadyAt = now + s.wallKickCd;
+								s.statusNote = "⚡ 铁驭蹬墙弹射！";
+								sessions.markHudDirty(slot, s);
+							}
+						}
+					}
+				} else if (s.wallJumpHeld) {
+					s.wallJumpHeld = false;
+				}
+			}
+		}
+	},
+
+	pollWallRun(now) {
+		if (roundState.ended || sessions.wallRunSet.size === 0) return;
+		for (const slot of sessions.wallRunSet) {
+			const s = sessions.getBySlot(slot);
+			if (!s || !s.wallRunEnabled) { sessions.wallRunSet.delete(slot); continue; }
+			if (!s.active) continue;
+			const c = s.controller;
+			if (!c || !c.IsValid() || !c.IsConnected()) { sessions.wallRunSet.delete(slot); continue; }
+			const p = c.GetPlayerPawn();
+			if (!p || !p.IsValid() || !p.IsAlive()) {
+				s.wallRunActive = false;
+				s.wallRunJumpHeld = false;
+				continue;
+			}
+			const inAir = !p.GetGroundEntity();
+			const holdW = p.IsInputPressed(CSInputs.FORWARD);
+			const holdDuck = p.IsInputPressed(CSInputs.DUCK);
+			const pressJump = p.IsInputPressed(CSInputs.JUMP);
+			const jumpEdge = pressJump && !s.wallRunJumpHeld;
+			s.wallRunJumpHeld = pressJump;
+
+			const ang = p.GetEyeAngles();
+			const rad = (ang.yaw * Math.PI) / 180;
+			const fx = Math.cos(rad);
+			const fy = Math.sin(rad);
+			const rx = Math.sin(rad);
+			const ry = -Math.cos(rad);
+			const orig = p.GetAbsOrigin();
+			const start = { x: orig.x, y: orig.y, z: orig.z + 36 };
+
+			if (s.wallRunActive) {
+				// 1. 贴墙跑时按空格 -> 出墙蹬墙弹射！
+				if (jumpEdge) {
+					const nx = s.wallRunNx;
+					const ny = s.wallRunNy;
+					s.wallRunActive = false;
+					s.wallRunLockUntil = now + 0.30;
+					applyGravityRaw(p, s.gravity);
+					const dot = fx * nx + fy * ny;
+					let tx = fx;
+					let ty = fy;
+					if (dot < 0) {
+						tx = fx - dot * nx;
+						ty = fy - dot * ny;
+						const tLen = Math.hypot(tx, ty);
+						if (tLen > 0.05) { tx /= tLen; ty /= tLen; }
+						else { tx = nx; ty = ny; }
+					}
+					const vx = tx * s.wallRunKickFwd + nx * s.wallRunKickOut;
+					const vy = ty * s.wallRunKickFwd + ny * s.wallRunKickOut;
+					try { p.Teleport({ velocity: { x: vx, y: vy, z: s.wallRunKickZ } }); } catch (e) {}
+					s.statusNote = "⚡ 出墙弹射！";
+					sessions.markHudDirty(slot, s);
+					continue;
+				}
+				// 2. 落地 / 松W / 蹲 / 超时 -> 脱离墙面
+				const elapsed = now - s.wallRunStartAt;
+				if (!inAir || !holdW || holdDuck || elapsed > s.wallRunMaxDur) {
+					s.wallRunActive = false;
+					s.wallRunLockUntil = now + 0.20;
+					applyGravityRaw(p, s.gravity);
+					s.statusNote = "贴墙跑就绪（空中贴墙按W）";
+					sessions.markHudDirty(slot, s);
+					continue;
+				}
+				// 3. 持续检测当前贴着的墙面（支持弧墙）
+				let hit = Instance.TraceLine({
+					start,
+					end: { x: start.x - s.wallRunNx * 48, y: start.y - s.wallRunNy * 48, z: start.z },
+					ignoreEntity: p,
+					ignorePlayers: true,
+				});
+				if (!hit || !hit.didHit || Math.abs(hit.normal.z) >= 0.40) {
+					hit = null;
+					for (const [dx, dy] of [[-rx, -ry], [rx, ry]]) {
+						const tr = Instance.TraceLine({
+							start,
+							end: { x: start.x + dx * 46, y: start.y + dy * 46, z: start.z },
+							ignoreEntity: p,
+							ignorePlayers: true,
+						});
+						if (tr && tr.didHit && Math.abs(tr.normal.z) < 0.40) {
+							if (!hit || tr.fraction < hit.fraction) hit = tr;
+						}
+					}
+				}
+				if (!hit) {
+					s.wallRunActive = false;
+					applyGravityRaw(p, s.gravity);
+					s.statusNote = "贴墙跑就绪（空中贴墙按W）";
+					sessions.markHudDirty(slot, s);
+					continue;
+				}
+				const nLen = Math.hypot(hit.normal.x, hit.normal.y) || 1;
+				const nx = hit.normal.x / nLen;
+				const ny = hit.normal.y / nLen;
+				s.wallRunNx = nx;
+				s.wallRunNy = ny;
+				// 计算沿墙切线方向（与准星一致的一侧）
+				let tx = -ny;
+				let ty = nx;
+				if (fx * tx + fy * ty < 0) { tx = -tx; ty = -ty; }
+				if (fx * tx + fy * ty < 0.15) {
+					s.wallRunActive = false;
+					s.wallRunLockUntil = now + 0.20;
+					applyGravityRaw(p, s.gravity);
+					continue;
+				}
+				const hug = hit.fraction > 0.55 ? 45 : 0;
+				const vx = tx * s.wallRunSpeed - nx * hug;
+				const vy = ty * s.wallRunSpeed - ny * hug;
+				const vz = elapsed < 0.30 ? 25 : (elapsed < Math.max(0.8, s.wallRunMaxDur - 0.8) ? 0 : -40);
+				try { p.Teleport({ velocity: { x: vx, y: vy, z: vz } }); } catch (e) {}
+			} else if (inAir && holdW && !holdDuck && now >= s.wallRunLockUntil) {
+				let bestHit = null;
+				for (const [dx, dy] of [[-rx, -ry], [rx, ry]]) {
+					const tr = Instance.TraceLine({
+						start,
+						end: { x: start.x + dx * 44, y: start.y + dy * 44, z: start.z },
+						ignoreEntity: p,
+						ignorePlayers: true,
+					});
+					if (tr && tr.didHit && Math.abs(tr.normal.z) < 0.35) {
+						if (!bestHit || tr.fraction < bestHit.fraction) bestHit = tr;
+					}
+				}
+				if (bestHit) {
+					const nLen = Math.hypot(bestHit.normal.x, bestHit.normal.y) || 1;
+					const nx = bestHit.normal.x / nLen;
+					const ny = bestHit.normal.y / nLen;
+					let tx = -ny;
+					let ty = nx;
+					if (fx * tx + fy * ty < 0) { tx = -tx; ty = -ty; }
+					if (fx * tx + fy * ty >= 0.30) {
+						s.wallRunActive = true;
+						s.wallRunNx = nx;
+						s.wallRunNy = ny;
+						s.wallRunStartAt = now;
+						applyGravityRaw(p, 0.05, true);
+						try {
+							p.Teleport({ velocity: { x: tx * s.wallRunSpeed, y: ty * s.wallRunSpeed, z: 30 } });
+						} catch (e) {}
+						s.statusNote = "⚡ 贴墙跑中（按空格出墙弹射）";
+						sessions.markHudDirty(slot, s);
+					}
 				}
 			}
 		}
@@ -2284,8 +2763,10 @@ const scheduler = {
 	tick() {
 		const now = Instance.GetGameTime();
 
-		// 0. 快捷键 Shift+F（静步 + 检视）开关商店面板（62.5ms，超轻量短路判定）
+		// 0. 快捷键 Shift+F / E 技能（8Hz）+ 贴墙跑测试（按需 20Hz）+ 零 Promise 僵尸错峰同步队列
+		this.pollWallRun(now);
 		this.pollShortcuts(now);
+		processZombieSyncQueue(now);
 
 		if (vault.dirty && now >= vault.flushAt) vault.flush(false);
 
@@ -2300,7 +2781,7 @@ const scheduler = {
 						s.burstSpeed = 1.0;
 						if (s.statusNote.includes("加速") || s.statusNote.includes("冲刺")) {
 							s.statusNote = "";
-							sessions.hudDirty.add(slot);
+							sessions.markHudDirty(slot, s);
 						}
 						sessions.burstSet.delete(slot);
 						const p = s.controller?.IsValid() ? s.controller.GetPlayerPawn() : null;
@@ -2331,17 +2812,20 @@ const scheduler = {
 			this.lastFastAt = now;
 		}
 
-		// 3. HUD 节流刷新（0.25s；商店开着时只增量刷新余额与按钮状态，不重绘全部卡牌）
+		// 3. HUD 分帧节流刷新（1.0s 周期，每帧最多刷 12 人，彻底避免 64 人齐刷尖峰）
 		if (sessions.hudDirty.size > 0 && now - this.lastHudAt >= CFG.HUD_STEP) {
+			let processed = 0;
 			for (const slot of sessions.hudDirty) {
+				sessions.hudDirty.delete(slot);
 				const s = sessions.getBySlot(slot);
-				if (s && s.controller && s.controller.IsValid() && s.controller.IsConnected()) {
+				if (s && !s.isBot && s.controller && s.controller.IsValid() && s.controller.IsConnected()) {
 					renderPlayerHud(s.controller, slot);
 					if (s.shopOpen) renderShopBalanceQuick(slot);
+					processed++;
+					if (processed >= CFG.HUD_BATCH_PER_TICK) break;
 				}
 			}
-			sessions.hudDirty.clear();
-			this.lastHudAt = now;
+			if (sessions.hudDirty.size === 0) this.lastHudAt = now;
 		}
 
 		// 4. 每秒周期效果（80s 截止 / 无限弹兜底 / 30s 补弹 / 回血 / 定时雷）
@@ -2403,19 +2887,30 @@ const scheduler = {
 			}
 			for (const slot of sessions.eSprintSet) {
 				const s = sessions.getBySlot(slot);
-				if (!s || !s.eSprintEnabled) { sessions.eSprintSet.delete(slot); continue; }
+				if (!s || (!s.eSprintEnabled && !s.eDashEnabled)) { sessions.eSprintSet.delete(slot); continue; }
 				if (!s.active) continue;
 				const c = s.controller;
 				if (!c || !c.IsValid() || !c.IsConnected()) { sessions.eSprintSet.delete(slot); continue; }
-				const tag = s.team === TEAM_T ? "冲锋" : "超频";
-				let nextNote;
-				if (now < s.burstUntil && s.burstSpeed >= s.eSprintSpeed - 0.01) {
-					nextNote = `⚡ ${tag} ${s.eSprintSpeed.toFixed(1)}× (${Math.ceil(s.burstUntil - now)}s)`;
-				} else if (now < s.eSprintReadyAt) {
-					nextNote = `按E${tag} CD ${Math.ceil(s.eSprintReadyAt - now)}s`;
-				} else {
-					nextNote = `按E${tag} (${s.eSprintSpeed.toFixed(1)}×/${Math.round(s.eSprintDur)}s) 就绪`;
+				const parts = [];
+				if (s.eSprintEnabled) {
+					const tag = s.team === TEAM_T ? "冲锋" : "超频";
+					if (now < s.burstUntil && s.burstSpeed >= s.eSprintSpeed - 0.01) {
+						parts.push(`⚡ ${tag} ${s.eSprintSpeed.toFixed(1)}× (${Math.ceil(s.burstUntil - now)}s)`);
+					} else if (now < s.eSprintReadyAt) {
+						parts.push(`按E${tag} CD ${Math.ceil(s.eSprintReadyAt - now)}s`);
+					} else {
+						parts.push(`按E${tag} 就绪`);
+					}
 				}
+				if (s.eDashEnabled) {
+					const dTag = s.eDashH >= 500 ? "大喷" : "小喷";
+					if (now < s.eDashReadyAt) {
+						parts.push(`按E${dTag} CD ${Math.ceil(s.eDashReadyAt - now)}s`);
+					} else {
+						parts.push(`按E${dTag} 就绪`);
+					}
+				}
+				const nextNote = parts.join(" | ");
 				if (s.statusNote !== nextNote) {
 					s.statusNote = nextNote;
 					sessions.hudDirty.add(slot);
@@ -2431,11 +2926,11 @@ const scheduler = {
 				sessions.invalidateAllHudCaches();
 			}
 			if (cachedShopHud && !cachedShopHud.IsValid()) cachedShopHud = null;
-			if (cachedSpeedMod && !cachedSpeedMod.IsValid()) cachedSpeedMod = null;
+			if (cachedSpeedMod && !cachedSpeedMod.IsValid()) { cachedSpeedMod = null; speedModSpawnTried = false; }
 			for (const set of [
 				sessions.fullInfAmmo, sessions.partialInfAmmo, sessions.halfAmmo,
 				sessions.timedAmmo, sessions.regenSet, sessions.heSet,
-				sessions.burstSet, sessions.wepSpeedSet, sessions.eSprintSet,
+				sessions.burstSet, sessions.wepSpeedSet, sessions.eSprintSet, sessions.wallRunSet,
 			]) {
 				for (const slot of set) {
 					const s = sessions.getBySlot(slot);
@@ -2449,7 +2944,9 @@ const scheduler = {
 			this.sleepIfIdle();
 			return;
 		}
-		const step = (!roundState.ended && sessions.bySlot.size > 0) ? CFG.INPUT_STEP : CFG.TICK_STEP;
+		const step = (!roundState.ended && sessions.wallRunSet.size > 0)
+			? 0.05
+			: ((!roundState.ended && sessions.bySlot.size > 0) ? CFG.INPUT_STEP : CFG.TICK_STEP);
 		Instance.SetNextThink(now + step);
 	},
 };
@@ -2603,6 +3100,8 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 		s.picking = false;
 		s.offeredCards = [];
 		s.paidRerolls = 0;
+		s.rerollCdUntil = 0;
+		if (roundState.encounter?.id === "free_reroll") s.freeRerolls = 10;
 		const fb = activateCard(chosen, slot, s, pawn);
 		sessions.hudDirty.delete(slot);
 		renderShopPanel(slot, fb);
@@ -2614,6 +3113,19 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 	if (id === "hex_reroll_0" || id === "hex_reroll_1" || id === "hex_reroll_2") {
 		const idx = parseInt(id.slice(-1), 10);
 		if (!s.picking || idx < 0 || idx >= s.offeredCards.length) return;
+		if (roundState.encounter?.id === "free_reroll") {
+			const now = Instance.GetGameTime();
+			if (now < s.rerollCdUntil) {
+				shopHud.SetDialogVariableStringForPlayer(
+					slot,
+					"feedback_text",
+					"feedback",
+					`梵·醺儿：「防卡顿冷却中，请 ${(s.rerollCdUntil - now).toFixed(1)} 秒后再刷新哦～」`
+				);
+				return;
+			}
+			s.rerollCdUntil = now + 1.0;
+		}
 		const cost = singleRerollCost(s);
 		if (s.freeRerolls > 0) {
 			s.freeRerolls -= 1;
@@ -2637,6 +3149,19 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 	// 全卡刷新
 	if (id === "hex_reroll_all") {
 		if (!s.picking) return;
+		if (roundState.encounter?.id === "free_reroll") {
+			const now = Instance.GetGameTime();
+			if (now < s.rerollCdUntil) {
+				shopHud.SetDialogVariableStringForPlayer(
+					slot,
+					"feedback_text",
+					"feedback",
+					`梵·醺儿：「防卡顿冷却中，请 ${(s.rerollCdUntil - now).toFixed(1)} 秒后再刷新哦～」`
+				);
+				return;
+			}
+			s.rerollCdUntil = now + 1.0;
+		}
 		const cost = allRerollCost(s);
 		if (s.freeRerolls > 0) {
 			s.freeRerolls -= 1;
@@ -2686,6 +3211,31 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 					? `梵·醺儿：「花费 ${cost} 硬币开启海克斯三选一！祝你好运♪」`
 					: `梵·醺儿：「花费 ${cost} 硬币追加一次海克斯三选一！祝你好运♪」`)
 		);
+		renderPlayerHud(player, slot);
+		return;
+	}
+
+	// 奇遇限时直购：仅在【无限弹直购夜】奇遇回合限时开放，300 硬币直购全枪真无限子弹（不占海克斯槽位）
+	if (id === "buy_inf_ammo_pity") {
+		if (team !== TEAM_CT || roundState.encounter?.id !== "inf_ammo_pity") return;
+		if (s.ammoMode === 2) {
+			renderShopPanel(slot, "梵·醺儿：「你本回合已经有全枪真无限子弹啦，不用重复购买咯～」");
+			return;
+		}
+		const price = CFG.INF_AMMO_PITY_PRICE;
+		if (!s.wallet.spend(price)) {
+			renderShopPanel(slot, `梵·醺儿：「限时直购无限子弹需要 ${price} 硬币哦，硬币还差一点呢～」`);
+			return;
+		}
+		s.active = true;
+		s.ammoMode = 2;
+		s.infPityBought = true;
+		sessions.timedAmmo.delete(slot);
+		sessions.fullInfAmmo.add(slot);
+		fillAllPawnGuns(pawn, true);
+		scheduler.wake();
+		sessions.hudDirty.delete(slot);
+		renderShopPanel(slot, "梵·醺儿：「花费 300 硬币解锁全枪真无限子弹！本回合永不换弹♪」");
 		renderPlayerHud(player, slot);
 		return;
 	}
@@ -2768,80 +3318,25 @@ Instance.OnGunFire(({ weapon }) => {
 	if (sessions.fullInfAmmo.size === 0 && sessions.partialInfAmmo.size === 0 && sessions.halfAmmo.size === 0) return;
 	const s = ownerSessionOfGun(weapon);
 	if (!s) return;
-	const wd = weapon.GetData();
-	if (!wd || !FIREARM_TYPES.has(wd.GetType())) return;
+	const meta = getWeaponMeta(weapon);
+	if (!meta || !meta.isGun) return;
 
-	// 轮盘大狙：每次 AWP 开火只判定 1 次（0.15s 防多弹丸重复触发）；40% 炸膛自爆 / 60% 本次全弹丸命中的僵尸全部秒杀
-	if (s.russianR8 && isAwp(weapon)) {
-		const now = Instance.GetGameTime();
-		if (now - s.r8LastFireAt >= 0.15) {
-			s.r8LastFireAt = now;
-			const owner = weapon.GetOwner();
-			if (Math.random() < 0.40) {
-				s.r8KillUntil = -1;
-				s.r8MisfireUntil = now + 0.10;
-				s.statusNote = "轮盘大狙：炸膛自爆！";
-				sessions.hudDirty.add(s.slot);
-				scheduler.wake();
-				if (now >= roundState.r8ToastCdUntil) {
-					roundState.r8ToastCdUntil = now + 2.5;
-					const line = R8_BOOM_LINES[Math.floor(Math.random() * R8_BOOM_LINES.length)];
-					broadcastHudToast(line, "ToastDanger", 3.8);
-				}
+	// 保留开枪即补真无限子弹，去掉每发 QueueAfterThinks 闭包与冗余备弹读写（1s 周期兜底补备弹）
+	if (hasInfiniteFor(s, weapon, meta)) {
+		if (meta.maxClip > 0) {
+			weapon.SetClipAmmo(meta.maxClip);
+			if (meta.maxClip <= 1) {
 				Instance.QueueAfterThinks(() => {
-					if (!owner || !owner.IsValid() || !owner.IsAlive()) return;
-					s.r8BoomActive = true;
-					s.r8BoomUntil = Instance.GetGameTime() + 0.05;
-					try {
-						try {
-							const pos = owner.GetAbsOrigin();
-							const proj = Instance.SpawnGrenadeProjectile({
-								type: CSGrenadeType.HE,
-								thrower: owner,
-								position: { x: pos.x, y: pos.y, z: pos.z + 32 },
-								velocity: { x: 0, y: 0, z: 0 },
-							});
-							if (proj && proj.IsValid()) proj.Detonate();
-						} catch (e) {}
-						owner.TakeDamage({
-							damage: 999999,
-							damageTypes: CSDamageTypes.BLAST,
-							damageFlags: CSDamageFlags.IGNORE_ARMOR | CSDamageFlags.FORCE_DEATH,
-						});
-					} finally {
-						s.r8BoomActive = false;
-					}
+					if (weapon && weapon.IsValid()) weapon.SetClipAmmo(meta.maxClip);
 				});
-				return;
-			} else {
-				s.r8MisfireUntil = -1;
-				s.r8KillUntil = now + 0.10;
 			}
-		} else if (now <= s.r8MisfireUntil) {
-			return;
 		}
-	}
-
-	if (hasInfiniteFor(s, weapon)) {
-		fillWeapon(weapon, true);
-		Instance.QueueAfterThinks(() => {
-			if (!weapon || !weapon.IsValid()) return;
-			const s2 = ownerSessionOfGun(weapon);
-			if (s2 && hasInfiniteFor(s2, weapon)) fillWeapon(weapon, true);
-		});
 		return;
 	}
 
-	if (s.halfInfAmmo && Math.random() < 0.5) {
-		const maxClip = wd.GetMaxClipAmmo();
-		if (!maxClip || maxClip <= 0) return;
-		Instance.QueueAfterThinks(() => {
-			if (!weapon || !weapon.IsValid()) return;
-			const s2 = ownerSessionOfGun(weapon);
-			if (!s2 || !s2.halfInfAmmo || hasInfiniteFor(s2, weapon)) return;
-			const post = weapon.GetClipAmmo();
-			if (post < maxClip) weapon.SetClipAmmo(Math.min(maxClip, post + 1));
-		});
+	if (s.halfInfAmmo && meta.maxClip > 0 && Math.random() < 0.5) {
+		const cur = weapon.GetClipAmmo();
+		if (cur < meta.maxClip) weapon.SetClipAmmo(Math.min(meta.maxClip, cur + 1));
 	}
 });
 
@@ -2875,31 +3370,24 @@ Instance.OnModifyPlayerDamage((event) => {
 	const attacker = event.attacker;
 	if (!(victim instanceof CSPlayerPawn)) return;
 
-	// 屏蔽轮盘左轮自爆特效 HE 的一切溅射伤害（确保 0 误伤队友）
-	if ((attacker instanceof CSPlayerPawn) && (event.damageTypes & CSDamageTypes.BLAST) !== 0) {
-		const aS = sessions.getByController(attacker.GetPlayerController());
-		if (aS && (aS.r8BoomActive || Instance.GetGameTime() <= aS.r8BoomUntil)) {
-			return { abort: true };
-		}
-	}
-
-	// 人类受击：解酒护膜（环境/Boss 减伤）+ 不死酒徒护盾（不挡轮盘大狙自爆）
-	if (victim.GetTeamNumber() === TEAM_CT) {
-		const vS = sessions.getByController(victim.GetPlayerController());
-		if (vS && vS.r8BoomActive) return;
+	// 人类受击：解酒护膜（环境/Boss 减伤）+ 不死酒徒护盾（不挡僵尸抓击）
+	const vicTeam = victim.GetTeamNumber();
+	if (vicTeam === TEAM_CT) {
+		const vS = sessions.getByPawn(victim);
+		if (!vS || !vS.active || (vS.envDmgReduce <= 0 && vS.undyingCharges <= 0)) return;
 		const fromPlayer = (attacker instanceof CSPlayerPawn);
 		const fromZm = fromPlayer && attacker.GetTeamNumber() === TEAM_T;
 		let dmg = event.damage;
 		let reduced = false;
 		if (
-			vS && vS.active && vS.envDmgReduce > 0 && !fromPlayer &&
+			vS.envDmgReduce > 0 && !fromPlayer &&
 			dmg > 0 && dmg < 999999 && (event.damageFlags & CSDamageFlags.FORCE_DEATH) === 0
 		) {
 			dmg = Math.max(1, Math.round(dmg * (1 - vS.envDmgReduce)));
 			reduced = true;
 		}
 		if (
-			vS && vS.active && vS.undyingCharges > 0 && !fromZm &&
+			vS.undyingCharges > 0 && !fromZm &&
 			dmg >= victim.GetHealth() && dmg < 999999 &&
 			(event.damageFlags & CSDamageFlags.FORCE_DEATH) === 0
 		) {
@@ -2909,7 +3397,7 @@ Instance.OnModifyPlayerDamage((event) => {
 			vS.burstUntil = now + 3.0;
 			vS.statusNote = "不死护盾触发！加速逃离 3s";
 			sessions.burstSet.add(vS.slot);
-			sessions.hudDirty.add(vS.slot);
+			sessions.markHudDirty(vS.slot, vS);
 			applyEffectiveSpeed(victim, vS);
 			scheduler.wake();
 			return { abort: true };
@@ -2918,17 +3406,17 @@ Instance.OnModifyPlayerDamage((event) => {
 		return;
 	}
 
-	// 僵尸受击：人类增伤（通用 +25% 封顶，单枪专精 +50% 与奇遇全枪增伤独立）+ 轮盘大狙/核弹雷秒杀
-	if (victim.GetTeamNumber() !== TEAM_T) return;
+	// 僵尸受击：O(1) WeakMap 查人查枪 + 无增伤卡极速早退
+	if (vicTeam !== TEAM_T) return;
 	if (!(attacker instanceof CSPlayerPawn) || attacker === victim || attacker.GetTeamNumber() !== TEAM_CT) return;
-	const aS = sessions.getByController(attacker.GetPlayerController());
+	const aS = sessions.getByPawn(attacker);
 	const encGunBonus = roundState.humanGunBonusExtra();
-	if ((!aS || !aS.active) && encGunBonus <= 0) return;
+	if ((!aS || !aS.active || !aS.hasDmgMod) && encGunBonus <= 0) return;
 
 	const isBlast = (event.damageTypes & CSDamageTypes.BLAST) !== 0;
 	const weapon = event.weapon;
-	const wd = weapon && weapon.IsValid() ? weapon.GetData() : null;
-	const isGun = !!(wd && FIREARM_TYPES.has(wd.GetType()));
+	const meta = weapon ? getWeaponMeta(weapon) : null;
+	const isGun = !!(meta && meta.isGun);
 
 	// 核弹雷：每颗高爆雷丢出时独立判定 1 次 20%，触发则本次爆炸命中的所有僵尸直接秒杀
 	if (aS && aS.active && isBlast && aS.nukeGrenade) {
@@ -2942,28 +3430,13 @@ Instance.OnModifyPlayerDamage((event) => {
 		}
 		if (isNuke) {
 			aS.statusNote = "核弹雷引爆：秒杀尸群！";
-			sessions.hudDirty.add(aS.slot);
+			sessions.markHudDirty(aS.slot, aS);
 			scheduler.wake();
 			const now = Instance.GetGameTime();
 			if (now >= roundState.r8ToastCdUntil) {
 				roundState.r8ToastCdUntil = now + 2.5;
 				broadcastHudToast("【核弹雷】「轰隆——！！一颗微型核弹在尸群里炸开了♪」", "ToastGold", 3.5);
 			}
-			const lethal = Math.max(victim.GetHealth(), victim.GetMaxHealth(), 100000) * 10;
-			return {
-				damage: lethal,
-				damageFlags: event.damageFlags | CSDamageFlags.IGNORE_ARMOR | CSDamageFlags.FORCE_DEATH,
-			};
-		}
-	}
-
-	if (aS && aS.active && aS.russianR8 && isGun && weapon && isAwp(weapon)) {
-		const now = Instance.GetGameTime();
-		if (now <= aS.r8MisfireUntil) return { abort: true };
-		if (now <= aS.r8KillUntil) {
-			aS.statusNote = "轮盘大狙：全弹秒杀僵尸！";
-			sessions.hudDirty.add(aS.slot);
-			scheduler.wake();
 			const lethal = Math.max(victim.GetHealth(), victim.GetMaxHealth(), 100000) * 10;
 			return {
 				damage: lethal,
@@ -2990,9 +3463,9 @@ Instance.OnModifyPlayerDamage((event) => {
 		}
 		if (bonus > CFG.MAX_GENERAL_DMG_BONUS) bonus = CFG.MAX_GENERAL_DMG_BONUS;
 
-		if (isGun && weapon && aS.specWeaponBonus.size > 0) {
+		if (isGun && meta && aS.specWeaponBonus.size > 0) {
 			let specAdd = 0;
-			for (const k of weaponKeys(weapon)) {
+			for (const k of meta.keys) {
 				const v = aS.specWeaponBonus.get(k) || 0;
 				if (v > specAdd) specAdd = v;
 			}
@@ -3018,25 +3491,24 @@ Instance.OnPlayerDamage((event) => {
 	const atkTeam = attacker.GetTeamNumber();
 	const vicTeam = victim.GetTeamNumber();
 
-	// 人类命中僵尸 -> 原创分数桶钱包结算（20发=1币，贪婪之杯10发=1币）+ 吸血 + 僵尸抗伤奖励
+	// 人类命中僵尸 -> WeakMap 零分配钱包结算 + 吸血 + 僵尸抗伤奖励
 	if (atkTeam === TEAM_CT && vicTeam === TEAM_T) {
 		const weapon = event.weapon;
-		const wd = weapon && weapon.IsValid() ? weapon.GetData() : null;
-		const isGun = !!(wd && FIREARM_TYPES.has(wd.GetType()));
+		const meta = weapon ? getWeaponMeta(weapon) : null;
+		const isGun = !!(meta && meta.isGun);
 
 		if (isGun) {
-			const ac = attacker.GetPlayerController();
-			const aS = sessions.getByController(ac) || sessions.ensure(attacker, ac);
+			const aS = sessions.getByPawn(attacker) || sessions.ensure(attacker);
 			if (aS) {
 				const isHs = event.hitGroup === CSHitGroup.HEAD || (event.damageTypes & CSDamageTypes.HEADSHOT) !== 0;
 				let shotsNeed = aS.greedCup ? CFG.SHOTS_PER_COIN_GREED : CFG.SHOTS_PER_COIN_BASE;
-				if (aS.sawedoffCoinBoost && aS.active && isSawedOff(weapon)) {
+				if (aS.sawedoffCoinBoost && aS.active && meta.isSawedOff) {
 					shotsNeed = Math.max(1, Math.round(shotsNeed * 0.30));
 				}
 				const weight = (aS.hsDoubleShot && isHs) ? 2 : 1;
 				const earned = aS.wallet.recordHumanShot(shotsNeed, weight, roundState.coinMult());
 				if (earned > 0) {
-					sessions.hudDirty.add(aS.slot);
+					sessions.markHudDirty(aS.slot, aS);
 					scheduler.wake();
 				}
 				if (aS.vampActive && aS.active && attacker.IsAlive()) {
@@ -3052,30 +3524,16 @@ Instance.OnPlayerDamage((event) => {
 		}
 
 		// 僵尸抗伤获币（无单局上限；单次伤害按实际最高血量封顶，防止轮盘大狙千万级溢出秒杀刷爆僵尸硬币）
-		const vc = victim.GetPlayerController();
-		const vS = sessions.getByController(vc) || sessions.ensure(victim, vc);
+		const vS = sessions.getByPawn(victim) || sessions.ensure(victim);
 		if (vS && event.damage > 0) {
 			const isOverkillInsta = (event.damageFlags & CSDamageFlags.FORCE_DEATH) !== 0;
-			const effDmg = isOverkillInsta ? 0 : Math.min(event.damage, Math.max(1000, victim.GetMaxHealth()));
+			const maxHpCap = vS.syncedZmMaxHp > 0 ? vS.syncedZmMaxHp : Math.max(1000, victim.GetMaxHealth());
+			const effDmg = isOverkillInsta ? 0 : Math.min(event.damage, maxHpCap);
 			const unit = Math.max(3000, Math.round(CFG.ZM_TANK_DMG_UNIT * (1 - vS.zmTankReduce)));
 			const earned = vS.wallet.recordZombieTank(effDmg, unit, roundState.zmTankCoinMult());
 			if (earned > 0) {
-				sessions.hudDirty.add(vS.slot);
+				sessions.markHudDirty(vS.slot, vS);
 				scheduler.wake();
-			}
-			if (effDmg > 0 && vS.zmTankSprint && vS.active && victim.IsAlive()) {
-				vS.zmTankSprintAcc += effDmg;
-				if (vS.zmTankSprintAcc >= CFG.ZM_TANK_DMG_UNIT) {
-					vS.zmTankSprintAcc %= CFG.ZM_TANK_DMG_UNIT;
-					const now = Instance.GetGameTime();
-					vS.burstSpeed = Math.min(1.35, Number((vS.baseSpeed + 0.06).toFixed(3)));
-					vS.burstUntil = now + 1.5;
-					vS.statusNote = "铁骨冲刺 1.5s";
-					sessions.burstSet.add(vS.slot);
-					sessions.hudDirty.add(vS.slot);
-					applyEffectiveSpeed(victim, vS);
-					scheduler.wake();
-				}
 			}
 		}
 		return;
@@ -3083,17 +3541,16 @@ Instance.OnPlayerDamage((event) => {
 
 	// 僵尸抓中人类
 	if (atkTeam === TEAM_T && vicTeam === TEAM_CT) {
-		const ac = attacker.GetPlayerController();
-		const vc = victim.GetPlayerController();
-		const aS = sessions.ensure(attacker, ac);
+		const aS = sessions.getByPawn(attacker) || sessions.ensure(attacker);
 		if (!aS) return;
+		const vS = sessions.getByPawn(victim);
 		const now = Instance.GetGameTime();
-		const vicKey = vc && vc.IsValid() ? vc.GetPlayerSlot() : -1;
+		const vicKey = vS ? vS.slot : -1;
 		if (now - (aS.zmGrabCooldowns[vicKey] || 0) < CFG.ZM_GRAB_CD) return;
 		aS.zmGrabCooldowns[vicKey] = now;
 
 		aS.wallet.deposit((CFG.ZM_GRAB_COIN + aS.zmGrabCoinBonus) * roundState.coinMult());
-		sessions.hudDirty.add(aS.slot);
+		sessions.markHudDirty(aS.slot, aS);
 
 		if (aS.active && attacker.IsAlive()) {
 			if (aS.zmGrabHealPct > 0) {
@@ -3101,7 +3558,7 @@ Instance.OnPlayerDamage((event) => {
 				attacker.SetHealth(Math.min(maxHp, attacker.GetHealth() + Math.round(maxHp * aS.zmGrabHealPct)));
 			}
 			if (aS.zmGrabSprintBonus > 0 && aS.zmGrabSprintSec > 0) {
-				aS.burstSpeed = Math.min(1.35, Number((aS.baseSpeed + aS.zmGrabSprintBonus).toFixed(3)));
+				aS.burstSpeed = Math.min(1.30, Number((aS.baseSpeed + aS.zmGrabSprintBonus).toFixed(3)));
 				aS.burstUntil = now + aS.zmGrabSprintSec;
 				aS.statusNote = `抓人冲刺 ${aS.zmGrabSprintSec.toFixed(0)}s`;
 				sessions.burstSet.add(aS.slot);
@@ -3113,21 +3570,19 @@ Instance.OnPlayerDamage((event) => {
 });
 
 Instance.OnPlayerKill(({ player, attacker }) => {
-	// 任意玩家死亡时若仍开着 !hks 面板，立刻自动关闭并释放鼠标捕获
+	// 任意玩家死亡时若仍开着面板，立刻自动关闭并释放鼠标捕获
 	if (player instanceof CSPlayerPawn) {
-		const vc = player.GetPlayerController();
-		const vS = sessions.getByController(vc);
-		if (vS && vS.shopOpen) closeShopPanel(vc, vS.slot);
+		const vS = sessions.getByPawn(player);
+		if (vS && vS.shopOpen) closeShopPanel(vS.controller, vS.slot);
 	}
 	if (!(player instanceof CSPlayerPawn) || !(attacker instanceof CSPlayerPawn) || attacker === player) return;
 	if (attacker.GetTeamNumber() !== TEAM_CT || player.GetTeamNumber() !== TEAM_T) return;
-	const ac = attacker.GetPlayerController();
-	const aS = sessions.getByController(ac) || sessions.ensure(attacker, ac);
+	const aS = sessions.getByPawn(attacker) || sessions.ensure(attacker);
 	if (!aS) return;
 	const bounty = (aS.active ? aS.killBounty : 0) + roundState.humanKillBountyExtra();
 	if (bounty <= 0) return;
 	aS.wallet.deposit(bounty * roundState.coinMult());
-	sessions.hudDirty.add(aS.slot);
+	sessions.markHudDirty(aS.slot, aS);
 	scheduler.wake();
 });
 
@@ -3183,10 +3638,9 @@ Instance.OnPlayerReset(({ player }) => {
 			resetSessionPerks(slot, s, player);
 			grantGoddessGift(s, c);
 		}
-		// 立即补设一次 + 启动 0.25s / 0.75s / 1.45s 三段幂等抗 ZR 覆盖同步（地速 + 重力 + 半隐 + 海克斯血量 + 母体×10）
+		// 立即补设一次 + 启动 0.25s / 0.75s / 1.45s 三段幂等抗 ZR 覆盖同步（地速 + 重力 + 海克斯血量 + 母体×10）
 		if (s.hasSpeedMod()) applyEffectiveSpeed(player, s);
 		if (s.hasGravityMod()) applyGravityRaw(player, s.gravity);
-		if (s.hasAlphaMod()) applyAlphaRaw(player, s.effectiveAlpha(), s);
 		scheduleZombieSync(c, slot, s);
 	} else if (team === TEAM_CT && prevTeam === TEAM_T) {
 		// 被复活/切回人类
@@ -3197,13 +3651,11 @@ Instance.OnPlayerReset(({ player }) => {
 		grantGoddessGift(s, c);
 	} else if (team === TEAM_CT) {
 		grantGoddessGift(s, c);
-		if (s.alphaApplied) applyAlphaRaw(player, 255, s);
 		if (s.hasSpeedMod()) applyEffectiveSpeed(player, s);
 		else if (s.speedApplied) { applySpeedRaw(player, 1.0); s.speedApplied = false; }
 	}
 
-	sessions.hudDirty.delete(slot);
-	renderPlayerHud(c, slot);
+	sessions.markHudDirty(slot, s);
 	scheduler.wake();
 });
 
@@ -3239,7 +3691,8 @@ Instance.OnPlayerTeamChanged(({ player, oldTeam }) => {
 		resetSessionPerks(slot, s, player);
 	}
 
-	renderPlayerHud(c, slot);
+	sessions.markHudDirty(slot, s);
+	scheduler.wake();
 });
 
 Instance.OnPlayerDisconnect(({ playerSlot }) => {
@@ -3291,6 +3744,8 @@ Instance.OnBeginRoundRestart(() => {
 	cachedPlayerHud = null;
 	cachedShopHud = null;
 	cachedSpeedMod = null;
+	speedModSpawnTried = false;
+	sessions.zmSyncQueue.clear();
 	sessions.invalidateAllHudCaches();
 });
 
@@ -3313,6 +3768,8 @@ Instance.OnRoundStart(() => {
 	cachedPlayerHud = null;
 	cachedShopHud = null;
 	cachedSpeedMod = null;
+	speedModSpawnTried = false;
+	sessions.zmSyncQueue.clear();
 	sessions.invalidateAllHudCaches();
 
 	for (const [slot, s] of sessions.bySlot) {
@@ -3371,19 +3828,352 @@ Console.RegisterCheatCommand("bar_coin_add", (args) => {
 	Console.Log(`[BarHks] 已为 ${c.GetPlayerName()} 调整 ${amount} 硬币，当前余额: ${s.wallet.balance}`);
 });
 
+Console.RegisterCheatCommand("bar_dash", (args) => {
+	const parts = String(args || "").trim().split(/\s+/).filter(Boolean);
+	let hSpeed = 650;
+	let zSpeed = 300;
+	let cd = 10.0;
+	if (parts.length >= 1 && !isNaN(Number(parts[0]))) hSpeed = Math.max(100, Math.min(2500, Number(parts[0])));
+	if (parts.length >= 2 && !isNaN(Number(parts[1]))) zSpeed = Math.max(0, Math.min(1200, Number(parts[1])));
+	if (parts.length >= 3 && !isNaN(Number(parts[2]))) cd = Math.max(0, Math.min(120, Number(parts[2])));
+	let c = null;
+	let slot = 0;
+	for (let i = 0; i < 64; i++) {
+		const cand = Instance.GetPlayerController(i);
+		if (cand && cand.IsValid() && cand.IsConnected() && !(typeof cand.IsBot === "function" && cand.IsBot())) {
+			c = cand;
+			slot = i;
+			break;
+		}
+	}
+	if (!c) c = Instance.GetPlayerController(0);
+	if (!c || !c.IsValid()) {
+		Console.Log("[BarHks] 未找到玩家");
+		return;
+	}
+	const p = c.GetPlayerPawn();
+	if (!p || !p.IsValid() || !p.IsAlive()) {
+		Console.Log("[BarHks] 玩家当前未存活，请复活后再执行 bar_dash");
+		return;
+	}
+	const s = sessions.ensure(p, c, slot);
+	if (!s) return;
+	s.active = true;
+	if (!s.ownedCards.includes("p_dash_launch")) s.ownedCards.push("p_dash_launch");
+	s.eDashEnabled = true;
+	s.eDashH = hSpeed;
+	s.eDashZ = zSpeed;
+	s.eDashCd = cd;
+	s.eDashReadyAt = 0;
+	s.eSprintHeld = false;
+	sessions.eSprintSet.add(slot);
+	s.statusNote = `按E大喷 就绪`;
+	sessions.hudDirty.delete(slot);
+	renderPlayerHud(c, slot);
+	scheduler.wake();
+	Console.Log(`[BarHks] 已为 ${c.GetPlayerName()} 赋予【嘉豪大喷】(水平=${hSpeed}, 抬升=${zSpeed}, CD=${cd}s) —— 直接按 E 试飞！`);
+});
+
+Console.RegisterCheatCommand("bar_dash_mini", (args) => {
+	const parts = String(args || "").trim().split(/\s+/).filter(Boolean);
+	let hSpeed = 325;
+	let zSpeed = 150;
+	let cd = 8.0;
+	if (parts.length >= 1 && !isNaN(Number(parts[0]))) hSpeed = Math.max(50, Math.min(2500, Number(parts[0])));
+	if (parts.length >= 2 && !isNaN(Number(parts[1]))) zSpeed = Math.max(0, Math.min(1200, Number(parts[1])));
+	if (parts.length >= 3 && !isNaN(Number(parts[2]))) cd = Math.max(0, Math.min(120, Number(parts[2])));
+	let c = null;
+	let slot = 0;
+	for (let i = 0; i < 64; i++) {
+		const cand = Instance.GetPlayerController(i);
+		if (cand && cand.IsValid() && cand.IsConnected() && !(typeof cand.IsBot === "function" && cand.IsBot())) {
+			c = cand;
+			slot = i;
+			break;
+		}
+	}
+	if (!c) c = Instance.GetPlayerController(0);
+	if (!c || !c.IsValid()) {
+		Console.Log("[BarHks] 未找到玩家");
+		return;
+	}
+	const p = c.GetPlayerPawn();
+	if (!p || !p.IsValid() || !p.IsAlive()) {
+		Console.Log("[BarHks] 玩家当前未存活，请复活后再执行 bar_dash_mini");
+		return;
+	}
+	const s = sessions.ensure(p, c, slot);
+	if (!s) return;
+	s.active = true;
+	if (!s.ownedCards.includes("g_dash_mini")) s.ownedCards.push("g_dash_mini");
+	s.eDashEnabled = true;
+	s.eDashH = hSpeed;
+	s.eDashZ = zSpeed;
+	s.eDashCd = cd;
+	s.eDashReadyAt = 0;
+	s.eSprintHeld = false;
+	sessions.eSprintSet.add(slot);
+	s.statusNote = `按E小喷 就绪`;
+	sessions.hudDirty.delete(slot);
+	renderPlayerHud(c, slot);
+	scheduler.wake();
+	Console.Log(`[BarHks] 已为 ${c.GetPlayerName()} 赋予【威龙小喷】(水平=${hSpeed}, 抬升=${zSpeed}, CD=${cd}s) —— 直接按 E 试冲！`);
+});
+
+Console.RegisterCheatCommand("bar_glide", (args) => {
+	const parts = String(args || "").trim().split(/\s+/).filter(Boolean);
+	let grav = 0.20;
+	let maxFall = 100;
+	if (parts.length >= 1 && !isNaN(Number(parts[0]))) grav = Math.max(0.05, Math.min(0.8, Number(parts[0])));
+	if (parts.length >= 2 && !isNaN(Number(parts[1]))) maxFall = Math.max(20, Math.min(400, Number(parts[1])));
+	let c = null;
+	let slot = 0;
+	for (let i = 0; i < 64; i++) {
+		const cand = Instance.GetPlayerController(i);
+		if (cand && cand.IsValid() && cand.IsConnected() && !(typeof cand.IsBot === "function" && cand.IsBot())) {
+			c = cand;
+			slot = i;
+			break;
+		}
+	}
+	if (!c) c = Instance.GetPlayerController(0);
+	if (!c || !c.IsValid()) {
+		Console.Log("[BarHks] 未找到玩家");
+		return;
+	}
+	const p = c.GetPlayerPawn();
+	if (!p || !p.IsValid() || !p.IsAlive()) {
+		Console.Log("[BarHks] 玩家当前未存活，请复活后再执行 bar_glide");
+		return;
+	}
+	const s = sessions.ensure(p, c, slot);
+	if (!s) return;
+	s.active = true;
+	if (!s.ownedCards.includes("g_glide")) s.ownedCards.push("g_glide");
+	s.glideEnabled = true;
+	s.glideActive = false;
+	s.glideGrav = grav;
+	s.glideMaxFall = maxFall;
+	s.statusNote = "空中按住空格滑翔缓降";
+	sessions.hudDirty.delete(slot);
+	renderPlayerHud(c, slot);
+	scheduler.wake();
+	Console.Log(`[BarHks] 已为 ${c.GetPlayerName()} 赋予【微醺滑翔】(滑翔重力=${grav}, 最大下坠=${maxFall}) —— 空中下落按住空格即可缓降！`);
+});
+
+Console.RegisterCheatCommand("bar_sprint", (args) => {
+	const parts = String(args || "").trim().split(/\s+/).filter(Boolean);
+	let c = null;
+	let slot = 0;
+	for (let i = 0; i < 64; i++) {
+		const cand = Instance.GetPlayerController(i);
+		if (cand && cand.IsValid() && cand.IsConnected() && !(typeof cand.IsBot === "function" && cand.IsBot())) {
+			c = cand;
+			slot = i;
+			break;
+		}
+	}
+	if (!c) c = Instance.GetPlayerController(0);
+	if (!c || !c.IsValid()) {
+		Console.Log("[BarHks] 未找到玩家");
+		return;
+	}
+	const p = c.GetPlayerPawn();
+	if (!p || !p.IsValid() || !p.IsAlive()) {
+		Console.Log("[BarHks] 玩家当前未存活，请复活后再执行 bar_sprint");
+		return;
+	}
+	const isZm = p.GetTeamNumber() === TEAM_T;
+	let spd = isZm ? 1.5 : 2.0;
+	let dur = isZm ? 3.0 : 8.0;
+	let cd = 20.0;
+	if (parts.length >= 1 && !isNaN(Number(parts[0]))) spd = Math.max(1.05, Math.min(4.0, Number(parts[0])));
+	if (parts.length >= 2 && !isNaN(Number(parts[1]))) dur = Math.max(0.5, Math.min(60, Number(parts[1])));
+	if (parts.length >= 3 && !isNaN(Number(parts[2]))) cd = Math.max(0, Math.min(120, Number(parts[2])));
+	const s = sessions.ensure(p, c, slot);
+	if (!s) return;
+	s.active = true;
+	const cardId = isZm ? "zm_p_sprint" : "p_e_sprint";
+	if (!s.ownedCards.includes(cardId)) s.ownedCards.push(cardId);
+	s.eSprintEnabled = true;
+	s.eSprintSpeed = spd;
+	s.eSprintDur = dur;
+	s.eSprintCd = cd;
+	s.eSprintReadyAt = 0;
+	s.eSprintHeld = false;
+	sessions.eSprintSet.add(slot);
+	const tag = isZm ? "冲锋" : "超频";
+	s.statusNote = `按E${tag} 就绪`;
+	sessions.hudDirty.delete(slot);
+	renderPlayerHud(c, slot);
+	scheduler.wake();
+	Console.Log(`[BarHks] 已为 ${c.GetPlayerName()} 赋予【${isZm ? "狂暴冲锋" : "烈酒超频"}】(倍率=${spd}×, 持续=${dur}s, CD=${cd}s) —— 直接按 E 触发！`);
+});
+
+Console.RegisterCheatCommand("bar_wallkick", (args) => {
+	const parts = String(args || "").trim().split(/\s+/).filter(Boolean);
+	let c = null;
+	let slot = 0;
+	for (let i = 0; i < 64; i++) {
+		const cand = Instance.GetPlayerController(i);
+		if (cand && cand.IsValid() && cand.IsConnected() && !(typeof cand.IsBot === "function" && cand.IsBot())) {
+			c = cand;
+			slot = i;
+			break;
+		}
+	}
+	if (!c) c = Instance.GetPlayerController(0);
+	if (!c || !c.IsValid()) {
+		Console.Log("[BarHks] 未找到玩家");
+		return;
+	}
+	const p = c.GetPlayerPawn();
+	if (!p || !p.IsValid() || !p.IsAlive()) {
+		Console.Log("[BarHks] 玩家当前未存活，请复活后再执行 bar_wallkick");
+		return;
+	}
+	const s = sessions.ensure(p, c, slot);
+	if (!s) return;
+	if (parts[0] && parts[0].toLowerCase() === "off") {
+		s.wallKickEnabled = false;
+		s.statusNote = "";
+		sessions.hudDirty.delete(slot);
+		renderPlayerHud(c, slot);
+		Console.Log(`[BarHks] 已关闭 ${c.GetPlayerName()} 的【蹬墙弹射】测试`);
+		return;
+	}
+	let fwd = 520;
+	let out = 260;
+	let zSpd = 320;
+	let cd = 0.35;
+	if (parts.length >= 1 && !isNaN(Number(parts[0]))) fwd = Math.max(100, Math.min(2000, Number(parts[0])));
+	if (parts.length >= 2 && !isNaN(Number(parts[1]))) out = Math.max(50, Math.min(1200, Number(parts[1])));
+	if (parts.length >= 3 && !isNaN(Number(parts[2]))) zSpd = Math.max(50, Math.min(1000, Number(parts[2])));
+	if (parts.length >= 4 && !isNaN(Number(parts[3]))) cd = Math.max(0.05, Math.min(30, Number(parts[3])));
+	s.active = true;
+	s.wallKickEnabled = true;
+	s.wallKickFwd = fwd;
+	s.wallKickOut = out;
+	s.wallKickZ = zSpd;
+	s.wallKickCd = cd;
+	s.wallKickReadyAt = 0;
+	s.wallJumpHeld = false;
+	s.statusNote = "贴墙空中按空格：蹬墙弹射就绪";
+	sessions.hudDirty.delete(slot);
+	renderPlayerHud(c, slot);
+	scheduler.wake();
+	Console.Log(`[BarHks] 已为 ${c.GetPlayerName()} 开启【蹬墙弹射】(前向=${fwd}, 离墙=${out}, 抬升=${zSpd}, CD=${cd}s) —— 跳起贴近墙面再按一次空格即可蹬墙飞出！`);
+});
+
+Console.RegisterCheatCommand("bar_wallrun", (args) => {
+	const parts = String(args || "").trim().split(/\s+/).filter(Boolean);
+	let c = null;
+	let slot = 0;
+	for (let i = 0; i < 64; i++) {
+		const cand = Instance.GetPlayerController(i);
+		if (cand && cand.IsValid() && cand.IsConnected() && !(typeof cand.IsBot === "function" && cand.IsBot())) {
+			c = cand;
+			slot = i;
+			break;
+		}
+	}
+	if (!c) c = Instance.GetPlayerController(0);
+	if (!c || !c.IsValid()) {
+		Console.Log("[BarHks] 未找到玩家");
+		return;
+	}
+	const p = c.GetPlayerPawn();
+	if (!p || !p.IsValid() || !p.IsAlive()) {
+		Console.Log("[BarHks] 玩家当前未存活，请复活后再执行 bar_wallrun");
+		return;
+	}
+	const s = sessions.ensure(p, c, slot);
+	if (!s) return;
+	if (parts[0] && parts[0].toLowerCase() === "off") {
+		s.wallRunEnabled = false;
+		if (s.wallRunActive) {
+			s.wallRunActive = false;
+			applyGravityRaw(p, s.gravity);
+		}
+		sessions.wallRunSet.delete(slot);
+		s.statusNote = "";
+		sessions.hudDirty.delete(slot);
+		renderPlayerHud(c, slot);
+		Console.Log(`[BarHks] 已关闭 ${c.GetPlayerName()} 的【持续贴墙跑】测试`);
+		return;
+	}
+	let runSpd = 420;
+	let kickFwd = 540;
+	let kickOut = 280;
+	let kickZ = 340;
+	if (parts.length >= 1 && !isNaN(Number(parts[0]))) runSpd = Math.max(150, Math.min(1500, Number(parts[0])));
+	if (parts.length >= 2 && !isNaN(Number(parts[1]))) kickFwd = Math.max(100, Math.min(2000, Number(parts[1])));
+	if (parts.length >= 3 && !isNaN(Number(parts[2]))) kickOut = Math.max(50, Math.min(1200, Number(parts[2])));
+	if (parts.length >= 4 && !isNaN(Number(parts[3]))) kickZ = Math.max(50, Math.min(1000, Number(parts[3])));
+	s.active = true;
+	s.wallKickEnabled = false; // 避免与贴墙跑内置的出墙弹射重复触发
+	s.wallRunEnabled = true;
+	s.wallRunActive = false;
+	s.wallRunSpeed = runSpd;
+	s.wallRunKickFwd = kickFwd;
+	s.wallRunKickOut = kickOut;
+	s.wallRunKickZ = kickZ;
+	s.wallRunLockUntil = 0;
+	s.wallRunJumpHeld = false;
+	sessions.wallRunSet.add(slot);
+	s.statusNote = "贴墙跑就绪（空中贴墙按W）";
+	sessions.hudDirty.delete(slot);
+	renderPlayerHud(c, slot);
+	scheduler.wake();
+	Console.Log(`[BarHks] 已为 ${c.GetPlayerName()} 开启【持续贴墙跑 + 出墙弹射】(贴墙速=${runSpd}, 出墙前向=${kickFwd}, 离墙=${kickOut}, 抬升=${kickZ}) —— 跳起贴墙按 W 吸附奔跑，按空格出墙弹射！`);
+});
+
+Console.RegisterCheatCommand("bar_give_card", (args) => {
+	const parts = String(args || "").trim().split(/\s+/).filter(Boolean);
+	const cardId = parts[0];
+	if (!cardId || !CARD_INDEX.has(cardId)) {
+		Console.Log("用法: bar_give_card <卡ID> [槽位]，例如: bar_give_card p_dash_launch");
+		return;
+	}
+	let slot = parts.length >= 2 ? parseInt(parts[1], 10) : -1;
+	let c = null;
+	if (slot >= 0) {
+		c = Instance.GetPlayerController(slot);
+	} else {
+		for (let i = 0; i < 64; i++) {
+			const cand = Instance.GetPlayerController(i);
+			if (cand && cand.IsValid() && cand.IsConnected() && !(typeof cand.IsBot === "function" && cand.IsBot())) {
+				c = cand;
+				slot = i;
+				break;
+			}
+		}
+	}
+	if (!c || !c.IsValid()) {
+		Console.Log("[BarHks] 未找到玩家");
+		return;
+	}
+	const p = c.GetPlayerPawn();
+	if (!p || !p.IsValid() || !p.IsAlive()) {
+		Console.Log("[BarHks] 玩家当前未存活");
+		return;
+	}
+	const s = sessions.ensure(p, c, slot);
+	if (!s) return;
+	const msg = activateCard(cardId, slot, s, p);
+	sessions.hudDirty.delete(slot);
+	renderPlayerHud(c, slot);
+	if (s.shopOpen) renderShopPanel(slot);
+	Console.Log(`[BarHks] 已为 ${c.GetPlayerName()} 赋予 ${cardId} (${CARD_INDEX.get(cardId).name}) | ${msg}`);
+});
+
 Console.RegisterCheatCommand("bar_event_set", (args) => {
 	const key = String(args || "").trim().toLowerCase();
 	if (!key || key === "status") {
 		Console.Log(
-			`[BarEvent] 当前奇遇: ${roundState.encounter ? `${roundState.encounter.id} (${roundState.encounter.tag})` : "none (普通回合)"} | 下把概率: ${Math.round(roundState.nextEncounterChance * 100)}%`
+			`[BarEvent] 当前奇遇: ${roundState.encounter ? `${roundState.encounter.id} (${roundState.encounter.tag}/${roundState.encounter.tier})` : "none (普通回合)"} | 下把概率: ${Math.round(roundState.nextEncounterChance * 100)}% | 下次奇遇必大: ${roundState.nextEncounterMustBeBig ? "是" : "否"}`
 		);
-		Console.Log("用法: bar_event_set <none|half_price|prism_party|goddess_treat|reroll_frenzy|double_coin|all_prismatic|no_silver|extra_slot|blood_bounty|turbo_party|firepower_feast|midnight_stealth|r8_boom|boss_unlock>");
-		return;
-	}
-	if (key === "r8_boom") {
-		const line = R8_BOOM_LINES[Math.floor(Math.random() * R8_BOOM_LINES.length)];
-		broadcastHudToast(line, "ToastDanger", 3.8);
-		Console.Log("[BarEvent] 已预览轮盘大狙自爆 HUD");
+		Console.Log("用法: bar_event_set <none|half_price|prism_party|goddess_treat|reroll_frenzy|double_coin|all_prismatic|no_silver|extra_slot|blood_bounty|turbo_party|firepower_feast|free_reroll|inf_ammo_pity|boss_unlock>");
 		return;
 	}
 	if (key === "boss_unlock") {
@@ -3404,10 +4194,10 @@ Console.RegisterCheatCommand("bar_event_set", (args) => {
 		if (!c || !c.IsValid()) continue;
 		const p = c.GetPlayerPawn();
 		if (ev?.id === "reroll_frenzy" && s.freeRerolls < 4) s.freeRerolls = 4;
+		if (ev?.id === "free_reroll" && s.freeRerolls < 10) s.freeRerolls = 10;
 		grantGoddessGift(s, c);
 		if (p && p.IsValid() && p.IsAlive()) {
 			applyEffectiveSpeed(p, s);
-			applyAlphaRaw(p, s.effectiveAlpha(), s);
 			if (p.GetTeamNumber() === TEAM_T) refreshZombieHpAfterBuy(p, slot, s);
 		}
 		renderPlayerHud(c, slot);

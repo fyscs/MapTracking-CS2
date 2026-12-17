@@ -133,6 +133,15 @@
                     </Panel>
                 </Panel>
             </Panel>
+            <Panel id="inf_pity_bar" class="InfPityBar Hidden">
+                <Panel class="InfPityInfo">
+                    <Label class="InfPityTitle" text="∞ 限时直购 · 全枪无限子弹" />
+                    <Label class="InfPitySub" text="本奇遇回合限时开放，不占海克斯槽位，本回合全枪永不换弹" />
+                </Panel>
+                <Button id="buy_inf_ammo_pity" class="InfPityBtn">
+                    <Label id="inf_pity_lbl" text="{s:inf_pity_lbl}" />
+                </Button>
+            </Panel>
             <Panel class="FeedbackBar">
                 <Label id="feedback_text" class="FeedbackText" text="{s:feedback}" />
             </Panel>

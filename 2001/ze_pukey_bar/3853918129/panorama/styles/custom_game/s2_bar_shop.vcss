@@ -468,6 +468,59 @@
     font-weight: bold;
     color: #ffffff;
 }
+.InfPityBar {
+    width: 100%;
+    flow-children: right;
+    padding: 7px 10px;
+    margin-bottom: 8px;
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #280f38ee ), to( #19183aee ) );
+    border: 1px solid #ff88ddaa;
+    border-radius: 5px;
+}
+.InfPityInfo {
+    width: fill-parent-flow( 1.0 );
+    flow-children: down;
+    vertical-align: center;
+    padding-right: 10px;
+}
+.InfPityTitle {
+    font-size: 13px;
+    font-weight: bold;
+    color: #ffe28a;
+}
+.InfPitySub {
+    font-size: 11px;
+    color: #e4c6f5;
+    margin-top: 2px;
+}
+.InfPityBtn {
+    height: 30px;
+    padding: 0px 12px;
+    vertical-align: center;
+    border-radius: 4px;
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #d91e85 ), color-stop( 0.5, #8b46f0 ), to( #2ab5e0 ) );
+    border: 1px solid #ffd6f8;
+    transition-property: brightness, border;
+    transition-duration: 0.1s;
+}
+.InfPityBtn:hover {
+    brightness: 1.2;
+    border: 1px solid #ffffffff;
+}
+.InfPityBtn.Disabled {
+    background-color: #2c2536ee;
+    border: 1px solid #6e608088;
+    saturation: 0.15;
+    brightness: 0.7;
+}
+.InfPityBtn Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: #ffffff;
+    text-shadow: 0px 1px 2px #000000dd;
+}
 .FeedbackBar {
     width: 100%;
     padding: 6px 10px;
