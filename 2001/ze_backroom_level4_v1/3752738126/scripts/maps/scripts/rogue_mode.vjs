@@ -11,6 +11,10 @@
 //   普通模式：第 1 个正式回合（人类还没赢过），无法抽取词条（普通/金色全部关闭）
 //   词条模式：第 2 个正式回合起按权重抽取，权重 50：正常肉鸽词条（普通 + 金色全池）
 //   急速模式：权重 20：词条抽取开放，但人类 / 僵尸都只能抽到带「地速加成」的词条
+//   疯狂模式：权重 10：抽签全开，但普通词条（人类+僵尸、含感染补偿）只出紫色（史诗）词条；
+//             金色词条必定成功（跳过金色原本 20% 抽空概率）
+//   小鸡VS血牛：权重 10：抽签关闭（普通+金色都抽不到）；开局 30 秒倒计时结束后生效：
+//       人类获得金色「超级血牛」、僵尸获得金色「自爆小鸡」；该模式全场小鸡总上限 12→24、小鸡冷却 80→60 秒
 //   手雷模式：权重 20：词条模式关闭（抽签关闭），且：
 //       - 所有玩家只能用手枪：清除并拦截步枪/狙击/霰弹/冲锋枪/机枪/电击枪，无法保留主武器
 //       - 人类每 3 秒随机获得 1 枚高爆手雷或诱饵弹（已持有同类也照常叠加新增；僵尸只吃 320 地速，不给钱不给雷）
@@ -53,6 +57,10 @@ const LAND_SECONDS = 0.55;              // 落定动画后撤掉 Land 类的时�
 const HUD_REFRESH_INTERVAL = 1.0;       // 定时重推 HUD 文本，兜住中途加入的玩家
 const SIGNAL_RESEND_INTERVAL = 3.0;     // 定时重发抽签档位信号，兜住脚本重载
 const DENY_SHOW_SECONDS = 2.4;          // 「无法抽取词条」提示停留时间（秒）
+const CHICKEN_MODE_DELAY = 30.0;        // 小鸡VS血牛：开局后多少秒生效
+const CHICKEN_GRANT_RESEND = 1.0;       // 生效后给玩家补发绑定词条（超级血牛/自爆小鸡）的间隔（秒）
+const CHICKEN_TOTAL_MAX_MODE = 24;      // 小鸡VS血牛模式下全场小鸡总上限
+const CHICKEN_COOLDOWN_MODE = 60.0;     // 小鸡VS血牛模式下自爆小鸡冷却
 
 // 模式名称与 HUD 配色类
 const MODE_WARMUP = "warmup";
@@ -60,6 +68,8 @@ const MODE_NORMAL = "normal";
 const MODE_BUFFS = "buffs";
 const MODE_SPEED = "speed";
 const MODE_GRENADE = "grenade";
+const MODE_CRAZY = "crazy";
+const MODE_CHICKEN = "chicken";
 
 const MODE_LABEL = {
     warmup: "热身",
@@ -67,6 +77,18 @@ const MODE_LABEL = {
     buffs: "词条模式",
     speed: "急速模式",
     grenade: "手雷模式",
+    crazy: "疯狂模式",
+    chicken: "小鸡VS血牛",
+};
+// 每个模式的一句话玩梗介绍（≤10 字，显示在模式名下方；选模式滚动时先隐藏，落定后再显示）
+const MODE_DESC = {
+    warmup: "热个身先，别急着上",
+    normal: "裸装首局，菜就多练",
+    buffs: "玄不救非，氪不改命",
+    speed: "三十六计，走为上计",
+    grenade: "手雷管够，枪就别想了",
+    crazy: "紫色管饱，金必不歪",
+    chicken: "鸡你太美，牛刀小试",
 };
 const MODE_CLASS = {
     warmup: "RgmWarmup",
@@ -74,21 +96,26 @@ const MODE_CLASS = {
     buffs: "RgmBuffs",
     speed: "RgmSpeed",
     grenade: "RgmGrenade",
+    crazy: "RgmCrazy",
+    chicken: "RgmChicken",
 };
 // 普通模式 / 手雷模式（以及热身）触发抽签区时弹出的提示
 const DENY_TEXT = {
     warmup: "热身阶段无法抽取词条",
     normal: "普通模式无法抽取词条",
     grenade: "手雷模式无法抽取词条",
+    chicken: "小鸡VS血牛模式无法抽取词条",
 };
-const HUD_MODE_CLASSES = ["RgmWarmup", "RgmNormal", "RgmBuffs", "RgmSpeed", "RgmGrenade"];
-const ROLL_LABELS = ["词条模式", "急速模式", "手雷模式"];
+const HUD_MODE_CLASSES = ["RgmWarmup", "RgmNormal", "RgmBuffs", "RgmSpeed", "RgmGrenade", "RgmCrazy", "RgmChicken"];
+const ROLL_LABELS = ["词条模式", "急速模式", "手雷模式", "疯狂模式", "小鸡VS血牛"];
 
 // 第 2 回合起的模式权重（普通模式仅首局，不参与随机）
 const MODE_WEIGHTS = [
     { mode: MODE_BUFFS, weight: 50 },
     { mode: MODE_SPEED, weight: 20 },
     { mode: MODE_GRENADE, weight: 20 },
+    { mode: MODE_CRAZY, weight: 10 },
+    { mode: MODE_CHICKEN, weight: 10 },
 ];
 
 // 抽签档位信号（发给 rogue_buff.js / rogue_gold.js）
@@ -98,6 +125,8 @@ const DRAW_SIGNAL = {
     buffs: "rb_draw_all",
     speed: "rb_draw_speed",
     grenade: "rb_draw_off",
+    crazy: "rb_draw_crazy",
+    chicken: "rb_draw_off",
 };
 
 // 手雷模式参数
@@ -143,6 +172,7 @@ let layoutEntity = null;
 let lastLayoutWarnAt = -99;
 let hudTitle = "当前模式";
 let hudModeText = "";
+let hudDesc = "";                   // 模式名下方的一句话玩梗介绍
 let hudModeClass = "RgmNormal";
 let hudRolling = false;
 let hudLand = false;
@@ -173,6 +203,13 @@ const denyText = new Map();              // slot -> 提示文字
 const denyCls = new Map();               // slot -> 配色类名
 const denyShown = new Map();             // slot -> 上次写入 HUD 的状态串
 const denyLogAt = new Map();             // slot -> 日志限流
+
+// 小鸡VS血牛模式运行态
+let chickenModeUntil = -1;              // 倒计时结束时间（-1 = 未开启倒计时）
+let chickenModeActive = false;          // 30 秒倒计时是否已结束、效果已生效
+let chickenParamOn = false;             // 是否已通知两份脚本切到该模式的小鸡参数（上限24/冷却60）
+let hudCd = "";                         // 模式条下方倒计时文本
+const chickenGrantSentAt = new Map();   // slot -> 上次给该玩家发送绑定词条发放的时间
 
 // 抽签档位信号重发
 let lastSignalToken = "";
@@ -259,6 +296,8 @@ function PushHud(force, now) {
         try {
             layout.SetDialogVariableStringForPlayer(slot, BOX_ID, "Title", hudTitle);
             layout.SetDialogVariableStringForPlayer(slot, BOX_ID, "Mode", hudModeText);
+            layout.SetDialogVariableStringForPlayer(slot, BOX_ID, "Desc", hudDesc || "");
+            layout.SetDialogVariableStringForPlayer(slot, BOX_ID, "Cd", hudCd || "");
             for (const cls of HUD_MODE_CLASSES) {
                 layout.SetHasClassForPlayer(slot, BOX_ID, cls, cls === hudModeClass);
             }
@@ -332,7 +371,7 @@ function OnDrawDenied(input) {
     }
     const slot = c.GetPlayerSlot();
     let key = currentMode;
-    if (key !== MODE_NORMAL && key !== MODE_GRENADE && key !== MODE_WARMUP) {
+    if (key !== MODE_NORMAL && key !== MODE_GRENADE && key !== MODE_WARMUP && key !== MODE_CHICKEN) {
         key = MODE_NORMAL;
     }
     denyUntil.set(slot, now + DENY_SHOW_SECONDS);
@@ -413,12 +452,84 @@ function BeginRoll(finalMode, now) {
     hudLand = false;
     hudModeClass = MODE_CLASS[finalMode] || "RgmNormal";
     hudModeText = ROLL_LABELS[0];
+    hudDesc = "";                   // 滚动阶段不显示介绍，落定后再出
     hudDirty = true;
+}
+
+// 通知 rogue_buff.js / rogue_gold.js 切换「小鸡VS血牛」模式参数：总上限 24（默认 12）+ 冷却 60s（默认 80s）
+function FireChickenParam(on, quiet) {
+    chickenParamOn = !!on;
+    for (const target of [BUFF_SCRIPT, GOLD_SCRIPT]) {
+        try {
+            Entities.FireInput({
+                name: target,
+                input: "RunScriptInput",
+                value: on ? "rb_chicken_mode_on" : "rb_chicken_mode_off",
+            });
+        } catch (err) {
+            // 忽略，重发即可
+        }
+    }
+    if (!quiet) {
+        Console.Log("[rogue_mode] 小鸡VS血牛参数 → " + (on ? "开（全场上限 24 只 / 冷却 60s）" : "关（上限 12 只 / 冷却 80s）"));
+    }
+}
+
+// 生效后给每位存活玩家补发该模式绑定的金色词条（人类→超级血牛，僵尸→自爆小鸡；已持有则跳过）
+function GrantChickenVsBuffs(now, force) {
+    for (const c of Instance.GetAllPlayerControllers()) {
+        if (!c || !c.IsValid() || !c.IsConnected()) {
+            continue;
+        }
+        const slot = c.GetPlayerSlot();
+        const last = chickenGrantSentAt.has(slot) ? chickenGrantSentAt.get(slot) : -99;
+        if (!force && now - last < CHICKEN_GRANT_RESEND) {
+            continue;
+        }
+        let pawn = null;
+        try {
+            pawn = typeof c.GetPlayerPawn === "function" ? c.GetPlayerPawn() : null;
+        } catch (err) {
+            pawn = null;
+        }
+        if (!pawn || (typeof pawn.IsValid === "function" && !pawn.IsValid())
+            || (typeof pawn.IsAlive === "function" && !pawn.IsAlive())) {
+            continue;
+        }
+        chickenGrantSentAt.set(slot, now);
+        try {
+            Entities.FireInput({
+                name: GOLD_SCRIPT,
+                input: "RunScriptInput",
+                value: "rb_gold_mode_grant",
+                activator: c,
+            });
+        } catch (err) {
+            // 忽略
+        }
+    }
 }
 
 function EnterMode(mode, withRoll, now) {
     if (currentMode === MODE_GRENADE && mode !== MODE_GRENADE) {
         LeaveGrenadeMode();
+    }
+    // 离开 / 进入 小鸡VS血牛：切换小鸡上限与冷却参数，重置倒计时
+    if (mode === MODE_CHICKEN) {
+        chickenModeUntil = now + CHICKEN_MODE_DELAY;
+        chickenModeActive = false;
+        chickenGrantSentAt.clear();
+        hudCd = "生效倒计时 " + Math.ceil(CHICKEN_MODE_DELAY) + "s";
+        hudDirty = true;
+        FireChickenParam(true, false);
+    } else if (chickenParamOn || currentMode === MODE_CHICKEN || chickenModeUntil >= 0) {
+        chickenModeUntil = -1;
+        chickenModeActive = false;
+        chickenGrantSentAt.clear();
+        hudCd = "";
+        if (chickenParamOn || currentMode === MODE_CHICKEN) {
+            FireChickenParam(false, false);
+        }
     }
     // 上一回合是手雷模式、本回合是新的一轮时，每回合的临时状态一律重置
     currentMode = mode;
@@ -427,12 +538,13 @@ function EnterMode(mode, withRoll, now) {
 
     if (withRoll) {
         BeginRoll(mode, now);
-        Console.Log("[rogue_mode] 第 " + roundCounter + " 回合：正在选择模式（候选 词条 50 / 急速 20 / 手雷 20）→ " + MODE_LABEL[mode]);
+        Console.Log("[rogue_mode] 第 " + roundCounter + " 回合：正在选择模式（候选 词条 50 / 急速 20 / 手雷 20 / 疯狂 10 / 小鸡VS血牛 10）→ " + MODE_LABEL[mode]);
         return;
     }
     rollActive = false;
     hudTitle = "当前模式";
     hudModeText = MODE_LABEL[mode] || "";
+    hudDesc = MODE_DESC[mode] || "";
     hudModeClass = MODE_CLASS[mode] || "RgmNormal";
     hudRolling = false;
     hudLand = false;
@@ -729,6 +841,9 @@ function Tick() {
     // 抽签档位信号定时重发（防某个脚本热重载后丢状态）
     if (lastSignalToken && now - lastSignalAt >= SIGNAL_RESEND_INTERVAL) {
         FireDrawSignal(lastSignalToken);
+        if (currentMode === MODE_CHICKEN) {
+            FireChickenParam(true, true);      // 脚本重载后补回参数
+        }
     }
 
     // 模式滚动中
@@ -745,6 +860,7 @@ function Tick() {
             rollFinalMode = null;
             hudTitle = "当前模式";
             hudModeText = MODE_LABEL[finalMode] || "";
+            hudDesc = MODE_DESC[finalMode] || "";
             hudModeClass = MODE_CLASS[finalMode] || "RgmNormal";
             hudRolling = false;
             hudLand = true;
@@ -755,6 +871,29 @@ function Tick() {
     } else if (hudLand && now >= landUntil) {
         hudLand = false;
         hudDirty = true;
+    }
+
+    // 小鸡VS血牛：30 秒倒计时 → 生效后持续给玩家补发绑定词条
+    if (currentMode === MODE_CHICKEN) {
+        if (!chickenModeActive) {
+            const left = chickenModeUntil - now;
+            if (left <= 0) {
+                chickenModeActive = true;
+                hudCd = "";
+                hudDirty = true;
+                Console.Log("[rogue_mode] 小鸡VS血牛：倒计时结束，效果生效（人类→超级血牛，僵尸→自爆小鸡；小鸡上限 "
+                    + CHICKEN_TOTAL_MAX_MODE + " 只 / 冷却 " + CHICKEN_COOLDOWN_MODE + "s）");
+                GrantChickenVsBuffs(now, true);
+            } else {
+                const text = "生效倒计时 " + Math.min(Math.ceil(CHICKEN_MODE_DELAY), Math.ceil(left - 0.001)) + "s";
+                if (hudCd !== text) {
+                    hudCd = text;
+                    hudDirty = true;
+                }
+            }
+        } else {
+            GrantChickenVsBuffs(now, false);
+        }
     }
 
     // 手雷模式逐玩家规则
@@ -843,6 +982,7 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     denyCls.delete(playerSlot);
     denyShown.delete(playerSlot);
     denyLogAt.delete(playerSlot);
+    chickenGrantSentAt.delete(playerSlot);
 });
 
 // 调试：强制某一方赢得当前回合（TerminateRound + AddTeamScore，用于测试第二局起的模式抽取）
@@ -888,13 +1028,15 @@ try {
 }
 
 // 调试：强制切换当前回合的模式（不改变回合计数，仅供测试）
-// 控制台：ent_fire rb_mode_script RunScriptInput rgm_force_buffs / rgm_force_speed / rgm_force_grenade / rgm_force_normal / rgm_force_warmup
+// 控制台：ent_fire rb_mode_script RunScriptInput rgm_force_buffs / rgm_force_speed / rgm_force_grenade / rgm_force_crazy / rgm_force_chicken / rgm_force_normal / rgm_force_warmup
 for (const [inputName, forcedMode] of [
     ["rgm_force_warmup", MODE_WARMUP],
     ["rgm_force_normal", MODE_NORMAL],
     ["rgm_force_buffs", MODE_BUFFS],
     ["rgm_force_speed", MODE_SPEED],
     ["rgm_force_grenade", MODE_GRENADE],
+    ["rgm_force_crazy", MODE_CRAZY],
+    ["rgm_force_chicken", MODE_CHICKEN],
 ]) {
     Instance.OnScriptInput(inputName, () => {
         ClearPerRoundState();

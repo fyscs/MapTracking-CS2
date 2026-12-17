@@ -57,6 +57,7 @@ const TRIGGER_REARM_DIST = 64;  // 同一个按钮触发后，玩家水平走开
 //   "off"   不开放抽取（热身 / 普通模式 / 手雷模式）
 //   "all"   词条模式：金色池全部词条
 //   "speed" 急速模式：人类与僵尸都只出带地速加成的金色词条
+//   "crazy" 疯狂模式：金色池全开，且必定成功（跳过 20% 抽空失败）
 let drawMode = "off";
 const MODE_LOCKED_LOG_INTERVAL = 5.0;   // "当前模式不开放抽取"日志每 slot 限流（秒）
 const ALLOW_DUPLICATE = false;   // 单槽替换制：已持有的金色不再抽到（抽到也没意义，只会白冒炸空风险）
@@ -81,6 +82,7 @@ const FAIL_CHANCE = 0.20;   // 每次抽取都独立判定；失败不发任何�
 
 // T 阵营 = 僵尸：zombie:true 的金色只给 T 抽；护甲回复按 EXG 普通僵尸 5000 护甲封顶。
 const TEAM_ZOMBIE = 2;
+const TEAM_HUMAN = 3;
 const ZOMBIE_ARMOR_CAP = 5000;
 const ZOMBIE_LOW_HP = 5000;      // 残血回复触发血线
 const AIR_JUMP_SPEED = 300;      // 空中跳给的回弹向上速度
@@ -194,7 +196,7 @@ const POOL = [
     },
     {
         id: "g_z_chick", name: "自爆小鸡", tag: "CHICK",
-        desc: "按 E 一次放出 2 只自爆小鸡追向最近的人类，接触或被击毙都会自爆（伤害随距离衰减）；同时最多 2 只",
+        desc: "按 E 一次放出 2 只自爆小鸡追向最近的人类，接触或被击毙都会自爆（被击毙自爆伤害 -70%、范围缩小；伤害随距离衰减）；同时最多 2 只",
         w: 8, zombie: true, summonChicken: 1,
     },
     {
@@ -233,6 +235,9 @@ const tankHpState = new Map();    // slot -> { pawn, base }：超级血牛的原
 const tankNextSweep = new Map();  // slot -> 上次扫背包时间
 const tankLogAt = new Map();      // slot -> 日志限流
 const zhpActive = new Set();      // slot -> 已通知 buffscript 持有 g_z_hp（生命上限 +15000）
+// 僵尸紫色「词条免疫」（buffs 脚本的 z_immune）镜像：buffs 脚本开启/结束时发 rb_gold_immune_on/off，
+// 金色脚本这边的 OnModifyPlayerDamage / OnPlayerDamage 也据此跳过金色增伤与击退
+const immuneMirror = new Set();   // slot -> 词条免疫生效中
 const zhpSentAt = new Map();      // slot -> 上次通知 on 的时间（每秒重发作自愈）
 const shadowReadyAt = new Map();  // slot -> 下次可隐身时间
 const shadowActive = new Map();   // slot -> { pawn, until }：正在进行中的隐身
@@ -388,6 +393,22 @@ function GetEff(slot) {
         }
     }
     return eff;
+}
+
+// 受害僵尸是否处于「词条免疫」（由 buffs 脚本同步镜像）
+function IsImmunePawn(pawn) {
+    try {
+        if (!pawn || typeof pawn.GetPlayerController !== "function") {
+            return false;
+        }
+        const c = pawn.GetPlayerController();
+        if (!c || typeof c.GetPlayerSlot !== "function") {
+            return false;
+        }
+        return immuneMirror.has(c.GetPlayerSlot());
+    } catch (err) {
+        return false;
+    }
 }
 
 function EffOfPawn(pawn) {
@@ -1157,7 +1178,7 @@ function DrawModeAllows(b) {
     if (!b) {
         return false;
     }
-    if (drawMode === "all") {
+    if (drawMode === "all" || drawMode === "crazy") {
         return true;
     }
     if (drawMode === "speed") {
@@ -1410,8 +1431,9 @@ function FinishGoldRoll(slot, seq) {
         return;
     }
 
-    if (Math.random() < FAIL_CHANCE) {
+    if (drawMode !== "crazy" && Math.random() < FAIL_CHANCE) {
         // 20% 抽空：失败也消耗一次抽取机会（否则可以反复蹭区域刷到成功）
+        // 疯狂模式（drawMode === "crazy"）必定成功，不抽空
         draws.set(slot, (draws.get(slot) || 0) + 1);
         Console.Log("[rogue_gold] 抽取失败（抽空概率 " + FAIL_CHANCE + "，slot " + slot + "）");
         PaintFailReveal(slot);
@@ -1794,6 +1816,14 @@ Instance.OnModifyPlayerDamage((event) => {
     if (IsBlastFxGrenade(event.inflictor)) {
         return { abort: true };
     }
+    // 僵尸紫色「词条免疫」生效：无视金色词条的全部增伤（核弹 / 暴击 / 处决 / 玻璃大炮 / 固定伤害），只留金色减伤
+    if (IsImmunePawn(event.player)) {
+        const vicImm = EffOfPawn(event.player);
+        if (vicImm && vicImm.drTaken !== 1) {
+            return { damage: event.damage * vicImm.drTaken };
+        }
+        return;
+    }
     const isBullet = (event.damageTypes & CSDamageTypes.BULLET) !== 0;
     let dmg = event.damage;
     let changed = false;
@@ -1919,6 +1949,10 @@ Instance.OnPlayerDamage((event) => {
         }
         if (typeof victim.GetTeamNumber === "function" && victim.GetTeamNumber() !== TEAM_ZOMBIE) {
             return;                     // 只推僵尸
+        }
+        // 词条免疫生效：金色「震荡冲击」的击退也无效
+        if (IsImmunePawn(victim)) {
+            return;
         }
         const attacker = event.attacker;
         if (!attacker || attacker === victim
@@ -2252,25 +2286,37 @@ function Tick() {
 // ------------------------------------------------------------------ 僵尸金色：自爆小鸡（按 E 召唤）
 // 僵尸抽到 g_z_chick 后按 E 一次同时放出 2 只小鸡（冷却 80 秒，同一僵尸同时最多 2 只），
 // 召唤时从存活 CT 里随机抽取最多 3 个目标分给 3 只小鸡（只有 1 个人类时 3 只都追他）。
-// 小鸡以 190 地速追向各自目标，贴到目标身边后不会立刻炸：先原地定身 + 浮空 1 秒
+// 小鸡以 190 地速追向各自目标，贴到目标身边后不会立刻炸：先原地定身 + 浮空 0.5 秒
 // （黄光警示，给人类反应时间），倒计时结束才自爆；被击毙 / 超时或实体消失也会自爆。
 // 目标中途死亡/掉线时自动重新随机选一个存活 CT，没有人类时沿当前朝向继续按 190 地速跑。
 // 爆炸伤害按距离衰减：中心（<= FULL_DIST）吃满 45，向外线性衰减，到半径边缘仍为 15。
 const CHICKEN_COOLDOWN = 80.0;        // 两次召唤的冷却（秒）
-const CHICKEN_CHARGE_TIME = 1.0;      // 选中目标后定身+浮空的时间（秒），结束后自爆
+const CHICKEN_CHARGE_TIME = 0.5;      // 选中目标后定身+浮空的时间（秒），结束后自爆（1.0 → 0.5）
 const CHICKEN_HOVER_HEIGHT = 72;      // 浮空升起的最大高度
 const CHICKEN_CHARGE_GLOW = { r: 255, g: 220, b: 40, a: 255 };   // 定身浮空时的黄色警示描边
 const CHICKEN_SUMMON_COUNT = 2;       // 一次按 E 同时放出 2 只
 const CHICKEN_MAX_ACTIVE = 2;         // 同一僵尸同时最多存在 2 只
 const CHICKEN_TOTAL_MAX = 12;         // 全场同时上限，防多僵尸叠太多实体
+const CHICKEN_TOTAL_MAX_MODE = 24;    // 小鸡VS血牛模式：全场同时上限提到 24 只
+const CHICKEN_COOLDOWN_MODE = 60.0;   // 小鸡VS血牛模式：自爆小鸡冷却 60 秒
+let chickenModeParam = false;         // 由 rogue_mode.js 的 rb_chicken_mode_on/off 切换
+function ChickenTotalMaxNow() {
+    return chickenModeParam ? CHICKEN_TOTAL_MAX_MODE : CHICKEN_TOTAL_MAX;
+}
+function ChickenCooldownNow() {
+    return chickenModeParam ? CHICKEN_COOLDOWN_MODE : CHICKEN_COOLDOWN;
+}
 const CHICKEN_HP = 150;               // 小鸡血量：人类需要开枪击毙（300 → 150）
 const CHICKEN_SPEED = 190;            // 小鸡地速（水平速度）
-const CHICKEN_TRIGGER_DIST = 72;      // 距人类多近时引爆（水平）
+const CHICKEN_TRIGGER_DIST = 32;      // 距人类多近时锁定（水平；72 → 32）
+const CHICKEN_HUG_DIST = 0;            // 锁定瞬间直接贴到目标脚下（0 = 与目标重合，无视人物碰撞；中间有障碍则不贴）
 const CHICKEN_TRIGGER_DZ = 110;       // 引爆的垂直容差
 const CHICKEN_BLAST_RADIUS = 175;     // 爆炸伤害半径（高爆手雷 350 的一半）
 const CHICKEN_BLAST_FULL_DIST = 40;   // 此距离内吃满伤害
 const CHICKEN_BLAST_DAMAGE = 40;      // 中心最大伤害（单只小鸡炸满 40 血）
 const CHICKEN_BLAST_MIN_DAMAGE = 12;  // 最外围（半径边缘）最低伤害
+const CHICKEN_KILLED_DAMAGE_MULT = 0.30;  // 被击毙自爆：伤害缩减 70%（只保留 30%）
+const CHICKEN_KILLED_BLAST_RADIUS = 110;  // 被击毙自爆：伤害半径缩小（175 → 110）
 const CHICKEN_LIFETIME = 25.0;        // 存活超时自动引爆
 const CHICKEN_LOOKAHEAD = 90;         // 绕障探路距离
 const CHICKEN_PROBE_HIT = 0.6;        // 方盒探路命中比例低于此值视为前方被挡
@@ -2429,7 +2475,7 @@ function ClearAllChickens(why) {
 }
 
 function SpawnChicken(slot, pawn, yawOffsetDeg, targetPawn) {
-    if (activeChickens.length >= CHICKEN_TOTAL_MAX) {
+    if (activeChickens.length >= ChickenTotalMaxNow()) {
         return false;
     }
     const now = Instance.GetGameTime();
@@ -2534,7 +2580,7 @@ function TrySummonChicken(slot, pawn, now) {
     // 从存活 CT 里随机抽取不同目标分给每只小鸡（人类不足 3 个时循环分配，只有 1 人则都选他）
     const offsets = [-26, 0, 26];
     const roomOwn = CHICKEN_MAX_ACTIVE - mine;
-    const roomAll = CHICKEN_TOTAL_MAX - activeChickens.length;
+    const roomAll = ChickenTotalMaxNow() - activeChickens.length;
     const want = Math.min(CHICKEN_SUMMON_COUNT, roomOwn, roomAll);
     const targets = ShuffleList(ListAliveHumans());
     let spawned = 0;
@@ -2547,7 +2593,7 @@ function TrySummonChicken(slot, pawn, now) {
     if (spawned <= 0) {
         return;
     }
-    chickenReadyAt.set(slot, now + CHICKEN_COOLDOWN);
+    chickenReadyAt.set(slot, now + ChickenCooldownNow());
     Console.Log(CHICKEN_LOG_TAG + " 自爆小鸡已召唤 " + spawned + " 只（slot " + slot
         + "，当前 " + CountChickensOf(slot) + " 只）");
 }
@@ -2872,6 +2918,11 @@ function ExplodeChicken(rec, why) {
     }
     // 定身浮空阶段引爆时，伤害仍按地面定身点结算，避免浮空高度吞掉伤害；特效仍在小鸡当前位置
     const dmgPos = rec.chargeBase || pos;
+    // 被击毙自爆：伤害缩减 70%、范围缩小；接触自爆 / 超时自爆 / 实体消失仍按原值
+    const killedShot = (why === "被击毙");
+    const blastRadius = killedShot ? CHICKEN_KILLED_BLAST_RADIUS : CHICKEN_BLAST_RADIUS;
+    const blastDamageMult = killedShot ? CHICKEN_KILLED_DAMAGE_MULT : 1;
+    const blastFullDist = Math.min(CHICKEN_BLAST_FULL_DIST, blastRadius);
     const ownerPawn = (rec.ownerPawn && typeof rec.ownerPawn.IsValid === "function"
         && rec.ownerPawn.IsValid()) ? rec.ownerPawn : undefined;
     let hitCount = 0;
@@ -2890,16 +2941,17 @@ function ExplodeChicken(rec, why) {
             const dy = o.y - dmgPos.y;
             const dz = o.z - dmgPos.z;
             const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (d > CHICKEN_BLAST_RADIUS) {
+            if (d > blastRadius) {
                 continue;
             }
             let factor = 1;
-            if (d > CHICKEN_BLAST_FULL_DIST) {
-                factor = (CHICKEN_BLAST_RADIUS - d) / (CHICKEN_BLAST_RADIUS - CHICKEN_BLAST_FULL_DIST);
+            if (d > blastFullDist) {
+                factor = (blastRadius - d) / (blastRadius - blastFullDist);
             }
             factor = Math.max(0, Math.min(1, factor));
-            const dmg = Math.round(CHICKEN_BLAST_MIN_DAMAGE
-                + (CHICKEN_BLAST_DAMAGE - CHICKEN_BLAST_MIN_DAMAGE) * factor);
+            const rawDmg = CHICKEN_BLAST_MIN_DAMAGE
+                + (CHICKEN_BLAST_DAMAGE - CHICKEN_BLAST_MIN_DAMAGE) * factor;
+            const dmg = Math.round(rawDmg * blastDamageMult);
             if (dmg <= 0) {
                 continue;
             }
@@ -2918,7 +2970,7 @@ function ExplodeChicken(rec, why) {
             }
         }
     }
-    SpawnBlastFx(pos, CHICKEN_BLAST_RADIUS, CHICKEN_LOG_TAG);
+    SpawnBlastFx(pos, blastRadius, CHICKEN_LOG_TAG);
     try {
         if (ent && typeof ent.IsValid === "function" && ent.IsValid()) {
             if (typeof ent.Kill === "function") {
@@ -2930,8 +2982,41 @@ function ExplodeChicken(rec, why) {
     } catch (err) {
         // 忽略
     }
-    Console.Log(CHICKEN_LOG_TAG + " 自爆小鸡引爆（" + why + "，owner slot " + rec.ownerSlot
+    Console.Log(CHICKEN_LOG_TAG + " 自爆小鸡引爆（" + why
+        + (killedShot ? "，被击毙削弱：伤害 x0.30 / 半径 " + blastRadius : "，半径 " + blastRadius)
+        + "，owner slot " + rec.ownerSlot
         + "，命中 " + hitCount + " 人" + (hitLog ? "：" + hitLog : "") + "）");
+}
+
+// 锁定瞬间的「贴脸点」：小鸡与目标之间 TraceLine（ignorePlayers:true，仍会撞墙/障碍）无遮挡时，
+// 直接返回目标脚下位置——相当于穿过人物碰撞贴身；中间有墙/障碍（fraction < 0.98）返回 null，不穿障碍物。
+function ChickenHugPoint(rec, ent, pos, target) {
+    try {
+        const to = target.GetAbsOrigin();
+        if (!to) {
+            return null;
+        }
+        const tr = Instance.TraceLine({
+            start: { x: pos.x, y: pos.y, z: pos.z + 26 },
+            end: { x: to.x, y: to.y, z: to.z + 26 },
+            ignoreEntity: ent,
+            ignorePlayers: true,        // 只忽略人物碰撞，墙/掩体/障碍照常拦截
+        });
+        if (tr && tr.didHit && tr.fraction < 0.98) {
+            return null;
+        }
+        const dx = to.x - pos.x;
+        const dy = to.y - pos.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const hug = Math.max(0, Math.min(dist, dist - CHICKEN_HUG_DIST));
+        if (dist > 0.001 && hug < dist) {
+            const k = hug / dist;
+            return { x: pos.x + dx * k, y: pos.y + dy * k, z: to.z };
+        }
+        return { x: to.x, y: to.y, z: to.z };
+    } catch (err) {
+        return null;
+    }
 }
 
 function TickChickens(now) {
@@ -3115,12 +3200,30 @@ function TickChickens(now) {
             const hd = Math.sqrt(dx * dx + dy * dy);
             const dz = Math.abs(to.z - pos.z);
             if (hd <= CHICKEN_TRIGGER_DIST && dz <= CHICKEN_TRIGGER_DZ) {
-                // 选中目标：原地定身 + 浮空 1 秒（黄光警示），给人类反应时间，倒计时结束再自爆
+                // 选中目标：定身 + 浮空 0.5 秒（黄光警示），给人类反应时间，倒计时结束再自爆
+                // 贴脸：小鸡 → 目标无遮挡（只忽略人物碰撞，墙/障碍仍拦，不穿障碍物）时直接把定身点放到目标脚下
+                const hugPos = ChickenHugPoint(rec, ent, pos, target);
                 rec.charging = true;
                 rec.chargeStart = now;
                 rec.chargeUntil = now + CHICKEN_CHARGE_TIME;
-                rec.chargeBase = { x: pos.x, y: pos.y, z: pos.z };
+                rec.chargeBase = hugPos || { x: pos.x, y: pos.y, z: pos.z };
                 rec.lastMoveAt = now;
+                if (hugPos) {
+                    try {
+                        const snapVals = {
+                            position: hugPos,
+                            velocity: { x: 0, y: 0, z: 0 },
+                            angles: { pitch: 0, yaw: rec.dir * 180 / Math.PI, roll: 0 },
+                        };
+                        if (typeof ent.Move === "function") {
+                            ent.Move(snapVals);
+                        } else if (typeof ent.Teleport === "function") {
+                            ent.Teleport(snapVals);
+                        }
+                    } catch (err) {
+                        // 忽略
+                    }
+                }
                 try {
                     if (typeof ent.Glow === "function") {
                         ent.Glow(CHICKEN_CHARGE_GLOW);
@@ -3129,7 +3232,8 @@ function TickChickens(now) {
                     // 忽略
                 }
                 Console.Log(CHICKEN_LOG_TAG + " 自爆小鸡锁定目标，定身浮空 "
-                    + CHICKEN_CHARGE_TIME.toFixed(1) + " 秒（owner slot " + rec.ownerSlot + "）");
+                    + CHICKEN_CHARGE_TIME.toFixed(1) + " 秒（owner slot " + rec.ownerSlot
+                    + (hugPos ? "，已贴身" : "，中间有障碍维持原地") + "）");
                 continue;
             }
             let steerYaw = Math.atan2(dy, dx);
@@ -3268,6 +3372,7 @@ function ResetAll() {
     r8ShotState.clear();
     ammoLogAt.clear();
     nukePending.clear();
+    immuneMirror.clear();
     ClearAllChickens("回合重置");
     ClearAllBlastFx("回合重置");
     if (layout) {
@@ -3297,6 +3402,7 @@ function ClearSlotBuffs(slot, why) {
     ResetGoldSpeed(slot, why);
     RestoreTankHp(slot, why);
     ClearShadowOfSlot(slot, why);
+    immuneMirror.delete(slot);
     const had = buffs.has(slot) || pending.has(slot) || rolling.has(slot);
     buffs.delete(slot);
     lastTriggerSource.delete(slot);
@@ -3450,6 +3556,7 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     tankLogAt.delete(playerSlot);
     zhpActive.delete(playerSlot);
     zhpSentAt.delete(playerSlot);
+    immuneMirror.delete(playerSlot);
     drawModeLogAt.delete(playerSlot);
 });
 
@@ -3619,10 +3726,88 @@ for (const name of ["rb_gold_open_all", "rb_open_gold_all", "rb_open"]) {
     Instance.OnScriptInput(name, OnGoldOpenAll);
 }
 
+// 僵尸「词条免疫」状态镜像（buffs 脚本 → 本脚本）
+Instance.OnScriptInput("rb_gold_immune_on", (input) => {
+    const c = ControllerOf(input && input.activator);
+    if (c && c.IsValid && c.IsValid() && c.IsConnected && c.IsConnected()) {
+        immuneMirror.add(c.GetPlayerSlot());
+    }
+});
+Instance.OnScriptInput("rb_gold_immune_off", (input) => {
+    const c = ControllerOf(input && input.activator);
+    if (c && typeof c.GetPlayerSlot === "function") {
+        immuneMirror.delete(c.GetPlayerSlot());
+    }
+});
+
 // 肉鸽模式总控（rogue_mode.js）经 RunScriptInput 通知的抽签档位
 Instance.OnScriptInput("rb_draw_off", () => SetDrawMode("off", "模式关闭（热身/普通/手雷）"));
 Instance.OnScriptInput("rb_draw_all", () => SetDrawMode("all", "词条模式"));
 Instance.OnScriptInput("rb_draw_speed", () => SetDrawMode("speed", "急速模式（只出地速词条）"));
+Instance.OnScriptInput("rb_draw_crazy", () => SetDrawMode("crazy", "疯狂模式（金色词条必定成功）"));
+// 小鸡VS血牛模式的小鸡参数（rogue_mode.js 发来；每 3 秒重发自愈）
+Instance.OnScriptInput("rb_chicken_mode_on", () => {
+    if (chickenModeParam) {
+        return;
+    }
+    chickenModeParam = true;
+    Console.Log("[rogue_gold] 小鸡VS血牛参数：开（全场上限 " + CHICKEN_TOTAL_MAX_MODE + " 只 / 冷却 " + CHICKEN_COOLDOWN_MODE + "s）");
+});
+Instance.OnScriptInput("rb_chicken_mode_off", () => {
+    if (!chickenModeParam) {
+        return;
+    }
+    chickenModeParam = false;
+    Console.Log("[rogue_gold] 小鸡VS血牛参数：关（全场上限 " + CHICKEN_TOTAL_MAX + " 只 / 冷却 " + CHICKEN_COOLDOWN + "s）");
+});
+// 小鸡VS血牛模式生效后由 rogue_mode.js 每秒发来（activator=玩家控制器）：按阵营补发绑定金色词条
+// 人类 → 超级血牛 g_tank；僵尸 → 自爆小鸡 g_z_chick；已持有则幂等跳过
+Instance.OnScriptInput("rb_gold_mode_grant", (input) => {
+    const c = ControllerOf(input && input.activator);
+    if (!c || !c.IsValid || !c.IsValid() || !c.IsConnected || !c.IsConnected()) {
+        return;
+    }
+    const slot = c.GetPlayerSlot();
+    let pawn = null;
+    try {
+        pawn = typeof c.GetPlayerPawn === "function" ? c.GetPlayerPawn() : null;
+    } catch (err) {
+        pawn = null;
+    }
+    if (!pawn || typeof pawn.IsValid !== "function" || !pawn.IsValid()) {
+        return;
+    }
+    if (typeof pawn.IsAlive === "function" && !pawn.IsAlive()) {
+        return;
+    }
+    const team = typeof pawn.GetTeamNumber === "function" ? pawn.GetTeamNumber() : 0;
+    let id = null;
+    if (team === TEAM_ZOMBIE) {
+        id = "g_z_chick";
+    } else if (team === TEAM_HUMAN) {
+        id = "g_tank";
+    } else {
+        return;
+    }
+    const target = BY_ID.get(id);
+    if (!target) {
+        return;
+    }
+    const rec = buffs.get(slot);
+    if (rec && rec.get(id)) {
+        return;                     // 已经持有：不重复发（死亡/复活/换边补发由 mode 脚本每秒轮询兜底）
+    }
+    Grant(slot, target);
+    if (id === "g_z_chick") {
+        chickenReadyAt.delete(slot);
+        chickenCdText.delete(slot);
+    } else if (id === "g_tank") {
+        tankHpState.delete(slot);
+        tankNextSweep.delete(slot);
+    }
+    PaintList(slot);
+    Console.Log("[rogue_gold] 小鸡VS血牛模式：slot " + slot + " 获得「" + target.name + "」");
+});
 
 // 调试：把触发者（没有 activator 时就全服已连接玩家）当前金色词条整个替换成「自爆小鸡」。
 // 控制台：ent_fire rb_gold_script RunScriptInput rb_gold_test_chick
@@ -3793,6 +3978,7 @@ Instance.OnScriptReload({
         tankLogAt.clear();
         zhpActive.clear();
         zhpSentAt.clear();
+        immuneMirror.clear();
         ClearAllChickens("脚本重载");
         ClearAllBlastFx("脚本重载");
         Console.Log("[rogue_gold] 脚本热重载：重新启动 tick 循环");

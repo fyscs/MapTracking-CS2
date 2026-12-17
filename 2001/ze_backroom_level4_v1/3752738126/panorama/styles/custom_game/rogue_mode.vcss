@@ -55,6 +55,40 @@
     margin-top: 2px;
     text-shadow: 1px 1px 8px #000000f2;
 }
+.RgmDesc {
+    font-family: Stratum2, Noto Sans SC;
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: #ffffffa8;
+    horizontal-align: center;
+    margin-top: 3px;
+    text-shadow: 1px 1px 5px #000000f0;
+}
+.RgmCd {
+    font-family: Stratum2, Noto Sans SC;
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: #ffe066;
+    horizontal-align: center;
+    margin-top: 2px;
+    text-shadow: 1px 1px 6px #000000f2;
+    animation-name: rgm_cd_pulse;
+    animation-duration: 1s;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+}
+@keyframes 'rgm_cd_pulse' {
+    0% {
+        opacity: 0.62;
+    }
+50% {
+        opacity: 1.00;
+    }
+100% {
+        opacity: 0.62;
+    }
+}
 .RgmBox.RgmWarmup .RgmMode {
     color: #cfd8e3;
 }
@@ -98,6 +132,50 @@
 }
 .RgmBox.RgmGrenade .RgmDot {
     color: #ffb86b;
+}
+.RgmBox.RgmWarmup .RgmDesc {
+    color: #cfd8e3b8;
+}
+.RgmBox.RgmNormal .RgmDesc {
+    color: #e9eef3c8;
+}
+.RgmBox.RgmBuffs .RgmDesc {
+    color: #f2dda9c8;
+}
+.RgmBox.RgmSpeed .RgmDesc {
+    color: #8fe3ffc8;
+}
+.RgmBox.RgmGrenade .RgmDesc {
+    color: #ffb86bc8;
+}
+.RgmBox.RgmCrazy .RgmDesc {
+    color: #d9a3ffc8;
+}
+.RgmBox.RgmChicken .RgmDesc {
+    color: #ffd166c8;
+}
+.RgmBox.RgmChicken .RgmMode {
+    color: #ffd166;
+}
+.RgmBox.RgmChicken .RgmLine {
+    background-color: #ffd166;
+    opacity: 0.46;
+}
+.RgmBox.RgmChicken .RgmDot {
+    color: #ffd166;
+}
+.RgmToast.RgmChicken {
+    color: #ffd166;
+}
+.RgmBox.RgmCrazy .RgmMode {
+    color: #d9a3ff;
+}
+.RgmBox.RgmCrazy .RgmLine {
+    background-color: #c07cff;
+    opacity: 0.46;
+}
+.RgmBox.RgmCrazy .RgmDot {
+    color: #d9a3ff;
 }
 .RgmBox.Rolling .RgmTitle {
     animation-name: rgm_title_breath;
