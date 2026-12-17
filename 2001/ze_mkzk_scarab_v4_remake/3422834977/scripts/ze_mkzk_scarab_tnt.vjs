@@ -23,9 +23,22 @@ const TNT_SPAWN_POSITIONS = [
     { x: 9808, y: -8748, z: 524 },
     { x: 9948, y: -8060, z: 524 },
     { x: 9948, y: -10372, z: 524 },
+    { x: 10416, y: -10512, z: 524 },
+    { x: 10416, y: -7920, z: 524 },
+    { x: 10544, y: -9216, z: 164 },
+    { x: 11284, y: -9216, z: 164 },
+    { x: 11728, y: -9072, z: 164 },
+    { x: 11728, y: -9360, z: 164 },
 ];
 
 let potatoCount = 0;
+let tntCountMult1 = 1;
+let tntCountMult2 = 1;
+
+Instance.OnRoundStart(() => {
+    tntCountMult1 = 1;
+    tntCountMult2 = 1;
+});
 
 Instance.OnScriptInput('AddCount', () => {
     potatoCount = potatoCount + 1;
@@ -35,14 +48,22 @@ Instance.OnScriptInput('ResetCount', () => {
     potatoCount = 5;
 });
 
+Instance.OnScriptInput('TntCountMult1', () => {
+    tntCountMult1 = 1.3;
+});
+
+Instance.OnScriptInput('TntCountMult2', () => {
+    tntCountMult2 = 2;
+});
+
 Instance.OnScriptInput('SpawnTnt', () => {
 
     const template = Instance.FindEntityByName('tnt_potato_temp');
     if (!template || !template.IsValid()) return;
 
     const availablePositions = [...TNT_SPAWN_POSITIONS];
-
-    for (let i = 0; i < potatoCount / 5; i++) {
+    let tntCount = potatoCount * tntCountMult1 * tntCountMult2 / 5;
+    for (let i = 0; i < tntCount; i++) {
         const index = Math.floor(Math.random() * availablePositions.length);
         const [position] = availablePositions.splice(index, 1);
 
