@@ -4435,6 +4435,7 @@ const MODEL_YUKINO = "agents/models/lazlo/doaxvv/yukino_noel_aux_fraises/yukino_
 const MODEL_YORK = "agents/models/lazlo/deadly_premonition/york/york.vmdl";
 const MODEL_EVE = "agents/models/lazlo/stellar_blade/eve_christmas/eve_christmas.vmdl";
 const MODEL_PYRAMID_HEAD = "agents/models/lazlo/dead_by_daylight/pyramid_head/pyramid_head.vmdl";
+const MODEL_NURSE = "agents/models/lazlo/silent_hill_2/nurse/nurse.vmdl";
 // DOA models (used by !genderswapall and the precache list)
 const DOA_MODELS = [
     ["meg", MODEL_MEG], ["nagisa", MODEL_NAGISA], ["patty", MODEL_PATTY], ["reika", MODEL_REIKA],
@@ -4445,7 +4446,7 @@ const ALL_PLAYER_MODELS = [
     MODEL_SANTA, MODEL_NATALIE, MODEL_MILITIASANTA, MODEL_MILITIAEPSTEIN, MODEL_GOREFAST,
     ...DOA_MODELS.map(m => m[1]),
     MODEL_GOREFIEND,
-    MODEL_YORK, MODEL_EVE, MODEL_PYRAMID_HEAD,
+    MODEL_YORK, MODEL_EVE, MODEL_PYRAMID_HEAD, MODEL_NURSE,
 ];
 const MODEL_PRECACHE = Instance.Precache({ resources: ALL_PLAYER_MODELS });
 /** Set a player's model (twice, like before), but only once the models have finished loading. */
@@ -4535,6 +4536,7 @@ const MODEL_CARDS = {
     pick_tamaki_luminous_bell: { model: MODEL_TAMAKI, zombie: false, access: "anyone" },
     pick_shizuku_noel_charmant: { model: MODEL_SHIZUKU, zombie: false, access: "anyone" },
     pick_pyramid_head: { model: MODEL_PYRAMID_HEAD, zombie: true, access: "friend" },
+    pick_nurse: { model: MODEL_NURSE, zombie: true, access: "anyone" },
     pick_xmas_gorefiend: { model: MODEL_GOREFIEND, zombie: true, access: "anyone" },
     pick_xmas_gorefast: { model: MODEL_GOREFAST, zombie: true, access: "anyone" },
 };
