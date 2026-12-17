@@ -2,7 +2,7 @@
 // https://github.com/Kxnrl
 
 // mydemons_lyrics.js
-// STARSET - My Demons 底部双语歌词 HUD（剪辑版 67.755s）
+// STARSET - My Demons 底部双语歌词 HUD（1分52秒混剪版 112.0s）
 //
 // ┌──────────────────────────────────────────────────────────────────────────┐
 // │ 这是 CS2 的 cs_script 模块（ES module），只能由游戏加载。                    │
@@ -21,40 +21,52 @@
 // 然后用你的 IO（trigger 的 OnStartTouch、逻辑门的 Out 等）触发它的 md_play。
 // 音乐由地图里已有的 objmusic 实体负责；本脚本只显示歌词，不碰音乐。
 //
-// 时间轴：全部按用户实听的【结尾戳】换算（本行开始 = 上一行结束）；第 4 句未标取中点 18.5。
+// 2026-12-17 再版（1分52秒，112.0s）：用完整版 "Glamrock_Freddy - My Demons"（4:48）混剪：
+//   混剪 0.00~52.80s  = 原曲 5.60~58.40s   （前奏尾段 + Verse 1「Mayday…Wash away my colors」+ Chorus 1；
+//                                           58.40 才切，让 Chorus 1 的「My demons」完整唱完，尾 0.55s 淡出）
+//   混剪 52.74~112.00s = 原曲 179.30~238.56s（安静抬升 + 最后两遍副歌 + 结尾「My demons」+ 尾音；最后 2.4s 淡出）
+// 两段衔接 52.74~52.80 为 60ms 等功率交叉淡化；整轨峰值与完整版一致。
+// 时间轴：25 句 = Verse 1 七句 + 副歌 6 句 × 3 遍（第三遍为结尾双副歌）；每句显示时刻比演唱起点早约 0.3s。
+// 【仅 HUD 改动】第 1 句 Mayday 的 t 设为 -2.70（负数）：播放一开始（首个 tick）就立刻显示，
+// 即「第一句 Mayday 从 0 秒开始」。25 句时间轴已按实机听感手动校准（2026-12-17 19:50）。
 
 import { Instance, Entities } from "cs_script/point_script";
 
 const LAYOUT_NAME = "md_lyrics_hud";
 const LAYOUT_FILE = "panorama/layout/custom_game/mydemons_lyrics.vxml";
 
-const SONG_LENGTH = 67.0;
+const SONG_LENGTH = 111.2;      // 混剪音频 112.0s；+LYRICS_DELAY 0.5 后在 111.7s 收尾
 const TICK = 0.03;
 // 歌词整体比音乐早 0.5s，统一延后：从播放起算时减去该偏移。
 const LYRICS_DELAY = 0.5;
 
-// [开始显示时间(秒), 英文原词, 中文翻译]
-// 用户给的是【结尾戳】——该句显示到该时间结束。这里已换算成开始时间：
-//   本行开始 = 上一行结束。第一行从 0 开始。
-// 用户结尾戳: 5 / 10 / 16 / (18.5) / 21 / 23 / 32 / 35 / 43 / 47 / 49 / 52 / 59 / 63.5(末句+0.5) / 67
-// 第4句 "I know you're watching" 用户未标，取 16 与 21 的中点 18.5。
+// [开始显示时间(秒), 英文原词, 中文翻译]（HUD 实际显示文字在 vxml 里，本表仅作时间轴与备用文案）
 const LINES = [
-    { t:  0.00, en: "I cannot stop this sickness taking over",       zh: "我无法阻止疾病肆虐" },
-    { t:  5.00, en: "It takes control and drags me into nowhere",    zh: "它支配了我，带我沉入荒无人烟之境" },
-    { t: 10.00, en: "I need your help, I can't fight this forever",  zh: "我需要你伸出援手，我无法永远孤身奋战" },
-    { t: 16.00, en: "I know you're watching,",                       zh: "我知道你在注视着我" },
-    { t: 18.50, en: "I can feel you out there",                      zh: "我能感觉到你就在那里" },
-    { t: 21.00, en: "Take me high and I'll sing",                    zh: "带我高飞远翔，我将引吭高歌" },
-    { t: 23.00, en: "Oh you make everything okay (okay, okay)",      zh: "你让一切安好" },
-    { t: 32.00, en: "We are one in the same",                        zh: "我们同声相应，同气相求" },
-    { t: 35.00, en: "Oh you take all of the pain away (away, away)", zh: "你抹去了我所有的伤痛" },
-    { t: 43.00, en: "Save me if I become",                           zh: "若我沦为——救我" },
-    { t: 47.00, en: "My demons",                                     zh: "我自己的恶魔" },
-    { t: 49.00, en: "Take me high and I'll sing",                    zh: "带我高飞远翔，我将引吭高歌" },
-    { t: 52.00, en: "Oh you make everything okay (okay, okay)",      zh: "你让一切安好" },
-    { t: 59.00, en: "Save me if I become",                           zh: "若我沦为——救我" },
-    // 最后一句：Save me 唱完后额外等 0.5s 再进 My demons（用户要求）
-    { t: 63.50, en: "My demons...",                                  zh: "我自己的恶魔" },
+    { t:  -2.70, en: "Mayday Mayday", zh: "救我 救我" },
+    { t:   2.20, en: "The ship is slowly sinking", zh: "船正缓缓被水淹没" },
+    { t:   5.40, en: "They think I'm crazy but they don't know the feeling", zh: "他们认为我已疯了 但他们无法体会这种感觉" },
+    { t:  11.10, en: "They're all around me", zh: "他们围绕在我的周围" },
+    { t:  13.50, en: "Circling like vultures", zh: "像秃鹫一样盘旋着" },
+    { t:  16.50, en: "They wanna break me and wash away my colors", zh: "他们想要蹂躏我并剥夺掉我的意志" },
+    { t:  22.00, en: "Wash away my colors", zh: "彻底消除掉我所有的本质" },
+    { t:  24.30, en: "Take me high and I'll sing", zh: "带我高飞远翔 我将引吭高歌" },
+    { t:  27.30, en: "Oh you make everything okay (okay, okay)", zh: "你让一切安好" },
+    { t:  35.10, en: "We are one in the same", zh: "我们同声相应 同气相求" },
+    { t:  38.00, en: "Oh you take all of the pain away (away, away)", zh: "你抹去了我所有的伤痛" },
+    { t:  45.90, en: "Save me if I become", zh: "若我沦为 救我" },
+    { t:  50.80, en: "My demons", zh: "我自己的恶魔" },
+    { t:  52.94, en: "Take me high and I'll sing", zh: "带我高飞远翔 我将引吭高歌" },
+    { t:  55.50, en: "Oh you make everything okay (okay, okay)", zh: "你让一切安好" },
+    { t:  64.64, en: "We are one in the same", zh: "我们同声相应 同气相求" },
+    { t:  66.04, en: "Oh you take all of the pain away (away, away)", zh: "你抹去了我所有的伤痛" },
+    { t:  75.40, en: "Save me if I become", zh: "若我沦为 救我" },
+    { t:  79.50, en: "My demons", zh: "我自己的恶魔" },
+    { t:  80.60, en: "Take me high and I'll sing", zh: "带我高飞远翔 我将引吭高歌" },
+    { t:  82.94, en: "Oh you make everything okay (okay, okay)", zh: "你让一切安好" },
+    { t:  92.00, en: "We are one in the same", zh: "我们同声相应 同气相求" },
+    { t:  94.80, en: "Oh you take all of the pain away (away, away)", zh: "你抹去了我所有的伤痛" },
+    { t: 103.20, en: "Save me if I become", zh: "若我沦为 救我" },
+    { t: 107.00, en: "My demons", zh: "我自己的恶魔" },
 ];
 
 let layoutEntity = null;
@@ -100,7 +112,7 @@ function ShowLine(layout, index) {
     if (index === activeLine) {
         return;
     }
-    // All 15 lines are fixed in the layout; just light up the current one.
+    // All lines are fixed in the layout; just light up the current one.
     // This uses SetHasClass only -- the same mechanism the working
     // backrooms HUD uses -- so no dialog variables are involved.
     if (activeLine >= 0) {

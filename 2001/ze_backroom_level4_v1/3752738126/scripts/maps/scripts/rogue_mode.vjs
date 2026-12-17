@@ -17,7 +17,7 @@
 //       人类获得金色「超级血牛」、僵尸获得金色「自爆小鸡」；该模式全场小鸡总上限 12→24、小鸡冷却 80→60 秒
 //   手雷模式：权重 20：词条模式关闭（抽签关闭），且：
 //       - 所有玩家只能用手枪：清除并拦截步枪/狙击/霰弹/冲锋枪/机枪/电击枪，无法保留主武器
-//       - 人类每 3 秒随机获得 1 枚高爆手雷或诱饵弹（已持有同类也照常叠加新增；僵尸只吃 320 地速，不给钱不给雷）
+//       - 人类每 5 秒随机获得 1 枚高爆手雷或诱饵弹（已持有同类也照常叠加新增；僵尸只吃 320 地速，不给钱不给雷）
 //       - 人类回合开始补足到 10000 金钱（用于购买手雷/诱饵弹）
 //       - 所有僵尸地速固定 320（keyvalue speed 1.28），离开手雷模式恢复 290（1.16）
 //
@@ -135,7 +135,7 @@ const ZOMBIE_SPEED_GRENADE = 320;
 const ZOMBIE_SPEED_GRENADE_MULT = ZOMBIE_SPEED_GRENADE / BASE_SPEED;   // 1.28
 const ZOMBIE_SPEED_DEFAULT_MULT = 290 / BASE_SPEED;                    // 1.16（服务器僵尸默认 290）
 const ZOMBIE_SPEED_RESEND = 0.4;        // 手雷模式下每 0.4 秒补发一次地速，压过其它写入
-const GIFT_INTERVAL = 3.0;              // 每 3 秒随机给 1 枚手雷/诱饵弹
+const GIFT_INTERVAL = 5.0;              // 每 5 秒随机给 1 枚手雷/诱饵弹（3 → 5）
 const GRENADE_MONEY = 10000;            // 手雷模式初始金钱（补足到 10000）
 const STRIP_SWEEP_INTERVAL = 0.5;       // 背包扫描间隔（秒）
 
@@ -217,6 +217,7 @@ let lastSignalAt = -99;
 let lastSignalWarnAt = -99;
 
 let tickStarted = false;
+let lastModeTickErrAt = -99;
 
 // ------------------------------------------------------------------ 小工具
 function IsWarmup() {
@@ -404,8 +405,17 @@ function ClearPerRoundState() {
     moneyGranted.clear();
     nextGiftAt.clear();
     nextStripAt.clear();
+    zombieSpeed.clear();
     speedLogAt.clear();
     stripLogAt.clear();
+    // 无法抽取提示相关缓存（每格 HUD 文本/类名/日志限流）也随回合清空
+    denyUntil.clear();
+    denyText.clear();
+    denyCls.clear();
+    denyShown.clear();
+    denyLogAt.clear();
+    // 小鸡VS血牛模式补发绑定词条的时间戳
+    chickenGrantSentAt.clear();
 }
 
 function LeaveGrenadeMode() {
@@ -794,13 +804,13 @@ function TickGrenadeMode(c, slot, pawn, now) {
         zombieSpeed.delete(slot);
     }
 
-    // 只有人类玩家补金钱 + 每 3 秒随机手雷/诱饵弹（观战/未分配忽略）
+    // 只有人类玩家补金钱 + 每 5 秒随机手雷/诱饵弹（观战/未分配忽略）
     if (team !== TEAM_HUMAN) {
         return;
     }
     GrantGrenadeMoney(slot, c);
 
-    // 每 3 秒随机一颗高爆手雷 / 诱饵弹
+    // 每 5 秒随机一颗高爆手雷 / 诱饵弹
     let next = nextGiftAt.get(slot);
     if (!next) {
         next = now + GIFT_INTERVAL;
@@ -818,7 +828,19 @@ function Tick() {
         tickStarted = true;
         Console.Log("[rogue_mode] tick 循环已运行 now=" + now.toFixed(2));
     }
+    try {
+        TickMain(now);
+    } catch (err) {
+        // 任何一处抛异常都不能断掉 SetNextThink，否则整个模式脚本永久停摆
+        if (now - lastModeTickErrAt >= 5.0) {
+            lastModeTickErrAt = now;
+            Console.Log("[rogue_mode] tick 出错：" + err);
+        }
+    }
+    Instance.SetNextThink(now + TICK_INTERVAL);
+}
 
+function TickMain(now) {
     // 热身状态检测 / 初始化
     const warm = IsWarmup();
     if (currentMode === null) {
@@ -931,8 +953,6 @@ function Tick() {
 
     // HUD 推送（有变化立即推，否则每秒兜底重推一次）
     PushHud(false, now);
-
-    Instance.SetNextThink(now + TICK_INTERVAL);
 }
 
 // ------------------------------------------------------------------ 生命周期 / 事件

@@ -17300,7 +17300,7 @@
         "target": "[PR#]NTP3",
         "input": "Enable",
         "param": "",
-        "delay": 80,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -17308,7 +17308,7 @@
         "target": "[PR#]tpdoor2",
         "input": "Open",
         "param": "",
-        "delay": 80,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -17316,7 +17316,7 @@
         "target": "[PR#]door2",
         "input": "Break",
         "param": "",
-        "delay": 80,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -17324,79 +17324,15 @@
         "target": "[PR#]NTP3",
         "input": "Disable",
         "param": "",
-        "delay": 82,
+        "delay": 112,
         "limit": 1
       },
       {
         "output": "OnTrigger",
         "target": "[PR#]cmd",
         "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u9632\u5B88\u4F4D\u575A\u630180\u79D2",
+        "param": "say \u8BF7\u5728\u4EFB\u610F\u9632\u5B88\u4F4D\u575A\u6301110\u79D2",
         "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u9632\u5B88\u4F4D\u575A\u630140\u79D2",
-        "delay": 40,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u9632\u5B88\u4F4D\u575A\u630120\u79D2",
-        "delay": 60,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u9632\u5B88\u4F4D\u575A\u630110\u79D2",
-        "delay": 70,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u9632\u5B88\u4F4D\u575A\u63015\u79D2",
-        "delay": 75,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u9632\u5B88\u4F4D\u575A\u63014\u79D2",
-        "delay": 76,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u9632\u5B88\u4F4D\u575A\u63013\u79D2",
-        "delay": 77,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u9632\u5B88\u4F4D\u575A\u63012\u79D2",
-        "delay": 78,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u9632\u5B88\u4F4D\u575A\u63011\u79D2",
-        "delay": 79,
         "limit": 1
       },
       {
@@ -17404,7 +17340,7 @@
         "target": "[PR#]cmd",
         "input": "Command",
         "param": "say \u50F5\u5C38\u5DF2\u4F20\u9001\uFF0C\u95E8\u5DF2\u6253\u5F00\uFF0C\u8BF7\u7ACB\u523B\u64A4\u79BB\uFF01",
-        "delay": 80,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -17412,7 +17348,7 @@
         "target": "[PR#]tg_sound0",
         "input": "StartSound",
         "param": "",
-        "delay": 80,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -17420,7 +17356,7 @@
         "target": "[PR#]NTP1-1",
         "input": "Enable",
         "param": "",
-        "delay": 13,
+        "delay": 20,
         "limit": 1
       },
       {
@@ -17428,183 +17364,23 @@
         "target": "[PR#]cmd",
         "input": "Command",
         "param": "say \u50F5\u5C38\u5934\u9876\u4F20\u9001\u4E86\uFF01",
-        "delay": 13,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]soundtg1",
-        "input": "StartSound",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]soundtg1",
-        "input": "StartSound",
-        "param": "",
-        "delay": 13,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]soundtg1",
-        "input": "StartSound",
-        "param": "",
-        "delay": 40,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 5,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 10,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 15,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
         "delay": 20,
         "limit": 1
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
+        "target": "[PR#]soundtg1",
+        "input": "StartSound",
         "param": "",
-        "delay": 25,
+        "delay": 0,
         "limit": 1
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
+        "target": "[PR#]soundtg1",
+        "input": "StartSound",
         "param": "",
-        "delay": 30,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 35,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 40,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 45,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 50,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 55,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 60,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 65,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 70,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 75,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 80,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 85,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]spark1",
-        "input": "Start",
-        "param": "",
-        "delay": 90,
+        "delay": 20,
         "limit": 1
       },
       {
@@ -17612,7 +17388,7 @@
         "target": "[PR#]break1",
         "input": "Kill",
         "param": "",
-        "delay": 80,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -17620,7 +17396,7 @@
         "target": "[PR#]break2",
         "input": "Kill",
         "param": "",
-        "delay": 80,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -17628,7 +17404,7 @@
         "target": "[PR#]break3",
         "input": "Kill",
         "param": "",
-        "delay": 80,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -17636,7 +17412,7 @@
         "target": "[PR#]ws_script",
         "input": "RunScriptInput",
         "param": "ws_flash",
-        "delay": 79.5999984741211,
+        "delay": 109.5999984741211,
         "limit": 1
       }
     ]
@@ -18546,6 +18322,22 @@
         "param": "",
         "delay": 20,
         "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]pushexit0",
+        "input": "Enable",
+        "param": "",
+        "delay": 20,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]pushexit0",
+        "input": "Disable",
+        "param": "",
+        "delay": 21,
+        "limit": 1
       }
     ]
   },
@@ -18957,6 +18749,22 @@
         "input": "StartSound",
         "param": "",
         "delay": 20,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]pushexit",
+        "input": "Enable",
+        "param": "",
+        "delay": 20,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]pushexit",
+        "input": "Disable",
+        "param": "",
+        "delay": 22,
         "limit": 1
       }
     ]
@@ -20131,6 +19939,14 @@
         "param": "",
         "delay": 15,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]pushexit1",
+        "input": "Enable",
+        "param": "",
+        "delay": 15,
+        "limit": 1
       }
     ]
   },
@@ -21137,7 +20953,7 @@
         "target": "[PR#]breakdoor1",
         "input": "Break",
         "param": "",
-        "delay": 90,
+        "delay": 125,
         "limit": 1
       },
       {
@@ -21153,71 +20969,15 @@
         "target": "[PR#]movedoor1",
         "input": "Open",
         "param": "",
-        "delay": 79,
+        "delay": 109,
         "limit": 1
       },
       {
         "output": "OnTrigger",
         "target": "[PR#]cmd",
         "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u5730\u70B9\u9632\u5B8880\u79D2",
+        "param": "say \u8BF7\u5728\u4EFB\u610F\u5730\u70B9\u9632\u5B88110\u79D2",
         "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u5730\u70B9\u9632\u5B8840\u79D2",
-        "delay": 40,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u5730\u70B9\u9632\u5B8810\u79D2",
-        "delay": 70,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u5730\u70B9\u9632\u5B885\u79D2",
-        "delay": 75,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u5730\u70B9\u9632\u5B884\u79D2",
-        "delay": 76,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u5730\u70B9\u9632\u5B882\u79D2",
-        "delay": 78,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u5730\u70B9\u9632\u5B883\u79D2",
-        "delay": 77,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u8BF7\u5728\u4EFB\u610F\u5730\u70B9\u9632\u5B881\u79D2",
-        "delay": 79,
         "limit": 1
       },
       {
@@ -21225,7 +20985,7 @@
         "target": "[PR#]cmd",
         "input": "Command",
         "param": "say \u50F5\u5C38\u5DF2\u4F20\u9001\uFF0C\u8BF7\u5C3D\u5FEB\u64A4\u79BB\uFF01",
-        "delay": 80,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -21233,7 +20993,7 @@
         "target": "[PR#]cmd",
         "input": "Command",
         "param": "say \u50F5\u5C38\u4E0A\u65B9\u5DF2\u4F20\u9001",
-        "delay": 15,
+        "delay": 20,
         "limit": 1
       },
       {
@@ -21241,7 +21001,7 @@
         "target": "[PR#]tg_sound1",
         "input": "StartSound",
         "param": "",
-        "delay": 80,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -21249,7 +21009,7 @@
         "target": "[PR#]NTP3-1",
         "input": "Enable",
         "param": "",
-        "delay": 15,
+        "delay": 20,
         "limit": 1
       },
       {
@@ -21257,15 +21017,23 @@
         "target": "[PR#]NTP4",
         "input": "Enable",
         "param": "",
-        "delay": 80,
+        "delay": 110,
         "limit": 1
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]soundtg1",
-        "input": "StartSound",
-        "param": "",
-        "delay": 15,
+        "target": "[PR#]cmd",
+        "input": "Command",
+        "param": "say \u95E8\u8FD8\u67095\u79D2\u5F00\u542F",
+        "delay": 120,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]cmd",
+        "input": "Command",
+        "param": "say \u95E8\u5F00\u4E86",
+        "delay": 125,
         "limit": 1
       },
       {
@@ -21278,50 +21046,10 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]soundtg1",
-        "input": "StartSound",
-        "param": "",
-        "delay": 40,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u95E8\u8FD8\u67095\u79D2\u5F00\u542F",
-        "delay": 85,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]cmd",
-        "input": "Command",
-        "param": "say \u95E8\u5F00\u4E86",
-        "delay": 90,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]soundtg1",
-        "input": "StartSound",
-        "param": "",
-        "delay": 85,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]soundtg1",
-        "input": "StartSound",
-        "param": "",
-        "delay": 90,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
         "target": "[PR#]ws_script",
         "input": "RunScriptInput",
         "param": "ws_flash",
-        "delay": 79.5999984741211,
+        "delay": 109.5999984741211,
         "limit": 1
       },
       {
@@ -21329,7 +21057,7 @@
         "target": "[PR#]BB4",
         "input": "Kill",
         "param": "",
-        "delay": 80,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -21337,7 +21065,7 @@
         "target": "[PR#]obj",
         "input": "Kill",
         "param": "",
-        "delay": 80,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -21345,7 +21073,15 @@
         "target": "[PR#]push_OBJ",
         "input": "Kill",
         "param": "",
-        "delay": 80,
+        "delay": 110,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]tpdoor3",
+        "input": "Close",
+        "param": "",
+        "delay": 15,
         "limit": 1
       }
     ]
@@ -25087,7 +24823,7 @@
         "target": "[PR#]objmusic",
         "input": "StartSound",
         "param": "",
-        "delay": 7,
+        "delay": 2,
         "limit": 1
       },
       {
@@ -25095,7 +24831,7 @@
         "target": "[PR#]obj-win",
         "input": "Enable",
         "param": "",
-        "delay": 70,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -25103,7 +24839,7 @@
         "target": "[PR#]cmd",
         "input": "Command",
         "param": "say \u5F00\u542FOBJ\u6A21\u5F0F",
-        "delay": 1,
+        "delay": 0,
         "limit": 1
       },
       {
@@ -25111,7 +24847,7 @@
         "target": "[PR#]cmd",
         "input": "Command",
         "param": "say \u6B63\u5728\u64AD\u653E-My demons",
-        "delay": 5,
+        "delay": 2,
         "limit": 1
       },
       {
@@ -25119,7 +24855,7 @@
         "target": "[PR#]fire",
         "input": "Start",
         "param": "",
-        "delay": 5,
+        "delay": 2,
         "limit": 1
       },
       {
@@ -25127,7 +24863,7 @@
         "target": "[PR#]fire",
         "input": "Stop",
         "param": "",
-        "delay": 65,
+        "delay": 105,
         "limit": 1
       },
       {
@@ -25140,18 +24876,10 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]soundtg1",
-        "input": "StartSound",
-        "param": "",
-        "delay": 5,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
         "target": "[PR#]push_OBJ",
         "input": "Disable",
         "param": "",
-        "delay": 70,
+        "delay": 110,
         "limit": 1
       },
       {
@@ -25159,7 +24887,7 @@
         "target": "[PR#]br_logo_script",
         "input": "RunScriptInput",
         "param": "br_play",
-        "delay": 68,
+        "delay": 108,
         "limit": 1
       },
       {
@@ -25167,7 +24895,7 @@
         "target": "[PR#]mydemons_vjs",
         "input": "RunScriptInput",
         "param": "md_play",
-        "delay": 7,
+        "delay": 2,
         "limit": 1
       },
       {
@@ -25175,7 +24903,7 @@
         "target": "[PR#]zmobj_PUSH",
         "input": "Disable",
         "param": "",
-        "delay": 2,
+        "delay": 1,
         "limit": 1
       }
     ]
@@ -27983,7 +27711,7 @@
     "master": "",
     "lip": "0",
     "_minlight": "",
-    "wait": "1.000000",
+    "wait": "0.001000",
     "glow": "",
     "speed": "5",
     "movedir": "0.000000 0.000000 0.000000",
@@ -29222,5 +28950,84 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5570",
     "model": "maps/ze_backroom_level4_v1/entities/js_open_5570.vmdl"
+  },
+  {
+    "triggeronstarttouch": "0",
+    "speed": "500",
+    "pushdir": "0.000000 90.000000 0.000000",
+    "filtername": "[PR#]filter_t1",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "targetname": "[PR#]pushexit",
+    "vscripts": "",
+    "classname": "trigger_push",
+    "origin": "6932.500000 2366.000000 821.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "5584",
+    "model": "maps/ze_backroom_level4_v1/entities/pushexit_5584.vmdl"
+  },
+  {
+    "triggeronstarttouch": "0",
+    "speed": "500",
+    "pushdir": "0.000000 90.000000 0.000000",
+    "filtername": "[PR#]filter_t1",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]pushexit1",
+    "classname": "trigger_push",
+    "origin": "5082.000000 2882.556396 50.000000",
+    "angles": "0.000000 90.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "5585",
+    "model": "maps/ze_backroom_level4_v1/entities/pushexit1_5585.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]pushexit1",
+        "input": "Disable",
+        "param": "",
+        "delay": 2,
+        "limit": 1
+      }
+    ]
+  },
+  {
+    "triggeronstarttouch": "0",
+    "speed": "600",
+    "pushdir": "0.000000 180.000000 0.000000",
+    "filtername": "[PR#]filter_t1",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "targetname": "[PR#]pushexit0",
+    "vscripts": "",
+    "classname": "trigger_push",
+    "origin": "4169.000000 -901.000000 59.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "5588",
+    "model": "maps/ze_backroom_level4_v1/entities/pushexit0_5588.vmdl"
   }
 ]

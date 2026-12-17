@@ -86,7 +86,7 @@ const TEAM_HUMAN = 3;
 const ZOMBIE_ARMOR_CAP = 5000;
 const ZOMBIE_LOW_HP = 5000;      // 残血回复触发血线
 const AIR_JUMP_SPEED = 300;      // 空中跳给的回弹向上速度
-const KNOCKBACK_SPEED = 80;     // 震荡冲击基础击退初速度（水平方向，叠到僵尸当前速度上；EXG 自带击退（如 Nova 击退比例 0.600），这里只做少量追加，别调太高）
+const KNOCKBACK_SPEED = 95;     // 震荡冲击基础击退初速度（80 → 95）（水平方向，叠到僵尸当前速度上；EXG 自带击退（如 Nova 击退比例 0.600），这里只做少量追加，别调太高）
 const KNOCKBACK_SHOTGUN_MULT = 2.0; // 霰弹枪命中击退倍率
 const KNOCKBACK_DEDUPE = 0.08;   // 同一攻击者→同一僵尸的合并窗口（秒）：霰弹枪多弹丸同发只算一次
 const GLASS_PELLET_WINDOW = 0.15; // 玻璃大炮：EXG 的 AWP 一发 15 颗弹丸，同一枪只让 1 颗生效的合并窗口（秒）
@@ -105,7 +105,7 @@ const SHADOW_DURATION = 10.0;    // 暗影芭比隐身持续（秒）
 const SHADOW_ALPHA = 130;        // 半透明 alpha（0 全透明 / 255 不透明），仍能看见轮廓
 const SHADOW_SPEED = 290;        // 持有暗影芭比时固定地速
 const SHADOW_SPEED_MULT = SHADOW_SPEED / BASE_SPEED;   // keyvalue speed 是 250 的倍率 → 290 = 1.16
-const TANK_HP_TARGET = 800;      // 超级血牛生命上限
+const TANK_HP_TARGET = 1000;     // 超级血牛生命上限（800 → 1000）
 const TANK_HP_BASE_FALLBACK = 100;
 const TANK_FORBIDDEN_TYPES = new Set([
     CSWeaponType.RIFLE, CSWeaponType.SNIPER_RIFLE, CSWeaponType.MACHINEGUN, CSWeaponType.TASER,
@@ -130,8 +130,8 @@ const POOL = [
     },
     {
         id: "g_crit", name: "致命暴击", tag: "CRIT",
-        desc: "60% 概率打出 x3.0 伤害",
-        w: 18, critChance: 0.6, critMult: 3.0,
+        desc: "65% 概率打出 x3.2 伤害",
+        w: 18, critChance: 0.65, critMult: 3.2,
     },
     {
         id: "g_nade", name: "手雷工厂", tag: "NADE",
@@ -140,18 +140,18 @@ const POOL = [
     },
     {
         id: "g_speed", name: "疾风", tag: "SPEED",
-        desc: "地速 x1.36，永久压制其它加速",
-        w: 20, speed: 1.36,
+        desc: "地速 x1.40，永久压制其它加速",
+        w: 20, speed: 1.40,
     },
     {
         id: "g_awp", name: "玻璃大炮", tag: "AWP",
-        desc: "使用 AWP 射击时每枪有 1 颗弹丸必定造成 11451 伤害（其余弹丸保留原本伤害），但每射一发随机扣除 2~10 点生命",
-        w: 10, glassWeapon: "weapon_awp", glassDamage: 11451, selfShotHpMin: 2, selfShotHpMax: 10,
+        desc: "使用 AWP 射击时每枪有 1 颗弹丸必定造成 11451 伤害（其余弹丸保留原本伤害），但每射一发随机扣除 2~6 点生命",
+        w: 10, glassWeapon: "weapon_awp", glassDamage: 11451, selfShotHpMin: 2, selfShotHpMax: 6,
     },
     {
         id: "g_r8", name: "67连射", tag: "R8",
-        desc: "使用 R8 左轮射击时每枪有 2 颗弹丸必定造成 6767 伤害，但每发有 5% 概率炸膛（当场猝死）",
-        w: 10, flatWeapon: "weapon_revolver", flatDamage: 6767, flatPelletLimit: 2, misfireChance: 0.05,
+        desc: "使用 R8 左轮射击时每枪有 2 颗弹丸必定造成 6767 伤害，但每发有 3% 概率炸膛（当场猝死）",
+        w: 10, flatWeapon: "weapon_revolver", flatDamage: 6767, flatPelletLimit: 2, misfireChance: 0.03,
     },
     {
         id: "g_shock", name: "震荡冲击", tag: "SHOCK",
@@ -165,8 +165,8 @@ const POOL = [
     },
     {
         id: "g_tank", name: "超级血牛", tag: "BEEF",
-        desc: "最大生命提升至 800 点，但无法购买手枪/冲锋枪/霰弹枪/手雷以外的武器",
-        w: 12, tankHp: 800,
+        desc: "最大生命提升至 1000 点，但无法购买手枪/冲锋枪/霰弹枪/手雷以外的武器",
+        w: 12, tankHp: 1000,
     },
     // ---------------- 僵尸金色（仅 T 阵营触发） ----------------
     // EXG 自带僵尸回血每秒几千（还有回血技能），固定小回血/抓人回血会被盖掉，
@@ -2135,6 +2135,7 @@ function KeepAmmoFull(slot, pawn, now) {
 }
 
 let goldTickLogged = false;
+let lastGoldTickErrAt = -99;
 
 function Tick() {
     const now = Instance.GetGameTime();
@@ -2142,7 +2143,19 @@ function Tick() {
         goldTickLogged = true;
         Console.Log("[rogue_gold] tick 循环已运行 now=" + now.toFixed(2));
     }
+    try {
+        TickGold(now);
+    } catch (err) {
+        // 任何一处抛异常都不能断掉 SetNextThink，否则整个金色脚本永久停摆
+        if (now - lastGoldTickErrAt >= 5.0) {
+            lastGoldTickErrAt = now;
+            Console.Log("[rogue_gold] tick 出错：" + err);
+        }
+    }
+    Instance.SetNextThink(now + TICK_INTERVAL);
+}
 
+function TickGold(now) {
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid() || !c.IsConnected()) {
             continue;
@@ -2278,8 +2291,6 @@ function Tick() {
     TickNukePending(now);
     TickChickens(now);
     TickBlastFx(now);
-
-    Instance.SetNextThink(now + TICK_INTERVAL);
 }
 
 
@@ -2325,6 +2336,10 @@ const CHICKEN_STEP_UP = 24;           // 前方地面高出此值视为高台，
 const CHICKEN_FALL_RESCUE = 80;       // 意外跌落超过此高度，拉回最近安全点
 const CHICKEN_GLOW = { r: 255, g: 36, b: 36, a: 255 };   // 红色描边高亮
 const CHICKEN_LOG_TAG = "[rogue_gold]";
+const CHICKEN_STEER_HOLD = 0.2;          // 缓存寻路方向多久（秒）：期间不再重复做射线扫描
+const CHICKEN_STEER_BLOCKED_HOLD = 0.35; // 四周都走不通时，隔多久再重新扫描
+const CHICKEN_TICK_INTERVAL = 0.05;      // 小鸡逻辑最小更新间隔（限制到 20Hz，避免每帧扫描拖垮服务帧）
+let lastChickenTickAt = -99;
 
 // 右下角词条列表里「自爆小鸡」后面的倒计时：冷却中显示剩余秒数，就绪显示「就绪」
 function ChickenCooldownLabel(slot) {
@@ -2681,7 +2696,7 @@ function ChickenCanWalk(rec, pos, yaw) {
         }
     }
     // 沿前进方向连探几个落点（近端防贴坑边一步踩空，远端提前发现断崖/高台）
-    for (const frac of [0.14, 0.3, 0.5, 0.8]) {
+    for (const frac of [0.3, 0.8]) {
         const ax = pos.x + cs * CHICKEN_LOOKAHEAD * frac;
         const ay = pos.y + sn * CHICKEN_LOOKAHEAD * frac;
         if (!ChickenGroundOk(rec, pos.z, ax, ay)) {
@@ -2766,6 +2781,16 @@ function SpawnHeGrenadeFx(at, tag) {
 function IsBlastFxGrenade(inf) {
     if (!inf || blastFxGrenades.length === 0) {
         return false;
+    }
+    // 自爆小鸡手动结算的 TakeDamage 也把鸡实体当 inflictor；鸡的 classname 是 chicken，绝不能当成特效雷取消，
+    // 否则同一位置 0.6 秒内连爆的后续小鸡伤害会被 abort 吃掉（实测“六只才勉强炸死一个人”的主因之一）
+    try {
+        if (typeof inf.GetClassName === "function"
+            && String(inf.GetClassName() || "").toLowerCase().indexOf("chicken") >= 0) {
+            return false;
+        }
+    } catch (err) {
+        // 读取类名失败则继续按原逻辑匹配
     }
     const now = Instance.GetGameTime();
     let hit = false;
@@ -2970,7 +2995,7 @@ function ExplodeChicken(rec, why) {
             }
         }
     }
-    SpawnBlastFx(pos, blastRadius, CHICKEN_LOG_TAG);
+    SpawnBlastFx(dmgPos || pos, blastRadius, CHICKEN_LOG_TAG);
     try {
         if (ent && typeof ent.IsValid === "function" && ent.IsValid()) {
             if (typeof ent.Kill === "function") {
@@ -3019,10 +3044,43 @@ function ChickenHugPoint(rec, ent, pos, target) {
     }
 }
 
+// 带缓存的绕障：同一目标方向在 CHICKEN_STEER_HOLD 内复用上次结果，
+// 避免每 tick 对每只小鸡重复做十几次射线探测（24 只小鸡时会把服务帧拖到 200ms+）。
+// 目标方向偏差过大、落点探测失败、卡住换边时立即失效重扫。
+function ChickenSteerCached(rec, pos, wantYaw, now) {
+    const holdUntil = typeof rec.steerUntil === "number" ? rec.steerUntil : -1;
+    if (now < holdUntil) {
+        if (rec.steerBlocked) {
+            return null;                // 上次四周都走不通：等冷却结束再重扫
+        }
+        let dy = wantYaw - rec.steerWant;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        if (Math.abs(dy) <= 0.5 && typeof rec.steerDir === "number") {
+            return rec.steerDir;
+        }
+    }
+    const dir = ChickenSteer(rec, pos, wantYaw);
+    rec.steerWant = wantYaw;
+    rec.steerDir = dir;
+    if (dir === null) {
+        rec.steerBlocked = true;
+        rec.steerUntil = now + CHICKEN_STEER_BLOCKED_HOLD;
+    } else {
+        rec.steerBlocked = false;
+        rec.steerUntil = now + CHICKEN_STEER_HOLD;
+    }
+    return dir;
+}
+
 function TickChickens(now) {
     if (activeChickens.length === 0) {
         return;
     }
+    if (now - lastChickenTickAt < CHICKEN_TICK_INTERVAL - 0.001) {
+        return;                     // 限频：最多 20Hz 更新一次小鸡（rogue_buff 的 TickLoop 是 100Hz）
+    }
+    lastChickenTickAt = now;
     for (const rec of activeChickens.slice()) {
         if (activeChickens.indexOf(rec) < 0) {
             continue;               // 本轮已被前面的逻辑清掉
@@ -3073,6 +3131,7 @@ function TickChickens(now) {
             && pos.z < rec.lastSafePos.z - CHICKEN_FALL_RESCUE) {
             const back = rec.lastSafePos;
             rec.side = rec.side >= 0 ? -1 : 1;
+            rec.steerUntil = 0;         // 掉头：立即重新寻路
             rec.dir = (typeof rec.dir === "number" ? rec.dir : 0) + Math.PI;
             rec.aimPos = { x: back.x, y: back.y, z: back.z };
             rec.lastPos = back;
@@ -3097,11 +3156,34 @@ function TickChickens(now) {
             Console.Log(CHICKEN_LOG_TAG + " 自爆小鸡跌出地面，已拉回安全点并掉头");
             continue;
         }
-        // 定身 + 浮空阶段：位置锁死在定身点，只沿 Z 轴升起，倒计时结束自爆
+        // 定身 + 浮空阶段：锁定后贴着目标脚下浮空升起，倒计时结束自爆
+        // （旧版把定身点锁死在锁定瞬间的位置：人类 0.5 秒内跑开，爆炸时距离超过衰减半径，
+        //  实际只吃到边缘伤害甚至 0 伤害——所以“字面 40、实测很刮”。现在浮空期间每 tick 跟着目标走，
+        //  中间隔墙/障碍则不跟，保持不穿障碍物）
         if (rec.charging) {
             if (now >= rec.chargeUntil) {
                 ExplodeChicken(rec, "锁定自爆");
                 continue;
+            }
+            if (IsHumanPawn(rec.targetPawn)) {
+                try {
+                    const to = rec.targetPawn.GetAbsOrigin();
+                    if (to) {
+                        const curBase = rec.chargeBase || pos;
+                        const tr = Instance.TraceLine({
+                            start: { x: curBase.x, y: curBase.y, z: curBase.z + 26 },
+                            end: { x: to.x, y: to.y, z: to.z + 26 },
+                            ignoreEntity: ent,
+                            ignorePlayers: true,     // 只忽略人物碰撞，墙/掩体照拦
+                        });
+                        const blocked = !!(tr && tr.didHit && tr.fraction < 0.9);
+                        if (!blocked) {
+                            rec.chargeBase = { x: to.x, y: to.y, z: to.z };
+                        }
+                    }
+                } catch (err) {
+                    // 忽略单帧目标位置读取异常
+                }
             }
             const t = Math.max(0, Math.min(1, (now - rec.chargeStart) / CHICKEN_CHARGE_TIME));
             // 先快后慢升起（ease-out），叠加轻微上下浮动，提示人类准备跑或开枪
@@ -3146,6 +3228,7 @@ function TickChickens(now) {
             const pdy = pos.y - rec.progressPos.y;
             if (pdx * pdx + pdy * pdy < 12 * 12) {
                 rec.side = rec.side >= 0 ? -1 : 1;
+                rec.steerUntil = 0;     // 换边：立即重新寻路
                 rec.stuckCount = (rec.stuckCount || 0) + 1;
                 if (rec.stuckCount === 2) {
                     // 连续两次没进展：记住这是一条死路，脱困后先斜着绕开一段时间，别退出去又一头钻回来
@@ -3162,6 +3245,7 @@ function TickChickens(now) {
                         rec.lastPos = pos;
                         rec.aimPos = { x: pos.x, y: pos.y, z: pos.z };
                         rec.dir = (typeof rec.dir === "number" ? rec.dir : 0) + Math.PI;
+                        rec.steerUntil = 0; // 退回安全点：立即重新寻路
                         rec.stuckCount = 0;
                         rec.progressPos = { x: pos.x, y: pos.y };
                         try {
@@ -3242,14 +3326,14 @@ function TickChickens(now) {
             } else if (typeof rec.detourUntil === "number" && now < rec.detourUntil) {
                 steerYaw += (rec.detourSide >= 0 ? 1 : -1) * Math.PI * 0.42;   // 约 75° 斜向绕开刚卡过的死路
             }
-            dir = ChickenSteer(rec, pos, steerYaw);
+            dir = ChickenSteerCached(rec, pos, steerYaw, now);
         } else {
             // 没有存活人类：不原地发呆，沿当前朝向继续跑（遇墙/断崖由 ChickenSteer 绕开）
             let baseYaw = typeof rec.dir === "number" ? rec.dir : 0;
             if (rec.stuckCount >= 2) {
                 baseYaw += Math.PI;
             }
-            dir = ChickenSteer(rec, pos, baseYaw);
+            dir = ChickenSteerCached(rec, pos, baseYaw, now);
         }
         if (dir === null) {
             // 周围没有安全可走的方向（被墙/坑围死）：原地停住，等下一帧环境变化再找路
@@ -3278,13 +3362,13 @@ function TickChickens(now) {
             vz = 0;
         }
         // 用真实帧间隔算步长（think 间隔与 TICK_INTERVAL 不一定一致，固定步长会让地速偏慢）
-        let dt = TICK_INTERVAL;
+        let dt = CHICKEN_TICK_INTERVAL;
         if (typeof rec.lastMoveAt === "number") {
             dt = now - rec.lastMoveAt;
         }
         rec.lastMoveAt = now;
         if (!(dt > 0) || dt > 0.12) {
-            dt = TICK_INTERVAL;
+            dt = CHICKEN_TICK_INTERVAL;
         }
         // 目标位移 = 190 地速 × 真实帧间隔。实测位置和"上次设定落点"对不上，说明
         // 小鸡实体自身在这两帧之间被引擎/AI 推过一段（原来又把 190 当速度传进去，
@@ -3302,6 +3386,7 @@ function TickChickens(now) {
         if (!ChickenGroundOk(rec, pos.z, nx, ny)) {
             // 这一步落点会踩空/掉坑：本帧不动，换一侧重新找方向
             rec.side = rec.side >= 0 ? -1 : 1;
+            rec.steerUntil = 0;         // 换边：立即重新寻路
             rec.aimPos = { x: pos.x, y: pos.y, z: pos.z };
             rec.lastMoveAt = now;
             continue;
@@ -3375,6 +3460,7 @@ function ResetAll() {
     immuneMirror.clear();
     ClearAllChickens("回合重置");
     ClearAllBlastFx("回合重置");
+    lastChickenTickAt = -99;
     if (layout) {
         for (const c of Instance.GetAllPlayerControllers()) {
             if (!c || !c.IsValid() || !c.IsConnected()) {
@@ -3391,6 +3477,7 @@ function ResetAll() {
             HideReveal(slot);
         }
     }
+    goldSpeedApplied.clear();   // 地速缓存：玩家循环里已逐个复位后，再清掉残余条目
 }
 
 Instance.OnRoundStart(() => {
@@ -3417,6 +3504,7 @@ function ClearSlotBuffs(slot, why) {
     knockbackLogAt.delete(slot);
     glassShotAt.delete(slot);
     r8ShotState.delete(slot);
+    nukePending.delete(slot);
     chickenCdText.delete(slot);
     ClearChickensOfSlot(slot, why);
     if (pending.has(slot)) {
@@ -3542,6 +3630,9 @@ Instance.OnPlayerReset((event) => {
         nextLowHp.delete(slot);
         airJumpUsed.delete(slot);
         airJumpAt.delete(slot);
+        nukePending.delete(slot);
+        glassShotAt.delete(slot);
+        r8ShotState.delete(slot);
         RestoreTankHp(slot, "复活重置");
         ClearShadowOfSlot(slot, "复活重置");
     }
@@ -3549,15 +3640,39 @@ Instance.OnPlayerReset((event) => {
 
 // 掉线：清掉新词条的状态，避免残留 alpha / 生命上限
 Instance.OnPlayerDisconnect(({ playerSlot }) => {
-    RestoreTankHp(playerSlot, "掉线");
-    ClearShadowOfSlot(playerSlot, "掉线");
+    ClearSlotBuffs(playerSlot, "掉线");     // 词条 / 小鸡 / 地速 / 面板等一并清掉
+    buffs.delete(playerSlot);
+    draws.delete(playerSlot);
+    lastTriggerSource.delete(playerSlot);
+    drawModeLogAt.delete(playerSlot);
+    pending.delete(playerSlot);
+    rolling.delete(playerSlot);
+    revealVisible.delete(playerSlot);
+    revealFading.delete(playerSlot);
+    // openSeq 只增不清（防在途 Delay 撞号）
+    nextNade.delete(playerSlot);
+    nextRegen.delete(playerSlot);
+    nextArmor.delete(playerSlot);
+    nextLowHp.delete(playerSlot);
+    lowHpLogAt.delete(playerSlot);
+    airJumpUsed.delete(playerSlot);
+    airJumpAt.delete(playerSlot);
+    airJumpLogAt.delete(playerSlot);
+    knockbackLogAt.delete(playerSlot);
+    glassShotAt.delete(playerSlot);
+    r8ShotState.delete(playerSlot);
+    nukePending.delete(playerSlot);
+    ammoLogAt.delete(playerSlot);
     tankHpState.delete(playerSlot);
     tankNextSweep.delete(playerSlot);
     tankLogAt.delete(playerSlot);
     zhpActive.delete(playerSlot);
     zhpSentAt.delete(playerSlot);
     immuneMirror.delete(playerSlot);
-    drawModeLogAt.delete(playerSlot);
+    goldSpeedApplied.delete(playerSlot);
+    chickenReadyAt.delete(playerSlot);
+    chickenLogAt.delete(playerSlot);
+    chickenCdText.delete(playerSlot);
 });
 
 // 地面起跳（第一跳）：重置空中跳次数并记时间，给 0.15s 宽限

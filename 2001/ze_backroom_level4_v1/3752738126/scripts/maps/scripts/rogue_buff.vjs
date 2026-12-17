@@ -139,7 +139,7 @@ const IMMUNE_COOLDOWN = 30.0;     // 词条免疫冷却（秒）
 const IMMUNE_ID = "z_immune";
 const SHADOW_SPEED = 290;        // 持有暗影芭比时固定地速
 const SHADOW_SPEED_MULT = SHADOW_SPEED / BASE_SPEED;   // keyvalue speed 是 250 的倍率 → 290 = 1.16
-const TANK_HP_TARGET = 800;      // 超级血牛生命上限
+const TANK_HP_TARGET = 1000;     // 超级血牛生命上限（800 → 1000）
 const TANK_HP_BASE_FALLBACK = 100;
 const TANK_FORBIDDEN_TYPES = new Set([
     CSWeaponType.RIFLE, CSWeaponType.SNIPER_RIFLE, CSWeaponType.MACHINEGUN, CSWeaponType.TASER,
@@ -149,7 +149,7 @@ const TANK_BLOCK_CLASSES = [
     "weapon_aug", "weapon_sg556", "weapon_awp", "weapon_ssg08", "weapon_scar20", "weapon_g3sg1",
     "weapon_m249", "weapon_negev", "weapon_taser",
 ];
-const KNOCKBACK_SPEED = 80;       // 震荡冲击基础击退初速度（水平，叠到僵尸速度上；EXG 自带击退（如 Nova 击退比例 0.600），这里只做少量追加）
+const KNOCKBACK_SPEED = 95;       // 震荡冲击基础击退初速度（80 → 95）（水平，叠到僵尸速度上；EXG 自带击退（如 Nova 击退比例 0.600），这里只做少量追加）
 const GLASS_PELLET_WINDOW = 0.15; // 玻璃大炮：EXG 的 AWP 一发 15 颗弹丸，同一枪只让 1 颗生效的合并窗口（秒）
 const R8_PELLET_WINDOW = 0.10;   // 67连射：EXG 的 R8 同样一枪多颗弹丸，同一枪只限 2 颗吃 6767 的合并窗口（秒）
 // 核弹手雷（金色 g_nuke）：下一枚高爆手雷伤害按离爆心距离重算（中心 18888 → 最外围 2500）。
@@ -174,38 +174,38 @@ const TICK_INTERVAL = 0.01;
 // ZE（僵尸逃跑）人类向：护甲/击杀回血这类对枪模式的东西一律不放。
 // 真正有价值的是：跑得动（地速、跳跃）、弹药不断、被抓能扛、摔不死、手雷。
 const NORMAL = [
-    { id: "ammo1", name: "弹药回收", desc: "射击 12% 概率不扣弹并 +1 发", rarity: "common", group: "ammo", w: 20, ammoChance: 0.12 },
-    { id: "ammo2", name: "弹匣余韵", desc: "射击 22% 概率不扣弹并 +1 发", rarity: "rare", group: "ammo", w: 10, ammoChance: 0.22 },
+    { id: "ammo1", name: "弹药回收", desc: "射击 15% 概率不扣弹并 +1 发", rarity: "common", group: "ammo", w: 20, ammoChance: 0.15 },
+    { id: "ammo2", name: "弹匣余韵", desc: "射击 28% 概率不扣弹并 +1 发", rarity: "rare", group: "ammo", w: 10, ammoChance: 0.28 },
     // 地速三档：白 1.04 / 蓝 1.08 / 紫 1.20（全部地速词条已整体下调）
-    { id: "spd1", name: "疾行", desc: "地速 x1.04", rarity: "common", group: "speed", w: 14, speed: 1.04 },
-    { id: "spd2", name: "疾行·迅", desc: "地速 x1.08", rarity: "rare", group: "speed", w: 11, speed: 1.08 },
-    { id: "spd3", name: "疾行·极", desc: "地速 x1.20", rarity: "epic", group: "speed", w: 8, speed: 1.20 },
-    { id: "dmg1", name: "强化弹头", desc: "所有枪械子弹伤害 x1.25（击退更狠、赏金更多）", rarity: "rare", group: "dps", w: 14, dmg: 1.25 },
-    { id: "crit", name: "暴击弹头", desc: "每发 20% 概率 x2.5 伤害", rarity: "epic", group: "dps", w: 10, critChance: 0.20, critMult: 2.5 },
-    { id: "headshot", name: "爆头强化", desc: "爆头伤害 x1.6", rarity: "rare", group: "dps", w: 10, headshotMult: 1.6 },
-    { id: "dr", name: "厚皮", desc: "受到伤害 -20%（僵尸抓伤也算）", rarity: "common", group: null, w: 14, drTaken: 0.8 },
-    { id: "dr2", name: "铁骨", desc: "受到伤害 -32%（僵尸抓伤也算）", rarity: "rare", group: null, w: 9, drTaken: 0.68 },
-    { id: "regen", name: "再生", desc: "每 3 秒回复 2 点生命", rarity: "common", group: null, w: 13, regenHp: 2, regenEvery: 3 },
-    { id: "regen2", name: "再生·强", desc: "每 2 秒回复 3 点生命", rarity: "rare", group: null, w: 10, regenHp: 3, regenEvery: 2 },
+    { id: "spd1", name: "疾行", desc: "地速 x1.06", rarity: "common", group: "speed", w: 14, speed: 1.06 },
+    { id: "spd2", name: "疾行·迅", desc: "地速 x1.12", rarity: "rare", group: "speed", w: 11, speed: 1.12 },
+    { id: "spd3", name: "疾行·极", desc: "地速 x1.24", rarity: "epic", group: "speed", w: 8, speed: 1.24 },
+    { id: "dmg1", name: "强化弹头", desc: "所有枪械子弹伤害 x1.35（击退更狠、赏金更多）", rarity: "rare", group: "dps", w: 14, dmg: 1.35 },
+    { id: "crit", name: "暴击弹头", desc: "每发 25% 概率 x2.8 伤害", rarity: "epic", group: "dps", w: 10, critChance: 0.25, critMult: 2.8 },
+    { id: "headshot", name: "爆头强化", desc: "爆头伤害 x1.8", rarity: "rare", group: "dps", w: 10, headshotMult: 1.8 },
+    { id: "dr", name: "厚皮", desc: "受到伤害 -25%（僵尸抓伤也算）", rarity: "common", group: null, w: 14, drTaken: 0.75 },
+    { id: "dr2", name: "铁骨", desc: "受到伤害 -38%（僵尸抓伤也算）", rarity: "rare", group: null, w: 9, drTaken: 0.62 },
+    { id: "regen", name: "再生", desc: "每 3 秒回复 3 点生命", rarity: "common", group: null, w: 13, regenHp: 3, regenEvery: 3 },
+    { id: "regen2", name: "再生·强", desc: "每 2 秒回复 4 点生命", rarity: "rare", group: null, w: 10, regenHp: 4, regenEvery: 2 },
     // 手雷补给：ZE 里高爆就是命，普通池给弱化版（金池是 2 秒一颗）。
-    { id: "nade", name: "手雷补给", desc: "每 8 秒补 1 颗高爆手雷（已有则跳过）", rarity: "rare", group: null, w: 11, nadeEvery: 8 },
+    { id: "nade", name: "手雷补给", desc: "每 6 秒补 1 颗高爆手雷（已有则跳过）", rarity: "rare", group: null, w: 11, nadeEvery: 6 },
     // 电圈雷（EXG 社区特制诱饵弹）补给：诱饵弹就是电圈雷，已有则跳过。
-    { id: "decoy", name: "电圈雷补给", desc: "每 12 秒补 1 颗诱饵弹（EXG 电圈雷，已有则跳过）", rarity: "rare", group: null, w: 10, decoyEvery: 12 },
+    { id: "decoy", name: "电圈雷补给", desc: "每 10 秒补 1 颗诱饵弹（EXG 电圈雷，已有则跳过）", rarity: "rare", group: null, w: 10, decoyEvery: 10 },
     // 投掷物增伤：只放大投掷物（高爆手雷 / 燃烧瓶等）造成的伤害，与枪械增伤分开计算
-    { id: "nadedmg1", name: "破片强化", desc: "投掷物伤害 x1.15（高爆手雷 / 燃烧瓶等）", rarity: "common", group: "nadedmg", w: 12, nadeDmg: 1.15 },
-    { id: "nadedmg2", name: "高爆强化", desc: "投掷物伤害 x1.35（高爆手雷 / 燃烧瓶等）", rarity: "rare", group: "nadedmg", w: 9, nadeDmg: 1.35 },
-    { id: "nadedmg3", name: "裂变装药", desc: "投掷物伤害 x1.60（高爆手雷 / 燃烧瓶等）", rarity: "epic", group: "nadedmg", w: 7, nadeDmg: 1.60 },
+    { id: "nadedmg1", name: "破片强化", desc: "投掷物伤害 x1.20（高爆手雷 / 燃烧瓶等）", rarity: "common", group: "nadedmg", w: 12, nadeDmg: 1.20 },
+    { id: "nadedmg2", name: "高爆强化", desc: "投掷物伤害 x1.45（高爆手雷 / 燃烧瓶等）", rarity: "rare", group: "nadedmg", w: 9, nadeDmg: 1.45 },
+    { id: "nadedmg3", name: "裂变装药", desc: "投掷物伤害 x1.75（高爆手雷 / 燃烧瓶等）", rarity: "epic", group: "nadedmg", w: 7, nadeDmg: 1.75 },
     // 备弹在 ZE 社区（EXG）里本来就是无限的，原来「备弹回流」没有意义 → 换成普通档通用增伤
-    { id: "dmg0", name: "校准枪管", desc: "所有枪械子弹伤害 x1.10", rarity: "common", group: "dps", w: 12, dmg: 1.10 },
+    { id: "dmg0", name: "校准枪管", desc: "所有枪械子弹伤害 x1.15", rarity: "common", group: "dps", w: 12, dmg: 1.15 },
     // ---------------- 武器专精词条 ----------------
     // 只对指定武器生效，倍率比通用增伤高，换枪/捡枪后立刻按当前手持武器结算。
-    { id: "w_ak", name: "AK-47 专精", desc: "使用 AK-47 时总伤害 +30%", rarity: "epic", group: "weapon", w: 9, weaponDmg: { weapon_ak47: 1.30 } },
-    { id: "w_m4", name: "M4 专精", desc: "使用 M4A4 / M4A1-S 时总伤害 +20%", rarity: "rare", group: "weapon", w: 11, weaponDmg: { weapon_m4a1: 1.20, weapon_m4a1_silencer: 1.20 } },
-    { id: "w_sniper", name: "狙击专精", desc: "使用 AWP / SSG 08 时总伤害 +20%", rarity: "rare", group: "weapon", w: 10, weaponDmg: { weapon_awp: 1.20, weapon_ssg08: 1.20 } },
-    { id: "w_light", name: "轻武器专精", desc: "使用手枪与冲锋枪时总伤害 +15%", rarity: "common", group: "weapon", w: 12, weaponTypeDmg: "light", weaponTypeMult: 1.15 },
+    { id: "w_ak", name: "AK-47 专精", desc: "使用 AK-47 时总伤害 +40%", rarity: "epic", group: "weapon", w: 9, weaponDmg: { weapon_ak47: 1.40 } },
+    { id: "w_m4", name: "M4 专精", desc: "使用 M4A4 / M4A1-S 时总伤害 +30%", rarity: "rare", group: "weapon", w: 11, weaponDmg: { weapon_m4a1: 1.30, weapon_m4a1_silencer: 1.30 } },
+    { id: "w_sniper", name: "狙击专精", desc: "使用 AWP / SSG 08 时总伤害 +30%", rarity: "rare", group: "weapon", w: 10, weaponDmg: { weapon_awp: 1.30, weapon_ssg08: 1.30 } },
+    { id: "w_light", name: "轻武器专精", desc: "使用手枪与冲锋枪时总伤害 +25%", rarity: "common", group: "weapon", w: 12, weaponTypeDmg: "light", weaponTypeMult: 1.25 },
     // EXG 社区常用武器：R8 左轮 / MP7
-    { id: "w_r8", name: "R8 专精", desc: "使用 R8 左轮时总伤害 +35%", rarity: "epic", group: "weapon", w: 8, weaponDmg: { weapon_revolver: 1.35 } },
-    { id: "w_mp7", name: "MP7 专精", desc: "使用 MP7 时总伤害 +25%", rarity: "rare", group: "weapon", w: 9, weaponDmg: { weapon_mp7: 1.25 } },
+    { id: "w_r8", name: "R8 专精", desc: "使用 R8 左轮时总伤害 +45%", rarity: "epic", group: "weapon", w: 8, weaponDmg: { weapon_revolver: 1.45 } },
+    { id: "w_mp7", name: "MP7 专精", desc: "使用 MP7 时总伤害 +35%", rarity: "rare", group: "weapon", w: 9, weaponDmg: { weapon_mp7: 1.35 } },
     // 主动位移（紫色）：按 E 向前喷气飞跃一段距离，30 秒冷却；离开地面时触发效果更强（隐藏效果）
     { id: "jetpack", name: "喷气背包", desc: "按 E 向前喷气飞跃一段距离（冷却 30 秒；跳跃/腾空时使用效果更强）", rarity: "epic", group: null, w: 8, jetpack: 1 },
 
@@ -243,18 +243,18 @@ const NORMAL = [
 // 金色总槽位只有 1 个：新抽到的金色会替换掉旧金色（不同时持有两条金）。
 const GOLD = [
     { id: "g_ammo", name: "无限子弹", desc: "弹匣永远满，无需换弹", rarity: "gold", gold: true, group: "ammo", w: 20, ammoFull: true },
-    { id: "g_crit", name: "致命暴击", desc: "60% 概率打出 x3.0 伤害", rarity: "gold", gold: true, group: "dps", w: 18, critChance: 0.6, critMult: 3.0 },
+    { id: "g_crit", name: "致命暴击", desc: "65% 概率打出 x3.2 伤害", rarity: "gold", gold: true, group: "dps", w: 18, critChance: 0.65, critMult: 3.2 },
     { id: "g_nade", name: "手雷工厂", desc: "每 2 秒补一颗高爆手雷", rarity: "gold", gold: true, group: null, w: 20, nadeEvery: 2 },
-    { id: "g_speed", name: "疾风", desc: "地速 x1.36（不与其他加速叠加）", rarity: "gold", gold: true, group: "speed", w: 20, speed: 1.36 },
+    { id: "g_speed", name: "疾风", desc: "地速 x1.40（不与其他加速叠加）", rarity: "gold", gold: true, group: "speed", w: 20, speed: 1.40 },
     // 武器金色：玻璃大炮——AWP 每枪 11451 伤害（一发 15 颗弹丸只让 1 颗生效），每射一发随机扣 2~10 血
-    { id: "g_awp", name: "玻璃大炮", desc: "使用 AWP 射击时每枪有 1 颗弹丸必定造成 11451 伤害（其余弹丸保留原本伤害），但每射一发随机扣除 2~10 点生命", rarity: "gold", gold: true, group: "weapon", w: 10, glassWeapon: "weapon_awp", glassDamage: 11451, selfShotHpMin: 2, selfShotHpMax: 10 },
+    { id: "g_awp", name: "玻璃大炮", desc: "使用 AWP 射击时每枪有 1 颗弹丸必定造成 11451 伤害（其余弹丸保留原本伤害），但每射一发随机扣除 2~6 点生命", rarity: "gold", gold: true, group: "weapon", w: 10, glassWeapon: "weapon_awp", glassDamage: 11451, selfShotHpMin: 2, selfShotHpMax: 6 },
     // 武器金色：R8 每发固定 6767 伤害，但每发 5% 概率炸膛猝死
-    { id: "g_r8", name: "67连射", desc: "使用 R8 左轮射击时每枪有 2 颗弹丸必定造成 6767 伤害，但每发有 5% 概率炸膛（当场猝死）", rarity: "gold", gold: true, group: "weapon", w: 10, flatWeapon: "weapon_revolver", flatDamage: 6767, flatPelletLimit: 2, misfireChance: 0.05 },
+    { id: "g_r8", name: "67连射", desc: "使用 R8 左轮射击时每枪有 2 颗弹丸必定造成 6767 伤害，但每发有 3% 概率炸膛（当场猝死）", rarity: "gold", gold: true, group: "weapon", w: 10, flatWeapon: "weapon_revolver", flatDamage: 6767, flatPelletLimit: 2, misfireChance: 0.03 },
     // 武器金色：命中僵尸时沿远离攻击者的方向击退，霰弹枪 x2
     { id: "g_shock", name: "震荡冲击", desc: "命中僵尸时将其沿远离你的方向击退（霰弹枪击退 x2）", rarity: "gold", gold: true, group: null, w: 14, knockback: KNOCKBACK_SPEED, shotgunKnockbackMult: KNOCKBACK_SHOTGUN_MULT },
     // 投掷物金色：下一枚高爆手雷变成核弹（中心 18888 → 最外围 2500，范围不变），掷出即消耗词条
     { id: "g_nuke", name: "核弹手雷", desc: "下一枚高爆手雷中心伤害 18888，爆炸范围不变，伤害随距离衰减，最外围 2500 伤害；手雷掷出后词条消失", rarity: "gold", gold: true, group: null, w: 10, nukeNade: 1 },
-    { id: "g_tank", name: "超级血牛", desc: "最大生命提升至 800 点，但无法购买手枪/冲锋枪/霰弹枪/手雷以外的武器", rarity: "gold", gold: true, group: null, w: 12, tankHp: 800 },
+    { id: "g_tank", name: "超级血牛", desc: "最大生命提升至 1000 点，但无法购买手枪/冲锋枪/霰弹枪/手雷以外的武器", rarity: "gold", gold: true, group: null, w: 12, tankHp: 1000 },
 
     // 僵尸金色（仅 T 阵营）：权重只在僵尸子池内计算
     { id: "g_z_king", name: "不灭尸王", desc: "受到伤害 -40%，每 2 秒回复 4000 护甲；生命低于 5000 时恢复 50% 最大生命（10 秒冷却）", rarity: "gold", gold: true, zombie: true, w: 50, drTaken: 0.60, armorRegen: 4000, armorRegenEvery: 2, lowHpPct: 0.50, lowHpEvery: 10 },
@@ -4507,6 +4507,10 @@ const CHICKEN_STEP_UP = 24;           // 前方地面高出此值视为高台，
 const CHICKEN_FALL_RESCUE = 80;       // 意外跌落超过此高度，拉回最近安全点
 const CHICKEN_GLOW = { r: 255, g: 36, b: 36, a: 255 };   // 红色描边高亮
 const CHICKEN_LOG_TAG = "[rogue_buff]";
+const CHICKEN_STEER_HOLD = 0.2;          // 缓存寻路方向多久（秒）：期间不再重复做射线扫描
+const CHICKEN_STEER_BLOCKED_HOLD = 0.35; // 四周都走不通时，隔多久再重新扫描
+const CHICKEN_TICK_INTERVAL = 0.05;      // 小鸡逻辑最小更新间隔（限制到 20Hz，避免每帧扫描拖垮服务帧）
+let lastChickenTickAt = -99;
 
 // 右下角词条列表里「自爆小鸡」后面的倒计时：冷却中显示剩余秒数，就绪显示「就绪」
 function ChickenCooldownLabel(slot) {
@@ -4855,7 +4859,7 @@ function ChickenCanWalk(rec, pos, yaw) {
         }
     }
     // 沿前进方向连探几个落点（近端防贴坑边一步踩空，远端提前发现断崖/高台）
-    for (const frac of [0.14, 0.3, 0.5, 0.8]) {
+    for (const frac of [0.3, 0.8]) {
         const ax = pos.x + cs * CHICKEN_LOOKAHEAD * frac;
         const ay = pos.y + sn * CHICKEN_LOOKAHEAD * frac;
         if (!ChickenGroundOk(rec, pos.z, ax, ay)) {
@@ -4940,6 +4944,16 @@ function SpawnHeGrenadeFx(at, tag) {
 function IsBlastFxGrenade(inf) {
     if (!inf || blastFxGrenades.length === 0) {
         return false;
+    }
+    // 自爆小鸡手动结算的 TakeDamage 也把鸡实体当 inflictor；鸡的 classname 是 chicken，绝不能当成特效雷取消，
+    // 否则同一位置 0.6 秒内连爆的后续小鸡伤害会被 abort 吃掉（实测“六只才勉强炸死一个人”的主因之一）
+    try {
+        if (typeof inf.GetClassName === "function"
+            && String(inf.GetClassName() || "").toLowerCase().indexOf("chicken") >= 0) {
+            return false;
+        }
+    } catch (err) {
+        // 读取类名失败则继续按原逻辑匹配
     }
     const now = Instance.GetGameTime();
     let hit = false;
@@ -5144,7 +5158,7 @@ function ExplodeChicken(rec, why) {
             }
         }
     }
-    SpawnBlastFx(pos, blastRadius, CHICKEN_LOG_TAG);
+    SpawnBlastFx(dmgPos || pos, blastRadius, CHICKEN_LOG_TAG);
     try {
         if (ent && typeof ent.IsValid === "function" && ent.IsValid()) {
             if (typeof ent.Kill === "function") {
@@ -5193,10 +5207,43 @@ function ChickenHugPoint(rec, ent, pos, target) {
     }
 }
 
+// 带缓存的绕障：同一目标方向在 CHICKEN_STEER_HOLD 内复用上次结果，
+// 避免每 tick 对每只小鸡重复做十几次射线探测（24 只小鸡时会把服务帧拖到 200ms+）。
+// 目标方向偏差过大、落点探测失败、卡住换边时立即失效重扫。
+function ChickenSteerCached(rec, pos, wantYaw, now) {
+    const holdUntil = typeof rec.steerUntil === "number" ? rec.steerUntil : -1;
+    if (now < holdUntil) {
+        if (rec.steerBlocked) {
+            return null;                // 上次四周都走不通：等冷却结束再重扫
+        }
+        let dy = wantYaw - rec.steerWant;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        if (Math.abs(dy) <= 0.5 && typeof rec.steerDir === "number") {
+            return rec.steerDir;
+        }
+    }
+    const dir = ChickenSteer(rec, pos, wantYaw);
+    rec.steerWant = wantYaw;
+    rec.steerDir = dir;
+    if (dir === null) {
+        rec.steerBlocked = true;
+        rec.steerUntil = now + CHICKEN_STEER_BLOCKED_HOLD;
+    } else {
+        rec.steerBlocked = false;
+        rec.steerUntil = now + CHICKEN_STEER_HOLD;
+    }
+    return dir;
+}
+
 function TickChickens(now) {
     if (activeChickens.length === 0) {
         return;
     }
+    if (now - lastChickenTickAt < CHICKEN_TICK_INTERVAL - 0.001) {
+        return;                     // 限频：最多 20Hz 更新一次小鸡（rogue_buff 的 TickLoop 是 100Hz）
+    }
+    lastChickenTickAt = now;
     for (const rec of activeChickens.slice()) {
         if (activeChickens.indexOf(rec) < 0) {
             continue;               // 本轮已被前面的逻辑清掉
@@ -5247,6 +5294,7 @@ function TickChickens(now) {
             && pos.z < rec.lastSafePos.z - CHICKEN_FALL_RESCUE) {
             const back = rec.lastSafePos;
             rec.side = rec.side >= 0 ? -1 : 1;
+            rec.steerUntil = 0;         // 掉头：立即重新寻路
             rec.dir = (typeof rec.dir === "number" ? rec.dir : 0) + Math.PI;
             rec.aimPos = { x: back.x, y: back.y, z: back.z };
             rec.lastPos = back;
@@ -5271,11 +5319,34 @@ function TickChickens(now) {
             Console.Log(CHICKEN_LOG_TAG + " 自爆小鸡跌出地面，已拉回安全点并掉头");
             continue;
         }
-        // 定身 + 浮空阶段：位置锁死在定身点，只沿 Z 轴升起，倒计时结束自爆
+        // 定身 + 浮空阶段：锁定后贴着目标脚下浮空升起，倒计时结束自爆
+        // （旧版把定身点锁死在锁定瞬间的位置：人类 0.5 秒内跑开，爆炸时距离超过衰减半径，
+        //  实际只吃到边缘伤害甚至 0 伤害——所以“字面 40、实测很刮”。现在浮空期间每 tick 跟着目标走，
+        //  中间隔墙/障碍则不跟，保持不穿障碍物）
         if (rec.charging) {
             if (now >= rec.chargeUntil) {
                 ExplodeChicken(rec, "锁定自爆");
                 continue;
+            }
+            if (IsHumanPawn(rec.targetPawn)) {
+                try {
+                    const to = rec.targetPawn.GetAbsOrigin();
+                    if (to) {
+                        const curBase = rec.chargeBase || pos;
+                        const tr = Instance.TraceLine({
+                            start: { x: curBase.x, y: curBase.y, z: curBase.z + 26 },
+                            end: { x: to.x, y: to.y, z: to.z + 26 },
+                            ignoreEntity: ent,
+                            ignorePlayers: true,     // 只忽略人物碰撞，墙/掩体照拦
+                        });
+                        const blocked = !!(tr && tr.didHit && tr.fraction < 0.9);
+                        if (!blocked) {
+                            rec.chargeBase = { x: to.x, y: to.y, z: to.z };
+                        }
+                    }
+                } catch (err) {
+                    // 忽略单帧目标位置读取异常
+                }
             }
             const t = Math.max(0, Math.min(1, (now - rec.chargeStart) / CHICKEN_CHARGE_TIME));
             // 先快后慢升起（ease-out），叠加轻微上下浮动，提示人类准备跑或开枪
@@ -5320,6 +5391,7 @@ function TickChickens(now) {
             const pdy = pos.y - rec.progressPos.y;
             if (pdx * pdx + pdy * pdy < 12 * 12) {
                 rec.side = rec.side >= 0 ? -1 : 1;
+                rec.steerUntil = 0;     // 换边：立即重新寻路
                 rec.stuckCount = (rec.stuckCount || 0) + 1;
                 if (rec.stuckCount === 2) {
                     // 连续两次没进展：记住这是一条死路，脱困后先斜着绕开一段时间，别退出去又一头钻回来
@@ -5336,6 +5408,7 @@ function TickChickens(now) {
                         rec.lastPos = pos;
                         rec.aimPos = { x: pos.x, y: pos.y, z: pos.z };
                         rec.dir = (typeof rec.dir === "number" ? rec.dir : 0) + Math.PI;
+                        rec.steerUntil = 0; // 退回安全点：立即重新寻路
                         rec.stuckCount = 0;
                         rec.progressPos = { x: pos.x, y: pos.y };
                         try {
@@ -5416,14 +5489,14 @@ function TickChickens(now) {
             } else if (typeof rec.detourUntil === "number" && now < rec.detourUntil) {
                 steerYaw += (rec.detourSide >= 0 ? 1 : -1) * Math.PI * 0.42;   // 约 75° 斜向绕开刚卡过的死路
             }
-            dir = ChickenSteer(rec, pos, steerYaw);
+            dir = ChickenSteerCached(rec, pos, steerYaw, now);
         } else {
             // 没有存活人类：不原地发呆，沿当前朝向继续跑（遇墙/断崖由 ChickenSteer 绕开）
             let baseYaw = typeof rec.dir === "number" ? rec.dir : 0;
             if (rec.stuckCount >= 2) {
                 baseYaw += Math.PI;
             }
-            dir = ChickenSteer(rec, pos, baseYaw);
+            dir = ChickenSteerCached(rec, pos, baseYaw, now);
         }
         if (dir === null) {
             // 周围没有安全可走的方向（被墙/坑围死）：原地停住，等下一帧环境变化再找路
@@ -5452,13 +5525,13 @@ function TickChickens(now) {
             vz = 0;
         }
         // 用真实帧间隔算步长（think 间隔与 TICK_INTERVAL 不一定一致，固定步长会让地速偏慢）
-        let dt = TICK_INTERVAL;
+        let dt = CHICKEN_TICK_INTERVAL;
         if (typeof rec.lastMoveAt === "number") {
             dt = now - rec.lastMoveAt;
         }
         rec.lastMoveAt = now;
         if (!(dt > 0) || dt > 0.12) {
-            dt = TICK_INTERVAL;
+            dt = CHICKEN_TICK_INTERVAL;
         }
         // 目标位移 = 190 地速 × 真实帧间隔。实测位置和"上次设定落点"对不上，说明
         // 小鸡实体自身在这两帧之间被引擎/AI 推过一段（原来又把 190 当速度传进去，
@@ -5476,6 +5549,7 @@ function TickChickens(now) {
         if (!ChickenGroundOk(rec, pos.z, nx, ny)) {
             // 这一步落点会踩空/掉坑：本帧不动，换一侧重新找方向
             rec.side = rec.side >= 0 ? -1 : 1;
+            rec.steerUntil = 0;         // 换边：立即重新寻路
             rec.aimPos = { x: pos.x, y: pos.y, z: pos.z };
             rec.lastMoveAt = now;
             continue;
@@ -5852,6 +5926,11 @@ Instance.OnRoundStart(() => {
     ClearAllBlastFx("回合重置");
     zombieCompChance.clear();
     zombieHitMark.clear();
+    popupFading.clear();
+    listFading.clear();
+    ammoFullLogAt.clear();
+    ammoProcLogAt.clear();
+    lastChickenTickAt = -99;
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid()) {
             continue;
@@ -5862,6 +5941,7 @@ Instance.OnRoundStart(() => {
         ForceHideAll(slot);
     }
     maxHpState.clear();
+    speedApplied.clear();       // 地速缓存：玩家循环里已逐个复位后，再清掉残余条目
 });
 
 Instance.OnPlayerDisconnect(({ playerSlot }) => {
@@ -5905,10 +5985,16 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     tankNextSweep.delete(playerSlot);
     tankLogAt.delete(playerSlot);
     ClearJetOfSlot(playerSlot, "掉线");
+    ClearChickensOfSlot(playerSlot, "掉线");
     zombieCompChance.delete(playerSlot);
     zombieHitMark.delete(playerSlot);
     speedApplied.delete(playerSlot);
-    openSeq.delete(playerSlot);
+    glassShotAt.delete(playerSlot);
+    r8ShotState.delete(playerSlot);
+    knockbackLogAt.delete(playerSlot);
+    ammoFullLogAt.delete(playerSlot);
+    ammoProcLogAt.delete(playerSlot);
+    // openSeq 只增不清（与 rogue_gold 一致）：清空后重新从 1 开始可能与在途 Delay 撞号
 });
 
 Instance.SetThink(Tick);
