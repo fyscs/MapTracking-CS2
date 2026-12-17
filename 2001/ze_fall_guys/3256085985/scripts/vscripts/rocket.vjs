@@ -320,7 +320,7 @@ function SpawnRocket(pos, yaw, pitch) {
                             name.startsWith(CFG.ROCKET_PHYS + "&");
                     });
                     return {
-                        ent: e, spawned: true, particle: part.ent, particleOwn: part.own, phys,
+                        parts: spawned, ent: e, spawned: true, particle: part.ent, particleOwn: part.own, phys,
                         shake: RocketPart(spawned, CFG.SHAKE_NAME),
                         impact: RocketPart(spawned, CFG.EXP_PARTICLE),
                         explosion: RocketPart(spawned, CFG.EXPLOSION_NAME),
@@ -407,6 +407,7 @@ function ShakeTemplate() {
 // Spawn exp_shake at impact and send FireUser1 to its contents.
 // Start template particles using their Start input.
 function SpawnShake(pos, garbage) {
+    if (watchPressure() >= 1) return;
     const tpl = ShakeTemplate();
     if (!tpl) {
         if (!SHAKE_MISS_LOGGED) {
@@ -443,8 +444,8 @@ function SpawnShake(pos, garbage) {
             used++;
             classes.push(ClassName(e));
 
-            // Remove only particles and leave the shake entity intact.
-            if (ClassName(e).indexOf("particle") !== -1) garbage.push(e);
+            // These are fresh instances, not the map shake source.
+            garbage.push(e);
         }
 
         Log("exp_shake заспавнен x" + used + " [" + classes.join(", ") + "]");
@@ -492,6 +493,7 @@ function StartSpawnedEffect(e, pos) {
 // Resolve rocket_exp_part from the template or an existing map entity.
 // Move it to impact, start it and clean up in Update after EXP_PARTICLE_LIFE.
 function SpawnExpParticle(pos) {
+    if (watchPressure() >= 1) return;
     const src = EntByName(CFG.EXP_PARTICLE);
     if (!src) {
         Log("нет сущности " + CFG.EXP_PARTICLE);
@@ -643,7 +645,22 @@ function DetachCamera(pawn) {
     } catch (err) { /* Camera already reset. */ }
 }
 
+// Only the template result belongs to this attempt. Fallback map entities are shared.
+function RollbackRocket(pick) {
+    if (pick.parts) {
+        for (const part of new Set(pick.parts)) {
+            if (EntValid(part) && !IsTemplate(part)) KillEnt(part);
+        }
+    } else if (pick.spawned) {
+        KillEnt(pick.ent);
+    } else {
+        FireEnt(pick.ent, "Disable");
+        if (HOME_POS && EntValid(pick.ent)) pick.ent.Teleport({ position: HOME_POS });
+    }
+}
+
 function RocketStart(pawn) {
+    if (watchPressure() >= 2) return;
     if (!ActiveRider(pawn)) return;
     if (FindFlightByRider(pawn)) {
         Log(PlayerName(pawn) + " уже летит");
@@ -664,16 +681,20 @@ function RocketStart(pawn) {
     const yaw = eye.yaw || 0;
     const pitch = clamp(eye.pitch || 0, CFG.MIN_PITCH, CFG.MAX_PITCH);
 
+    const controller = pawn.GetPlayerController();
     const pick = SpawnRocket(start, yaw, pitch);
     if (!pick) return;
+    if (!ActiveRider(pawn, controller) || FindFlightByRider(pawn)) {
+        RollbackRocket(pick);
+        return;
+    }
     const rocket = pick.ent;
 
     let cam = null;
     try { cam = pawn.GetCustomCamera(); } catch (err) { cam = null; }
-    if (!cam) {
+    if (!cam || cam.GetMode() !== CAM_DISABLED) {
         Log("GetCustomCamera недоступна — камера не подключится");
-        KillEnt(pick.phys);
-        KillEnt(rocket);
+        RollbackRocket(pick);
         return;
     }
 
@@ -689,8 +710,8 @@ function RocketStart(pawn) {
         cam.SetMode(CAM_FOLLOW_POSITION);
     } catch (err) {
         Log("камера не подключилась: " + err);
-        KillEnt(pick.phys);
-        KillEnt(rocket);
+        if (CurrentRider(pawn)) DetachCamera(pawn);
+        RollbackRocket(pick);
         return;
     }
 
@@ -748,7 +769,7 @@ function RocketStart(pawn) {
         particle: particle,
         particleOwn: particleOwn,
         rider: pawn,
-        controller: pawn.GetPlayerController(),
+        controller,
         yaw: yaw,
         pitch: pitch,
         speed: CFG.START_SPEED,
@@ -761,10 +782,12 @@ function RocketStart(pawn) {
         shake: pick.shake,
         impact: pick.impact,
         explosion: pick.explosion,
-        garbage: [pick.shake, pick.explosion].filter(EntValid),
+        garbage: [...new Set(pick.parts || [pick.shake, pick.explosion])].filter(part =>
+            EntValid(part) && !IsTemplate(part) && part !== rocket && part !== pick.phys && part !== pick.impact),
         cleanupAt: 0,
     };
     FLIGHTS.push(flight);
+    watchTrack("pilot", flight.rocket);
 
     if (EntValid(flight.phys)) {
         const ct = (Instance.FindEntitiesByClass("player") || []).filter(
@@ -817,7 +840,14 @@ function ReleasePilot(f, hard) {
 // Hard resets at round boundaries leave players in place
 // and remove rockets and particles immediately, bypassing CLEANUP_DELAY.
 function StopFlight(f, reason, hard) {
-    if (f.done) return;
+    if (f.done) {
+        // A reset can arrive before Update transfers a completed flight to SCHEDULED.
+        if (hard) {
+            for (const part of f.garbage) KillEnt(part);
+            f.garbage = [];
+        }
+        return;
+    }
     f.done = true;
     ReleasePilot(f, hard);
     KillEnt(f.phys);
@@ -868,6 +898,7 @@ function ResetAll(reason) {
         for (let k = 0; k < s.garbage.length; k++) KillEnt(s.garbage[k]);
     }
     SCHEDULED.length = 0;
+    UpdateExpGarbage(Infinity);
 
     RestoreAllModels();
 
@@ -1166,7 +1197,7 @@ function AwardBlast(pilot, targets) {
     }
 
     const shop = ShopEnt();
-    if (!shop || !EntValid(pilot)) return;
+    if (!shop || !EntValid(pilot) || !Number.isSafeInteger(Math.round(damage))) return;
     for (let left = Math.round(damage); left > 0; left -= 1000) {
         FireShopReward(shop, pilot, "rocket_damage_" + Math.min(left, 1000));
     }
@@ -1282,6 +1313,7 @@ function PilotHurt(pawn, attacker) {
 function Update(now) {
     for (let i = FLIGHTS.length - 1; i >= 0; i--) {
         const f = FLIGHTS[i];
+        if (!f) continue;
 
         if (!f.done) {
             let done = false;
@@ -1289,7 +1321,7 @@ function Update(now) {
             if (done && !f.done) StopFlight(f, "полёт завершён");
         }
 
-        if (f.done) {
+        if (f.done && FLIGHTS[i] === f) {
             SCHEDULED.push({ garbage: f.garbage, at: f.cleanupAt || (now + CFG.CLEANUP_DELAY) });
             FLIGHTS.splice(i, 1);
         }
@@ -1433,3 +1465,26 @@ Instance.OnRoundStart(function () {
     });
     Instance.SetNextThink(Instance.GetGameTime() + CFG.TICK);
 })();
+
+function watchTrack(kind, root) {
+    try {
+        const target = Instance.FindEntityByName("fg_director") || Instance.FindEntityByName("main_script");
+        if (target?.IsValid() && root?.IsValid())
+            Instance.EntFireAtTarget({target, input:"RunScriptInput", value:"track_" + kind, activator:root});
+    } catch { /* Monitoring must not interrupt a spawn. */ }
+}
+
+// Expire stale pressure signals if the monitor is removed or the clock resets.
+let watchAt = -Infinity, watchLevel = 0;
+for (const level of [0, 1, 2]) {
+    Instance.OnScriptInput("wd_" + level, () => {
+        watchAt = Instance.GetGameTime();
+        watchLevel = level;
+    });
+}
+function watchPressure() {
+    const age = Instance.GetGameTime() - watchAt;
+    return age >= 0 && age < 3 ? watchLevel : null;
+}
+
+Instance.OnScriptInput("wd_sweep", () => UpdateExpGarbage(Instance.GetGameTime()));

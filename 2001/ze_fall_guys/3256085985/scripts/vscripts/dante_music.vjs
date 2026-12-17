@@ -67,7 +67,8 @@ function request(number, atEnd = false) {
     const firstRun = end - active.origin;
     const earliest = Math.max(1, Math.ceil((now() + 0.2 - active.time) / BAR));
     let bars = atEnd ? firstRun + period * Math.max(0, Math.ceil((earliest - firstRun) / period)) : earliest;
-    for (; ;) {
+    // Even the longest fill fits after advancing two bars.
+    for (let attempt = 0; attempt < 4; attempt++) {
         const sequential = number === active.number + 1;
         const pickup = sequential && number <= 11 ? phases[number][0] - end : 0;
         const natural = sequential && bars >= firstRun && (bars - firstRun) % period === 0 && (atEnd || !pickup);

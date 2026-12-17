@@ -32,7 +32,7 @@ const BALL_EDGE_CLOCKWISE = [
 function FillBallPerimeter(makers, step) {
     const volley = new Set(makers);
     const start = step * 3;
-    for (let i = 0; volley.size < BALLS_PER_VOLLEY; i++) {
+    for (let i = 0; volley.size < BALLS_PER_VOLLEY && i < BALL_EDGE_CLOCKWISE.length; i++) {
         volley.add(BALL_EDGE_CLOCKWISE[(start + i) % BALL_EDGE_CLOCKWISE.length]);
     }
     return [...volley];

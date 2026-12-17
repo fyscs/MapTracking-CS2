@@ -310,7 +310,7 @@ function SpawnRocket(model, code) {
     // The physbox takes direct hits. OnBreak preserves credit even for same-tick removal.
     try {
         Instance.ConnectOutput(phys, "OnBreak", ev => {
-            if (rocket.exploded) return;
+            if (rocket.removed || rocket.exploded) return;
             rememberShooter(rocket, ev.activator);
             rocket.broken = true;
         });
@@ -410,8 +410,8 @@ function ExplodeRocket(rocket, reason, player, byTurret = false) {
 
     // Move template effects from the launch point to the projectile
     // so the explosion occurs at the impact site.
-    const expPart = Sibling(CFG.EXP_PART, rocket.suffix);
-    const explosion = Sibling(CFG.EXPLOSION, rocket.suffix);
+    const expPart = rocket.effects?.[1];
+    const explosion = rocket.effects?.[2];
 
     if (EntValid(expPart)) {
         try { expPart.Teleport({ position: rocket.pos }); } catch (errP1) { /* ignore */ }
@@ -447,6 +447,7 @@ function ExplodeRocket(rocket, reason, player, byTurret = false) {
         if (TeamOf(p) !== TEAM_CT) continue;
         if (Dist(Origin(p), center) > CFG.BLAST_RADIUS || !exposed(rocket, p)) continue;
 
+        if (rocket.removed || !EntValid(rocket.model)) break;
         try { p.TakeDamage({ damage: dmg, damageTypes: 0, inflictor: rocket.model, attacker: rocket.model }); } catch (err) { /* ignore */ }
 
         if (!IsAlive(p)) {
@@ -454,6 +455,7 @@ function ExplodeRocket(rocket, reason, player, byTurret = false) {
         }
     }
 
+    if (rocket.removed) { CleanupEffects(rocket.effects); return; }
     const now = Instance.GetGameTime();
     rocket.removeAt = now + CFG.REMOVE_RIG;
 
@@ -465,6 +467,9 @@ function RemoveRocket(i) {
     const rocket = ROCKETS[i];
     if (!rocket) { ROCKETS.splice(i, 1); return; }
 
+    // Detach first so callbacks cannot remove the same rig twice.
+    ROCKETS.splice(i, 1);
+    rocket.removed = true;
     if (!rocket.exploded) CleanupEffects(rocket.effects);
     const rig = [rocket.particle, rocket.model, rocket.phys, rocket.train, rocket.fpath, rocket.spath];
     for (let k = 0; k < rig.length; k++) {
@@ -472,7 +477,6 @@ function RemoveRocket(i) {
         try { rig[k].Kill(); } catch (err) { /* ignore */ }
     }
 
-    ROCKETS.splice(i, 1);
 }
 
 function CleanupEffects(fx = []) {
@@ -602,6 +606,7 @@ function TickRockets(now) {
     for (let i = ROCKETS.length - 1; i >= 0; i--) {
         const rocket = ROCKETS[i];
 
+        if (!rocket) continue;
         if (!EntValid(rocket.model) || !EntValid(rocket.train) || now >= rocket.expires) {
             RemoveRocket(i);
             continue;
@@ -654,6 +659,9 @@ for (let d = 0; d <= 3; d++) {
                     try {
                         const model = ev ? ev.activator : null;
                         if (!EntValid(model)) { Log("rl_launch: нет модели"); return; }
+                        // A duplicate launch output must never destroy an active rig.
+                        const name = EntNameOf(model);
+                        if (name !== CFG.MODEL + SuffixOf(name) || ROCKETS.some(r => r.model === model)) return;
                         if (ROCKETS.length >= CFG.MAX_TOTAL) {
                             LimitLog("лимит " + CFG.MAX_TOTAL + " ракет на карте — запуск отменён");
                             KillRig(model);

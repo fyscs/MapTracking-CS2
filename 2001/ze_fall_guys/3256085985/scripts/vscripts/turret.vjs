@@ -74,6 +74,7 @@ const CFG = {
     ATTACK_INPUT: 256,  // CSInputs.ATTACK
 
     TEAM_T: 2,
+    TEAM_CT: 3,
     DMG_BITS: 2,
     USE_INPUT: 128,
     RMB_INPUT: 1 << 9,  // Right-click to store a carried item.
@@ -389,7 +390,7 @@ function SpawnTurret(pos, yaw, lvl) {
             break;
         }
     }
-    if (!ent) return null;
+    if (!ent) { RemoveWeaponParts({ parts: arr }); return null; }
 
     try { if (ent.SetEntityName) ent.SetEntityName(CFG.GUN_NAME); } catch (errN) { /* ignore */ }
 
@@ -398,7 +399,7 @@ function SpawnTurret(pos, yaw, lvl) {
         "звук " + (sound ? "есть" : "НЕТ") + ", партикль " + (particle ? "есть" : "НЕТ") +
         ", текст " + (text ? "есть" : "НЕТ"));
 
-    return { ent: ent, phys: phys, sound: sound, particle: particle, text: text };
+    return { parts: arr, ent: ent, phys: phys, sound: sound, particle: particle, text: text };
 }
 
 function SetModel(rec) {
@@ -467,6 +468,7 @@ function SetupPhys(rec) {
     try { rec.phys.SetParent(rec.ent); } catch (err5) { /* ignore */ }
 }
 function KillPhys(rec) {
+    if (rec.parts) rec.parts = rec.parts.filter(part => part !== rec.phys);
     if (EntValid(rec.phys)) {
         try { rec.phys.Kill(); } catch (err) { /* ignore */ }
     }
@@ -663,7 +665,9 @@ function CallTurret(pawn, idx) {
             list[idx - 1] = rec;
         }
 
+        rec.parts = spawned.parts;
         rec.ent = spawned.ent;
+        watchTrack("turret", rec.ent);
         rec.phys = spawned.phys;
         rec.sound = spawned.sound;
         rec.particle = spawned.particle;
@@ -814,11 +818,10 @@ function DoPlace(pawn, rec) {
         return;
     }
 
-    if (EntValid(rec.ent)) {
-        try { rec.ent.Kill(); } catch (err) { /* ignore */ }
-    }
-
+    RemoveWeaponParts(rec);
+    rec.parts = spawned.parts;
     rec.ent = spawned.ent;
+    watchTrack("turret", rec.ent);
     rec.phys = spawned.phys;
     rec.sound = spawned.sound;
     rec.particle = spawned.particle;
@@ -971,16 +974,8 @@ function RepairTurret(pawn, idx) {
 function StashTurret(rec) {
     if (!rec) return;
 
-    if (EntValid(rec.ent)) {
-        try { rec.ent.Kill(); } catch (err) { /* ignore */ }
-    }
+    RemoveWeaponParts(rec);
 
-    KillPhys(rec);
-
-    rec.ent = null;
-    rec.sound = null;
-    rec.particle = null;
-    rec.text = null;
     rec.carried = false;
     rec.zoneCheck = null;
     rec.nextFire = 0;
@@ -1004,11 +999,7 @@ function StashHand(pawn, rec) {
 function DestroyTurret(slot, rec) {
     if (!rec) return;
 
-    if (EntValid(rec.ent)) {
-        try { rec.ent.Kill(); } catch (err) { /* ignore */ }
-    }
-
-    KillPhys(rec);
+    RemoveWeaponParts(rec);
 
     const list = OWNED.get(slot);
     if (list && list[rec.idx - 1] === rec) list[rec.idx - 1] = null;
@@ -1054,7 +1045,7 @@ function IsRider(e) {
     const name = EntNameOf(e);
     if (!name) return false;
 
-    return name === CFG.RIDER_NAME || name.indexOf(CFG.RIDER_NAME + "_") === 0;
+    return name === CFG.RIDER_NAME || name.startsWith(CFG.RIDER_NAME + "_") || name.startsWith(CFG.RIDER_NAME + "&");
 }
 
 function EntsByName(name) {
@@ -1161,9 +1152,10 @@ function AimAt(rec, target, dt) {
     const eye = { x: rec.pos.x, y: rec.pos.y, z: rec.pos.z + CFG.AIM_HEIGHT };
     const want = Math.atan2(o.y - eye.y, o.x - eye.x) * 180 / Math.PI;
 
-    let diff = want - rec.yaw;
-    while (diff > 180) diff -= 360;
-    while (diff < -180) diff += 360;
+    if (!Number.isFinite(want) || !Number.isFinite(rec.yaw) || !Number.isFinite(dt)) return;
+    let diff = (want - rec.yaw) % 360;
+    if (diff > 180) diff -= 360;
+    if (diff < -180) diff += 360;
 
     const step = CFG.TURN_RATE * dt;
     if (diff > step) diff = step;
@@ -1188,7 +1180,7 @@ function HitChance(rec, target) {
 }
 
 function Shoot(rec, target, owner) {
-    // Use the projectile damage channel without a damage payout.
+    // Player rocket hulls pay for actual damage. Launcher rockets pay on interception.
     if (IsRocket(target)) {
         const stR = LevelStats(rec.lvl);
 
@@ -1198,12 +1190,22 @@ function Shoot(rec, target, owner) {
 
         if (IsPlayerRocketPhys(target)) {
             try {
+                const before = target.GetHealth();
                 target.TakeDamage({
                     damage: stR.damage,
                     damageTypes: CFG.DMG_BITS,
                     inflictor: rec.ent,
                     attacker: EntValid(owner) ? owner : rec.ent,
                 });
+                const after = EntValid(target) ? Math.max(0, target.GetHealth()) : 0;
+                const dealt = Math.floor(Math.min(stR.damage, before - after));
+                if (dealt > 0 && EntValid(owner) && TeamOf(owner) === CFG.TEAM_CT) {
+                    const shop = EntByName(CFG.SHOP_NAME);
+                    if (shop) Instance.EntFireAtTarget({
+                        target: shop, input: "RunScriptInput",
+                        value: "turret_pilot_damage_" + dealt, activator: owner,
+                    });
+                }
             } catch (err) { Log("урон по rocket_phybox: " + err); }
             return;
         }
@@ -1244,28 +1246,12 @@ function Shoot(rec, target, owner) {
                 target: riderScript,
                 input: "RunScriptInput",
                 value: "rider_hit_" + bucketRid,
+                caller: owner,
                 activator: target,
             });
         } catch (errRid) { Log("rider_hit: " + errRid); }
 
-        // Reward the owner as for damage to AI Bullsquids.
-        if (EntValid(owner)) {
-            const shopR = EntByName(CFG.SHOP_NAME);
-
-            if (shopR) {
-                const rewardR = Math.max(10, Math.min(400, Math.round(stR2.damage / 10) * 10));
-
-                try {
-                    Instance.EntFireAtTarget({
-                        target: shopR,
-                        input: "RunScriptInput",
-                        value: "squid_damage_" + rewardR,
-                        activator: owner,
-                    });
-                } catch (errRR) { /* ignore */ }
-            }
-        }
-
+        // The ride script pays the owner after applying the hit.
         return;
     }
 
@@ -1578,6 +1564,17 @@ if (DEBUG) Instance.OnScriptInput("turret_debug", function () {
 });
 
 // Remove held and stored items while preserving balances.
+// Forget the entire template before Kill can trigger another cleanup.
+function RemoveWeaponParts(rec) {
+    const parts = new Set([rec.phys, rec.text, rec.particle, rec.sound, rec.ent, ...(rec.parts || [])]);
+    rec.parts = null;
+    rec.phys = rec.text = rec.particle = rec.sound = rec.ent = null;
+    for (const part of parts) {
+        if (!EntValid(part)) continue;
+        try { part.Kill(); } catch (err) { Log("Weapon cleanup: " + err); }
+    }
+}
+
 function ClearOwned(slot) {
     const list = OWNED.get(slot);
     if (!list) return 0;
@@ -1585,10 +1582,7 @@ function ClearOwned(slot) {
     let count = 0;
     for (const rec of list) {
         if (!rec) continue;
-        for (const ent of [rec.phys, rec.text, rec.particle, rec.sound, rec.ent]) {
-            if (!EntValid(ent)) continue;
-            try { ent.Kill(); } catch (err) { Log("ClearOwned: " + err); }
-        }
+        RemoveWeaponParts(rec);
         count++;
     }
     RefreshPanel(slot);
@@ -1667,9 +1661,7 @@ Instance.OnRoundStart(function () {
                 const rec = list[i];
                 if (!rec) continue;
 
-                if (EntValid(rec.ent)) {
-                    try { rec.ent.Kill(); } catch (err) { /* ignore */ }
-                }
+                RemoveWeaponParts(rec);
             }
         }
 
@@ -1717,3 +1709,11 @@ Instance.SetNextThink(Instance.GetGameTime() + CFG.TICK);
         ", шаблон " + CFG.TEMPLATE + " = " + (tpl ? ClassName(tpl) : "НЕ НАЙДЕН") +
         ", уровней " + LEVELS.length);
 })();
+
+function watchTrack(kind, root) {
+    try {
+        const target = Instance.FindEntityByName("fg_director") || Instance.FindEntityByName("main_script");
+        if (target?.IsValid() && root?.IsValid())
+            Instance.EntFireAtTarget({target, input:"RunScriptInput", value:"track_" + kind, activator:root});
+    } catch { /* Monitoring must not interrupt a spawn. */ }
+}

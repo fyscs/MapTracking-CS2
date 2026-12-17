@@ -299,7 +299,7 @@ function SpawnModel(pos, yaw) {
             const ent = model || first;
             if (ent) {
                 Log("ракетница создана из шаблона (" + ClassName(ent) + ")");
-                return { ent: ent, particle: null, text: text, spawnTarget: spawnTarget };
+                return { parts: arr.filter(e => EntValid(e) && ClassName(e) !== "point_script"), ent: ent, particle: null, text: text, spawnTarget: spawnTarget };
             }
         }
 
@@ -617,6 +617,7 @@ function LaunchRocket(rec, pawn) {
     if (rec.rlSlot === undefined) rec.rlSlot = SlotOf(pawn);
 
     ROCKETS.set(model, { slot: SlotOf(pawn), rec, spawned, expires: Instance.GetGameTime() + 60 });
+    watchTrack("rocket", model);
     PayOwner(pawn, CFG.LAUNCH_REWARD, "запуск ракеты");
 
     return model;
@@ -678,7 +679,9 @@ function CallSpawner(pawn, idx) {
         const spawned = SpawnModel(pos, EyeAngles(pawn).yaw);
         if (!spawned) return;
 
+        rec.parts = spawned.parts;
         rec.ent = spawned.ent;
+        watchTrack("launcher", rec.ent);
         rec.text = spawned.text;
         rec.particle = spawned.particle;
         rec.spawnTarget = spawned.spawnTarget;
@@ -926,18 +929,7 @@ function StashHand(pawn, rec) {
     const slot = SlotOf(pawn);
     if (slot === null) return;
 
-    if (EntValid(rec.ent)) {
-        try { rec.ent.Kill(); } catch (err) { /* ignore */ }
-    }
-
-    if (EntValid(rec.spawnTarget)) { try { rec.spawnTarget.Kill(); } catch (errT) { /* ignore */ } }
-    if (EntValid(rec.text)) { try { rec.text.Kill(); } catch (errX) { /* ignore */ } }
-    if (EntValid(rec.particle)) { try { rec.particle.Kill(); } catch (errP) { /* ignore */ } }
-
-    rec.ent = null;
-    rec.spawnTarget = null;
-    rec.text = null;
-    rec.particle = null;
+    RemoveWeaponParts(rec);
     rec.carried = false;
     rec.zoneCheck = null;
     rec.nextSpawn = 0;
@@ -1043,6 +1035,7 @@ function Think() {
 
             if (rec.carried) {
                 if (!EntValid(rec.ent)) {
+                    RemoveWeaponParts(rec);
                     list[i] = null;
                     if (owner) ReportLevels(owner, rec.idx, null);
                     continue;
@@ -1052,12 +1045,7 @@ function Think() {
                     // Store an unplaced preview without deploying it or losing upgrades.
                     rec.zoneCheck = null;
                     rec.carried = false;
-                    for (const key of ["spawnTarget", "text", "particle", "ent"]) {
-                        if (EntValid(rec[key])) {
-                            try { rec[key].Kill(); } catch (err) { Log("Store preview: " + err); }
-                        }
-                        rec[key] = null;
-                    }
+                    RemoveWeaponParts(rec);
                     continue;
                 }
 
@@ -1082,6 +1070,7 @@ function Think() {
 
             // Fire every SPAWN_TIME while deployed.
             if (!EntValid(rec.ent)) {
+                RemoveWeaponParts(rec);
                 list[i] = null;
                 if (owner) ReportLevels(owner, rec.idx, null);
                 Log("предмет " + rec.idx + " слота " + slot + " сломан");
@@ -1096,7 +1085,7 @@ function Think() {
                 continue;
             }
 
-            if (ROCKETS.size >= PROJECTILE_LIMIT || launchesThisTick >= 4) {
+            if (watchPressure() >= 2 || ROCKETS.size >= PROJECTILE_LIMIT || launchesThisTick >= 4) {
                 rec.nextSpawn = now + 0.2;
                 continue;
             }
@@ -1204,6 +1193,17 @@ for (let i = 1; i <= CFG.MAX_LAUNCHERS; i++) {
 
 
 // Remove held and stored items while preserving balances.
+// Forget the entire template before Kill can trigger another cleanup.
+function RemoveWeaponParts(rec) {
+    const parts = new Set([rec.spawnTarget, rec.text, rec.particle, rec.ent, ...(rec.parts || [])]);
+    rec.parts = null;
+    rec.spawnTarget = rec.text = rec.particle = rec.ent = null;
+    for (const part of parts) {
+        if (!EntValid(part)) continue;
+        try { part.Kill(); } catch (err) { Log("Weapon cleanup: " + err); }
+    }
+}
+
 function ClearOwned(slot) {
     // Rockets can outlive their launcher and its owner's connection.
     for (const [model, info] of ROCKETS) if (info.slot === slot) ROCKETS.delete(model);
@@ -1213,10 +1213,7 @@ function ClearOwned(slot) {
     let count = 0;
     for (const rec of list) {
         if (!rec) continue;
-        for (const ent of [rec.spawnTarget, rec.text, rec.particle, rec.ent]) {
-            if (!EntValid(ent)) continue;
-            try { ent.Kill(); } catch (err) { Log("ClearOwned: " + err); }
-        }
+        RemoveWeaponParts(rec);
         count++;
     }
     RefreshPanel(slot);
@@ -1296,9 +1293,7 @@ Instance.OnRoundStart(function () {
                 const rec = list[i];
                 if (!rec) continue;
 
-                if (EntValid(rec.ent)) {
-                    try { rec.ent.Kill(); } catch (err) { /* ignore */ }
-                }
+                RemoveWeaponParts(rec);
             }
         }
 
@@ -1325,3 +1320,26 @@ Instance.SetNextThink(Instance.GetGameTime() + CFG.TICK);
     Log("загружен: шаблон " + CFG.TEMPLATE + " = " + (tpl ? ClassName(tpl) : "НЕ НАЙДЕН") +
         ", модель " + CFG.MODEL_HINT + " = " + (EntByName(CFG.MODEL_HINT) ? "есть" : "НЕТ"));
 })();
+
+function watchTrack(kind, root) {
+    try {
+        const target = Instance.FindEntityByName("fg_director") || Instance.FindEntityByName("main_script");
+        if (target?.IsValid() && root?.IsValid())
+            Instance.EntFireAtTarget({target, input:"RunScriptInput", value:"track_" + kind, activator:root});
+    } catch { /* Monitoring must not interrupt a spawn. */ }
+}
+
+// Expire stale pressure signals if the monitor is removed or the clock resets.
+let watchAt = -Infinity, watchLevel = 0;
+for (const level of [0, 1, 2]) {
+    Instance.OnScriptInput("wd_" + level, () => {
+        watchAt = Instance.GetGameTime();
+        watchLevel = level;
+    });
+}
+function watchPressure() {
+    const age = Instance.GetGameTime() - watchAt;
+    return age >= 0 && age < 3 ? watchLevel : null;
+}
+
+Instance.OnScriptInput("wd_sweep", () => PruneRockets());

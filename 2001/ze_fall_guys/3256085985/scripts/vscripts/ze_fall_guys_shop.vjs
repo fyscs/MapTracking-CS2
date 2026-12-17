@@ -22,8 +22,8 @@ import { Instance } from "cs_script/point_script";
  */
 
 // Fixed prices by item slot within each category. Full upgrades cost 2700 for turrets and 2300 for spawners or launchers.
-const WEAPON_SLOT_PRICES = [600, 6000, 10800];
-const SPAWN_TRACK_PRICES = [[125, 250, 425], [75, 150, 275], [75, 150, 275], [75, 150, 275]];
+const WEAPON_SLOT_PRICES = [600, 3200, 10800];
+const SPAWN_TRACK_PRICES = [[100, 200, 300], [60, 110, 200], [60, 110, 200], [60, 110, 200]];
 
 const CFG = {
     /* Prices and effects */
@@ -52,7 +52,7 @@ const CFG = {
     HUD_ENTITY_NAME: "fg_hud_layout",
     TOP_SIZE: 6,
     MSG_TIME: 3.5,    // Purchase notification duration
-    COIN_PICKUP: 25,  // Value of a course coin
+    COIN_PICKUP: 100,  // Value of a course coin
     ROCKET_CT_KILL_REWARD: 100,
     ROCKET_KILL_REWARD: 60,  // Reward for intercepting a rocket (rocket.js)
     BUNKER_COST: 50,         // Cost per bunker button press
@@ -74,6 +74,8 @@ const CFG = {
     // Passive income
     DAMAGE_PER_REWARD: 150,  // Zombie damage required per reward
     DAMAGE_REWARD: 4,
+    SQUID_REWARD: 12,  // Per 150 damage, including turret hits.
+    PILOT_ROCKET_REWARD: 1,  // Per 10 HP removed by a turret.
     INFECT_REWARD: 100,
     LEVEL_WIN_REWARD: 1500,
 
@@ -88,7 +90,7 @@ const CFG = {
     TURRET_BUY_COST: WEAPON_SLOT_PRICES,
     MAX_TURRETS_UI: 3,
     MAX_SPAWNERS_UI: 3,
-    TURRET_UP_COST: [250, 450, 750, 1250],
+    TURRET_UP_COST: [180, 320, 550, 900],
 
     SPAWNER_ENTITY: "fg_spawner",
     // Each additional spawner costs more, with the third priced highest.
@@ -191,6 +193,7 @@ const MENU_TRANSLATIONS = {
     "Покупка лечения отключена": ["Healing purchases are disabled", "治疗购买已禁用"],
     "Лечение доступно только живым КТ": ["Healing is available to living CTs only", "只有存活的反恐精英可以购买治疗"],
     "Здоровье уже полное": ["Health is already full", "生命值已满"],
+    "СТАТУС СЕРВЕРА": ["SERVER STATUS", "服务器状态"],
     "ОТКЛЮЧИТЬ РЕЖИМЫ ДО КОНЦА РАУНДА": ["DISABLE MODES FOR THIS ROUND", "本回合停用模式"],
     "МАГАЗИН": [
         "SHOP",
@@ -751,6 +754,7 @@ const MENU_STATIC_LABELS = [
     ["fg_heal_desc", "Восстанавливает здоровье до максимума"],
     ["fg_admin_heal_on", "РАЗРЕШИТЬ ПОКУПКУ ЛЕЧЕНИЯ"],
     ["fg_admin_heal_off", "ЗАПРЕТИТЬ ПОКУПКУ ЛЕЧЕНИЯ"],
+    ["fg_admin_watchdog", "СТАТУС СЕРВЕРА"],
     ["fg_admin_disable_modes", "ОТКЛЮЧИТЬ РЕЖИМЫ ДО КОНЦА РАУНДА"],
     [
         "fg_i18n_0",
@@ -1101,6 +1105,7 @@ function NewWalletRecord(slot, name) {
         joinBonusHandled: false,
         coinsShown: 0,
         pendingCoins: 0,
+        riderCredit: 0,
         coinGain: null,
         speed: 0, hp: 0,
         multDmg: 0, multCoins: 0, multWin: 0,
@@ -1162,7 +1167,9 @@ function InitWalletDefaults(e) {
     } catch (err) { Log("InitWalletDefaults: " + err); }
 }
 
+let riderTopDirty = false;
 function RefreshTop() {
+    riderTopDirty = false;
     const e = Hud();
     if (!e) return;
 
@@ -1264,6 +1271,7 @@ function RefreshWallet(slot) {
 // Synchronize periodically because the HUD can load after the script
 // and players can join or leave during the map.
 function TickWallets() {
+    if (riderTopDirty) RefreshTop();
     const e = Hud();
     if (!e) return;
 
@@ -1378,7 +1386,7 @@ function IsCT(p) {
 // Purchased buff levels remain in the wallet across rounds.
 // Leave terrorist speed and HP under server control.
 // The server grants zombies 3000 or more HP (see ApplyHp).
-const BUFF_ON = new Set();  // Players with active buffs
+const BUFF_ON = new Map();  // Track the pawn and a short, damage-free spawn window.
 
 // Apply buffs to CTs each tick and skip terrorists.
 function TickBuffs() {
@@ -1395,7 +1403,7 @@ function TickBuffs() {
         if (!r) continue;
 
         // Preserve server-assigned terrorist speed and HP.
-        if (!IsCT(p)) {
+        if (!IsCT(p) || !p.IsAlive()) {
             BUFF_ON.delete(slot);
             continue;
         }
@@ -1405,9 +1413,27 @@ function TickBuffs() {
             continue;
         }
 
-        if (BUFF_ON.has(slot)) continue;  // Effects apply to CTs only. Retain the purchased levels
+        const applied = BUFF_ON.get(slot);
+        if (applied?.pawn === p) {
+            // Zombie servers can restore the default max HP after OnPlayerReset.
+            // Never top up a wounded CT when the purchased maximum is intact.
+            if (r.hp > 0) {
+                const max = CFG.HP_VALUES[r.hp - 1];
+                const current = p.GetMaxHealth();
+                const health = p.GetHealth();
+                if (current === CFG.HP_BASE) {
+                    p.SetMaxHealth(max);
+                    if (p.GetMaxHealth() === max && health > 0) {
+                        p.SetHealth(Math.min(max, health + max - CFG.HP_BASE));
+                    }
+                } else if (current === max && health === CFG.HP_BASE && GameNow() < applied.until) {
+                    p.SetHealth(max);
+                    applied.until = 0;
+                }
+            }
+            continue;
+        }
 
-        BUFF_ON.add(slot);
         Reapply(p);
         Log("слот " + slot + ": бафы применены (CT)");
     }
@@ -1427,7 +1453,8 @@ function Reapply(p) {
         return;
     }
 
-    BUFF_ON.add(slot);
+    if (!p.IsAlive()) return;
+    BUFF_ON.set(slot, { pawn: p, until: GameNow() + 2 });
 
     if (r.speed > 0) ApplySpeed(p, CFG.SPEED_MULTS[r.speed - 1]);
     if (r.hp > 0) ApplyHp(p, CFG.HP_VALUES[r.hp - 1]);
@@ -1614,6 +1641,11 @@ function CreditIncome(slot, name, amount, reason, kind, countIncome) {
         INCOME_STAT.total += total;
     }
 
+    // Batch simultaneous hits into the regular wallet tick.
+    if (kind === "rider") {
+        riderTopDirty = true;
+        return;
+    }
     RefreshTop();
     RefreshWallet(slot);
     ShowWallet(slot, true);
@@ -2133,6 +2165,7 @@ function SetBalance(pawn, amount) {
 
     const r = Rec(slot, NameOf(pawn));
     r.coins = Math.max(0, Math.round(amount));
+    r.riderCredit = 0;
     r.coinsShown = r.coins;
     r.pendingCoins = 0;
     r.coinGain = null;
@@ -2383,7 +2416,7 @@ function HandleAdminClick(id, pawn, slot) {
         if (match && ADMIN_COIN_AMOUNTS.includes(Number(match[1]))) {
             const recipient = session.target ? "player" : "all";
             SendAdminRequest("admin_grant_" + recipient + "_" + match[1], pawn, session.target || undefined);
-        } else if (/^admin_(level_[1-4]|restart|npc|placed|finish|disable_modes|start_(bullsquid|rocket)|reset_coins|(zone|heal|turret|spawner|launcher)_(on|off))$/.test(id)) {
+        } else if (/^admin_(watchdog|level_[1-4]|restart|npc|placed|finish|disable_modes|start_(bullsquid|rocket)|reset_coins|(zone|heal|turret|spawner|launcher)_(on|off))$/.test(id)) {
             SendAdminRequest(id, pawn);
         }
         return;
@@ -3083,7 +3116,10 @@ if (CFG.DEBUG) Instance.OnScriptInput("shop_status", function (ev) {
 Instance.OnPlayerReset(function (ev) {
     try {
         const p = ev ? ev.player : null;
-        if (EntValid(p)) Reapply(p);
+        if (EntValid(p)) {
+            BUFF_ON.delete(SlotOf(p));
+            Reapply(p);
+        }
     } catch (err) { Log("OnPlayerReset: " + err); }
 });
 
@@ -3094,7 +3130,7 @@ Instance.OnPlayerDisconnect(({ playerSlot: slot }) => {
     ClearShipShop(slot);
     ClearPanels(slot);
     // Discard pending payouts, permissions and per-client UI state before slot reuse.
-    for (const cache of [WALLET, DAMAGE_ACC, SPIN, CASINO_BET, ADMIN_MENU_SESSIONS,
+    for (const cache of [WALLET, DAMAGE_ACC, SQUID_ACC, PILOT_ROCKET_ACC, SPIN, CASINO_BET, ADMIN_MENU_SESSIONS,
         MENU_LANGUAGE_SENT, MENU_DYNAMIC_TEXT, BUFF_ON, STORE_OPEN, STORE_TAB, STORE_SUB,
         SENT_STORE, SENT, SHOWN, MSG_UNTIL, ACT_LOCK, LAST_CLICK, COMBO_PREV]) {
         cache.delete(slot);
@@ -3106,6 +3142,7 @@ Instance.OnPlayerDisconnect(({ playerSlot: slot }) => {
 });
 
 Instance.OnRoundStart(function () {
+    BUFF_ON.clear();
     healPurchaseEnabled = true;
     MENU_LANGUAGE_SENT.clear();
     try {
@@ -4021,25 +4058,29 @@ function BuyMult(p, kind) {
 
 /* Passive income */
 
+const SQUID_ACC = new Map();
+const PILOT_ROCKET_ACC = new Map();
 const DAMAGE_ACC = new Map();  // Accumulated zombie damage by player slot
 
 // Grant coins for every CFG.DAMAGE_PER_REWARD points of zombie damage.
 // Accumulate zombie and Bullsquid damage and pay each DAMAGE_PER_REWARD points.
-function AddDamageIncome(attacker, amount, reason) {
+function AddDamageIncome(attacker, amount, reason, pool = DAMAGE_ACC, threshold = CFG.DAMAGE_PER_REWARD, reward = CFG.DAMAGE_REWARD) {
     if (!EntValid(attacker) || !(amount > 0)) return;
 
     const slot = SlotOf(attacker);
     if (slot === null) return;
 
-    let acc = (DAMAGE_ACC.get(slot) || 0) + amount;
+    const total = (pool.get(slot) || 0) + amount;
+    const steps = Math.floor(total / threshold);
+    pool.set(slot, total % threshold);
+    if (steps > 0) GiveCoins(attacker, steps * reward, reason, "damage");
+}
 
-    const steps = Math.floor(acc / CFG.DAMAGE_PER_REWARD);
-    if (steps > 0) {
-        acc -= steps * CFG.DAMAGE_PER_REWARD;
-        GiveCoins(attacker, steps * CFG.DAMAGE_REWARD, reason, "damage");
-    }
-
-    DAMAGE_ACC.set(slot, acc);
+for (let damage = 1; damage <= 100; damage++) {
+    Instance.OnScriptInput("turret_pilot_damage_" + damage, ev => {
+        if (IsCT(ev?.activator)) AddDamageIncome(ev.activator, damage, "rocket interception",
+            PILOT_ROCKET_ACC, 10, CFG.PILOT_ROCKET_REWARD);
+    });
 }
 
 for (let damage = 1; damage <= 1000; damage++) {
@@ -4057,6 +4098,10 @@ Instance.OnScriptInput("rocket_ct_kill", (ev) => {
 
 Instance.OnPlayerDamage(function (ev) {
     try {
+        if (ev?.damage > 0 && EntValid(ev.player)) {
+            const applied = BUFF_ON.get(SlotOf(ev.player));
+            if (applied?.pawn === ev.player) applied.until = 0;
+        }
         if (!ev || !ev.attacker) return;
         if (!(ev.damage > 0)) return;
 
@@ -4115,12 +4160,29 @@ Instance.OnPlayerDamage(function (ev) {
     Log("готов принимать squid_earn_5 … squid_earn_500");
 })();
 
-// Report player and turret hits via squid_damage_<n> with the CT as activator.
+// Keep fractions in the shooter's wallet. Apply the multiplier at hit time
+// and award each whole coin without waiting for a full 150 HP batch.
+for (let damage = 1; damage <= 100; damage++) {
+    Instance.OnScriptInput("rider_damage_" + damage, ev => {
+        const pawn = ev?.activator;
+        if (!IsCT(pawn)) return;
+        const slot = SlotOf(pawn);
+        if (slot === null) return;
+        const r = Rec(slot, NameOf(pawn));
+        r.riderCredit += damage * CFG.SQUID_REWARD * MultFor(slot, "damage");
+        const coins = Math.floor(r.riderCredit / CFG.DAMAGE_PER_REWARD);
+        if (!coins) return;
+        r.riderCredit -= coins * CFG.DAMAGE_PER_REWARD;
+        CreditIncome(slot, r.name, coins, "player Bullsquid", "rider");
+    });
+}
+
+// AI Bullsquids use the existing damage thresholds.
 (function RegisterSquidDamage() {
     for (let dmg = 10; dmg <= 400; dmg += 10) {
         (function (amount) {
             Instance.OnScriptInput("squid_damage_" + amount, function (ev) {
-                try { AddDamageIncome(ev ? ev.activator : null, amount, "урон по bullsquid"); }
+                try { AddDamageIncome(ev ? ev.activator : null, amount, "урон по bullsquid", SQUID_ACC, CFG.DAMAGE_PER_REWARD, CFG.SQUID_REWARD); }
                 catch (err) { Log("squid_damage: " + err); }
             });
         })(dmg);

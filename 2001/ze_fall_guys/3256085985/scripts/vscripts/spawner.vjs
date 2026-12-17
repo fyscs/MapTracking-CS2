@@ -42,7 +42,7 @@ const CFG = {
     TARGET_RETRY: 1.0,  // Retry interval when no targets remain
 
     MAX_SPAWNERS: 3,
-    MAX_ALIVE: 30,  // Wait for active units to expire at the per-spawner limit.
+    MAX_ALIVE: 12,  // Wait for active units to expire at the per-spawner limit.
 
     // Base value at index zero followed by three upgrades
     SPAWN_TIME: [30, 20, 15, 10],
@@ -321,7 +321,7 @@ function SpawnModel(pos, yaw) {
 
     try { if (model.SetEntityName) model.SetEntityName("fg_spawner_model"); } catch (err4) { /* ignore */ }
 
-    return { ent: model, particle: particle, target: target, text: text };
+    return { parts: arr, ent: model, particle: particle, target: target, text: text };
 }
 
 function SetAlpha(ent, alpha) {
@@ -566,7 +566,15 @@ function PayOwner(pawn, amount, reason) {
 }
 
 // Exclude timing so faster cycles cannot increase rewards twice.
-// Pay the owner more per spawn as upgrades increase.
+// Only successful template spawns earn coins.
+Instance.OnScriptInput("spawner_spawned", ev => {
+    if (!EntValid(ev?.activator)) return;
+    for (const [slot, list] of OWNED) {
+        const rec = list.find(item => item && item.target === ev.activator);
+        if (rec) return PayForSpawn(slot, rec);
+    }
+});
+
 function PayForSpawn(slot, rec) {
     const owner = OwnerPawn(slot);
     if (!owner) return;
@@ -660,7 +668,9 @@ function CallSpawner(pawn, idx) {
         const spawned = SpawnModel(pos, EyeAngles(pawn).yaw);
         if (!spawned) return;
 
+        rec.parts = spawned.parts;
         rec.ent = spawned.ent;
+        watchTrack("spawner", rec.ent);
         rec.target = spawned.target;
         rec.text = spawned.text;
         rec.particle = spawned.particle;
@@ -910,18 +920,7 @@ function StashHand(pawn, rec) {
     const slot = SlotOf(pawn);
     if (slot === null) return;
 
-    if (EntValid(rec.ent)) {
-        try { rec.ent.Kill(); } catch (err) { /* ignore */ }
-    }
-
-    if (EntValid(rec.target)) { try { rec.target.Kill(); } catch (errT) { /* ignore */ } }
-    if (EntValid(rec.text)) { try { rec.text.Kill(); } catch (errX) { /* ignore */ } }
-    if (EntValid(rec.particle)) { try { rec.particle.Kill(); } catch (errP) { /* ignore */ } }
-
-    rec.ent = null;
-    rec.target = null;
-    rec.text = null;
-    rec.particle = null;
+    RemoveWeaponParts(rec);
     rec.carried = false;
     rec.zoneCheck = null;
     rec.nextSpawn = 0;
@@ -1002,6 +1001,7 @@ function Think() {
 
             if (rec.carried) {
                 if (!EntValid(rec.ent)) {
+                    RemoveWeaponParts(rec);
                     list[i] = null;
                     if (owner) ReportLevels(owner, rec.idx, null);
                     continue;
@@ -1011,12 +1011,7 @@ function Think() {
                     // Store an unplaced preview without deploying it or losing upgrades.
                     rec.zoneCheck = null;
                     rec.carried = false;
-                    for (const key of ["target", "text", "particle", "ent"]) {
-                        if (EntValid(rec[key])) {
-                            try { rec[key].Kill(); } catch (err) { Log("Store preview: " + err); }
-                        }
-                        rec[key] = null;
-                    }
+                    RemoveWeaponParts(rec);
                     continue;
                 }
 
@@ -1042,6 +1037,7 @@ function Think() {
 
             // Spawn a Bullsquid every SPAWN_TIME while deployed.
             if (!EntValid(rec.ent)) {
+                RemoveWeaponParts(rec);
                 list[i] = null;
                 if (owner) ReportLevels(owner, rec.idx, null);
                 Log("предмет " + rec.idx + " слота " + slot + " сломан");
@@ -1050,7 +1046,7 @@ function Think() {
 
             if (now < (rec.nextSpawn || 0)) continue;
 
-            // Wait until fewer than 30 live units remain per spawner.
+            // Wait for a free slot before requesting another unit.
             if ((rec.alive || 0) >= CFG.MAX_ALIVE) {
                 rec.nextSpawn = now + 1.0;  // Retry after one second.
                 continue;
@@ -1073,7 +1069,7 @@ function Think() {
             rec.nextSpawn = now + CFG.SPAWN_TIME[rec.tTime];
 
             SpawnSquidAt(rec, owner);
-            PayForSpawn(slot, rec);
+
 
             Log("спавнер " + rec.idx + ": bullsquid (интервал " + CFG.SPAWN_TIME[rec.tTime] + "с)");
         }
@@ -1159,6 +1155,17 @@ for (let i = 1; i <= CFG.MAX_SPAWNERS; i++) {
 })();
 
 // Remove held and stored items while preserving balances.
+// Forget the entire template before Kill can trigger another cleanup.
+function RemoveWeaponParts(rec) {
+    const parts = new Set([rec.target, rec.text, rec.particle, rec.ent, ...(rec.parts || [])]);
+    rec.parts = null;
+    rec.target = rec.text = rec.particle = rec.ent = null;
+    for (const part of parts) {
+        if (!EntValid(part)) continue;
+        try { part.Kill(); } catch (err) { Log("Weapon cleanup: " + err); }
+    }
+}
+
 function ClearOwned(slot) {
     const list = OWNED.get(slot);
     if (!list) return 0;
@@ -1166,10 +1173,7 @@ function ClearOwned(slot) {
     let count = 0;
     for (const rec of list) {
         if (!rec) continue;
-        for (const ent of [rec.target, rec.text, rec.particle, rec.ent]) {
-            if (!EntValid(ent)) continue;
-            try { ent.Kill(); } catch (err) { Log("ClearOwned: " + err); }
-        }
+        RemoveWeaponParts(rec);
         count++;
     }
     RefreshPanel(slot);
@@ -1249,9 +1253,7 @@ Instance.OnRoundStart(function () {
                 const rec = list[i];
                 if (!rec) continue;
 
-                if (EntValid(rec.ent)) {
-                    try { rec.ent.Kill(); } catch (err) { /* ignore */ }
-                }
+                RemoveWeaponParts(rec);
             }
         }
 
@@ -1260,3 +1262,11 @@ Instance.OnRoundStart(function () {
         Log("новый раунд: спавнеры и прокачка сброшены");
     } catch (err) { Log("OnRoundStart: " + err); }
 });
+
+function watchTrack(kind, root) {
+    try {
+        const target = Instance.FindEntityByName("fg_director") || Instance.FindEntityByName("main_script");
+        if (target?.IsValid() && root?.IsValid())
+            Instance.EntFireAtTarget({target, input:"RunScriptInput", value:"track_" + kind, activator:root});
+    } catch { /* Monitoring must not interrupt a spawn. */ }
+}

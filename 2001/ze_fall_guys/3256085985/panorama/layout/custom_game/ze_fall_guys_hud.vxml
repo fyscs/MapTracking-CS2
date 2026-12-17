@@ -757,6 +757,12 @@
                 </Panel>
             </Panel>
             <Panel id="fg_tab_admin" class="admin-page hidden" hittest="false">
+                <Panel class="admin-row" hittest="false">
+                    <Button id="admin_watchdog" class="admin-btn">
+                        <Label id="fg_admin_watchdog" class="admin-btn-text" text="{s:localized}" hittest="false" />
+                    </Button>
+                </Panel>
+                <Label id="fg_admin_status" class="admin-status" text="{s:admin_status}" hittest="false" />
                 <Label id="fg_i18n_38" class="admin-heading" text="{s:localized}" hittest="false" />
                 <Label id="fg_i18n_39" class="admin-help" text="{s:localized}" hittest="false" />
                 <Panel class="admin-row" hittest="false">
@@ -890,7 +896,6 @@
                         <Label id="fg_i18n_62" class="admin-btn-text" text="{s:localized}" hittest="false" />
                     </Button>
                 </Panel>
-                <Label id="fg_admin_status" class="admin-status" text="{s:admin_status}" hittest="false" />
             </Panel>
             <Button id="store_close" class="shop-close">
                 <Label id="fg_i18n_63" class="shop-close-txt" text="{s:localized}" hittest="false" />

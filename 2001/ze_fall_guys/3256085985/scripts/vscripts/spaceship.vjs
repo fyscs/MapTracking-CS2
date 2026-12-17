@@ -402,8 +402,8 @@ function scanPushTriggers(now) {
     nextPushScan = now + 0.5;
     for (const [trigger, connection] of pushTriggers) {
         if (valid(trigger)) continue;
-        Entities.DisconnectOutput(connection);
         pushTriggers.delete(trigger);
+        cleanupStep("disconnect expired push", () => Entities.DisconnectOutput(connection));
         for (const ship of ships.values()) ship.pushCooldowns.delete(trigger);
     }
     for (const trigger of Entities.FindByClass("trigger_push")) {
@@ -501,7 +501,7 @@ function destroyShip(s) {
     s.hullHealth = 0;
     // Remove the pilot protection before applying lethal damage.
     stop(s, "destroyed");
-    if (!roundEnding && valid(pawn) && pawn.IsAlive()) {
+    if (!roundEnding && currentPilot(pawn, s.slot) && pawn.IsAlive()) {
         pawn.TakeDamage({             damage: Math.max(1000000, pawn.GetHealth() + 1), damageTypes: 1,
             attacker: pawn, inflictor: pawn         });
     }
@@ -582,6 +582,7 @@ function teleportPilot(pawn, position) {
     gravityCaptures.delete(pawn);
     const s = ships.get(slotOf(pawn));
     if (s?.pawn === pawn) {
+        if (!currentPilot(pawn, s.slot)) return;
         s.pos = { ...position };
         s.velocity = { ...ZERO };
         s.pushVelocity = { ...ZERO };
@@ -607,7 +608,7 @@ function cancelBossAreaCheck() {
     bossAreaCheck = null;
     if (!check) return;
     fire(check.trigger, "Disable");
-    if (check.connection !== undefined) Entities.DisconnectOutput(check.connection);
+    if (check.connection !== undefined) cleanupStep("disconnect area trigger", () => Entities.DisconnectOutput(check.connection));
 }
 function checkHumansInBossArea({ caller, activator } = {}) {
     if (roundEnding) return;
@@ -654,19 +655,25 @@ function finishBossAreaCheck(now) {
         teleportPilot(pawn, position);
     }
 }
+function currentPilot(pawn, slot) {
+    if (!valid(pawn)) return false;
+    const controller = pawn.GetPlayerController();
+    return !!controller && controller.IsValid?.() !== false && controller.IsConnected?.() !== false &&
+        controller.GetPlayerSlot() === slot && (!controller.GetPlayerPawn || controller.GetPlayerPawn() === pawn);
+}
+
 function stop(s, reason = "exit") {
     if (ships.get(s.slot) !== s) return;
     ships.delete(s.slot);
     reentry.set(s.slot, Instance.GetGameTime() + 1);
     try {
-        if (s.boarding) return;
+        if (s.boarding || !currentPilot(s.pawn, s.slot)) return;
         cleanupStep("hide ship upgrades", () => notifyShipShop(s.pawn, "ShipShopExit"));
         hideFlightHud(s.slot);
         if (!valid(s.pawn)) return;
 
         cleanupStep("restore camera", () => {
-            try { s.cam.SetMode(0); }
-            catch { s.pawn.GetCustomCamera()?.SetMode(0); }
+            s.pawn.GetCustomCamera()?.SetMode(0);
         });
         cleanupStep("restore player color", () => s.pawn.SetColor(s.color));
         if (reason === "exit" || reason === "round") {
@@ -729,10 +736,15 @@ function start(p, caller) {
     const yaw = p.GetEyeAngles().yaw;
     const pos = boardingPosition(entry, p, yaw);
     if (!pos) return "spawn position blocked";
+    const color = p.GetColor();
     const parts = tpl.ForceSpawn(pos, { pitch: 0, yaw, roll: 0 }) || [];
+    if (roundEnding || ships.has(slot) || !currentPilot(p, slot)) {
+        destroy(parts);
+        return "boarding cancelled";
+    }
     const model = partsByName(parts, CFG.MODEL), phys = partsByName(parts, CFG.PHYS);
     if (!model || !phys) { destroy(parts); Instance.Msg("[SHIP] Template requires model and physbox"); return "missing ship model/physbox"; }
-    const s = {         slot, pawn: p, cam, parts, model, phys, entry, pos, color: p.GetColor(),
+    const s = {         slot, pawn: p, parts, model, phys, entry, pos, color,
         team, maxHealth: team === 2 ? (zombieHullLocked ? ZOMBIE_LOCKED_HP : CFG.ZOMBIE_HP) : CFG.HP,
         upgrades: shipUpgrades.get(slot) ?? { damage: 0, speed: 0, regen: 0 },
         shootParticle: partsByName(parts, team === 2 ? "shoot_particle_T" : "shoot_particle_Ct"),
@@ -744,6 +756,7 @@ function start(p, caller) {
         boarding: { readyAt: now + CFG.BOARDING_REPLICATION_DELAY, deadline: now + CFG.BOARDING_TIMEOUT }     };
     ships.set(slot, s);  // Register before any operation that can fail: rollback restores the pilot.
     s.hullHealth = s.maxHealth;
+    watchTrack("ship", model);
     try {
         if (phys.GetParent?.() === model) phys.SetParent(undefined);
         phys.Teleport({ position: pos, angles: { pitch: 0, yaw: 0, roll: 0 }, velocity: ZERO });
@@ -777,7 +790,7 @@ function stripPilotGuns(s, now) {
     s.nextWeaponCheck = now + 1;
 }
 function finishBoarding(s, now) {
-    if (s.cam.GetMode() !== 0 || valid(gravityCaptures.get(s.pawn)?.center)) { stop(s, "reset"); return; }
+    if (s.pawn.GetCustomCamera()?.GetMode() !== 0 || valid(gravityCaptures.get(s.pawn)?.center)) { stop(s, "reset"); return; }
     if (now < s.boarding.readyAt) return;
     if (shipModelPrecache && !shipModelPrecache.IsClientLoaded(s.slot)) {
         if (now >= s.boarding.deadline) {
@@ -789,9 +802,10 @@ function finishBoarding(s, now) {
     // Both template parts and the pilot must be in place before the camera
     // switches. Otherwise the first camera frame can use the template origin.
     moveShipParts(s);
+    if (ships.get(s.slot) !== s || !currentPilot(s.pawn, s.slot)) return;
     camera(s);
     s.boarding = null;
-    s.cam.SetMode(3);
+    s.pawn.GetCustomCamera().SetMode(3);
     stripPilotGuns(s, now);
     s.pawn.SetColor({ r: 255, g: 255, b: 255, a: 0 });
     updateShipEffects(s, now);
@@ -816,7 +830,7 @@ function camera(s, dt = 0) {
     s.cameraPos = add(s.pos, mul(sub(desired, s.pos), k));
     // Follow the visible model, as in the original boarding fix. The offset
     // is rotated by the pilot's eye angles, independently of model banking.
-    s.cam.SetFollowConfig({         followEntity: s.model, followOffset: ZERO,
+    s.pawn.GetCustomCamera().SetFollowConfig({         followEntity: s.model, followOffset: ZERO,
         cameraOffset: { x: -s.cameraDistance * k, y: 0, z: cameraUp * k }, clipCameraOffset: false     });
 }
 function shoot(s, now) {
@@ -1145,7 +1159,7 @@ function updateChargeRoute(now) {
         return;
     }
     if (batch.index >= batch.points.length) { finishChargeBatch(); return; }
-    if (now < batch.nextAt) return;
+    if (now < batch.nextAt || watchPressure() >= 2) return;
 
     const existing = new Set([...chargeCopies(CFG.CHARGE_TRIGGER), ...chargeCopies(CFG.CHARGE_MODEL),
     ...chargeCopies("fg_ship_pickup_sound")]);
@@ -1223,9 +1237,8 @@ function collect(s, from, now) {
     }
 }
 function update(s, now, dt) {
-    if (!valid(s.pawn)) { stop(s, "disconnect"); return; }
-    const controller = s.pawn.GetPlayerController();
-    if (!controller || controller.IsConnected?.() === false || controller.GetPlayerSlot() !== s.slot) {
+    if (ships.get(s.slot) !== s) return;
+    if (!currentPilot(s.pawn, s.slot)) {
         stop(s, "disconnect");
         return;
     }
@@ -1279,6 +1292,7 @@ function update(s, now, dt) {
         remaining *= 1 - tr.fraction;
     }
     moveShipParts(s);
+    if (ships.get(s.slot) !== s || !currentPilot(s.pawn, s.slot)) return;
     updateShipEffects(s, now);
     camera(s, dt); shoot(s, now); collect(s, previous, now);
     if (now >= s.nextHud) { hud(s, now); s.nextHud = now + 0.1; }
@@ -1331,7 +1345,7 @@ function reset() {
     }
     pushTriggers.clear();
     nextPushScan = 0;
-    for (const s of [...ships.values()]) stop(s, "round");
+    for (const s of [...ships.values()]) cleanupStep("reset pilot", () => stop(s, "round"));
     shipUpgrades.clear();
     // Catch named template copies that survived an earlier cleanup or a script reload.
     for (const base of [CFG.MODEL, CFG.PHYS]) cleanupStep("remove leftover ship parts", () => {
@@ -1376,7 +1390,7 @@ for (const kind of [...Object.keys(SHIP_UPGRADE_STEPS), "repair"]) {
         if (!valid(caller) || caller !== find("fg_shop") || !valid(activator)) return;
         const ship = ships.get(slotOf(activator));
         if (roundEnding || !ship || ship.pawn !== activator || ship.boarding || !activator.IsAlive() ||
-            !valid(ship.phys) || ship.phys.GetHealth() <= 0 || !valid(ship.model) || ship.cam.GetMode() !== 3 ||
+            !valid(ship.phys) || ship.phys.GetHealth() <= 0 || !valid(ship.model) || activator.GetCustomCamera()?.GetMode() !== 3 ||
             ![2, 3].includes(activator.GetTeamNumber())) {
             notifyShipShop(activator, "ShipBuyUnavailable");
             return;
@@ -1474,19 +1488,48 @@ Instance.OnRoundEnd(() => {
     roundEnding = true;
     reset();
 });
+let nextEnvironmentWarning = 0;
 Instance.SetThink(() => {
     const now = Instance.GetGameTime(), dt = clamp(lastTick ? now - lastTick : CFG.TICK, 0, 0.1);
     lastTick = now;
-    finishBossAreaCheck(now);
-    scanPushTriggers(now);
-    updateChargeRoute(now);
-    scanPickups(now);
-    updateGravityCaptures(dt);
+    // Reschedule first. An invalid route or expired trigger must not freeze all pilots.
+    Instance.SetNextThink(now + CFG.TICK);
+    try {
+        finishBossAreaCheck(now);
+        scanPushTriggers(now);
+        updateChargeRoute(now);
+        scanPickups(now);
+        updateGravityCaptures(dt);
+    } catch (err) {
+        if (now >= nextEnvironmentWarning) {
+            Instance.Msg("[SHIP] Environment update: " + err);
+            nextEnvironmentWarning = now + 5;
+        }
+    }
     for (const s of [...ships.values()]) {
         try { update(s, now, dt); }
-        catch (e) { Instance.Msg("[SHIP] Flight stopped: " + e); stop(s); }
+        catch (e) { Instance.Msg("[SHIP] Flight stopped: " + e); cleanupStep("release pilot", () => stop(s)); }
     }
-    Instance.SetNextThink(now + CFG.TICK);
 });
 Instance.SetNextThink(Instance.GetGameTime() + CFG.TICK);
 
+function watchTrack(kind, root) {
+    try {
+        const target = Instance.FindEntityByName("fg_director") || Instance.FindEntityByName("main_script");
+        if (target?.IsValid() && root?.IsValid())
+            Instance.EntFireAtTarget({target, input:"RunScriptInput", value:"track_" + kind, activator:root});
+    } catch { /* Monitoring must not interrupt a spawn. */ }
+}
+
+// Expire stale pressure signals if the monitor is removed or the clock resets.
+let watchAt = -Infinity, watchLevel = 0;
+for (const level of [0, 1, 2]) {
+    Instance.OnScriptInput("wd_" + level, () => {
+        watchAt = Instance.GetGameTime();
+        watchLevel = level;
+    });
+}
+function watchPressure() {
+    const age = Instance.GetGameTime() - watchAt;
+    return age >= 0 && age < 3 ? watchLevel : null;
+}

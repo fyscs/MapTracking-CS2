@@ -52,8 +52,8 @@ const CFG = {
     BUTTON: "test_bullsquid",
     TEMPLATE: "bullsquid_tpl",
 
-    MAX_PER_SPAWNER: 30,
-    MAX_TOTAL: 125,  // Hard limit on active Bullsquids across the map
+    MAX_PER_SPAWNER: 12,
+    MAX_TOTAL: 80,  // Hard limit on active Bullsquids across the map
 
     HP_PER_CT: 330,
     HP_MIN: 25,
@@ -509,7 +509,7 @@ function SpawnTemplate(pos, yaw) {
     HideExtras(arr, parts.model);
 
     // Require a train to avoid spawning immobile Bullsquids.
-    if (!parts.train) {
+    if (!parts.train || !parts.model) {
         let dump = "";
 
         for (let i = 0; i < arr.length; i++) {
@@ -519,7 +519,7 @@ function SpawnTemplate(pos, yaw) {
             dump += ClassName(e) + " " + BaseName(e);
         }
 
-        Log("ОШИБКА: в шаблоне нет bullsquid_move_phys. Дети шаблона: " + dump);
+        Log("ОШИБКА: в шаблоне нет bullsquid_move_phys или модели. Дети шаблона: " + dump);
 
         for (let i = 0; i < arr.length; i++) {
             if (EntValid(arr[i])) { try { arr[i].Kill(); } catch (errK) { /* ignore */ } }
@@ -528,12 +528,36 @@ function SpawnTemplate(pos, yaw) {
         return null;
     }
 
-    if (!parts.model) { Log("в шаблоне нет модели — проверь bullsquid_tpl"); return null; }
 
     parts.children = arr;
 
     return parts;
 }
+
+// Point scripts run independently. Treat the wildcard scan as advisory:
+// some builds expose no wildcard results. Local caps always apply.
+let entitySampleAt = -1;
+let entitySample = 0;
+function EntityPressure(forceScan = false) {
+    const pressure = watchPressure();
+    if (!forceScan && pressure != null) return pressure >= 2;
+    const now = Instance.GetGameTime();
+    if (now >= entitySampleAt || now < entitySampleAt - 0.5) {
+        entitySampleAt = now + 0.5;
+        try { entitySample = Instance.FindEntitiesByClass("*").length; }
+        catch (err) { entitySample = 0; }
+    }
+    return entitySample >= 14336;
+}
+
+Instance.OnScriptInput("squid_budget", () => {
+    entitySampleAt = -1;
+    const paused = EntityPressure(true) || watchPressure() >= 2;
+    const count = SQUIDS.reduce((sum, sq) => sum + (sq.children?.length || 0), 0);
+    Instance.Msg("[SQUID] NPC=" + SQUIDS.length + "/" + CFG.MAX_TOTAL +
+        " parts=" + count + " visible entities=" + (entitySample || "unknown") +
+        " pressure=" + paused);
+});
 
 let LIMIT_LOG_AT = 0;
 
@@ -551,7 +575,7 @@ function SpawnNear(pawn, atPos, dmgIdx, spdIdx, hpIdx, owner = pawn) {
         LimitLog("лимит " + CFG.MAX_TOTAL + " скуидов на карте — спавн отложен");
         return null;
     }
-    // Wait until this spawner has fewer than 30 live Bullsquids.
+    if (EntityPressure()) return null;
     if (EntValid(pawn) && CountAliveFrom(pawn) >= CFG.MAX_PER_SPAWNER) {
         Log("лимит " + CFG.MAX_PER_SPAWNER + " живых — спавн отложен");
         return null;
@@ -583,6 +607,12 @@ function SpawnNear(pawn, atPos, dmgIdx, spdIdx, hpIdx, owner = pawn) {
         }
     }
 
+    // Do not stack another train on a blocked spawn point.
+    for (const sq of SQUIDS) {
+        if (sq.spawner !== pawn || sq.dying) continue;
+        const here = Origin(sq.model);
+        if (here && Dist(here, pos) < 56) return null;
+    }
     const parts = SpawnTemplate(pos, yaw);
     if (!parts) return null;
 
@@ -674,6 +704,7 @@ function SpawnNear(pawn, atPos, dmgIdx, spdIdx, hpIdx, owner = pawn) {
     }
 
     const sq = {
+        children: parts.children,
         model: parts.model,
         phys: parts.phys,
         train: parts.train,
@@ -734,6 +765,7 @@ function SpawnNear(pawn, atPos, dmgIdx, spdIdx, hpIdx, owner = pawn) {
     };
 
     SQUIDS.push(sq);
+    watchTrack("npc", sq.model);
     ReportAlive(sq.spawner);
 
     // Use trigger_hurt contact to start the attack animation.
@@ -823,8 +855,8 @@ function BindHurt(sq) {
     let ok = false;
 
     try {
-        Instance.ConnectOutput(sq.hurt, "OnStartTouch", function (ev) {
-            if (!sq || sq.dying) return;
+        sq.touchStart = Instance.ConnectOutput(sq.hurt, "OnStartTouch", function (ev) {
+            if (sq.removed || sq.dying) return;
 
             const p = ev ? ev.activator : null;
             if (EntValid(p) && TeamOf(p) !== CFG.TEAM_CT) return;  // CTs only
@@ -836,8 +868,8 @@ function BindHurt(sq) {
     } catch (err) { Log("ConnectOutput(OnStartTouch): " + err); }
 
     try {
-        Instance.ConnectOutput(sq.hurt, "OnEndTouchAll", function () {
-            if (!sq) return;
+        sq.touchEnd = Instance.ConnectOutput(sq.hurt, "OnEndTouchAll", function () {
+            if (sq.removed) return;
 
             sq.touchAttack = false;
             AttackingRefresh(sq);
@@ -1161,6 +1193,7 @@ function FindPath(si, gi) {
             let n = cur;
 
             while (n !== undefined) {
+                if (path.length >= NODES.length || !NODES[n]) return null;
                 path.unshift(NODES[n]);
                 n = came.get(n);
             }
@@ -1436,6 +1469,7 @@ function DamageNearbyCT(sq, now) {
         const o = Origin(p);
         if (!o || Dist(pos, o) > CFG.ATTACK_RADIUS) continue;
 
+        if (sq.removed || !EntValid(inflictor)) return;
         const before = HealthOf(p);
         try {
             p.TakeDamage({ damage: dmg, damageTypes: 0, inflictor: inflictor, attacker: inflictor });
@@ -1618,7 +1652,15 @@ function KillSquid(sq) {
 
 // Remove all template entities and keep the script alive.
 function CleanupSquid(sq) {
-    const all = [sq.model, sq.phys, sq.train, sq.fpath, sq.spath, sq.hurt, sq.pain, sq.die, sq.attack];
+    if (!sq || sq.removed) return;
+    sq.removed = true;
+    if (EntValid(sq.hurt)) {
+        for (const id of [sq.touchStart, sq.touchEnd]) {
+            if (id === undefined) continue;
+            try { Instance.DisconnectOutput(id); } catch (err) { Log("Disconnect hurt: " + err); }
+        }
+    }
+    const all = sq.children || [sq.model, sq.phys, sq.train, sq.fpath, sq.spath, sq.hurt, sq.pain, sq.die, sq.attack];
 
     for (let i = 0; i < all.length; i++) {
         const e = all[i];
@@ -1627,6 +1669,7 @@ function CleanupSquid(sq) {
         try { e.Kill(); } catch (err) { /* ignore */ }
     }
 
+    sq.children = null;
     sq.model = null;
     sq.phys = null;
     sq.train = null;
@@ -1720,6 +1763,7 @@ function UpdateSquid(sq, now) {
     AttackingRefresh(sq);
 
     if (sq.attacking) {
+        sq.progressPos = null;
         StopTrain(sq);
         LoopAnim(sq, "attack", now, CFG.ATTACK_LOOP);
         DamageNearbyCT(sq, now);
@@ -1735,6 +1779,7 @@ function UpdateSquid(sq, now) {
             target.dist = Dist(pos, tpos);
 
             if (target.dist <= CFG.ATTACK_DIST) {
+                sq.progressPos = null;
                 StopTrain(sq);
                 LoopAnim(sq, "attack", now, CFG.ATTACK_LOOP);
 
@@ -1746,6 +1791,13 @@ function UpdateSquid(sq, now) {
                 return true;
             }
         }
+    }
+    // Reclaim a stalled train without interrupting a stationary attack.
+    if (!sq.progressPos || Dist(pos, sq.progressPos) > 0) {
+        sq.progressPos = { x: pos.x, y: pos.y, z: pos.z };
+        sq.progressAt = now;
+    } else if (now - sq.progressAt > 20) {
+        return false;
     }
     // Refresh routes on schedule.
     if (now >= (sq.nextRepath || 0)) {
@@ -1769,6 +1821,7 @@ function Think() {
 
     for (let i = SQUIDS.length - 1; i >= 0; i--) {
         const sq = SQUIDS[i];
+        if (!sq || sq.removed) continue;
 
         let keep = true;
 
@@ -1779,9 +1832,9 @@ function Think() {
             keep = false;
         }
 
-        if (!keep) {
-            CleanupSquid(sq);
+        if (!keep && SQUIDS[i] === sq) {
             SQUIDS.splice(i, 1);
+            CleanupSquid(sq);
             ReportAlive(sq.spawner);
         }
     }
@@ -1898,7 +1951,12 @@ function CheckButtonUse() {
                             const pos = EntValid(src) ? Origin(src) : null;
                             if (!pos) return;
 
-                            SpawnNear(src, pos, di - 1, si - 1, hi - 1, ev.caller);
+                            const unit = SpawnNear(src, pos, di - 1, si - 1, hi - 1, ev.caller);
+                            const script = EntByName(CFG.SPAWNER_SCRIPT);
+                            if (script && unit) Instance.EntFireAtTarget({
+                                target: script, input: "RunScriptInput",
+                                value: "spawner_spawned", activator: src,
+                            });
                         } catch (err) { Log("squid_spawn: " + err); }
                     });
                 })(d, s, h);
@@ -1913,6 +1971,7 @@ function CheckButtonUse() {
 // Rebuild the static graph at round start to pick up map edits
 // and avoid dependencies on script load order.
 Instance.OnRoundStart(function () {
+    KillAll();
     try { BuildNodes(); } catch (err) { Log("BuildNodes: " + err); }
 
     // Capture the new round's CT count on the first Bullsquid spawn.
@@ -1989,11 +2048,7 @@ Instance.OnScriptInput("ClearOwnerWeapons", (ev) => {
 Instance.OnPlayerDisconnect(ev => ClearOwnedSquids(ev.playerSlot));
 
 function KillAll() {
-    for (let i = 0; i < SQUIDS.length; i++) {
-        CleanupSquid(SQUIDS[i]);
-    }
-
-    SQUIDS.length = 0;
+    for (const sq of SQUIDS.splice(0)) CleanupSquid(sq);
 }
 
 Instance.OnScriptInput("squid_clear", function () {
@@ -2024,3 +2079,23 @@ Instance.SetNextThink(Instance.GetGameTime() + CFG.TICK);
         ", шаблон " + CFG.TEMPLATE + " = " + (tpl ? ClassName(tpl) : "НЕ НАЙДЕН"));
 })();
 
+function watchTrack(kind, root) {
+    try {
+        const target = Instance.FindEntityByName("fg_director") || Instance.FindEntityByName("main_script");
+        if (target?.IsValid() && root?.IsValid())
+            Instance.EntFireAtTarget({target, input:"RunScriptInput", value:"track_" + kind, activator:root});
+    } catch { /* Monitoring must not interrupt a spawn. */ }
+}
+
+// Expire stale pressure signals if the monitor is removed or the clock resets.
+let watchAt = -Infinity, watchLevel = 0;
+for (const level of [0, 1, 2]) {
+    Instance.OnScriptInput("wd_" + level, () => {
+        watchAt = Instance.GetGameTime();
+        watchLevel = level;
+    });
+}
+function watchPressure() {
+    const age = Instance.GetGameTime() - watchAt;
+    return age >= 0 && age < 3 ? watchLevel : null;
+}

@@ -260,6 +260,7 @@ const PART_NAMES = [CFG.TRAIN, CFG.PATH_FIRST, CFG.PATH_SECOND, CFG.MODEL, CFG.P
 CFG.PUNCH_TRIGGER, CFG.BEAM_TRIGGER, CFG.BEAM_PARTICLE, CFG.ORBS_SPAWN,
     "dante_punch_sound", "dante_beam_sound", "dante_orbs_sound"];
 function baseName(entity) {
+    if (!valid(entity)) return "";
     const name = entity.GetEntityName();
     // _1 and _2 belong to the path names. Strip only a suffix AFTER a full known name.
     return PART_NAMES.find(base => name === base ||
@@ -392,11 +393,12 @@ function bindBoss(parts) {
     const suffix = model.GetEntityName().slice(CFG.MODEL.length);
     const own = parts.filter(entity => entity.GetEntityName().slice(baseName(entity).length) === suffix);
     const get = name => own.find(entity => entity.GetEntityName() === name + suffix);
+    const train = get(CFG.TRAIN), first = get(CFG.PATH_FIRST), second = get(CFG.PATH_SECOND), phys = get(CFG.PHYS);
+    if (![train, first, second, phys].every(valid)) return null;
     const triggers = name => own.filter(entity => baseName(entity) === name &&
         ["trigger_multiple", "trigger_hurt"].includes(entity.GetClassName()));
     const state = {
-        parts: own, model, train: get(CFG.TRAIN), first: get(CFG.PATH_FIRST),
-        second: get(CFG.PATH_SECOND), phys: get(CFG.PHYS),
+        parts: own, model, train, first, second, phys,
         punchTriggers: triggers(CFG.PUNCH_TRIGGER),
         punchTriggerEnabled: null,
         beamTriggers: triggers(CFG.BEAM_TRIGGER), beamParticle: get(CFG.BEAM_PARTICLE), beamEnabled: null,
@@ -409,7 +411,6 @@ function bindBoss(parts) {
         deadline: Instance.GetGameTime() + CFG.FIGHT_TIME, timedOut: false,
         languageRequested: new Set(), hudAttack: "idle", hudAttackUntil: 0,
     };
-    if (![state.train, state.first, state.second, state.phys].every(valid)) return null;
     return state;
 }
 function countCT() {
@@ -420,8 +421,16 @@ function countCT() {
         return valid(teamPawn) && teamPawn.GetTeamNumber() === CFG.TEAM;
     }).length;
 }
+let spawningBoss = false;
 function spawnBoss() {
-    if (roundEnded || boss) return;
+    // OnUser1 may call SpawnBoss synchronously inside ForceSpawn.
+    if (roundEnded || boss || spawningBoss) return;
+    spawningBoss = true;
+    try { createBoss(); }
+    finally { spawningBoss = false; }
+}
+function createBoss() {
+    let created = false;
     let parts = allParts();
     if (!parts.some(entity => baseName(entity) === CFG.MODEL)) {
         const template = Instance.FindEntityByName(CFG.TEMPLATE);
@@ -430,11 +439,18 @@ function spawnBoss() {
             return;
         }
         parts = template.ForceSpawn() || [];
+        created = true;
     }
-    boss = bindBoss(parts);
+    parts = parts.filter(valid);
+    boss = roundEnded ? null : bindBoss(parts);
     if (!boss) {
         Instance.Msg("[DANTE] SpawnBoss needs train, both path nodes, model and physbox from one template copy. Found: " +
             parts.filter(valid).map(entity => entity.GetEntityName()).join(", "));
+        if (created) {
+            for (const part of parts) {
+                if (valid(part) && PART_NAMES.includes(baseName(part))) part.Kill();
+            }
+        }
         return;
     }
     const state = boss;
@@ -633,7 +649,10 @@ function removeGravityBall() {
     if (!gravityBall) return;
     const ball = gravityBall;
     gravityBall = null;
-    for (const part of ball.parts) if (valid(part)) part.Kill();
+    for (const part of ball.parts) {
+        try { if (valid(part)) part.Kill(); }
+        catch (err) { Instance.Msg("[DANTE] Gravity cleanup: " + err); }
+    }
 }
 function advanceGravityBall(ball) {
     ball.reached = ball.target;

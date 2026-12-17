@@ -8,7 +8,7 @@ import { Instance } from "cs_script/point_script";
  *
  * Enter the trigger to take control. The camera follows the model, WASD
  * controls movement, left-click attacks and right-click sprints. The player
- * becomes invisible. Breaking the template hitbox kills the rider.
+ * becomes invisible. Breaking the template hitbox releases the rider.
  *
  * Runtime behavior
  *   Each ride owns a model, hitbox and attack trigger. The script tracks HP
@@ -352,7 +352,7 @@ function PickByName(spawned, base) {
         if (!EntValid(e)) continue;
 
         const nm = EntNameOf(e);
-        if (nm === base || nm.indexOf(base + "_") === 0) return e;
+        if (nm === base || nm.indexOf(base + "_") === 0 || nm.startsWith(base + "&")) return e;
     }
 
     return null;
@@ -422,6 +422,7 @@ function GroundAt(x, y, zHint, ignore) {
     const tr = (function () {
         try {
             return Instance.TraceLine({
+                ignorePlayers: true,
                 start: { x: x, y: y, z: zHint + CFG.STEP_HEIGHT },
                 end: { x: x, y: y, z: zHint - CFG.MAX_DROP },
                 ignoreEntity: ignore,
@@ -429,29 +430,48 @@ function GroundAt(x, y, zHint, ignore) {
         } catch (err) { return null; }
     })();
 
-    if (!tr || !tr.didHit) return null;
+    if (!tr || tr.startedInSolid || !tr.didHit) return null;
 
     const hp = tr.hitPosition || tr.end;
     return hp ? hp.z : null;
 }
 
 function CanStandAt(x, y, z, ignore) {
-    const tr = (function () {
-        try {
-            return Instance.TraceLine({
-                start: { x: x, y: y, z: z + CFG.EYE_HEIGHT },
-                end: { x: x, y: y, z: z + CFG.EYE_HEIGHT + 1 },
-                ignoreEntity: ignore,
-            });
-        } catch (err) { return null; }
-    })();
+    const tr = Instance.TraceBox({
+        start: { x, y, z }, end: { x, y, z: z + 1 },
+        mins: { x: -20, y: -20, z: 2 }, maxs: { x: 20, y: 20, z: 70 },
+        ignoreEntity: ignore,
+    });
+    return !!tr && !tr.startedInSolid && !tr.didHit;
+}
 
-    return !(tr && tr.didHit);
+function FreeRideStart(pawn, origin) {
+    const yaw = EyeAngles(pawn).yaw * Math.PI / 180;
+    for (let i = -1; i < 16; i++) {
+        const angle = yaw + i * Math.PI / 4;
+        const radius = i < 0 ? 0 : i < 8 ? 80 : 128;
+        const x = origin.x + radius * Math.cos(angle);
+        const y = origin.y + radius * Math.sin(angle);
+        const z = GroundAt(x, y, origin.z, pawn);
+        if (z === null || Math.abs(z - origin.z) > CFG.STEP_HEIGHT) continue;
+        const pos = { x, y, z };
+        if (RIDES.some(r => r.pos && Dist(r.pos, pos) < 72)) continue;
+        if (!CanStandAt(x, y, z, pawn)) continue;
+        if (radius) {
+            const route = Instance.TraceBox({
+                start: origin, end: pos, ignoreEntity: pawn, ignorePlayers: true,
+                mins: { x: -12, y: -12, z: 18 }, maxs: { x: 12, y: 12, z: 58 },
+            });
+            if (route.didHit || route.startedInSolid) continue;
+        }
+        return pos;
+    }
+    return null;
 }
 
 // Return the next position or null if movement is blocked.
 function TryStep(ride, x, y, z, dir, step) {
-    const ignore = [ride.model, ride.phys, ride.hurt, ride.rider];
+    const ignore = ride.ignore || [ride.model, ride.phys, ride.hurt, ride.rider].filter(EntValid);
 
     const next = { x: x + dir.x * step, y: y + dir.y * step, z: z };
 
@@ -465,7 +485,7 @@ function TryStep(ride, x, y, z, dir, step) {
         } catch (err) { return null; }
     })();
 
-    if (blocked && blocked.didHit) return null;
+    if (blocked && (blocked.didHit || blocked.startedInSolid)) return null;
 
     const ground = GroundAt(next.x, next.y, z, ignore);
     if (ground === null) return null;
@@ -507,6 +527,7 @@ function MoveRide(ride, now) {
     const len = Math.sqrt(dx * dx + dy * dy);
 
     if (len < 0.01) {
+        ride.blockedAt = null;
         // Face the view direction when stationary.
         ride.yaw = ApproachAngle(ride.yaw, eye.yaw || 0, CFG.TURN_RATE * CFG.TICK);
         ride.moving = false;
@@ -528,12 +549,14 @@ function MoveRide(ride, now) {
 
         if (!res) continue;
 
+        ride.blockedAt = null;
         ride.pos = res;
         ride.yaw = ApproachAngle(ride.yaw, Math.atan2(dir.y, dir.x) * 180 / Math.PI, CFG.TURN_RATE * CFG.TICK);
         ride.moving = true;
         return;
     }
 
+    if (ride.blockedAt == null) ride.blockedAt = now;
     ride.moving = false;
 }
 
@@ -755,6 +778,7 @@ function BulletDamage(weapon, hitPos) {
 function FindRideByHit(e) {
     for (let i = 0; i < RIDES.length; i++) {
         const ride = RIDES[i];
+        if (ride.done || ride.cancelled) continue;
         if (ride.phys === e || ride.model === e || ride.rider === e) return ride;
     }
 
@@ -795,11 +819,15 @@ function RideHurt(ride, amount, source) {
 }
 
 // Turrets send rider_hit_<n> with the Bullsquid model as activator.
-function DamageRide(ride, amount, source) {
+function DamageRide(ride, amount, source, shooter) {
     if (!ride || ride.done || ride.cancelled || !(amount > 0) || !ActiveRider(ride.rider, ride.controller)) return;
 
     SettleBulletHits(ride);
-    RideHurt(ride, amount, source);
+    const before = ride.hp;
+    if (before > 0) {
+        RideHurt(ride, amount, source);
+        CreditHit(shooter, before - ride.hp);
+    }
 
     if (ride.hp <= 0) KillRide(ride, "скуид убит");
 }
@@ -846,23 +874,52 @@ function DetachCamera(pawn) {
     } catch (err) { /* Camera already reset. */ }
 }
 
+// Point scripts run independently. Treat the wildcard scan as advisory:
+// some builds expose no wildcard results. Local caps always apply.
+let entitySampleAt = -1;
+let entitySample = 0;
+function EntityPressure(forceScan = false) {
+    const pressure = watchPressure();
+    if (!forceScan && pressure != null) return pressure >= 2;
+    const now = Instance.GetGameTime();
+    if (now >= entitySampleAt || now < entitySampleAt - 0.5) {
+        entitySampleAt = now + 0.5;
+        try { entitySample = Instance.FindEntitiesByClass("*").length; }
+        catch (err) { entitySample = 0; }
+    }
+    return entitySample >= 14336;
+}
+
+function RemoveRideParts(parts) {
+    for (const part of parts || []) {
+        if (EntValid(part)) { try { part.Kill(); } catch (err) { /* Already removed with parent */ } }
+    }
+}
+
 function SquidRideStart(pawn) {
     if (!ActiveRider(pawn)) return;
 
     if (FindRideByRider(pawn)) { Log(PlayerName(pawn) + " уже управляет скуидом"); return; }
 
-    const start = Origin(pawn);
-    if (!start) { Log("не смог взять позицию игрока"); return; }
+    const entry = Origin(pawn);
+    if (!entry || RIDES.length >= 64 || EntityPressure()) return;
+    const start = FreeRideStart(pawn, entry);
+    if (!start) { Log("нет свободного места для скуида"); return; }
 
-    const cam = (function () {
+    let cam = (function () {
         try { return pawn.GetCustomCamera(); } catch (err) { return null; }
     })();
 
     if (!cam) { Log("GetCustomCamera недоступна — камера не подключится"); return; }
     if (cam.GetMode() !== CAM_DISABLED) return;  // Another ride already owns this player.
 
+    const controller = pawn.GetPlayerController();
     const parts = SpawnParts(start, EyeAngles(pawn).yaw);
     if (!parts) return;
+    if (!ActiveRider(pawn, controller) || FindRideByRider(pawn)) {
+        RemoveRideParts(parts.spawned);
+        return;
+    }
 
     const model = parts.model;
     const phys = parts.phys;
@@ -903,11 +960,12 @@ function SquidRideStart(pawn) {
     // The hidden rider's health mirrors hitbox health.
     // Leave pawn HP unchanged. OnModifyPlayerDamage blocks direct damage.
 
-    if (CFG.STRIP_WEAPONS) {
-        try { if (pawn.DestroyWeapons) pawn.DestroyWeapons(); } catch (err) { /* ignore */ }
-    }
-
     try {
+        cam = pawn.GetCustomCamera();
+        if (!cam || cam.GetMode() !== CAM_DISABLED || !EntValid(phys) || !EntValid(model)) {
+            RemoveRideParts(parts.spawned);
+            return;
+        }
         cam.SetFollowConfig({
             followEntity: model,
             followOffset: { x: 0, y: 0, z: CFG.CAM_FOLLOW_Z },
@@ -920,11 +978,14 @@ function SquidRideStart(pawn) {
         cam.SetMode(CAM_FOLLOW_POSITION);
     } catch (err) {
         Log("камера не подключилась: " + err);
-        try { model.Kill(); } catch (err2) { /* ignore */ }
-        try { phys.Kill(); } catch (err3) { /* ignore */ }
+        DetachCamera(pawn);
+        RemoveRideParts(parts.spawned);
         return;
     }
 
+    if (CFG.STRIP_WEAPONS) {
+        try { pawn.DestroyWeapons?.(); } catch (err) { /* Weapon handling unavailable */ }
+    }
     SetFov(pawn, CFG.FOV);
     HideRider(pawn);
     RideHint(pawn, true);
@@ -941,6 +1002,8 @@ function SquidRideStart(pawn) {
     } catch (errP) { /* ignore */ }
 
     const ride = {
+        children: parts.spawned,
+        ignore: [model, phys, parts.hurt, pawn].filter(EntValid),
         model: model,
         phys: phys,
         hurt: parts.hurt,
@@ -951,7 +1014,7 @@ function SquidRideStart(pawn) {
         nextAttackSound: 0,
         root: root,
         rider: pawn,
-        controller: pawn.GetPlayerController(),
+        controller,
         pos: { x: start.x, y: start.y, z: start.z },
         yaw: EyeAngles(pawn).yaw,
         hp: maxHp,                 // Authoritative Bullsquid health
@@ -975,6 +1038,7 @@ function SquidRideStart(pawn) {
     PlayAnim(ride, "run", true);
 
     RIDES.push(ride);
+    watchTrack("rider", ride.model);
 
     Log("старт: " + PlayerName(pawn) + " стал скуидом, HP хитбокса " + maxHp + " (CT " + ct + "), скуидов в игре " + RIDES.length);
 }
@@ -1040,35 +1104,16 @@ function StopRide(ride, reason, death, keepPosition = false, restoreKnife = !kee
 
     HurtsSet(ride, false);
 
-    // On a normal exit, stop and remove all sounds.
-    // On death, keep the death sound until body cleanup.
-    if (!death) {
+    if (death && EntValid(ride.model)) {
+        PlayAnim(ride, "death", false);
+        ride.cleanupAt = Instance.GetGameTime() + CFG.DEATH_ANIM_TIME;
+    } else {
         SoundFire(ride.pain, "StopSound", 0);
         SoundFire(ride.attack, "StopSound", 0);
         SoundFire(ride.die, "StopSound", 0);
-
-        if (EntValid(ride.pain)) { try { ride.pain.Kill(); } catch (errP1) { /* ignore */ } }
-        if (EntValid(ride.attack)) { try { ride.attack.Kill(); } catch (errP2) { /* ignore */ } }
-        if (EntValid(ride.die)) { try { ride.die.Kill(); } catch (errP3) { /* ignore */ } }
-
-        ride.pain = null;
-        ride.attack = null;
-        ride.die = null;
-    }
-    // Delay model removal until the death animation finishes.
-    if (EntValid(ride.model)) {
-        if (death) {
-            PlayAnim(ride, "death", false);
-            ride.cleanupAt = Instance.GetGameTime() + CFG.DEATH_ANIM_TIME;
-        } else {
-            try { ride.model.Kill(); } catch (err) { /* ignore */ }
-            ride.cleanupAt = 0;
-        }
-    }
-
-    // Remove the hitbox immediately on exit or after the death animation.
-    if (EntValid(ride.phys) && !death) {
-        try { ride.phys.Kill(); } catch (err) { /* ignore */ }
+        RemoveRideParts(ride.children || [ride.model, ride.phys, ride.hurt, ride.pain, ride.die, ride.attack]);
+        ride.children = [];
+        ride.cleanupAt = 0;
     }
 
     const rider = ride.rider;
@@ -1091,10 +1136,7 @@ function ResetAll(reason) {
 
         StopRide(ride, reason, false, true);
 
-        // Clean up leftovers if StopRide already ran on death.
-        if (EntValid(ride.model)) { try { ride.model.Kill(); } catch (errM) { /* ignore */ } }
-        if (EntValid(ride.phys)) { try { ride.phys.Kill(); } catch (errP) { /* ignore */ } }
-
+        RemoveRideParts(ride.children);
         RIDES.splice(i, 1);
     }
 
@@ -1184,6 +1226,13 @@ function TickRide(ride, now) {
 
     TrySprint(ride, now);
     MoveRide(ride, now);
+    if (ride.blockedAt != null && now - ride.blockedAt >= 2) {
+        const p = ride.pos;
+        if (!CanStandAt(p.x, p.y, p.z, [ride.rider, ride.model, ride.phys, ride.hurt].filter(EntValid))) {
+            StopRide(ride, "blocked hull", false);
+            return true;
+        }
+    }
     UpdateCamera(ride);
 
     // Align the model or hitbox root with the player.
@@ -1222,6 +1271,7 @@ function TickRide(ride, now) {
 function Update(now) {
     for (let i = RIDES.length - 1; i >= 0; i--) {
         const ride = RIDES[i];
+        if (!ride) continue;
 
         if (!ride.done) {
             let done = false;
@@ -1229,23 +1279,15 @@ function Update(now) {
             if (done && !ride.done) StopRide(ride, "поездка завершена", false);
         }
 
-        if (ride.done) {
+        if (ride.done && RIDES[i] === ride) {
             if (ride.cleanupAt && now < ride.cleanupAt) continue;
 
+            const children = ride.children || [ride.model, ride.phys, ride.hurt, ride.pain, ride.die, ride.attack];
             if (ride.cleanupAt) {
                 const at = now + CFG.CLEANUP_DELAY;
-
-                if (EntValid(ride.model)) GARBAGE.push({ ent: ride.model, at: at });
-                if (EntValid(ride.phys)) GARBAGE.push({ ent: ride.phys, at: at });
-                if (EntValid(ride.pain)) GARBAGE.push({ ent: ride.pain, at: at });
-                if (EntValid(ride.die)) GARBAGE.push({ ent: ride.die, at: at });
-                if (EntValid(ride.attack)) GARBAGE.push({ ent: ride.attack, at: at });
-
-                ride.model = null;
-                ride.phys = null;
-                ride.pain = null;
-                ride.die = null;
-                ride.attack = null;
+                for (const ent of children) if (EntValid(ent)) GARBAGE.push({ ent, at });
+            } else {
+                RemoveRideParts(children);
             }
             RIDES.splice(i, 1);
         }
@@ -1274,7 +1316,7 @@ function Update(now) {
             Instance.OnScriptInput("rider_hit_" + amount, function (ev) {
                 try {
                     const ride = FindRideByModel(ev ? ev.activator : null);
-                    if (ride) DamageRide(ride, amount, "турель");
+                    if (ride) DamageRide(ride, amount, "турель", ev.caller);
                 } catch (err) { Log("rider_hit: " + err); }
             });
         })(n);
@@ -1381,33 +1423,58 @@ Instance.OnModifyPlayerDamage(function (ev) {
         const ride = FindRideByRider(ev.player);
         if (!ride || ride.cancelled || !ActiveRider(ride.rider, ride.controller)) return;
 
-        // Protect the rider and apply damage to the hitbox.
+        // The hitbox owns HP. Never damage the hidden pawn directly.
         return { abort: true };
     } catch (err) { /* ignore */ }
 });
-// Split actual hitbox damage among shooters in the same tick. Turrets pay separately.
+// Send exact damage, including the last few HP. Never pay for overkill.
 function CreditHit(shooter, damage) {
-    if (!EntValid(shooter) || TeamOf(shooter) !== CFG.TEAM_CT || damage <= 0) return;
+    if (!Number.isSafeInteger(Math.round(damage)) || !(damage > 0)) return;
+    if (!CurrentRider(shooter) || TeamOf(shooter) !== CFG.TEAM_CT) return;
     const shop = EntByName(CFG.SHOP_SCRIPT);
     if (!shop) return;
-    const amount = Math.max(10, Math.min(400, Math.round(damage / 10) * 10));
-    Instance.EntFireAtTarget({ target: shop, input: "RunScriptInput", value: "squid_damage_" + amount, activator: shooter });
+    for (let left = Math.round(damage); left > 0; left -= 100) {
+        Instance.EntFireAtTarget({
+            target: shop, input: "RunScriptInput",
+            value: "rider_damage_" + Math.min(100, left), activator: shooter,
+        });
+    }
 }
 
 function SettleBulletHits(ride) {
     if (!ride.physHurt) return;
     const hp = EntValid(ride.phys) ? Math.max(0, HealthOf(ride.phys)) : 0;
     const lost = Math.min(ride.hp, ride.physBase - hp);
-    if (ride.hits && ride.hits.until < Instance.GetGameTime()) ride.hits = null;
-    if (!(lost > 0)) return;
     const hits = ride.hits;
+    const now = Instance.GetGameTime();
+    if (!(lost > 0)) {
+        // Keep same-frame impacts until the engine has applied their damage.
+        if (hits && now > hits.at) ride.hits = null;
+        return;
+    }
+
+    // A slow server frame must not expire confirmed hits before settlement.
     ride.hits = null;
     ride.physBase = hp;
     ride.hp -= lost;
-    ride.hitAt = Instance.GetGameTime();
+    ride.hitAt = now;
     PlaySound(ride, "pain", 0.4);
-    if (hits) {
-        for (const [shooter, weight] of hits.players) CreditHit(shooter, lost * weight / hits.total);
+    if (!hits) return;
+
+    // Prefer hitbox reports per shooter. A second CT may only have a model
+    // impact, and a penetrating shot may report both surfaces for one CT.
+    const weights = hits.phys;
+    for (const [shooter, weight] of hits.other) {
+        if (!weights.has(shooter)) weights.set(shooter, weight);
+    }
+    let total = 0;
+    for (const weight of weights.values()) total += weight;
+    let cumulative = 0, paid = 0;
+    for (const [shooter, weight] of weights) {
+        cumulative += weight;
+        const share = Math.round(lost * cumulative / total);
+        CreditHit(shooter, share - paid);
+        paid = share;
     }
 }
 
@@ -1416,20 +1483,18 @@ Instance.OnBulletImpact(function (ev) {
         if (!ev?.hitEntity) return;
         const ride = FindRideByHit(ev.hitEntity);
         const shooter = ev.weapon?.GetOwner?.();
-        if (!ride || ride.done || ride.cancelled || !EntValid(shooter) || TeamOf(shooter) !== CFG.TEAM_CT) return;
+        if (!ride || !EntValid(shooter) || TeamOf(shooter) !== CFG.TEAM_CT) return;
         const damage = BulletDamage(ev.weapon, ev.position);
         if (ride.physHurt) {
-            const hits = ride.hits || (ride.hits = { total: 0, players: new Map(), until: Instance.GetGameTime() + 0.15 });
-            const weight = damage || 1;
-            hits.total += weight;
-            hits.players.set(shooter, (hits.players.get(shooter) || 0) + weight);
+            const hits = ride.hits || (ride.hits = { phys: new Map(), other: new Map() });
+            hits.at = Instance.GetGameTime();
+            const weights = ev.hitEntity === ride.phys ? hits.phys : hits.other;
+            weights.set(shooter, (weights.get(shooter) || 0) + (damage || 1));
         } else if (damage > 0) {
-            CreditHit(shooter, Math.min(ride.hp, damage));
-            DamageRide(ride, damage, "пуля");
+            DamageRide(ride, damage, "пуля", shooter);
         }
     } catch (err) { Log("OnBulletImpact: " + err); }
 });
-// Route bullet hits via OnBulletImpact and turret hits via rider_hit_ to protect rider HP.
 
 Instance.OnRoundEnd(function () {
     try { ResetAll("конец раунда"); } catch (err) { Log("OnRoundEnd: " + err); }
@@ -1459,3 +1524,23 @@ Instance.OnRoundStart(function () {
     Instance.SetNextThink(Instance.GetGameTime() + CFG.TICK);
 })();
 
+function watchTrack(kind, root) {
+    try {
+        const target = Instance.FindEntityByName("fg_director") || Instance.FindEntityByName("main_script");
+        if (target?.IsValid() && root?.IsValid())
+            Instance.EntFireAtTarget({target, input:"RunScriptInput", value:"track_" + kind, activator:root});
+    } catch { /* Monitoring must not interrupt a spawn. */ }
+}
+
+// Expire stale pressure signals if the monitor is removed or the clock resets.
+let watchAt = -Infinity, watchLevel = 0;
+for (const level of [0, 1, 2]) {
+    Instance.OnScriptInput("wd_" + level, () => {
+        watchAt = Instance.GetGameTime();
+        watchLevel = level;
+    });
+}
+function watchPressure() {
+    const age = Instance.GetGameTime() - watchAt;
+    return age >= 0 && age < 3 ? watchLevel : null;
+}

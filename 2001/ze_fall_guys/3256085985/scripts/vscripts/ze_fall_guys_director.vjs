@@ -16,9 +16,9 @@ import { Instance, Entities } from "cs_script/point_script";
  * With no course entities, the director still runs for timing tests.
  */
 
-const DEBUG = false;
-const VERSION = "1.1";
-const FIX_DATE = "17.12.2026";
+const DEBUG = true;
+const VERSION = "1.2";
+const FIX_DATE = "18.12.2026";
 
 const TEAM_T = 2;
 const TEAM_CT = 3;
@@ -154,8 +154,8 @@ const CFG = {
     ROCKET_RIDE_ENTITY: "fg_rocket_script",
     ROCKET_RIDE_SCRIPT: "scripts/vscripts/rocket.vjs",
     LAUNCHER_SCRIPT: "scripts/vscripts/rocket_launcher.vjs",
-    COINS_MODE_BASE: 200,
-    COINS_MODE_BONUS: 200,
+    COINS_MODE_BASE: 300,
+    COINS_MODE_BONUS: 300,
 
     /* Screen HUD (custom_hud_layout) */
     HUD_ENABLED: true,
@@ -308,17 +308,17 @@ const MODE_DEFS = {
         ],
         finish: ["mg1_multiple"],
     },
-    8: {
-        name: "Fragile floor",
-        type: "survive",
-        time: 45,
-        start: [
-            { name: "dest_loc8", input: "Teleport", delay: 0.0 },
-            { name: "main_tp", input: "Enable", delay: 0.0 },
+    // 8: {
+    //     name: "Fragile floor",
+    //     type: "survive",
+    //     time: 45,
+    //     start: [
+    //         { name: "dest_loc8", input: "Teleport", delay: 0.0 },
+    //         { name: "main_tp", input: "Enable", delay: 0.0 },
 
-        ],
-        finish: ["mg8_multiple"],
-    },
+    //     ],
+    //     finish: ["mg8_multiple"],
+    // },
     5: {
         name: "Fruit Race",
         time: 45,
@@ -388,7 +388,11 @@ const MODE_DEFS = {
     },
 };
 
+// Fragile Floor is disabled, including Hammer relays and discovered courses.
+const DISABLED_MODE_ID = 8;
+
 function ModeDef(id) {
+    if (id === DISABLED_MODE_ID) return null;
     return (id !== undefined && id !== null && MODE_DEFS[id] !== undefined) ? MODE_DEFS[id] : null;
 }
 
@@ -524,10 +528,11 @@ function SpawnCoins(id) {
 
 // Remove spawned coins between modes to prevent accumulation.
 function ClearCoins() {
-    for (let i = 0; i < S.coinEnts.length; i++) {
-        try { S.coinEnts[i].Kill(); } catch (err) { /* Already removed */ }
-    }
+    const coins = S.coinEnts;
     S.coinEnts = [];
+    for (const coin of coins) {
+        try { if (coin?.IsValid()) coin.Kill(); } catch (err) { /* Already removed */ }
+    }
 }
 
 /* Mode music */
@@ -1029,6 +1034,7 @@ const S = {
     startCommands: [],
     startAt: 0,  // Time to initialize P after the map teleport
     bound: new Set(),
+    touchConnections: [],
 
     hudEnt: null,
     musicNextAt: 0,
@@ -1273,7 +1279,7 @@ function DiscoverCourses() {
         if (!m) continue;
 
         const id = parseInt(m[1], 10);
-        if (!isFinite(id)) continue;
+        if (!isFinite(id) || id === DISABLED_MODE_ID) continue;
         const tail = m[2].toLowerCase();
 
         let c = map.get(id);
@@ -1435,13 +1441,14 @@ function AddLoseEnt(ent, key) {
     }
 
     try {
-        Instance.ConnectOutput(ent, "OnStartTouch", function (ev) {
+        const connection = Instance.ConnectOutput(ent, "OnStartTouch", function (ev) {
             try {
                 if (S.phase !== "run") return;
                 if (!S.loseEnts.includes(ent)) return;
                 HandleLoss(ev ? ev.activator : null);
             } catch (err) { Log("OnStartTouch(lose): " + err); }
         });
+        if (connection !== undefined) S.touchConnections.push({ ent, connection });
     } catch (err) { Log("ConnectOutput(lose) failed: " + err); }
 
     let cls = "";
@@ -1475,7 +1482,7 @@ function AddFinishEnt(ent, expectedId, key) {
     }
 
     try {
-        Instance.ConnectOutput(ent, "OnStartTouch", function (ev) {
+        const connection = Instance.ConnectOutput(ent, "OnStartTouch", function (ev) {
             try {
                 if (S.phase !== "run") return;
                 if (!S.finishEnts.includes(ent)) return;
@@ -1483,6 +1490,7 @@ function AddFinishEnt(ent, expectedId, key) {
                 HandleFinish(ev ? ev.activator : null);
             } catch (err) { Log("OnStartTouch: " + err); }
         });
+        if (connection !== undefined) S.touchConnections.push({ ent, connection });
     } catch (err) { Log("ConnectOutput(finish) failed: " + err); }
 }
 
@@ -1534,6 +1542,7 @@ function TeleportTeams(course) {
 /* 6. Mode lifecycle */
 
 function BeginRound() {
+    Watchdog.reset();
     ClearModeCue();
     weaponOwnerTeams.clear();
     S.modesDisabled = false;
@@ -1556,7 +1565,14 @@ function BeginRound() {
     StopMusic();
 
     S.courses = DiscoverCourses();
-    if (CFG.REBIND_OUTPUTS) S.bound.clear();
+    if (CFG.REBIND_OUTPUTS) {
+        for (const { ent, connection } of S.touchConnections) {
+            try { if (ent.IsValid()) Instance.DisconnectOutput(connection); }
+            catch (err) { Log("Disconnect touch: " + err); }
+        }
+        S.touchConnections.length = 0;
+        S.bound.clear();
+    }
     S.plan = BuildPlan();
 
     S.phase = "idle";
@@ -1610,7 +1626,8 @@ function BeginRound() {
 }
 
 function StartMode(slot, explicitId, isAuto) {
-    if (S.modesDisabled) return;
+    const id = explicitId ? slot : ((slot - 1 < S.plan.length) ? S.plan[slot - 1] : -1);
+    if (S.modesDisabled || id === DISABLED_MODE_ID) return;
     S.firstRollPending = false;
     const now = GameNow();
     const teams = Teams();
@@ -1642,7 +1659,6 @@ function StartMode(slot, explicitId, isAuto) {
     S.isAuto = !!isAuto;
     S.roundSlot = LEVEL_HISTORY.roundSlot + 1;
 
-    const id = explicitId ? slot : ((slot - 1 < S.plan.length) ? S.plan[slot - 1] : -1);
     S.course = (id >= 0 && S.courses.has(id)) ? S.courses.get(id) : null;
     S.def = ModeDef(id);
     S.type = ModeType(id);
@@ -3459,6 +3475,162 @@ function AdminAction(name, action) {
     });
 }
 
+// Use the director's lifetime and HUD even before the first round event.
+const Watchdog = (() => {
+    // Script-visible entities include server-only objects. This is a conservative
+    // map budget, not a measurement of the engine's free network slots.
+    const LIMIT = 14000;
+    const NETWORK_SLOTS = 16384;
+    const THRESHOLDS = [0, 10000, 12000, 13000, LIMIT];
+    const FALLBACK = ["player", "prop_dynamic", "prop_physics", "func_physbox", "func_tracktrain",
+        "path_track", "trigger_multiple", "trigger_hurt", "info_particle_system", "point_worldtext",
+        "point_soundevent", "logic_relay", "point_script", "info_target", "func_button"];
+    const groups = ["npc", "rider", "rocket", "pilot", "turret", "spawner", "launcher", "ship"];
+    const roots = new Map();
+    let count, peak, rate, last, partial, level, cooldown, added, burst, lastAlert, alert;
+
+    function reset() {
+        roots.clear();
+        count = peak = rate = last = null;
+        partial = true;
+        level = cooldown = added = burst = 0;
+        lastAlert = -Infinity;
+        alert = "";
+    }
+    reset();
+
+
+    for (const kind of groups) {
+        Instance.OnScriptInput("track_" + kind, ev => {
+            const root = ev?.activator;
+            if (!root?.IsValid() || roots.has(root)) return;
+            added++;
+            if (roots.size < 2048) roots.set(root, kind);
+        });
+    }
+
+    function sample() {
+        let all;
+        try { all = Instance.FindEntitiesByClass("*"); } catch {}
+        if (all?.length) return [all.length, false];
+        let total = 0;
+        for (const name of FALLBACK) {
+            try { total += Instance.FindEntitiesByClass(name).length; } catch {}
+        }
+        return [total || null, true];
+    }
+
+    function snapshot(lang) {
+        const tr = (en, ru, zh) => lang === "ru" ? ru : lang === "zh" ? zh : en;
+        const totals = Object.fromEntries(groups.map(key => [key, 0]));
+        for (const [root, kind] of roots) if (root.IsValid()) totals[kind]++;
+        const state = count == null && level === 0 ? tr("NO DATA","НЕТ ДАННЫХ","无数据") :
+            tr(["NORMAL","WARNING","HIGH","EFFECTS PAUSED","SPAWN LIMITED"],
+               ["НОРМА","ВНИМАНИЕ","ВЫСОКАЯ НАГРУЗКА","ПАУЗА ЭФФЕКТОВ","ЛИМИТ СПАВНА"],
+               ["正常","注意","高负载","特效暂停","限制生成"])[level];
+        const label = partial ? tr("Partial count","Частичный подсчёт","部分统计") : tr("Visible entities","Видимые энтити","可见实体");
+        const names = tr(["NPC","Riders","Rockets","Pilots","Turrets","Spawners","Launchers","Ships"],
+            ["NPC","Булсквиды-игроки","Ракеты","Ракеты-игроки","Турели","Спавнеры","Ракетницы","Корабли"],
+            ["NPC","牛鱿玩家","火箭","火箭玩家","炮塔","生成器","发射器","飞船"]);
+        const line = (a,b) => groups.slice(a,b).map((key,i) => names[a+i]+" "+totals[key]).join("    ·    ");
+        const alerts = tr({growth:"Rapid growth",burst:"Spawn burst",lag:"Tick delay",invalid:"Invalid position"},
+            {growth:"Резкий рост",burst:"Всплеск спавна",lag:"Задержка обновления",invalid:"Ошибка координат"},
+            {growth:"快速增长",burst:"生成突增",lag:"更新延迟",invalid:"坐标异常"});
+        return [
+            state+"    |    "+label+" "+(count ?? "—")+"    /    "+tr("Map limit","Лимит карты","地图阈值")+" "+LIMIT+
+            "    ·    "+tr("Peak","Пик","峰值")+" "+(peak ?? "—")+"    ·    Δ/s "+(rate ?? "—"),
+            tr("Network slot limit","Лимит сетевых слотов","网络槽位上限")+" "+NETWORK_SLOTS+
+            "    ·    "+tr("Network usage unavailable","Занятость сетевых слотов неизвестна","网络槽位占用未知"),
+            line(0,4), line(4,8),
+            tr("Spawns/s","Спавнов/с","每秒生成")+" "+burst+"    ·    "+tr("Last alert","Последнее событие","最近警报")+" "+
+            (alert ? alerts[alert]+" ("+Math.floor(Instance.GetGameTime()-lastAlert)+"s)" : "—")
+        ].join("\n");
+    }
+
+    function report(kind, now) {
+        if (now - lastAlert < 5) return;
+        alert = kind;
+        lastAlert = now;
+        Instance.Msg("[WATCHDOG] "+kind+" visible="+count+" delta/s="+rate+" spawns/s="+burst);
+    }
+
+    function update() {
+        const now = Instance.GetGameTime();
+        if (last !== null && now >= last && now-last < 1) return;
+        if (last !== null && now < last) reset();
+        const dt = last === null ? 1 : Math.max(0.01, now-last);
+        const [n, subset] = sample();
+        rate = n != null && count != null && subset === partial ? Math.round((n-count)/dt) : null;
+        if (subset !== partial) peak = null;
+        count = n;
+        partial = subset;
+        if (n != null) peak = Math.max(peak ?? 0,n);
+        burst = Math.round(added/dt);
+        added = 0;
+        last = now;
+        const old = level;
+        // Even without wildcard support a runaway template loop must stop.
+        const next = burst >= 256 ? 4 : THRESHOLDS.filter(t => (n ?? 0) >= t).length-1;
+        // A brief dip near the threshold must not restart a wave of deferred spawns.
+        if (next >= level) {
+            level = next;
+            cooldown = 0;
+        } else {
+            cooldown = (n ?? 0) < THRESHOLDS[level]-250 ? cooldown+1 : 0;
+            if (cooldown >= 3) {
+                level = next;
+                cooldown = 0;
+            }
+        }
+        if (level >= 2 && old < 2) {
+            for (const name of ["fg_home", "fg_launcher", "fg_rocket_script"]) {
+                try {
+                    const target = Instance.FindEntityByName(name);
+                    if (target?.IsValid()) Instance.EntFireAtTarget({target,input:"RunScriptInput",value:"wd_sweep"});
+                } catch {}
+            }
+        }
+        if (old !== level) Instance.Msg("[WATCHDOG] level="+level+" visible="+n+" partial="+partial);
+        for (const name of ["fg_squid","fg_squid_ride","fg_launcher","fg_spaceship","fg_rocket_script"]) {
+            if (partial && level < 4 && old < 4 && (name === "fg_squid" || name === "fg_squid_ride")) continue;
+            try {
+                const target = Instance.FindEntityByName(name);
+                if (target?.IsValid()) Instance.EntFireAtTarget({target,input:"RunScriptInput",value:"wd_"+(level>=4?2:level>=3?1:0)});
+            } catch {}
+        }
+        if (dt > 2.5) report("lag",now);
+        if (rate >= 500) report("growth",now);
+        if (burst >= 100) report("burst",now);
+        for (const root of roots.keys()) {
+            try {
+                if (!root.IsValid()) { roots.delete(root); continue; }
+                if (level < 2) continue;
+                const p = root.GetAbsOrigin();
+                if (![p.x,p.y,p.z].every(Number.isFinite)) report("invalid",now);
+            } catch { roots.delete(root); }
+        }
+    }
+
+    function show(pawn) {
+        const slot = PlayerSlot(pawn);
+        if (slot === null || pawn.GetPlayerController()?.GetPlayerPawn() !== pawn) return;
+        const hud = HudEnsure();
+        if (!hud) return;
+        const lang = HUD_PLAYER_LANGUAGE.get(slot) || "en";
+        update();
+        hud.SetDialogVariableStringForPlayer(slot, "fg_admin_status", "admin_status", snapshot(lang));
+        hud.SetHasClassForPlayer(slot, "fg_admin_status", "admin-error", level >= 2 || count == null);
+    }
+
+    Instance.OnScriptInput("WatchdogStatus", () => {
+        update();
+        Instance.Msg("[WATCHDOG] " + snapshot("en"));
+    });
+    return { reset, update, show };
+})();
+
+Instance.OnScriptInput("admin_watchdog", ev => WithMapAdmin(ev?.activator, Watchdog.show));
+
 Instance.OnScriptInput("AdminCheck", (ev) => {
     WithMapAdmin(ev?.activator, (pawn) => AdminShopInput("AdminMenuAllowed", pawn));
 });
@@ -3672,6 +3844,7 @@ Instance.OnScriptInput("ModeStart", function (ev) {
             Log("ModeStart: не понял номер режима (ни в параметре, ни в имени реле)");
             return;
         }
+        if (id === DISABLED_MODE_ID) return;
         S.startCaller = ev ? ev.caller : null;
 
         if (S.phase === "run" || S.phase === "ending") {
@@ -3813,6 +3986,7 @@ if (DEBUG) Instance.OnScriptInput("DebugPressure", function (ev) {
 /* 13. Initialization */
 
 Instance.SetThink(function () {
+    try { Watchdog.update(); } catch (err) { Log("Watchdog: " + err); }
     try { Update(GameNow()); } catch (err) { Log("Update: " + err); }
     Instance.SetNextThink(GameNow() + CFG.TICK);
 });

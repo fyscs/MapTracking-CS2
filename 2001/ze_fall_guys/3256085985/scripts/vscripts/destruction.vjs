@@ -17,9 +17,9 @@ const DEBUG = false;
 const CFG = {
     // HP per terrorist
     PARTS: [
-        { name: "home_base", hpPerT: 450 },
+        { name: "home_base", hpPerT: 500 },
         { name: "home_floor", hpPerT: 1500 },
-        { name: "home_glass", hpPerT: 225 },
+        { name: "home_glass", hpPerT: 280 },
         { name: "home_roof", hpPerT: 1050 },
     ],
 
@@ -31,7 +31,7 @@ const CFG = {
     REPAIR_ENABLED: true,
     REPAIR_TEMPLATE: "home_repair_btn",
     REPAIR_AT_PCT: 0.80,    // Show the button below 80% health.
-    REPAIR_STEP_COST: 10,   // Coins per press
+    REPAIR_STEP_COST: 5,   // Coins per press
     REPAIR_STEP_PCT: 0.10,  // Fraction of maximum health restored per press
     REPAIR_Z: 12,           // Button height above the block
     REPAIR_TEXT_HINT: "[E]",
@@ -261,23 +261,13 @@ function RemoveButton(b) {
 }
 
 function SweepOrphanButtons() {
-    for (let i = ACTIVE_BUTTONS.length - 1; i >= 0; i--) {
-        const rec = ACTIVE_BUTTONS[i];
-        const owner = rec.owner;
-
-        const ownerGone = !owner || !EntValid(owner.ent) || BLOCKS.indexOf(owner) === -1;
-
-        if (ownerGone || !EntValid(rec.part)) {
-            if (EntValid(rec.part)) {
-                try { rec.part.Kill(); } catch (err) { /* ignore */ }
-            }
-            ACTIVE_BUTTONS.splice(i, 1);
-            if (owner) {
-                owner.button = null;
-                owner.buttonParts = null;
-            }
-        }
+    // One missing child invalidates the entire template. Remove surviving parts
+    // before UpdateBlock can create another button for the same block.
+    const stale = new Set();
+    for (const { owner, part } of ACTIVE_BUTTONS) {
+        if (!EntValid(owner.ent) || !BLOCKS.includes(owner) || !EntValid(part)) stale.add(owner);
     }
+    for (const owner of stale) RemoveButton(owner);
 }
 
 function PickButton(parts) {
@@ -337,7 +327,7 @@ function SpawnRepairButton(b) {
 
     try {
         Instance.ConnectOutput(btn, "OnPressed", function (ev) {
-            RequestRepair(b, ev ? ev.activator : null);
+            if (b.button === btn && EntValid(btn)) RequestRepair(b, ev ? ev.activator : null);
         });
     } catch (err) {
         Log("ConnectOutput кнопки: " + err);
@@ -768,3 +758,5 @@ Instance.SetNextThink(Instance.GetGameTime() + CFG.TICK);
     SetupBunker();
     Log("старт скрипта, начисляю хп");
 })();
+
+Instance.OnScriptInput("wd_sweep", () => SweepOrphanButtons());
