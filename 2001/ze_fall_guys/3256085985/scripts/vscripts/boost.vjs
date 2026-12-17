@@ -11,8 +11,8 @@ Instance.OnScriptInput("Boost", ({ caller, activator }) => {
         return;
     }
 
-    const horizontalForce = 2700;  // Horizontal impulse
-    const verticalForce = 1575;    // Vertical impulse
+    const horizontalForce = 1350;  // Horizontal impulse
+    const verticalForce = 660;    // Vertical impulse
 
     // Project the forward impulse onto X and Y using the player's view yaw.
     let yaw = 0;

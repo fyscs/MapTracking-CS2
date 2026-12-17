@@ -23,6 +23,7 @@ const CFG = {
 
     MODEL: "rl_rocket_model",
     PHYS: "rl_rocket_physbox",
+    PARTICLE: "rl_rocket_particle",
     TRAIN: "rl_rocket_move_phys",
     FPATH: "rl_rocket_first_path",
     SPATH: "rl_rocket_sec_path",
@@ -40,7 +41,7 @@ const CFG = {
     DMG_MULT: [1, 1.25, 1.5, 2],
     HP_MULT: [1, 1.5, 2, 2.5],
     BASE_HP: 5,
-    MAX_TOTAL: 125,  // Maximum concurrent projectiles across the map
+    MAX_TOTAL: 64,  // Maximum concurrent projectiles across the map
     BLAST_RADIUS: 300,
     BASE_DAMAGE: 150,
     TURRET_DAMAGE: 400,
@@ -77,7 +78,7 @@ function KillRig(model) {
     if (!EntValid(model)) return;
 
     const suffix = SuffixOf(EntNameOf(model));
-    const names = [CFG.MODEL, CFG.PHYS, CFG.TRAIN, CFG.FPATH, CFG.SPATH, CFG.RELAY, CFG.EXP_PART, CFG.EXPLOSION];
+    const names = [CFG.PARTICLE, CFG.MODEL, CFG.PHYS, CFG.TRAIN, CFG.FPATH, CFG.SPATH, CFG.RELAY, CFG.EXP_PART, CFG.EXPLOSION];
 
     for (let i = 0; i < names.length; i++) {
         const e = Sibling(names[i], suffix);
@@ -168,7 +169,7 @@ function FireAtName(name, input, value, activator) {
 
 // Strip the _N suffix shared by entities in one template instance.
 function SuffixOf(name) {
-    const m = /_\d+$/.exec(name || "");
+    const m = /[_&]\d+$/.exec(name || "");
     return m ? m[0] : "";
 }
 
@@ -230,7 +231,7 @@ function PickTarget(pos) {
 
 function SpawnRocket(model, code) {
     const pos = Origin(model);
-    if (!pos) return;
+    if (!pos) { KillRig(model); return; }
 
     const suffix = SuffixOf(EntNameOf(model));
 
@@ -241,6 +242,7 @@ function SpawnRocket(model, code) {
     const relay = Sibling(CFG.RELAY, suffix);
 
     if (!EntValid(train) || !EntValid(spath) || !EntValid(phys)) {
+        KillRig(model);
         Log(" ракета без поезда/нод/физбокса (" + suffix + ") — запуск отменён");
         return;
     }
@@ -281,6 +283,9 @@ function SpawnRocket(model, code) {
         spath: spath,
         relay: relay,
         suffix: suffix,
+        particle: Sibling(CFG.PARTICLE, suffix),
+        effects: [relay, Sibling(CFG.EXP_PART, suffix), Sibling(CFG.EXPLOSION, suffix)],
+        expires: Instance.GetGameTime() + 60,
 
         pos: { x: pos.x, y: pos.y, z: pos.z },
         route: null,  // Waypoints to the target
@@ -452,7 +457,7 @@ function ExplodeRocket(rocket, reason, player, byTurret = false) {
     const now = Instance.GetGameTime();
     rocket.removeAt = now + CFG.REMOVE_RIG;
 
-    FX_QUEUE.push({ suffix: rocket.suffix, at: now + CFG.REMOVE_FX });
+    FX_QUEUE.push({ effects: rocket.effects, at: now + CFG.REMOVE_FX });
 }
 
 // Remove the model, physbox, train and nodes.
@@ -460,7 +465,8 @@ function RemoveRocket(i) {
     const rocket = ROCKETS[i];
     if (!rocket) { ROCKETS.splice(i, 1); return; }
 
-    const rig = [rocket.model, rocket.phys, rocket.train, rocket.fpath, rocket.spath];
+    if (!rocket.exploded) CleanupEffects(rocket.effects);
+    const rig = [rocket.particle, rocket.model, rocket.phys, rocket.train, rocket.fpath, rocket.spath];
     for (let k = 0; k < rig.length; k++) {
         if (!EntValid(rig[k])) continue;
         try { rig[k].Kill(); } catch (err) { /* ignore */ }
@@ -469,8 +475,7 @@ function RemoveRocket(i) {
     ROCKETS.splice(i, 1);
 }
 
-function CleanupEffects(suffix) {
-    const fx = [Sibling(CFG.RELAY, suffix), Sibling(CFG.EXP_PART, suffix), Sibling(CFG.EXPLOSION, suffix)];
+function CleanupEffects(fx = []) {
 
     for (let k = 0; k < fx.length; k++) {
         if (!EntValid(fx[k])) continue;
@@ -597,7 +602,10 @@ function TickRockets(now) {
     for (let i = ROCKETS.length - 1; i >= 0; i--) {
         const rocket = ROCKETS[i];
 
-        if (!EntValid(rocket.model)) { ROCKETS.splice(i, 1); continue; }
+        if (!EntValid(rocket.model) || !EntValid(rocket.train) || now >= rocket.expires) {
+            RemoveRocket(i);
+            continue;
+        }
 
         if (rocket.exploded) {
             if (now >= rocket.removeAt) RemoveRocket(i);
@@ -616,10 +624,19 @@ function TickRockets(now) {
         const fx = FX_QUEUE[i];
         if (now < fx.at) continue;
 
-        CleanupEffects(fx.suffix);
+        CleanupEffects(fx.effects);
         FX_QUEUE.splice(i, 1);
     }
 }
+function ClearProjectiles() {
+    for (let i = ROCKETS.length - 1; i >= 0; i--) RemoveRocket(i);
+    for (const fx of FX_QUEUE) CleanupEffects(fx.effects);
+    FX_QUEUE.length = 0;
+}
+Instance.OnRoundEnd(ClearProjectiles);
+Instance.OnRoundStart(ClearProjectiles);
+Instance.OnScriptInput("rl_clear", ClearProjectiles);
+
 /* Script inputs */
 
 Instance.SetThink(function () {

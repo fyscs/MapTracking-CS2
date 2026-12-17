@@ -104,9 +104,9 @@ const CFG = {
     SPAWNER_SCRIPT: "fg_spawner",
 
     // Rewards scale with spawner upgrades.
-    KILL_REWARD: 125,
+    KILL_REWARD: 150,
     KILL_PER_DMG: 0,
-    TURRET_REWARD: 120,
+    TURRET_REWARD: 150,
     TURRET_PER_SPD: 0,
     SURVIVE_REWARD: 0,
     SURVIVE_PER_HP: 0,
@@ -1442,7 +1442,7 @@ function DamageNearbyCT(sq, now) {
         } catch (err) { /* ignore */ }
 
         const dealt = before - Math.max(0, HealthOf(p));
-        if (dealt > 0) PaySpawner(sq, dealt * 0.25, "урон по CT");
+        if (dealt > 0) PaySpawner(sq, dealt * 0.30, "урон по CT");
     }
 }
 

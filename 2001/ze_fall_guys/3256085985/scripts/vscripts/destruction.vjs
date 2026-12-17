@@ -7,7 +7,7 @@ import { Instance } from "cs_script/point_script";
  * ZE Fall Guys — destructible house (func_breakable)
  *
  * Each block receives hpPerT per terrorist, counting at least one.
- * AddHealth targets every entity with the same name. Damaged blocks offer
+ * ApplyHp resets every block to its scaled maximum. Damaged blocks offer
  * a repair button above them and glow red below 30% health. Repeated repairs
  * restore full health.
  */
@@ -17,10 +17,10 @@ const DEBUG = false;
 const CFG = {
     // HP per terrorist
     PARTS: [
-        { name: "home_base", hpPerT: 300 },
-        { name: "home_floor", hpPerT: 1000 },
-        { name: "home_glass", hpPerT: 150 },
-        { name: "home_roof", hpPerT: 700 },
+        { name: "home_base", hpPerT: 450 },
+        { name: "home_floor", hpPerT: 1500 },
+        { name: "home_glass", hpPerT: 225 },
+        { name: "home_roof", hpPerT: 1050 },
     ],
 
     HP_DELAY: 0,           // Delay before granting health (zero for immediate application)
@@ -218,20 +218,13 @@ function ApplyHp() {
 
     HP_DONE = true;
 
-    const tCount = TerroristCount();
-    Log("террористов: " + tCount);
-
-    for (let i = 0; i < CFG.PARTS.length; i++) {
-        const def = CFG.PARTS[i];
-        const hp = tCount * def.hpPerT;
-
-        Instance.EntFireAtName({
-            name: def.name,
-            input: "AddHealth",
-            value: hp,
-        });
-
-        Log(def.name + ": " + hp + " хп каждому (" + tCount + " T × " + def.hpPerT + ")");
+    for (const block of BLOCKS) {
+        try {
+            block.ent.SetMaxHealth?.(block.maxHp);
+            block.ent.SetHealth(block.maxHp);
+        } catch (err) {
+            FireEnt(block.ent, "SetHealth", block.maxHp);
+        }
     }
 }
 
@@ -240,12 +233,7 @@ function ScheduleHp() {
     HP_PENDING = true;
     HP_AT = Instance.GetGameTime() + CFG.HP_DELAY;
 
-    Instance.EntFireAtName({
-        name: CFG.SELF_NAME,
-        input: "RunScriptInput",
-        value: "ApplyHp",
-        delay: CFG.HP_DELAY,
-    });
+    if (!CFG.HP_DELAY) ApplyHp();
 }
 
 /* Repair button */
@@ -533,7 +521,7 @@ Instance.OnRoundStart(function () {
 });
 
 Instance.OnScriptInput("ApplyHp", function () {
-    try { ApplyHp(); } catch (err) { Log("ApplyHp: " + err); }
+    try { ScheduleHp(); } catch (err) { Log("ApplyHp: " + err); }
 });
 
 // Apply one repair step after shop confirmation.

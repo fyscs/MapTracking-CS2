@@ -53,10 +53,10 @@ const CFG = {
     STOP_SOUND_ON_STOP: true,             // Silence the pilot's sound at the end of flight.
 
     TICK: 0.03,
-    START_SPEED: 320,
+    START_SPEED: 288,
     FLIGHT_TIME: 15.0,  // Maximum flight time in seconds before detonation
-    ACCEL: 560,
-    MAX_SPEED: 1920,
+    ACCEL: 504,
+    MAX_SPEED: 1728,
     TURN_RATE: 150,
 
     MIN_PITCH: -55,
@@ -319,7 +319,12 @@ function SpawnRocket(pos, yaw, pitch) {
                         return name === CFG.ROCKET_PHYS || name.startsWith(CFG.ROCKET_PHYS + "_") ||
                             name.startsWith(CFG.ROCKET_PHYS + "&");
                     });
-                    return { ent: e, spawned: true, particle: part.ent, particleOwn: part.own, phys };
+                    return {
+                        ent: e, spawned: true, particle: part.ent, particleOwn: part.own, phys,
+                        shake: RocketPart(spawned, CFG.SHAKE_NAME),
+                        impact: RocketPart(spawned, CFG.EXP_PARTICLE),
+                        explosion: RocketPart(spawned, CFG.EXPLOSION_NAME),
+                    };
                 }
                 Log("шаблон вернул сущности, но ни одной живой");
             } else {
@@ -582,16 +587,12 @@ function StopPilotSound(f) {
 
 // The template parents rocket_particle to the model.
 // It follows the rocket automatically after Start.
-function PickParticleEntity(spawned) {
-    if (!spawned) return null;
-    for (let i = 0; i < spawned.length; i++) {
-        const e = spawned[i];
-        if (!EntValid(e)) continue;
-        let cls = "";
-        try { cls = e.GetClassName ? (e.GetClassName() || "") : ""; } catch (err) { cls = ""; }
-        if (cls.indexOf("particle") !== -1) return e;
-    }
-    return null;
+function RocketPart(spawned, base) {
+    return spawned?.find(e => {
+        if (!EntValid(e)) return false;
+        const name = e.GetEntityName?.() || "";
+        return name === base || name.startsWith(base + "_") || name.startsWith(base + "&");
+    });
 }
 
 // Search the spawned entities first, then look up the particle by name.
@@ -599,7 +600,7 @@ function PickParticleEntity(spawned) {
 // A shared map particle must remain unparented
 // to survive cleanup after detonation.
 function ResolveRocketParticle(spawned) {
-    const own = PickParticleEntity(spawned);
+    const own = RocketPart(spawned, CFG.PARTICLE_NAME);
     if (own) return { ent: own, own: true };
 
     const mapEnt = EntByName(CFG.PARTICLE_NAME);
@@ -612,16 +613,38 @@ function ResolveRocketParticle(spawned) {
 
 function FindFlightByRider(pawn) {
     for (let i = 0; i < FLIGHTS.length; i++) {
-        if (FLIGHTS[i].rider === pawn) return FLIGHTS[i];
+        if (!FLIGHTS[i].done && FLIGHTS[i].rider === pawn) return FLIGHTS[i];
     }
     return null;
 }
 
+// Team changes can replace the pawn while the previous entity is still valid.
+function CurrentRider(pawn, owner, requireZombie = false) {
+    if (!EntValid(pawn)) return false;
+    try {
+        const controller = pawn.GetPlayerController();
+        return EntValid(controller) && (!owner || controller === owner) &&
+            controller.IsConnected?.() !== false &&
+            (!requireZombie || (IsPlayer(pawn) && pawn.GetTeamNumber() === 2 &&
+                controller.GetTeamNumber?.() !== 3)) &&
+            (!controller.GetPlayerPawn || controller.GetPlayerPawn() === pawn);
+    } catch (err) { return false; }
+}
+
+function ActiveRider(pawn, owner) {
+    return CurrentRider(pawn, owner, true);
+}
+
+// Camera handles belong to a pawn and must not survive a respawn.
+function DetachCamera(pawn) {
+    try {
+        const camera = pawn.GetCustomCamera();
+        if (camera?.GetMode() === CAM_FOLLOW_POSITION) camera.SetMode(CAM_DISABLED);
+    } catch (err) { /* Camera already reset. */ }
+}
+
 function RocketStart(pawn) {
-    if (!IsPlayer(pawn)) {
-        Log("RocketStart: активатор не живой игрок");
-        return;
-    }
+    if (!ActiveRider(pawn)) return;
     if (FindFlightByRider(pawn)) {
         Log(PlayerName(pawn) + " уже летит");
         return;
@@ -725,7 +748,7 @@ function RocketStart(pawn) {
         particle: particle,
         particleOwn: particleOwn,
         rider: pawn,
-        cam: cam,
+        controller: pawn.GetPlayerController(),
         yaw: yaw,
         pitch: pitch,
         speed: CFG.START_SPEED,
@@ -733,8 +756,12 @@ function RocketStart(pawn) {
         startTime: Instance.GetGameTime(),
         lastTick: Instance.GetGameTime(),
         riderPos: riderPos,
+        inArena: InRocketArena(start),
         soundNext: Instance.GetGameTime() + CFG.FLY_SOUND_INTERVAL,
-        garbage: [],
+        shake: pick.shake,
+        impact: pick.impact,
+        explosion: pick.explosion,
+        garbage: [pick.shake, pick.explosion].filter(EntValid),
         cleanupAt: 0,
     };
     FLIGHTS.push(flight);
@@ -752,7 +779,7 @@ function RocketStart(pawn) {
         try { phys.SetColor({ r: 255, g: 255, b: 255, a: 0 }); } catch (err) { /* ignore */ }
         try {
             Instance.ConnectOutput(phys, "OnBreak", (ev) => {
-                if (flight.done) return;
+                if (flight.done || flight.cancelled) return;
                 flight.physBroken = true;
                 flight.physAttacker = ev?.activator;
             });
@@ -768,15 +795,14 @@ function RocketStart(pawn) {
 function ReleasePilot(f, hard) {
     if (f.pilotReleased) return;
     f.pilotReleased = true;
+    if (!CurrentRider(f.rider, f.controller)) return;
+    DetachCamera(f.rider);
     StopPilotSound(f);
     SetPilotFov(f.rider, CFG.FOV_DEFAULT);
 
-    try { if (f.cam) f.cam.SetMode(CAM_DISABLED); } catch (err) { /* ignore */ }
-    f.cam = null;
-
     if (EntValid(f.rider)) RestoreModel(f.rider);
 
-    if (!hard && EntValid(f.rider) && CFG.RETURN_ON_STOP) {
+    if (!hard && ActiveRider(f.rider, f.controller) && !PilotMoved(f) && CFG.RETURN_ON_STOP) {
         // Choose a random exit or fall back to the launch position.
         const spot = RandomPilotPoint();
         const back = spot || f.riderPos;
@@ -793,9 +819,9 @@ function ReleasePilot(f, hard) {
 function StopFlight(f, reason, hard) {
     if (f.done) return;
     f.done = true;
-    KillEnt(f.phys);
-
     ReleasePilot(f, hard);
+    KillEnt(f.phys);
+    if (!f.exploded) KillEnt(f.impact);
 
     // Stop the particle and keep standalone map entities alive.
     if (EntValid(f.particle)) {
@@ -867,15 +893,59 @@ function ResetAll(reason) {
     Log("сброс (" + reason + "): камер поправлено " + fixed);
 }
 
+function PilotMoved(f) {
+    const expected = f.lastPawnPos || f.riderPos;
+    const pos = f.rider.GetAbsOrigin();
+    return expected && Math.hypot(pos.x - expected.x, pos.y - expected.y, pos.z - expected.z) > 192;
+}
+
+// Hammer mesh 8643 encloses both fg_rocket_start triggers. Keep a hull
+// margin so even a full substep cannot carry the pilot through playerclip.
+const ROCKET_ARENA = {
+    x: [-7391.5, 3872], y: [-2048.03, 10239.97], z: [-5906.32, -1376],
+};
+
+function InRocketArena(p) {
+    return ["x", "y", "z"].every(axis =>
+        p[axis] >= ROCKET_ARENA[axis][0] && p[axis] <= ROCKET_ARENA[axis][1]);
+}
+
+function ArenaStep(f, pos, dir, step) {
+    const next = { x: pos.x + dir.x * step, y: pos.y + dir.y * step, z: pos.z + dir.z * step };
+    if (!f.inArena) return next;
+
+    let turned = false;
+    for (const axis of ["x", "y", "z"]) {
+        const low = ROCKET_ARENA[axis][0] + 96;
+        const high = ROCKET_ARENA[axis][1] - 96;
+        if ((next[axis] < low && dir[axis] < 0) || (next[axis] > high && dir[axis] > 0)) {
+            dir[axis] *= -1;
+            next[axis] = pos[axis] + dir[axis] * step;
+            turned = true;
+        }
+        next[axis] = clamp(next[axis], low, high);
+    }
+    if (turned) {
+        f.yaw = Math.atan2(dir.y, dir.x) * 180 / Math.PI;
+        f.pitch = -Math.asin(clamp(dir.z, -1, 1)) * 180 / Math.PI;
+        try { f.rider.SetEyeAngles({ pitch: f.pitch, yaw: f.yaw, roll: 0 }); }
+        catch (err) { Log("Rocket boundary view: " + err); }
+    }
+    return next;
+}
+
 function TickFlight(f, now) {
+    if (f.cancelled || !ActiveRider(f.rider, f.controller) || PilotMoved(f)) {
+        StopFlight(f, "смена локации", true);
+        return true;
+    }
     if (!EntValid(f.rocket)) { StopFlight(f, "ракета пропала"); return true; }
-    if (f.phys && (f.physBroken || !EntValid(f.phys))) {
+    if (f.pilotHit || (f.phys && (f.physBroken || !EntValid(f.phys)))) {
         ExplodeFlight(f, f.rocket.GetAbsOrigin());
         StopFlight(f, "физбокс ракеты разрушен");
         if (f.physAttacker !== f.rider) RewardKill(f.physAttacker);
         return true;
     }
-    if (!IsPlayer(f.rider)) { StopFlight(f, "пилот выбыл"); return true; }
 
     // Detonate when the flight timer expires.
     if (f.startTime + CFG.FLIGHT_TIME <= now) {
@@ -923,11 +993,7 @@ function TickFlight(f, now) {
     while (remaining > 0 && guard < CFG.SUBSTEPS) {
         guard++;
         const step = Math.min(remaining, CFG.STEP);
-        const next = {
-            x: pos.x + dir.x * step,
-            y: pos.y + dir.y * step,
-            z: pos.z + dir.z * step,
-        };
+        const next = ArenaStep(f, pos, dir, step);
 
         let tr = null;
         try {
@@ -939,6 +1005,15 @@ function TickFlight(f, now) {
             });
         } catch (err) { tr = null; }
 
+        // Player movement traces include playerclip. Keep the ray for entity hits.
+        const clip = Instance.TracePlayer?.({ player: f.rider, start: pos, end: next, isDucked: true });
+        if ((clip?.didHit || clip?.startedInSolid) &&
+            (!clip.hitEntity || ClassName(clip.hitEntity) === "worldspawn") &&
+            (!tr?.didHit || clip.startedInSolid || clip.fraction <= tr.fraction)) {
+            ExplodeFlight(f, clip.startedInSolid ? pos : clip.end);
+            StopFlight(f, "world boundary");
+            return true;
+        }
         if (tr && tr.didHit && tr.fraction < 1) {
             StopPilotSound(f);  // Run before applying damage while the pilot is still alive.
             ExplodeFlight(f, tr.end);
@@ -960,7 +1035,7 @@ function TickFlight(f, now) {
         try { f.particle.Teleport({ position: pos }); } catch (err) { /* ignore */ }
     }
     if (CFG.KEEP_PAWN_WITH_ROCKET) {
-        try { f.rider.Teleport({ position: pos }); } catch (err) { /* ignore */ }
+        try { f.rider.Teleport({ position: pos }); f.lastPawnPos = { ...pos }; } catch (err) { /* ignore */ }
     }
 
     return false;
@@ -989,6 +1064,12 @@ function pilotBlastVisible(pos, player, ignore) {
 
 let detonatingFlight = null;
 Instance.OnModifyPlayerDamage(ev => {
+    if (detonatingFlight && ev.player === detonatingFlight.rider) return { abort: true };
+    const pilot = FindFlightByRider(ev.player);
+    if (pilot && !pilot.pilotReleased && ActiveRider(pilot.rider, pilot.controller) && (ev.damage ?? 1) > 0) {
+        if (!pilot.phys) PilotHurt(ev.player, ev.attacker);
+        return { abort: true };
+    }
     const ex = ev.inflictor || ev.attacker;
     if (ClassName(ex) !== "env_explosion" || !ex.GetEntityName()?.startsWith(CFG.EXPLOSION_NAME)) return;
     const flight = detonatingFlight;
@@ -1117,16 +1198,20 @@ function BlastTurrets(pos, pilot) {
 }
 
 function ExplodeFlight(f, pos) {
-    if (f.exploded) return;
+    if (f.done || f.cancelled || f.exploded || !ActiveRider(f.rider, f.controller)) return;
     f.exploded = true;
     ReleasePilot(f, false);
-    SpawnShake(pos, f.garbage);
-    SpawnExpParticle(pos);
+    if (EntValid(f.shake)) StartSpawnedEffect(f.shake, pos);
+    else SpawnShake(pos, f.garbage);
+    if (EntValid(f.impact)) {
+        StartSpawnedEffect(f.impact, pos);
+        EXP_GARBAGE.push({ ent: f.impact, at: Instance.GetGameTime() + CFG.EXP_PARTICLE_LIFE, kill: true });
+    } else SpawnExpParticle(pos);
     BlastTurrets(pos, f.rider);
 
     const targets = BlastRewardTargets(f.rider);
 
-    const ex = EntByName(CFG.EXPLOSION_NAME);
+    const ex = EntValid(f.explosion) ? f.explosion : EntByName(CFG.EXPLOSION_NAME);
     if (ex && typeof ex.FireInput === "function") {
         try { ex.Teleport({ position: pos }); } catch (err) { /* ignore */ }
         // The direct call completes the explosion before reading health again.
@@ -1183,17 +1268,13 @@ function PilotHurt(pawn, attacker) {
     if (!EntValid(pawn)) return;
 
     const f = FindFlightByRider(pawn);
-    if (!f || f.done || f.exploded || f.phys) return;
+    if (!f || f.done || f.cancelled || f.exploded || f.phys || !ActiveRider(pawn, f.controller)) return;
 
-    let pos = null;
-    try { pos = f.rocket.GetAbsOrigin(); } catch (err) { pos = null; }
-
-    Log("пилот получил урон — ракета взрывается");
-    if (pos) ExplodeFlight(f, pos);
-    StopFlight(f, "пилот ранен");
-
-    // Reward the attacker unless it was the pilot.
-    if (attacker && attacker !== pawn) RewardKill(attacker);
+    // Do not detonate recursively inside OnModifyPlayerDamage.
+    if (!f.pilotHit) {
+        f.pilotHit = true;
+        f.physAttacker = attacker;
+    }
 }
 
 /* Main loop */
@@ -1236,18 +1317,37 @@ Instance.OnScriptInput("RocketStart", function (ev) {
     try { RocketStart(ev ? ev.activator : null); } catch (err) { Log("RocketStart: " + err); }
 });
 
+Instance.OnScriptInput("RocketClear", () => {
+    for (const f of FLIGHTS) StopFlight(f, "смена локации", true);
+});
+
 Instance.OnScriptInput("RocketStop", function () {
     try {
         for (let i = FLIGHTS.length - 1; i >= 0; i--) StopFlight(FLIGHTS[i], "по команде карты");
     } catch (err) { Log("RocketStop: " + err); }
 });
 
+// Detach before removing the model. Leave entity removal to the next think
+// outside the engine's team change and respawn callbacks.
+function CancelTransformation(pawn) {
+    if (!EntValid(pawn)) return;
+    const controller = pawn.GetPlayerController();
+    for (const state of FLIGHTS) {
+        if (state.done || state.cancelled) continue;
+        if (state.rider !== pawn && (!controller || state.controller !== controller)) continue;
+        state.cancelled = true;
+        ReleasePilot(state, true);
+    }
+}
+
+Instance.OnPlayerTeamChanged?.(ev => CancelTransformation(ev.player));
+
 // Restore normal opacity on spawn or respawn.
 Instance.OnPlayerReset(function (ev) {
     try {
         const p = ev ? ev.player : null;
         if (!EntValid(p)) return;
-        if (FindFlightByRider(p)) return;  // Keep the pilot transparent during an active flight.
+        CancelTransformation(p);
         RestoreModel(p);
     } catch (err) { /* ignore */ }
 });
@@ -1265,7 +1365,7 @@ Instance.OnPlayerKill(function (ev) {
         const p = ev ? ev.player : null;
         if (!p) return;
         for (let i = FLIGHTS.length - 1; i >= 0; i--) {
-            if (FLIGHTS[i].rider === p) StopFlight(FLIGHTS[i], "пилот погиб");
+            if (FLIGHTS[i].rider === p) StopFlight(FLIGHTS[i], "пилот погиб", true);
         }
     } catch (err) { /* ignore */ }
 });
@@ -1278,7 +1378,7 @@ Instance.OnPlayerDisconnect(function (ev) {
             if (!EntValid(f.rider)) continue;
             const c = f.rider.GetPlayerController ? f.rider.GetPlayerController() : null;
             if (c && c.GetPlayerSlot && c.GetPlayerSlot() === ev.playerSlot) {
-                StopFlight(f, "пилот вышел");
+                StopFlight(f, "пилот вышел", true);
             }
         }
     } catch (err) { /* ignore */ }

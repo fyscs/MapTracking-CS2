@@ -518,7 +518,7 @@ function ReportSlot(slot) {
     }
 }
 function PayOwner(pawn, amount, reason) {
-    if (!EntValid(pawn) || !(amount > 0)) return;
+    if (!EntValid(pawn) || TeamOf(pawn) !== 2 || !(amount > 0)) return;
 
     const shop = EntByName(CFG.SHOP_NAME);
     if (!shop) return;
@@ -549,7 +549,20 @@ function EntNameOf(e) {
 }
 
 // Spawn rl_rocket_tpl and delegate flight to rl_rocket.js.
+const PROJECTILE_LIMIT = 64;
+let launchesThisTick = 0;
+
+function RemoveSpawned(parts) {
+    for (const part of parts) {
+        if (EntValid(part)) {
+            try { part.Kill(); } catch (err) { Log("Projectile cleanup: " + err); }
+        }
+    }
+}
+
 function LaunchRocket(rec, pawn) {
+    const script = EntByName(CFG.ROCKET_SCRIPT);
+    if (!script || !EntValid(pawn) || TeamOf(pawn) !== 2) return null;
     const tpl = EntByName(CFG.ROCKET_TEMPLATE);
     if (!tpl || typeof tpl.ForceSpawn !== "function") {
         Log("нет point_template " + CFG.ROCKET_TEMPLATE + " — ракета не создана");
@@ -578,24 +591,19 @@ function LaunchRocket(rec, pawn) {
         if (!EntValid(e)) continue;
 
         const nm = EntNameOf(e);
-        if (nm === CFG.ROCKET_MODEL_NAME || nm.indexOf(CFG.ROCKET_MODEL_NAME + "_") === 0) { model = e; break; }
+        if (nm === CFG.ROCKET_MODEL_NAME || nm.startsWith(CFG.ROCKET_MODEL_NAME + "_") || nm.startsWith(CFG.ROCKET_MODEL_NAME + "&")) { model = e; break; }
     }
 
-    if (!model) model = spawned[0];
+    if (!model) {
+        RemoveSpawned(spawned);
+        return null;
+    }
 
     // The model follows its parent rl_rocket_move_phys automatically.
     // ForceSpawn(spawnPos) positions the template and rl_rocket.js adjusts
     // the height to align the projectile with the spawn point.
 
     const code = RocketCode(rec);
-
-    // One fg_rl script handles every active projectile.
-    const script = EntByName(CFG.ROCKET_SCRIPT);
-
-    if (!script) {
-        Log("нет сущности " + CFG.ROCKET_SCRIPT + " — ракета не полетит");
-        return null;
-    }
 
     try {
         Instance.EntFireAtTarget({
@@ -604,11 +612,11 @@ function LaunchRocket(rec, pawn) {
             value: "rl_launch_" + code,
             activator: model,  // Pass the projectile model as activator.
         });
-    } catch (err2) { Log("rl_launch: " + err2); }
+    } catch (err2) { RemoveSpawned(spawned); Log("rl_launch: " + err2); return null; }
 
     if (rec.rlSlot === undefined) rec.rlSlot = SlotOf(pawn);
 
-    ROCKETS.set(model, { slot: SlotOf(pawn), rec: rec });
+    ROCKETS.set(model, { slot: SlotOf(pawn), rec, spawned, expires: Instance.GetGameTime() + 60 });
     PayOwner(pawn, CFG.LAUNCH_REWARD, "запуск ракеты");
 
     return model;
@@ -922,12 +930,12 @@ function StashHand(pawn, rec) {
         try { rec.ent.Kill(); } catch (err) { /* ignore */ }
     }
 
-    if (EntValid(rec.target)) { try { rec.target.Kill(); } catch (errT) { /* ignore */ } }
+    if (EntValid(rec.spawnTarget)) { try { rec.spawnTarget.Kill(); } catch (errT) { /* ignore */ } }
     if (EntValid(rec.text)) { try { rec.text.Kill(); } catch (errX) { /* ignore */ } }
     if (EntValid(rec.particle)) { try { rec.particle.Kill(); } catch (errP) { /* ignore */ } }
 
     rec.ent = null;
-    rec.target = null;
+    rec.spawnTarget = null;
     rec.text = null;
     rec.particle = null;
     rec.carried = false;
@@ -978,7 +986,10 @@ function PruneRockets() {
     const gone = [];
 
     for (const [model, info] of ROCKETS) {
-        if (!EntValid(model)) gone.push(model);
+        if (info.spawned && Instance.GetGameTime() >= info.expires) {
+            RemoveSpawned(info.spawned);
+            gone.push(model);
+        } else if (!EntValid(model)) gone.push(model);
     }
 
     for (let i = 0; i < gone.length; i++) ROCKETS.delete(gone[i]);
@@ -1008,6 +1019,7 @@ function Think() {
     const now = Instance.GetGameTime();
 
     PruneRockets();
+    launchesThisTick = 0;
 
     let dt = now - LAST;
     if (!(dt > 0) || dt > 0.5) dt = CFG.TICK;
@@ -1019,6 +1031,8 @@ function Think() {
     const TARGETS = HasTargets();
     for (const [slot, list] of OWNED) {
         const owner = OwnerPawn(slot);
+        // Ignore former owners until the director clears their equipment.
+        if (owner && TeamOf(owner) !== 2) continue;
 
         for (let i = 0; i < list.length; i++) {
             const rec = list[i];
@@ -1034,7 +1048,18 @@ function Think() {
                     continue;
                 }
 
-                if (!EntValid(owner) || !IsAlive(owner)) { rec.carried = false; continue; }
+                if (!EntValid(owner) || !IsAlive(owner)) {
+                    // Store an unplaced preview without deploying it or losing upgrades.
+                    rec.zoneCheck = null;
+                    rec.carried = false;
+                    for (const key of ["spawnTarget", "text", "particle", "ent"]) {
+                        if (EntValid(rec[key])) {
+                            try { rec[key].Kill(); } catch (err) { Log("Store preview: " + err); }
+                        }
+                        rec[key] = null;
+                    }
+                    continue;
+                }
 
                 const pos = CarryPos(owner);
                 if (pos) {
@@ -1071,6 +1096,10 @@ function Think() {
                 continue;
             }
 
+            if (ROCKETS.size >= PROJECTILE_LIMIT || launchesThisTick >= 4) {
+                rec.nextSpawn = now + 0.2;
+                continue;
+            }
             rec.nextSpawn = now + CFG.SPAWN_TIME[rec.tTime];
 
             // No CT or turret target remains.
@@ -1086,6 +1115,7 @@ function Think() {
             }
 
             NO_TARGETS = false;
+            launchesThisTick++;
             LaunchRocket(rec, owner);
 
 
@@ -1201,6 +1231,8 @@ Instance.OnScriptInput("ClearOwnerWeapons", (ev) => {
 });
 
 function ClearAllLaunchers() {
+    const script = EntByName(CFG.ROCKET_SCRIPT);
+    if (script) Instance.EntFireAtTarget({ target: script, input: "RunScriptInput", value: "rl_clear" });
     let n = 0;
     for (const slot of OWNED.keys()) {
         const count = ClearOwned(slot);
@@ -1253,31 +1285,9 @@ Instance.OnPlayerDisconnect(function (ev) {
 });
 
 Instance.OnRoundEnd(function () {
-    try {
-        const slots = [];
-        for (const s of OWNED.keys()) slots.push(s);
-
-        for (let k = 0; k < slots.length; k++) {
-            const list = OWNED.get(slots[k]);
-            if (!list) continue;
-
-            for (let i = 0; i < list.length; i++) {
-                if (!list[i]) continue;
-
-                if (EntValid(list[i].ent)) {
-                    try { list[i].ent.Kill(); } catch (err) { /* ignore */ }
-                }
-
-                list[i].ent = null;
-                list[i].particle = null;
-                list[i].carried = false;
-            }
-        }
-
-        Log("раунд кончился: модели спавнеров убраны, прокачки сохранены");
-    } catch (err) { /* ignore */ }
+    for (const slot of OWNED.keys()) ClearOwned(slot);
 });
-// Reset all weapon purchases for the new round.
+
 Instance.OnRoundStart(function () {
     placementCheck = null;
     try {

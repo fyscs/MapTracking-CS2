@@ -27,11 +27,10 @@ const CFG = {
 
     // The shop computes GATE_SEED_PCT of total CT coins.
     // Limit the goal and the accepted gate_seed_* range here.
-    MAX_TARGET: 10000000,
+    MAX_TARGET: 5000,  // Match the shop's GATE_MAX_TARGET.
     SEED_STEP: 10,
 
-    STEP: 10,  // Contribution per press
-    COST: 10,  // Cost to the player per press
+    STEP: 50,  // Contribution per press
 
     TEXT_HEAD: "OPEN GATE",
     TEXT_HINT: "[E]",
@@ -228,8 +227,7 @@ function RequestGate(pawn) {
     const shop = ShopEnt();
 
     if (!shop) {
-        Log("ворота: магазин не найден — пополняю бесплатно");
-        GateAdd(CFG.STEP);
+        Log("ворота: магазин не найден");
         return;
     }
 

@@ -546,7 +546,7 @@ function ReportSlot(slot) {
 /* Owner income */
 
 function PayOwner(pawn, amount, reason) {
-    if (!EntValid(pawn) || !(amount > 0)) return;
+    if (!EntValid(pawn) || TeamOf(pawn) !== 2 || !(amount > 0)) return;
 
     const shop = EntByName(CFG.SHOP_NAME);
     if (!shop) return;
@@ -990,6 +990,8 @@ function Think() {
     const TARGETS = HasTargets();
     for (const [slot, list] of OWNED) {
         const owner = OwnerPawn(slot);
+        // Ignore former owners until the director clears their equipment.
+        if (owner && TeamOf(owner) !== 2) continue;
 
         for (let i = 0; i < list.length; i++) {
             const rec = list[i];
@@ -1005,7 +1007,18 @@ function Think() {
                     continue;
                 }
 
-                if (!EntValid(owner) || !IsAlive(owner)) { rec.carried = false; continue; }
+                if (!EntValid(owner) || !IsAlive(owner)) {
+                    // Store an unplaced preview without deploying it or losing upgrades.
+                    rec.zoneCheck = null;
+                    rec.carried = false;
+                    for (const key of ["target", "text", "particle", "ent"]) {
+                        if (EntValid(rec[key])) {
+                            try { rec[key].Kill(); } catch (err) { Log("Store preview: " + err); }
+                        }
+                        rec[key] = null;
+                    }
+                    continue;
+                }
 
                 const pos = CarryPos(owner);
                 if (pos) {
@@ -1223,31 +1236,9 @@ Instance.OnPlayerDisconnect(function (ev) {
 });
 
 Instance.OnRoundEnd(function () {
-    try {
-        const slots = [];
-        for (const s of OWNED.keys()) slots.push(s);
-
-        for (let k = 0; k < slots.length; k++) {
-            const list = OWNED.get(slots[k]);
-            if (!list) continue;
-
-            for (let i = 0; i < list.length; i++) {
-                if (!list[i]) continue;
-
-                if (EntValid(list[i].ent)) {
-                    try { list[i].ent.Kill(); } catch (err) { /* ignore */ }
-                }
-
-                list[i].ent = null;
-                list[i].particle = null;
-                list[i].carried = false;
-            }
-        }
-
-        Log("раунд кончился: модели спавнеров убраны, прокачки сохранены");
-    } catch (err) { /* ignore */ }
+    for (const slot of OWNED.keys()) ClearOwned(slot);
 });
-// Reset all weapon purchases for the new round.
+
 Instance.OnRoundStart(function () {
     placementCheck = null;
     USE_PREV.clear();

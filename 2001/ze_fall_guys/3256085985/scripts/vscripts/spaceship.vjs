@@ -837,7 +837,9 @@ function shoot(s, now) {
     const target = !tr?.startedInSolid ? tr?.hitEntity : null;
     const hitShip = valid(target) && [...ships.values()].find(ship => ship.phys === target || ship.model === target);
     const damageTarget = hitShip ? hitShip.phys : target;
-    if (valid(damageTarget) && (hitShip ? hitShip.team !== s.team :
+    const blockedBossHit = valid(damageTarget) && /^dante_phybox(?:[&_].*)?$/i.test(damageTarget.GetEntityName?.() || "") &&
+        (s.team !== 3 || s.pawn.GetTeamNumber() !== 3);
+    if (!blockedBossHit && valid(damageTarget) && (hitShip ? hitShip.team !== s.team :
         ["func_physbox", "func_breakable", "prop_physics", "prop_physics_multiplayer"].includes(damageTarget.GetClassName()))) {
         const damage = CFG.SHOT_DAMAGE + s.upgrades.damage * SHIP_UPGRADE_STEPS.damage;
         damageTarget.TakeDamage({ damage, damageTypes: 2, attacker: s.pawn, inflictor: muzzle });

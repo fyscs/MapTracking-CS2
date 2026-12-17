@@ -21,9 +21,9 @@ import { Instance } from "cs_script/point_script";
  * effects each time the player respawns.
  */
 
-// Fixed prices by item slot within each category. Full upgrades cost 4500 for turrets and 3800 for spawners or launchers.
-const WEAPON_SLOT_PRICES = [1000, 10000, 18000];
-const SPAWN_TRACK_PRICES = [[200, 400, 650], [125, 250, 475], [125, 250, 475], [125, 250, 475]];
+// Fixed prices by item slot within each category. Full upgrades cost 2700 for turrets and 2300 for spawners or launchers.
+const WEAPON_SLOT_PRICES = [600, 6000, 10800];
+const SPAWN_TRACK_PRICES = [[125, 250, 425], [75, 150, 275], [75, 150, 275], [75, 150, 275]];
 
 const CFG = {
     /* Prices and effects */
@@ -52,7 +52,7 @@ const CFG = {
     HUD_ENTITY_NAME: "fg_hud_layout",
     TOP_SIZE: 6,
     MSG_TIME: 3.5,    // Purchase notification duration
-    COIN_PICKUP: 10,  // Value of a course coin
+    COIN_PICKUP: 25,  // Value of a course coin
     ROCKET_CT_KILL_REWARD: 100,
     ROCKET_KILL_REWARD: 60,  // Reward for intercepting a rocket (rocket.js)
     BUNKER_COST: 50,         // Cost per bunker button press
@@ -88,7 +88,7 @@ const CFG = {
     TURRET_BUY_COST: WEAPON_SLOT_PRICES,
     MAX_TURRETS_UI: 3,
     MAX_SPAWNERS_UI: 3,
-    TURRET_UP_COST: [400, 750, 1250, 2100],
+    TURRET_UP_COST: [250, 450, 750, 1250],
 
     SPAWNER_ENTITY: "fg_spawner",
     // Each additional spawner costs more, with the third priced highest.
@@ -117,7 +117,7 @@ const CFG = {
     GATE_SCRIPT: "fg_gate",
     GATE_SEED_PCT: 0.10,
     GATE_MAX_TARGET: 5000,  // Gate goal cap and gate_seed_* input range
-    GATE_COST: 10,          // Cost per press
+    GATE_COST: 50,          // Cost per press
     /* House repair payments (destruction.js) */
     REPAIR_DESTR_SCRIPT: "fg_home",  // Recipient of repair authorization after payment
     REPAIR_MAX_COST: 1200,           // Maximum repair cost for pay_1 through pay_1200
@@ -1594,8 +1594,11 @@ function GiveCoins(pawn, amount, reason, kind, countIncome) {
     const slot = SlotOf(pawn);
     if (slot === null) return;
 
-    const r = Rec(slot, NameOf(pawn));
+    CreditIncome(slot, NameOf(pawn), amount, reason, kind, countIncome);
+}
 
+function CreditIncome(slot, name, amount, reason, kind, countIncome) {
+    const r = Rec(slot, name);
     const mult = MultFor(slot, kind);
     const total = Math.max(1, Math.round(amount * mult));
 
@@ -1720,13 +1723,12 @@ function GateRequest() {
     const sum = CoinsSumCT();
     const part = Math.floor(sum * (CFG.GATE_SEED_PCT || 0.6));
 
-    // gate.js accepts multiples of ten up to GATE_MAX_TARGET.
+    // Align the goal with full contributions.
     const max = CFG.GATE_MAX_TARGET || 5000;
-    let seed = Math.floor(part / 10) * 10;
-    if (seed > max) seed = Math.floor(max / 10) * 10;
+    let seed = Math.min(Math.ceil(part / CFG.GATE_COST), Math.floor(max / CFG.GATE_COST)) * CFG.GATE_COST;
     if (!(seed > 0)) seed = 0;
 
-    Log("ворота: у CT всего " + sum + " монет, 60 % = " + part + " -> старт " + seed);
+    Log("ворота: у CT всего " + sum + " монет, цель " + part + " -> старт " + seed);
 
     const gate = EntByName(CFG.GATE_SCRIPT);
     if (!gate) {
@@ -1754,7 +1756,7 @@ function GatePay(pawn) {
     if (slot === null) return;
 
     const r = Rec(slot, NameOf(pawn));
-    const price = CFG.GATE_COST || 10;
+    const price = CFG.GATE_COST;
 
     if (r.coins < price) {
         ShowWallet(slot, true);
@@ -1765,19 +1767,13 @@ function GatePay(pawn) {
         return;
     }
 
-    r.coins -= price;
-    PlayPurchaseSound(slot);
-    RefreshTop();
-    RefreshWallet(slot);
-    ShowWallet(slot, true);
-    Tell(slot, "Ворота −" + price + " (осталось " + r.coins + ")");
-
     const gate = EntByName(CFG.GATE_SCRIPT);
     if (!gate) {
         Log("ворота: нет скрипта " + CFG.GATE_SCRIPT);
         return;
     }
 
+    r.coins -= price;
     try {
         Instance.EntFireAtTarget({
             target: gate,
@@ -1785,7 +1781,16 @@ function GatePay(pawn) {
             value: "gate_ok",
             activator: pawn,
         });
-    } catch (err) { Log("gate_ok: " + err); }
+    } catch (err) {
+        r.coins += price;
+        Log("gate_ok: " + err);
+        return;
+    }
+    PlayPurchaseSound(slot);
+    RefreshTop();
+    RefreshWallet(slot);
+    ShowWallet(slot, true);
+    Tell(slot, "Ворота −" + price + " (осталось " + r.coins + ")");
 }
 
 // Convert the score increase already applied by the director via AddScore.
@@ -2993,13 +2998,19 @@ function ChargeRepair(pawn, amount, blockEnt) {
     Log("готов принимать lvl_1..3_0..5");
 })();
 
-// The director grants mode rewards via award_<amount> up to 100 with the player as activator.
+// The director grants mode rewards via award_<amount> up to 1000 with the controller as activator.
 (function RegisterModeAwards() {
     for (let v = 0; v <= 1000; v += 5) {
         Instance.OnScriptInput("award_" + v, function (ev) {
             try {
                 const pawn = ev ? ev.activator : null;
-                if (v > 0) GiveCoins(pawn, v, "режим пройден", "win");
+                if (v <= 0 || !EntValid(pawn)) return;
+                // The controller survives a finish trigger killing or replacing the pawn.
+                if (typeof pawn.GetPlayerSlot === "function" && typeof pawn.GetPlayerPawn === "function") {
+                    if (!pawn.IsConnected()) return;
+                    const slot = pawn.GetPlayerSlot();
+                    if (slot != null) CreditIncome(slot, pawn.GetPlayerName(), v, "режим пройден", "win");
+                } else GiveCoins(pawn, v, "режим пройден", "win");
             } catch (err) { Log("award: " + err); }
         });
     }

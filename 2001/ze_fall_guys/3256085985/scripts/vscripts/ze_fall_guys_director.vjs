@@ -17,7 +17,8 @@ import { Instance, Entities } from "cs_script/point_script";
  */
 
 const DEBUG = false;
-const VERSION = "1.0";
+const VERSION = "1.1";
+const FIX_DATE = "17.12.2026";
 
 const TEAM_T = 2;
 const TEAM_CT = 3;
@@ -653,12 +654,12 @@ function EnsureLauncher() {
     }
 }
 
-function AwardCoins(pawn, now) {
-    const c = pawn.GetPlayerController ? pawn.GetPlayerController() : null;
+function AwardCoins(pawn, now, controller) {
+    const c = controller || pawn?.GetPlayerController?.();
     if (!c) return;
 
     let t = Math.round(now - S.modeStart);
-    const slot = PlayerSlot(pawn);
+    const slot = c.GetPlayerSlot();
     for (let k = 0; k < S.order.length; k++) {
         if (S.order[k].slot === slot) { t = S.order[k].time; break; }
     }
@@ -671,9 +672,9 @@ function AwardCoins(pawn, now) {
     // Encode the amount in the input name. AwardMode relied on score deltas
     // and could miss payouts when controller scores were out of sync.
     const rounded = Math.max(0, Math.min(1000, Math.round(pts / 5) * 5));
-    FireName(CFG.SHOP_ENTITY, "RunScriptInput", "award_" + rounded, 0, pawn);
+    FireName(CFG.SHOP_ENTITY, "RunScriptInput", "award_" + rounded, 0, c);
 
-    Log("монеты: " + PlayerName(pawn) + " +" + pts + " (за " + t + "с), вход award_" + rounded);
+    Log("монеты: " + c.GetPlayerName?.() + " +" + pts + " (за " + t + "с), вход award_" + rounded);
 }
 
 function RecordLevelStart(id) {
@@ -851,6 +852,7 @@ function SetLevel(n, fromAdmin = false) {
         return;
     }
 
+    if (!fromAdmin) ClearTransformations();
     const prev = S.level;
 
     // After the final level, set_lvl1 returns to the first level.
@@ -1633,6 +1635,7 @@ function StartMode(slot, explicitId, isAuto) {
         return;
     }
 
+    ClearTransformations();
     S.retryPrep = 0;
     S.pendingStart = null;
     S.slot = slot;
@@ -1813,6 +1816,7 @@ function EndMode(reason) {
     if (S.phase !== "run") return;
     const now = GameNow();
     S.phase = "ending";  // Guard against reentry while infecting players.
+    if (S.type === "zm+") ClearTransformations();
     S.phaseStart = now;
 
     StopMusic();
@@ -2251,6 +2255,7 @@ function HandleFinish(pawn) {
             time: Math.round((GameNow() - S.modeStart) * 10) / 10,
             zombie: true,
         };
+        zRec.controller = pawn.GetPlayerController();
         S.order.push(zRec);
         HUD.passedSig = "";
 
@@ -2307,6 +2312,7 @@ function HandleFinish(pawn) {
         name: PlayerName(pawn),
         time: Math.round((GameNow() - S.modeStart) * 10) / 10,
     };
+    rec.controller = pawn.GetPlayerController();
     S.order.push(rec);
 
     Banner("#" + place + " " + rec.name + "  -" + cost + " " + Txt().pts);
@@ -2707,30 +2713,35 @@ function RefreshPassedLive() {
 function IsModeWinner(pawn, slot) {
     if (slot === null || S.excluded.has(slot)) return false;
     const team = TeamOf(pawn);
-    if (team === TEAM_T) return S.zFinished.has(slot);
-    return team === TEAM_CT && IsAlive(pawn) &&
-        (S.type === "survive" || S.finished.has(slot));
+    if (S.type === "survive") return team === TEAM_CT && IsAlive(pawn);
+    return S.order.some(row => row.slot === slot);
 }
 
 // Award coins to qualifying humans and zombies.
 // The live list already shows the finishers.
 function ShowResults(now) {
-    if (S.type === "zm") return;  // ZM grants no completion coins.
+    if (S.type === "zm" || S.type === "zm+") return;  // No finisher list in zombie modes.
 
     const list = AllPlayers();
     const passed = [];
 
-    for (let i = 0; i < list.length; i++) {
-        const p = list[i];
-        if (!EntValid(p)) continue;
-
-        if (!IsModeWinner(p, PlayerSlot(p))) continue;
-        passed.push({ pawn: p, name: PlayerName(p), zombie: TeamOf(p) === TEAM_T });
+    if (S.type === "survive") {
+        for (const p of list) {
+            if (EntValid(p) && IsModeWinner(p, PlayerSlot(p))) passed.push({ pawn: p, name: PlayerName(p) });
+        }
+    } else {
+        // Pay the HUD finish records even between death and respawn.
+        const seen = new Set();
+        for (const row of S.order) {
+            if (S.excluded.has(row.slot) || seen.has(row.slot)) continue;
+            const c = row.controller;
+            if (!EntValid(c) || c.IsConnected?.() === false || c.GetPlayerSlot() !== row.slot) continue;
+            seen.add(row.slot);
+            const pawn = c.GetPlayerPawn?.() || list.find(p => PlayerSlot(p) === row.slot);
+            passed.push({ ...row, pawn });
+        }
     }
-
-    for (let i = 0; i < passed.length; i++) {
-        AwardCoins(passed[i].pawn, now);
-    }
+    for (const winner of passed) AwardCoins(winner.pawn, now, winner.controller);
 
     HUD.passedSig = "";
 
@@ -2870,6 +2881,7 @@ function HudRefresh() {
     const e = HudEnsure();
     if (!e) return;
 
+    HudSetVar("fg_contacts_version", "build_info", "v" + VERSION + "  ·  " + FIX_DATE);
     const inPrep = (S.phase === "prep");
     const inSelection = (S.phase === "selection");
     const hideTitle = HideModeTitle();
@@ -3268,8 +3280,11 @@ function CheckWeaponOwner(controller) {
     if (!EntValid(controller) || !controller.IsConnected()) return;
     const slot = controller.GetPlayerSlot();
     const pawn = controller.GetPlayerPawn();
-    const team = IsAlive(pawn) ? TeamOf(pawn) : 0;
     const previous = weaponOwnerTeams.get(slot);
+    const alive = IsAlive(pawn);
+    // A dead zombie may have no pawn until respawn. Keep its equipment.
+    if (previous === TEAM_T && !alive) return;
+    const team = alive ? TeamOf(pawn) : 0;
     if (previous !== undefined && previous !== team) ClearOwnerWeapons(controller);
     if (team === TEAM_T || team === TEAM_CT) weaponOwnerTeams.set(slot, team);
 }
@@ -3334,6 +3349,14 @@ function ClearPlayerRockets() {
     return ClearByScript("игроки-ракеты", CFG.ROCKET_RIDE_ENTITY, "RocketStop");
 }
 
+// Map transitions must not send players back to the previous arena.
+function ClearTransformations() {
+    return {
+        riders: ClearByScript("буллсквиды", CFG.RIDE_ENTITY, "SquidRideClear"),
+        rockets: ClearByScript("ракеты", CFG.ROCKET_RIDE_ENTITY, "RocketClear"),
+    };
+}
+
 // Clear all deployed items and player transformations.
 function ClearAllPlaced() {
     const results = {
@@ -3341,10 +3364,10 @@ function ClearAllPlaced() {
         spawners: ClearSpawners(),
         launchers: ClearLaunchers(),
         squids: ClearSquids(),
-        riders: ClearSquidRiders(),
-        rockets: ClearPlayerRockets(),
+        ...ClearTransformations(),
     };
 
+    AdminShopInput("AdminClearWeaponLists");
     Log("очистка карты: " + JSON.stringify(results));
     return results;
 }
@@ -3700,7 +3723,11 @@ function AwardLevelWin(levelKey) {
 // In survive mode the finish trigger handles elimination.
 Instance.OnPlayerKill(function (ev) {
     if (!DEBUG && EntValid(ev?.player)) {
-        try { ClearOwnerWeapons(ev.player.GetPlayerController()); }
+        try {
+            const controller = ev.player.GetPlayerController();
+            if (TeamOf(ev.player) === TEAM_CT || weaponOwnerTeams.get(controller?.GetPlayerSlot()) === TEAM_CT)
+                ClearOwnerWeapons(controller);
+        }
         catch (err) { Instance.Msg("[FG] ClearOwnerWeapons: " + err); }
     }
     try {

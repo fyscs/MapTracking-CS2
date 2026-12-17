@@ -1072,7 +1072,7 @@ function IsRocket(e) {
     const name = EntNameOf(e);
     if (!name) return false;
 
-    return IsPlayerRocketPhys(e) || name === CFG.ROCKET_NAME || name.indexOf(CFG.ROCKET_NAME + "_") === 0;
+    return IsPlayerRocketPhys(e) || name === CFG.ROCKET_NAME || name.startsWith(CFG.ROCKET_NAME + "_") || name.startsWith(CFG.ROCKET_NAME + "&");
 }
 
 function IsPlayerRocketPhys(ent) {
@@ -1120,7 +1120,7 @@ function FindTarget(rec) {
         if (!IsRocket(rk)) continue;
 
         const ro = Origin(rk);
-        if (ro && Dist(eye, ro) <= CFG.RANGE) return rk;
+        if (ro && Dist(eye, ro) <= CFG.RANGE * 1.5) return rk;
     }
 
     const squids = EntsByName(CFG.SQUID_NAME).concat(RiderTargets());

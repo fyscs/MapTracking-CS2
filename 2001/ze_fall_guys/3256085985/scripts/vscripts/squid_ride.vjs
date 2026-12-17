@@ -20,7 +20,7 @@ import { Instance } from "cs_script/point_script";
  *   hit the nearest turret. Credit CT damage via OnPlayerDamage with the attack
  *   trigger as inflictor. Credit turret damage via turret_hit_<n>. Apply team
  *   scaling and pay through squid_earn_<n> in five-coin steps.
- *   On death, play the death animation and kill the rider. On exit, restore
+ *   On death, play the death animation and release the rider. On exit, restore
  *   camera, FOV and opacity and move the player to the exit.
  */
 const DEBUG = false;
@@ -54,11 +54,11 @@ const CFG = {
 
     /*
      * Base income before team and shop multipliers
-     * 40 coins per 100 CT HP and 60 coins per 400 turret HP.
+     * 50 coins per 100 CT HP and 80 coins per 400 turret HP.
      */
-    CT_DMG_RATE: 0.40,
-    TURRET_DMG_RATE: 0.15,
-    CT_KILL_REWARD: 125,
+    CT_DMG_RATE: 0.50,
+    TURRET_DMG_RATE: 0.20,
+    CT_KILL_REWARD: 150,
     SLOW_HOLD: 0.35,
     SLOW_RECOVERY: 0.65,
     EARN_STEP: 5,   // Payout increment for squid_earn_<n>
@@ -656,7 +656,7 @@ function RewardMult() {
 // Accumulate rider earnings and pay in EARN_STEP increments.
 // squid_earn_<n> accepts multiples of five.
 function PayRider(ride, coins, reason) {
-    if (!ride || ride.done || !(coins > 0)) return;
+    if (!ride || ride.done || ride.cancelled || !(coins > 0) || !ActiveRider(ride.rider, ride.controller)) return;
 
     ride.earn = (ride.earn || 0) + coins * RewardMult();
 
@@ -796,15 +796,16 @@ function RideHurt(ride, amount, source) {
 
 // Turrets send rider_hit_<n> with the Bullsquid model as activator.
 function DamageRide(ride, amount, source) {
-    if (!ride || ride.done || !(amount > 0)) return;
+    if (!ride || ride.done || ride.cancelled || !(amount > 0) || !ActiveRider(ride.rider, ride.controller)) return;
 
+    SettleBulletHits(ride);
     RideHurt(ride, amount, source);
 
     if (ride.hp <= 0) KillRide(ride, "скуид убит");
 }
 function FindRideByRider(pawn) {
     for (let i = 0; i < RIDES.length; i++) {
-        if (RIDES[i].rider === pawn) return RIDES[i];
+        if (!RIDES[i].done && RIDES[i].rider === pawn) return RIDES[i];
     }
     return null;
 }
@@ -820,10 +821,33 @@ function RandomExit() {
     return null;
 }
 
-function SquidRideStart(pawn) {
-    if (!IsPlayer(pawn)) { Log("SquidRideStart: активатор не живой игрок"); return; }
+// Team changes can replace the pawn while the previous entity is still valid.
+function CurrentRider(pawn, owner, requireZombie = false) {
+    if (!EntValid(pawn)) return false;
+    try {
+        const controller = pawn.GetPlayerController();
+        return EntValid(controller) && (!owner || controller === owner) &&
+            controller.IsConnected?.() !== false &&
+            (!requireZombie || (IsPlayer(pawn) && pawn.GetTeamNumber() === 2 &&
+                controller.GetTeamNumber?.() !== 3)) &&
+            (!controller.GetPlayerPawn || controller.GetPlayerPawn() === pawn);
+    } catch (err) { return false; }
+}
 
-    if (TeamOf(pawn) !== CFG.TEAM_T) { Log(PlayerName(pawn) + ": скуидом может стать только террорист"); return; }
+function ActiveRider(pawn, owner) {
+    return CurrentRider(pawn, owner, true);
+}
+
+// Camera handles belong to a pawn and must not survive a respawn.
+function DetachCamera(pawn) {
+    try {
+        const camera = pawn.GetCustomCamera();
+        if (camera?.GetMode() === CAM_FOLLOW_POSITION) camera.SetMode(CAM_DISABLED);
+    } catch (err) { /* Camera already reset. */ }
+}
+
+function SquidRideStart(pawn) {
+    if (!ActiveRider(pawn)) return;
 
     if (FindRideByRider(pawn)) { Log(PlayerName(pawn) + " уже управляет скуидом"); return; }
 
@@ -927,7 +951,7 @@ function SquidRideStart(pawn) {
         nextAttackSound: 0,
         root: root,
         rider: pawn,
-        cam: cam,
+        controller: pawn.GetPlayerController(),
         pos: { x: start.x, y: start.y, z: start.z },
         yaw: EyeAngles(pawn).yaw,
         hp: maxHp,                 // Authoritative Bullsquid health
@@ -954,29 +978,33 @@ function SquidRideStart(pawn) {
 
     Log("старт: " + PlayerName(pawn) + " стал скуидом, HP хитбокса " + maxHp + " (CT " + ct + "), скуидов в игре " + RIDES.length);
 }
-function ReleaseRider(ride) {
+function ReleaseRider(ride, restoreKnife) {
+    if (ride.released) return;
+    ride.released = true;
     const rider = ride.rider;
 
-    try { if (ride.cam) ride.cam.SetMode(CAM_DISABLED); } catch (err) { /* ignore */ }
-    ride.cam = null;
-
-    if (!EntValid(rider)) return;
+    if (!CurrentRider(rider, ride.controller)) return;
+    DetachCamera(rider);
 
     SetFov(rider, CFG.FOV_DEFAULT);
     ShowRider(rider);
     RideHint(rider, false);
 
-    if (CFG.STRIP_WEAPONS) {
+    if (restoreKnife && CFG.STRIP_WEAPONS && ActiveRider(rider, ride.controller)) {
         try { if (rider.GiveNamedItem) rider.GiveNamedItem(CFG.RETURN_KNIFE, true); } catch (err) { /* ignore */ }
     }
 
 }
 
-// When the hitbox breaks, play the death animation and kill the rider.
+// When the hitbox breaks, play the death animation and release the rider.
 // Remove the model and hitbox after the animation.
 function KillRide(ride, reason) {
-    if (!ride || ride.done || ride.dying) return;
+    if (!ride || ride.done || ride.cancelled || ride.dying) return;
 
+    if (!ActiveRider(ride.rider, ride.controller)) {
+        StopRide(ride, reason, false, true);
+        return;
+    }
     ride.dying = true;
 
     // Break and remove the hitbox to complete the death sequence.
@@ -998,19 +1026,17 @@ function KillRide(ride, reason) {
 
     PlaySound(ride, "die", 0);
     StopRide(ride, reason, true);
-
-    // Kill the rider so they can respawn.
-    if (EntValid(ride.rider)) {
-        try {
-            ride.killing = true;  // Allow the scripted kill through rider protection.
-            ride.rider.TakeDamage({ damage: 100000, damageTypes: 0, inflictor: ride.phys, attacker: ride.phys });
-        } catch (err) { /* ignore */ }
-    }
 }
 
-function StopRide(ride, reason, death) {
+function RiderMoved(ride) {
+    const pos = Origin(ride.rider);
+    return pos && Dist(pos, ride.pos) > 192;
+}
+
+function StopRide(ride, reason, death, keepPosition = false, restoreKnife = !keepPosition) {
     if (!ride || ride.done) return;
     ride.done = true;
+    ReleaseRider(ride, restoreKnife);
 
     HurtsSet(ride, false);
 
@@ -1047,7 +1073,7 @@ function StopRide(ride, reason, death) {
 
     const rider = ride.rider;
 
-    if (!death && EntValid(rider)) {
+    if (!ride.cancelled && !keepPosition && ActiveRider(rider, ride.controller) && !RiderMoved(ride)) {
         const exit = RandomExit();
         const spot = exit || ride.startPos;
 
@@ -1056,7 +1082,6 @@ function StopRide(ride, reason, death) {
         } catch (err) { /* ignore */ }
     }
 
-    ReleaseRider(ride);
 
     Log("стоп (" + reason + "): скуидов осталось " + Math.max(0, RIDES.length - 1));
 }
@@ -1064,7 +1089,7 @@ function ResetAll(reason) {
     for (let i = RIDES.length - 1; i >= 0; i--) {
         const ride = RIDES[i];
 
-        StopRide(ride, reason, false);
+        StopRide(ride, reason, false, true);
 
         // Clean up leftovers if StopRide already ran on death.
         if (EntValid(ride.model)) { try { ride.model.Kill(); } catch (errM) { /* ignore */ } }
@@ -1104,7 +1129,7 @@ function ResetAll(reason) {
 // For third-person camera clipping, trace from the body to the desired
 // camera position while ignoring the model and the rider.
 function UpdateCamera(ride) {
-    if (!ride.cam || !EntValid(ride.model)) return;
+    if (!EntValid(ride.model)) return;
 
     const eye = EyeAngles(ride.rider);
     const f = ForwardVector(eye.pitch || 0, eye.yaw || 0);
@@ -1129,7 +1154,7 @@ function UpdateCamera(ride) {
     if (tr && tr.didHit) k = clamp((tr.fraction || 0) - 0.05, CFG.CAM_MIN_FRAC, 1);
 
     try {
-        ride.cam.SetFollowConfig({
+        ride.rider.GetCustomCamera().SetFollowConfig({
             followEntity: ride.model,
             followOffset: { x: 0, y: 0, z: CFG.CAM_FOLLOW_Z },
             cameraOffset: { x: -CFG.CAM_BACK * k, y: 0, z: CFG.CAM_UP * k },
@@ -1139,27 +1164,16 @@ function UpdateCamera(ride) {
     } catch (err) { /* ignore */ }
 }
 function TickRide(ride, now) {
-    if (!IsPlayer(ride.rider)) { StopRide(ride, "игрок выбыл", false); return true; }
+    if (ride.cancelled || !ActiveRider(ride.rider, ride.controller) || RiderMoved(ride)) {
+        StopRide(ride, "игрок выбыл", false, true);
+        return true;
+    }
 
+    SettleBulletHits(ride);
     // A broken or missing hitbox ends the ride in death.
     if (!EntValid(ride.phys)) { KillRide(ride, "хитбокс сломан"); return true; }
 
     if (!EntValid(ride.model)) { StopRide(ride, "модель пропала", false); return true; }
-
-    // Read bullet damage from the health delta of a damageable physbox.
-    // DamageRide handles turret hits and pawn damage.
-    const h = HealthOf(ride.phys);
-
-    if (h < (ride.physBase || 0) - 0.5) {
-        const lost = (ride.physBase || 0) - h;
-
-        ride.physBase = h;
-        ride.hitAt = now;
-        ride.hp = Math.max(0, ride.hp - lost);
-
-        PlaySound(ride, "pain", 0.40);
-        Log("пуля по хитбоксу: −" + Math.round(lost) + ", осталось " + Math.round(ride.hp));
-    }
 
     if (ride.hp <= 0) { KillRide(ride, "скуид убит"); return true; }
     // Exit with CTRL + SPACE.
@@ -1270,6 +1284,10 @@ Instance.OnScriptInput("SquidRideStart", function (ev) {
     try { SquidRideStart(ev ? ev.activator : null); } catch (err) { Log("SquidRideStart: " + err); }
 });
 
+Instance.OnScriptInput("SquidRideClear", () => {
+    for (const ride of RIDES) StopRide(ride, "смена локации", false, true, true);
+});
+
 Instance.OnScriptInput("SquidRideStop", function (ev) {
     try {
         const pawn = ev ? ev.activator : null;
@@ -1294,7 +1312,7 @@ Instance.OnPlayerKill(function (ev) {
         }
 
         for (let i = RIDES.length - 1; i >= 0; i--) {
-            if (RIDES[i].rider === p) StopRide(RIDES[i], "игрок погиб", true);
+            if (RIDES[i].rider === p) StopRide(RIDES[i], "игрок погиб", false, true);
         }
     } catch (err) { /* ignore */ }
 });
@@ -1309,29 +1327,40 @@ Instance.OnPlayerDisconnect(function (ev) {
 
             const c = ride.rider.GetPlayerController ? ride.rider.GetPlayerController() : null;
             if (c && c.GetPlayerSlot && c.GetPlayerSlot() === ev.playerSlot) {
-                StopRide(ride, "игрок вышел", false);
+                StopRide(ride, "игрок вышел", false, true);
             }
         }
     } catch (err) { /* ignore */ }
 });
+
+// Detach before removing the model. Leave entity removal to the next think
+// outside the engine's team change and respawn callbacks.
+function CancelTransformation(pawn) {
+    if (!EntValid(pawn)) return;
+    const controller = pawn.GetPlayerController();
+    for (const state of RIDES) {
+        if (state.done || state.cancelled) continue;
+        if (state.rider !== pawn && (!controller || state.controller !== controller)) continue;
+        state.cancelled = true;
+        HurtsSet(state, false);
+        ReleaseRider(state, false);
+    }
+}
+
+Instance.OnPlayerTeamChanged?.(ev => CancelTransformation(ev.player));
 
 // Restore normal appearance on respawn unless the player is riding.
 Instance.OnPlayerReset(function (ev) {
     try {
         const p = ev ? ev.player : null;
         if (!EntValid(p)) return;
-        if (FindRideByRider(p)) return;
+        CancelTransformation(p);
 
         ShowRider(p);
         SetFov(p, CFG.FOV_DEFAULT);
     } catch (err) { /* ignore */ }
 });
 
-// Redirect rider damage to the hitbox. Allow only the scripted kill
-// after the hitbox breaks (ride.killing).
-// Redirect pawn damage to Bullsquid HP and cancel the pawn's damage
-// to protect the player. This fallback still counts bullet hits
-// when the physbox ignores native damage.
 // Reward the rider for CT damage caused by the attack trigger.
 // Resolve the rider from trigger_hurt supplied as inflictor or attacker.
 Instance.OnPlayerDamage(function (ev) {
@@ -1350,31 +1379,55 @@ Instance.OnModifyPlayerDamage(function (ev) {
         if (!ev || !ev.player) return;
 
         const ride = FindRideByRider(ev.player);
-        if (!ride) return;
-        if (ride.killing) return;  // Allow the scripted finishing hit.
+        if (!ride || ride.cancelled || !ActiveRider(ride.rider, ride.controller)) return;
 
         // Protect the rider and apply damage to the hitbox.
         return { abort: true };
     } catch (err) { /* ignore */ }
 });
-// When the hitbox ignores damage, compute CT bullet damage
-// from weapon data. The Bullsquid dies when the hitbox breaks.
-// RideHurt depletes its health before removal.
+// Split actual hitbox damage among shooters in the same tick. Turrets pay separately.
+function CreditHit(shooter, damage) {
+    if (!EntValid(shooter) || TeamOf(shooter) !== CFG.TEAM_CT || damage <= 0) return;
+    const shop = EntByName(CFG.SHOP_SCRIPT);
+    if (!shop) return;
+    const amount = Math.max(10, Math.min(400, Math.round(damage / 10) * 10));
+    Instance.EntFireAtTarget({ target: shop, input: "RunScriptInput", value: "squid_damage_" + amount, activator: shooter });
+}
+
+function SettleBulletHits(ride) {
+    if (!ride.physHurt) return;
+    const hp = EntValid(ride.phys) ? Math.max(0, HealthOf(ride.phys)) : 0;
+    const lost = Math.min(ride.hp, ride.physBase - hp);
+    if (ride.hits && ride.hits.until < Instance.GetGameTime()) ride.hits = null;
+    if (!(lost > 0)) return;
+    const hits = ride.hits;
+    ride.hits = null;
+    ride.physBase = hp;
+    ride.hp -= lost;
+    ride.hitAt = Instance.GetGameTime();
+    PlaySound(ride, "pain", 0.4);
+    if (hits) {
+        for (const [shooter, weight] of hits.players) CreditHit(shooter, lost * weight / hits.total);
+    }
+}
+
 Instance.OnBulletImpact(function (ev) {
     try {
-        if (!ev || !ev.hitEntity) return;
-
+        if (!ev?.hitEntity) return;
         const ride = FindRideByHit(ev.hitEntity);
-        if (!ride || ride.done) return;
-
-        if (ride.physHurt) return;  // The hitbox handles damage directly.
-
-        const shooter = ev.weapon && ev.weapon.GetOwner ? ev.weapon.GetOwner() : null;
-        if (EntValid(shooter) && TeamOf(shooter) === CFG.TEAM_T) return;  // Ignore friendly fire.
-
-        const dmg = BulletDamage(ev.weapon, ev.position);
-        if (dmg > 0) DamageRide(ride, dmg, "пуля");
-    } catch (err) { /* ignore */ }
+        const shooter = ev.weapon?.GetOwner?.();
+        if (!ride || ride.done || ride.cancelled || !EntValid(shooter) || TeamOf(shooter) !== CFG.TEAM_CT) return;
+        const damage = BulletDamage(ev.weapon, ev.position);
+        if (ride.physHurt) {
+            const hits = ride.hits || (ride.hits = { total: 0, players: new Map(), until: Instance.GetGameTime() + 0.15 });
+            const weight = damage || 1;
+            hits.total += weight;
+            hits.players.set(shooter, (hits.players.get(shooter) || 0) + weight);
+        } else if (damage > 0) {
+            CreditHit(shooter, Math.min(ride.hp, damage));
+            DamageRide(ride, damage, "пуля");
+        }
+    } catch (err) { Log("OnBulletImpact: " + err); }
 });
 // Route bullet hits via OnBulletImpact and turret hits via rider_hit_ to protect rider HP.
 
