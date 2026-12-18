@@ -534,3 +534,419 @@
     color: #ffb8ee;
     text-shadow: 0px 1px 2px #000000ff;
 }
+.CodexPanel {
+    width: 780px;
+    horizontal-align: center;
+    vertical-align: center;
+    flow-children: down;
+    padding: 14px 16px;
+    background-color: #12091cf5;
+    border: 2px solid #e855c5d8;
+    border-radius: 6px;
+    transition-property: opacity;
+    transition-duration: 0.16s;
+    opacity: 1;
+}
+.CodexPanel.Hidden {
+    opacity: 0;
+    visibility: collapse;
+}
+.CodexTabs {
+    width: 100%;
+    flow-children: right;
+    margin-bottom: 10px;
+}
+.CodexTab {
+    width: fill-parent-flow( 1.0 );
+    height: 30px;
+    margin-right: 6px;
+    border-radius: 4px;
+    background-color: #261336ee;
+    border: 1px solid #9e4fb8aa;
+    transition-property: background-color, border, brightness;
+    transition-duration: 0.1s;
+}
+.CodexTabLast {
+    margin-right: 0px;
+}
+.CodexTab:hover {
+    background-color: #4c226aee;
+    border: 1px solid #ffffffff;
+}
+.CodexTab.Active {
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #c41c78 ), to( #7c3aed ) );
+    border: 1px solid #ffe499;
+}
+.CodexTab Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: #f4e6ff;
+    text-shadow: 0px 1px 2px #000000dd;
+}
+.CodexGrid {
+    width: 100%;
+    flow-children: down;
+    margin-bottom: 8px;
+}
+.CodexRow {
+    width: 100%;
+    flow-children: right;
+    margin-bottom: 8px;
+}
+.CodexRowLast {
+    margin-bottom: 0px;
+}
+.CodexItem {
+    width: fill-parent-flow( 1.0 );
+    min-height: 74px;
+    flow-children: down;
+    padding: 9px 12px;
+    border-radius: 5px;
+    background-color: #1c102aee;
+    border: 1px solid #7d5b9988;
+}
+.CodexItemLeft {
+    margin-right: 8px;
+}
+.CodexItem.ItemSilver {
+    background-color: #1b2230ee;
+    border: 1px solid #9eb8d999;
+}
+.CodexItem.ItemGold {
+    background-color: #281e0eee;
+    border: 1px solid #f0be42aa;
+}
+.CodexItem.ItemPrism {
+    background-color: #261136ee;
+    border: 1px solid #f266e8bb;
+}
+.CodexItem.ItemInfo {
+    background-color: #132030ee;
+    border: 1px solid #44cce899;
+}
+.CodexItemTop {
+    width: 100%;
+    flow-children: right;
+    margin-bottom: 5px;
+}
+.CodexItemName {
+    width: fill-parent-flow( 1.0 );
+    font-size: 14px;
+    font-weight: bold;
+    color: #ffffff;
+    text-shadow: 0px 1px 2px #000000dd;
+}
+.CodexItemBadge {
+    padding: 1px 7px;
+    border-radius: 3px;
+    background-color: #ffffff1a;
+    font-size: 11px;
+    font-weight: bold;
+    color: #ffe299;
+    vertical-align: center;
+}
+.CodexItemDesc {
+    width: 100%;
+    font-size: 12px;
+    color: #dfd0ee;
+    text-shadow: 0px 1px 2px #000000cc;
+}
+.CodexPager {
+    width: 100%;
+    flow-children: right;
+    margin-bottom: 8px;
+}
+.CodexPageBtn {
+    width: 104px;
+    height: 28px;
+    border-radius: 4px;
+    background-color: #2f1744ee;
+    border: 1px solid #e855c599;
+    transition-property: background-color, border;
+    transition-duration: 0.1s;
+}
+.CodexPageBtn:hover {
+    background-color: #642682ee;
+    border: 1px solid #ffffffff;
+}
+.CodexPageBtn.Disabled {
+    background-color: #221a2aee;
+    border: 1px solid #55486688;
+    saturation: 0.15;
+    brightness: 0.65;
+}
+.CodexPageBtn Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: #ffffff;
+}
+.CodexPageLabel {
+    width: fill-parent-flow( 1.0 );
+    text-align: center;
+    vertical-align: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: #cbb4dc;
+}
+.CodexDonateBar {
+    width: 100%;
+    flow-children: right;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    background-color: #26180eee;
+    border: 1px solid #f5b942b8;
+    border-radius: 5px;
+}
+.CodexDonateInfo {
+    width: fill-parent-flow( 1.0 );
+    flow-children: down;
+    vertical-align: center;
+    padding-right: 10px;
+}
+.UtilTitleDonate {
+    font-size: 13px;
+    font-weight: bold;
+    color: #ffd36b;
+    margin-right: 10px;
+}
+.CodexDonateStat {
+    font-size: 12px;
+    font-weight: bold;
+    color: #fff2c2;
+    vertical-align: center;
+}
+.DonateTrack {
+    width: 100%;
+    flow-children: right;
+    margin-top: 3px;
+}
+.DonateSeg {
+    width: fill-parent-flow( 1.0 );
+    height: 18px;
+    border-radius: 3px;
+    background-color: #1a121dee;
+    border: 1px solid #6b543888;
+    transition-property: background-color, border;
+    transition-duration: 0.15s;
+}
+.DonateSegGap {
+    margin-right: 4px;
+}
+.DonateSeg.Active {
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #b56812 ), to( #f0b429 ) );
+    border: 1px solid #ffe499ee;
+}
+.DonateSegPrism.Active {
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #c91878 ), to( #8b3df0 ) );
+    border: 1px solid #ff99f5ff;
+}
+.DonateSeg Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 11px;
+    font-weight: bold;
+    color: #8f7e6a;
+}
+.DonateSeg.Active Label {
+    color: #ffffff;
+    text-shadow: 0px 1px 2px #000000dd;
+}
+.CodexDonateBtns {
+    flow-children: right;
+    vertical-align: center;
+}
+.CodexDonBtn {
+    height: 30px;
+    padding: 0px 12px;
+    margin-right: 6px;
+    vertical-align: center;
+    border-radius: 4px;
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #b56812 ), to( #e69d22 ) );
+    border: 1px solid #ffe499cc;
+    transition-property: brightness, border;
+    transition-duration: 0.1s;
+}
+.CodexDonBtnAll {
+    margin-right: 0px;
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #b51c78 ), to( #e855c5 ) );
+    border: 1px solid #ffb3f0cc;
+}
+.CodexDonBtn:hover {
+    brightness: 1.2;
+    border: 1px solid #ffffffff;
+}
+.CodexDonBtn.Disabled {
+    background-color: #2c2a35ee;
+    border: 1px solid #5c5868aa;
+    saturation: 0.15;
+    brightness: 0.7;
+}
+.CodexDonBtn Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: #ffffff;
+    text-shadow: 0px 1px 2px #000000dd;
+}
+.CodexBankBar {
+    width: 100%;
+    flow-children: right;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    background-color: #121c2cee;
+    border: 1px solid #44cce899;
+    border-radius: 5px;
+}
+.CodexBankInfo {
+    width: fill-parent-flow( 1.0 );
+    flow-children: down;
+    vertical-align: center;
+    padding-right: 12px;
+}
+.CodexBankTop {
+    width: 100%;
+    flow-children: right;
+    margin-bottom: 3px;
+}
+.CodexWalletText {
+    font-size: 13px;
+    font-weight: bold;
+    color: #ffdd77;
+}
+.CodexDepBtn {
+    height: 32px;
+    padding: 0px 18px;
+    vertical-align: center;
+    border-radius: 4px;
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #1b788a ), to( #32b8d0 ) );
+    border: 1px solid #88eeffcc;
+    transition-property: brightness, border;
+    transition-duration: 0.1s;
+}
+.CodexDepBtn:hover {
+    brightness: 1.2;
+    border: 1px solid #ffffffff;
+}
+.CodexDepBtn.Disabled {
+    background-color: #2c2a35ee;
+    border: 1px solid #5c5868aa;
+    saturation: 0.15;
+    brightness: 0.7;
+}
+.CodexDepBtn Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 13px;
+    font-weight: bold;
+    color: #ffffff;
+    text-shadow: 0px 1px 2px #000000dd;
+}
+.AdminPanel {
+    width: 760px;
+    horizontal-align: center;
+    vertical-align: center;
+    flow-children: down;
+    padding: 14px 16px;
+    background-color: #160a14f7;
+    border: 2px solid #f5b942ee;
+    border-radius: 6px;
+    transition-property: opacity;
+    transition-duration: 0.16s;
+    opacity: 1;
+}
+.AdminPanel.Hidden {
+    opacity: 0;
+    visibility: collapse;
+}
+.AdminTitle {
+    vertical-align: center;
+    font-size: 19px;
+    font-weight: bold;
+    color: #ffd666;
+    text-shadow: 0px 1px 3px #000000ff;
+    margin-right: 10px;
+}
+.AdminDivider {
+    width: 100%;
+    height: 2px;
+    margin-bottom: 10px;
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #f5b942 ), to( #e855c544 ) );
+}
+.AdminSection {
+    width: 100%;
+    flow-children: down;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    background-color: #211020ee;
+    border: 1px solid #f5b94255;
+    border-radius: 5px;
+}
+.AdminSecTitle {
+    font-size: 12px;
+    font-weight: bold;
+    color: #ffe299;
+    margin-bottom: 6px;
+}
+.AdminBtnRow {
+    width: 100%;
+    flow-children: right;
+    margin-bottom: 6px;
+}
+.AdminBtnRowLast {
+    margin-bottom: 0px;
+}
+.AdmBtn {
+    width: fill-parent-flow( 1.0 );
+    height: 30px;
+    border-radius: 4px;
+    transition-property: brightness, border;
+    transition-duration: 0.1s;
+}
+.AdmBtnGap {
+    margin-right: 6px;
+}
+.AdmBtn:hover {
+    brightness: 1.22;
+    border: 1px solid #ffffffff;
+}
+.AdmBtn.Active {
+    border: 2px solid #ffe488ff;
+    brightness: 1.28;
+}
+.AdmBtn Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: #ffffff;
+    text-shadow: 0px 1px 2px #000000dd;
+}
+.AdmBtnGold {
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #a85e10 ), to( #e09c20 ) );
+    border: 1px solid #ffe28acc;
+}
+.AdmBtnBig {
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #b01872 ), to( #7a2ce0 ) );
+    border: 1px solid #ff99eecc;
+}
+.AdmBtnSmall {
+    background-color: #311a44ee;
+    border: 1px solid #a864d8aa;
+}
+.AdmBtnBlue {
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #165e7a ), to( #289ec0 ) );
+    border: 1px solid #7ee8ffcc;
+}
+.AdmBtnRed {
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #8c182c ), to( #cc2a44 ) );
+    border: 1px solid #ff8899cc;
+}
+.AdmBtnMuted {
+    background-color: #2b2430ee;
+    border: 1px solid #8a7c96aa;
+}

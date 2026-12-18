@@ -19,7 +19,7 @@ import {
 // ============================================================================
 //  PUKEY BAR · 梵·醺儿的酒诡海克斯（完全原创架构版）
 //  - 单面板 Per-Player Panorama HUD（无 64 槽冗余节点）
-//  - 独立钱包账本引擎（人类每 20 发枪械命中 = 1 币，贪婪之杯 10 发 = 1 币）
+//  - 独立钱包账本引擎（人类每 15 次枪械命中 = 1 币，贪婪之杯 8 次 = 1 币）
 //  - 打开面板不锁 MoveType（不强制定身、不免疫击退）
 //  - 僵尸复活三段幂等同步（0.25s / 0.75s / 1.45s，抗 ZR 覆盖，保留海克斯与母体 ×10）
 // ============================================================================
@@ -29,12 +29,13 @@ const TEAM_CT = 3;
 
 const CFG = {
 	// 经济与获币
-	SHOTS_PER_COIN_BASE: 20,        // 人类：每 20 发枪械命中僵尸 = 1 硬币
-	SHOTS_PER_COIN_GREED: 10,       // 贪婪之杯：每 10 发 = 1 硬币（翻倍效率）
+	SHOTS_PER_COIN_BASE: 15,        // 人类每获得 1 硬币所需枪械命中次数
+	SHOTS_PER_COIN_GREED: 8,        // 贪婪之杯生效时的命中次数
 	VAMP_HITS_PER_HEAL: 6,          // 血腥玛丽：每 6 发命中回 1 HP
 	WEAPON_PRICE: 50,               // 军火快捷购单价
-	INF_AMMO_PITY_PRICE: 300,       // 奇遇限时直购：300 币全枪真无限子弹
-	CT_BUY_COSTS: [50, 100, 200],   // 人类无免费海克斯，最多购买 3 次
+	INF_AMMO_PRICE: 600,            // 人类商店常规直购
+	INF_AMMO_PITY_PRICE: 200,       // 无限弹直购夜特价
+	CT_BUY_COSTS: [50, 100, 150],   // 人类基础 3 次，额外槽位沿用末档价格
 	ZM_BUY_COSTS: [40, 60, 80, 100, 130, 160, 200, 250, 300], // 僵尸免费 1 次 + 最多加购 9 次 = 上限 10 张（阶梯涨价）
 	ZM_PRE_BOSS_EXTRA_CAP: 6,       // 打 Boss 前最多加购 6 次（含免费 1 张合计 7 张），Boss 开始后解锁后 3 张
 	REROLL_SINGLE_BASE: 15,
@@ -72,8 +73,8 @@ const CFG = {
 	VAULT_CAP: 300,
 	VAULT_DEPOSIT_STEP: 100,
 	VAULT_WITHDRAW_ROUND_CAP: 50,
-	VAULT_DEBOUNCE: 3.0,
-	VAULT_MAX_WAIT: 20.0,
+	VAULT_DEBOUNCE: 0.5,
+	VAULT_MAX_WAIT: 5.0,
 	VAULT_RETRY: 5.0,
 	VAULT_MAX_ACCOUNTS: 2500,
 	VAULT_MIN_KEEP: 200,
@@ -84,6 +85,10 @@ const CFG = {
 	HUD_SHOP_ENT: "s2_bar_shop_hud",
 	SPEEDMOD_ENT: "s2_bar_speedmod",
 	CMD_ENT: "cmd",
+	DASH_SFX_ENT: "s2_dash_sfx",
+	DASH_SFX_EVENT: "pukey_bar.sfx_dash_jet",
+	DASH_SFX_VSND: "sounds/pukey_bar/sfx/dash_jet.vsnd",
+	DASH_SFX_POOL_SIZE: 4,
 	INPUT_STEP: 0.125,
 	TICK_STEP: 0.25,
 	EFFECT_STEP: 1.0,
@@ -109,7 +114,7 @@ const QUICK_WEAPONS = {
 };
 const QUICK_WEAPON_LIST = Object.values(QUICK_WEAPONS);
 
-// ==================== 人类海克斯卡池（47 张：白银 15 / 黄金 16 / 棱彩 16） ====================
+// ==================== 人类海克斯卡池（49 张：白银 15 / 黄金 17 / 棱彩 17） ====================
 const HUMAN_CARDS = [
 	// 白银阶
 	{ id: "s_small_ammo",    tier: "silver", tag: "弹药", icon: "弹", name: "稀释波本", desc: "每 30 秒自动补满当前弹匣" },
@@ -118,35 +123,37 @@ const HUMAN_CARDS = [
 	{ id: "s_pierce",        tier: "silver", tag: "输出", icon: "穿", name: "破甲子弹", desc: "全枪械伤害 +8% 且无视护甲（可叠加）" },
 	{ id: "s_headshot",      tier: "silver", tag: "暴击", icon: "头", name: "瞄头本能", desc: "爆头伤害 +15%，爆头双倍计入获币" },
 	{ id: "s_armor",         tier: "silver", tag: "生存", icon: "甲", name: "防弹酒保", desc: "补满防弹衣+头盔，血量上限升至 130" },
-	{ id: "s_tip",           tier: "silver", tag: "经济", icon: "币", name: "加倍小费", desc: "立刻获得 +50 硬币，并 +1 次免费刷新" },
+	{ id: "s_tip",           tier: "silver", tag: "经济", icon: "币", name: "加倍小费", desc: "立刻获得 50 硬币和 1 次免费刷新，本回合海克斯槽位 +1" },
 	{ id: "s_jump",          tier: "silver", tag: "机动", icon: "跃", name: "轻盈酒步", desc: "重力 -0.10，移速 +4%（可叠加，最低 0.7× 重力）" },
 	{ id: "s_knife_speed",   tier: "silver", tag: "机动", icon: "刀", name: "切刀疾行", desc: "手持匕首跑图时移速额外 +10%（切枪自动还原）" },
-	{ id: "s_light_he",      tier: "silver", tag: "爆破", icon: "炸", name: "高爆存货", desc: "立刻发放 1 颗高爆雷，每 25 秒自动补发 1 颗" },
+	{ id: "s_light_he",      tier: "silver", weight: 0.5, tag: "爆破", icon: "炸", name: "高爆存货", desc: "立刻发放 1 颗高爆雷，每 25 秒自动补发 1 颗" },
 	{ id: "s_light_speed",   tier: "silver", tag: "机动", icon: "轻", name: "轻装游走", desc: "手持冲锋枪或手枪时移速额外 +12%（上限 1.30×）" },
 	{ id: "s_env_shield",    tier: "silver", tag: "防护", icon: "膜", name: "解酒护膜", desc: "受到 Boss 技能、吐酒、毒杯等非僵尸环境伤害 -25%" },
-	{ id: "s_vip_reroll",    tier: "silver", tag: "经济", icon: "刷", name: "洗牌熟客", desc: "立刻获得 +3 次免费刷新，并额外赠送 +20 硬币" },
+	{ id: "s_vip_reroll",    tier: "silver", tag: "经济", icon: "刷", name: "洗牌熟客", desc: "立刻获得 20 硬币和 3 次免费刷新，本回合海克斯槽位 +1" },
 	{ id: "s_mystery_drink", tier: "silver", tag: "整活", icon: "盲", name: "盲盒调酒", desc: "立刻随机开出 20 ～ 100 枚硬币（欧皇非酋一念间）" },
 	{ id: "s_cd_reduce",     tier: "silver", tag: "冷却", icon: "冷", name: "清醒节拍", desc: "主动技能（按 E 加速 / 弹射）冷却时间 -2 秒（不可叠加）" },
 
 	// 黄金阶
 	{ id: "g_half_ammo",       tier: "gold", tag: "弹药", icon: "连", name: "半无限魔弹", desc: "开枪 50% 概率不耗弹，立刻补满备弹" },
 	{ id: "g_spec_autosniper", tier: "gold", tag: "专属", icon: "狙", name: "连狙狂魔", desc: "发放 SCAR-20；两把连狙(SCAR-20/G3SG1) 伤害 +50% + 真无限子弹" },
-	{ id: "g_spec_sawedoff",   tier: "gold", tag: "专属", icon: "喷", name: "匪喷战神", desc: "发放匪喷(Sawed-Off)；使用匪喷时伤害 +200% + 真无限子弹 + 获币门槛 -70%（6发=1币）" },
+	{ id: "g_spec_sawedoff",   tier: "gold", tag: "专属", icon: "喷", name: "匪喷战神", desc: `发放匪喷，使用时伤害 +200%、无限子弹。命中 ${Math.round(CFG.SHOTS_PER_COIN_BASE * 0.30)} 次获 1 币，搭配贪婪之杯只需 ${Math.round(CFG.SHOTS_PER_COIN_GREED * 0.30)} 次。` },
 	{ id: "g_spec_fiveseven",  tier: "gold", tag: "专属", icon: "五", name: "FN57 专精", desc: "发放 FN57；FN57 伤害 +50% + 真无限子弹" },
 	{ id: "g_crit",            tier: "gold", tag: "暴击", icon: "暴", name: "赌神暴击", desc: "枪械命中僵尸 40% 概率触发 +25% 暴击伤害" },
 	{ id: "g_close_range",     tier: "gold", tag: "输出", icon: "近", name: "贴脸压制", desc: "对距离 450u 内的近身僵尸，枪械伤害 +20%" },
-	{ id: "g_grenade",         tier: "gold", tag: "爆破", icon: "雷", name: "火力专家", desc: "每 10 秒发 1 颗高爆雷，手雷伤害 +25%" },
+	{ id: "g_grenade",         tier: "gold", weight: 0.5, tag: "爆破", icon: "雷", name: "火力专家", desc: "每 10 秒发 1 颗高爆雷，手雷伤害 +25%" },
 	{ id: "g_airdrop",         tier: "gold", tag: "武器", icon: "械", name: "重火力空投", desc: "随机发放重火力武器，全枪械伤害 +12%" },
 	{ id: "g_speed2",          tier: "gold", tag: "机动", icon: "疾", name: "疾风醉步", desc: "移速 +10%（可叠加，上限 1.30×）" },
 	{ id: "g_heavy_speed",     tier: "gold", tag: "机动", icon: "重", name: "重炮轻行", desc: "手持内格夫/机枪/AWP/狙击枪时移速额外 +20%" },
 	{ id: "g_vamp",            tier: "gold", tag: "生存", icon: "血", name: "血腥玛丽", desc: "枪械每命中僵尸 6 发回 1 HP，血上限 125" },
-	{ id: "g_greed",           tier: "gold", tag: "经济", icon: "贪", name: "贪婪之杯", desc: "获币翻倍（10发=1币），击杀僵尸额外 +10 币" },
+	{ id: "g_greed",           tier: "gold", tag: "经济", icon: "贪", name: "贪婪之杯", desc: `枪械每命中僵尸 ${CFG.SHOTS_PER_COIN_GREED} 次获得 1 硬币，击杀僵尸额外 +10 币` },
+	{ id: "g_foresight",      tier: "gold", tag: "经济", icon: "远", name: "高瞻远瞩", desc: "投入身上全部硬币，两回合后开局返还双倍。与棱彩版互斥，离服或换图失效。" },
 	{ id: "g_undying",         tier: "gold", tag: "生存", icon: "盾", name: "不死酒徒", desc: "血上限 200 + 每秒回 2 HP + 抵挡 1 次非僵尸致命伤并加速 3s" },
 	{ id: "g_glide",           tier: "gold", tag: "滑翔", icon: "翼", name: "微醺滑翔", desc: "空中下落时按住空格键缓降滑翔，松开或落地恢复正常重力" },
 	{ id: "g_dash_mini",       tier: "gold", tag: "突进", icon: "喷", name: "威龙小喷", desc: "按 E 键朝准星方向小幅飞跃突进（冷却 8 秒）｜切勿用于卡bug！" },
 	{ id: "g_cd_reduce",       tier: "gold", tag: "冷却", icon: "速", name: "极速续杯", desc: "主动技能（按 E 加速 / 弹射）冷却时间 -3 秒（不可叠加，可与白银减CD共存）" },
 
 	// 棱彩阶
+	{ id: "p_foresight",   tier: "prismatic", tag: "经济", icon: "远", name: "高瞻远瞩·极", desc: "投入身上全部硬币，下回合开局返还双倍。与黄金版互斥，离服或换图失效。" },
 	{ id: "p_inf_ammo",    tier: "prismatic", tag: "弹药", icon: "∞", name: "别西卜波本·极", desc: "全枪械真无限子弹！开枪瞬补弹匣与备弹，永不换弹" },
 	{ id: "p_inf_rifle",   tier: "prismatic", tag: "弹药", icon: "步", name: "步枪无限弹", desc: "所有步枪（AK/M4/AUG等）真无限子弹，开枪不耗弹" },
 	{ id: "p_inf_smg",     tier: "prismatic", tag: "弹药", icon: "冲", name: "冲锋枪无限弹", desc: "所有冲锋枪（P90/野牛/MP9等）真无限子弹，开枪不耗弹" },
@@ -157,11 +164,11 @@ const HUMAN_CARDS = [
 	{ id: "p_speed3",      tier: "prismatic", tag: "机动", icon: "神", name: "神速逃逸", desc: "移速 +15% + 重力 -0.20 + 满甲（最低 0.7× 重力）" },
 	{ id: "p_gun_runner",  tier: "prismatic", tag: "机动", icon: "奔", name: "持枪飞奔", desc: "真无限子弹 + 手持枪械移速 +15% + 重力 -0.12（上限 1.30×）" },
 	{ id: "p_glass",       tier: "prismatic", tag: "输出", icon: "狂", name: "血色出千", desc: "血上限降至 50，全武器真无限子弹 +25% 穿甲真伤 + 1.25× 移速" },
-	{ id: "p_juggernaut",  tier: "prismatic", tag: "火力", icon: "炮", name: "重炮狂潮", desc: "发放内格夫 + 真无限子弹 + 每 8s 发高爆雷（0.95× 移速）" },
-	{ id: "p_bundle",      tier: "prismatic", tag: "整活", icon: "三", name: "买一送二", desc: "立刻随机额外获得 2 张白银 + 1 张黄金海克斯" },
+	{ id: "p_juggernaut",  tier: "prismatic", weight: 0.5, tag: "火力", icon: "炮", name: "重炮狂潮", desc: "发放内格夫 + 真无限子弹 + 每 15s 发高爆雷（0.95× 移速）" },
+	{ id: "p_bundle",      tier: "prismatic", tag: "整活", icon: "三", name: "买一送二", desc: "立刻随机额外获得 1 张白银 + 2 张黄金海克斯" },
 	{ id: "p_roulette",    tier: "prismatic", tag: "赌狗", icon: "赌", name: "酒鬼女神轮盘", desc: "60% 概率中奖：无限子弹+1.25×速+20%伤｜40% 假酒返 120 币" },
 	{ id: "p_dash_launch", tier: "prismatic", tag: "飞跃", icon: "喷", name: "嘉豪大喷", desc: "按 E 键朝准星方向高速飞跃弹射（冷却 10 秒）｜切勿用于卡bug！" },
-	{ id: "p_nuke_nade",   tier: "prismatic", tag: "核爆", icon: "核", name: "核弹雷", desc: "每次丢出高爆雷有 20% 概率化作核弹，炸中的僵尸全部直接秒杀！" },
+	{ id: "p_nuke_nade",   tier: "prismatic", weight: 0.5, tag: "核爆", icon: "核", name: "核弹雷", desc: "每次丢出高爆雷有 10% 概率化作核弹，炸中的僵尸全部直接秒杀！" },
 	{ id: "p_e_sprint",    tier: "prismatic", tag: "爆发", icon: "飙", name: "烈酒超频", desc: "按 E 键立刻爆发 2.0× 移速，持续 8 秒（冷却 20 秒）" },
 ];
 
@@ -186,7 +193,7 @@ const ZOMBIE_CARDS = [
 	{ id: "zm_p_regen",   tier: "prismatic", tag: "回血", icon: "愈", name: "血宴再生", desc: "每秒自动恢复 50,000 点生命值（不超过当前血量上限，复活保留）" },
 	{ id: "zm_p_bundle",  tier: "prismatic", tag: "整活", icon: "二", name: "买一送一", desc: "立刻随机额外获得 1 张白银 + 1 张黄金僵尸海克斯（复活保留）" },
 	{ id: "zm_p_jump",    tier: "prismatic", tag: "高跳", icon: "跃", name: "月影飞跃", desc: "僵尸重力 -0.15（可叠加，最低 0.75×，复活保留）" },
-	{ id: "zm_p_tycoon",  tier: "prismatic", tag: "经济", icon: "财", name: "尸王印钞机", desc: "立刻 +100 硬币 + 2 次免费刷新，承伤获币门槛 -50%（5000伤=1币，复活保留）" },
+	{ id: "zm_p_tycoon",  tier: "prismatic", tag: "经济", icon: "财", name: "尸王印钞机", desc: "+100 硬币、2 次免费刷新，本回合海克斯槽位 +1，承伤获币门槛 -50%（复活保留）" },
 	{ id: "zm_p_sprint",  tier: "prismatic", tag: "冲锋", icon: "飙", name: "狂暴冲锋", desc: "按 E 键立刻爆发 1.5× 移速，持续 3 秒（冷却 20 秒，复活保留）" },
 ];
 
@@ -284,9 +291,9 @@ const ENCOUNTERS = [
 		tier: "small",
 		tag: "豪饮加杯",
 		toastClass: "ToastGold",
-		shortDesc: "人类上限 +1（共4张）· 僵尸上限 +1（Boss前8张/满11张）",
+		shortDesc: "人类和僵尸各加 1 个海克斯槽位，可与其他槽位加成叠加",
 		chatMsg: "★【酒馆奇遇 · 豪饮加杯】梵·醺儿：「今晚多喝一杯！人类与僵尸海克斯上限全部 +1♪」",
-		toastMsg: "【酒馆奇遇 · 豪饮加杯】人类上限增至 4 张 · 僵尸上限增至 8/11 张！",
+		toastMsg: "【酒馆奇遇 · 豪饮加杯】人类与僵尸本回合各加 1 个海克斯槽位！",
 	},
 	{
 		id: "prism_party",
@@ -311,9 +318,18 @@ const ENCOUNTERS = [
 		tier: "big",
 		tag: "无限弹直购夜",
 		toastClass: "ToastPrism",
-		shortDesc: "人类商店限时开放 300 币直购全枪无限子弹 · 僵尸血量 +40% 且 +40 币",
-		chatMsg: "★【大奇遇 · 无限弹直购夜】梵·醺儿：「今晚限时特供～人类商店开放 300 币直购全枪无限子弹，僵尸同步 +40 币与 +40% 血量♪」",
-		toastMsg: "【大奇遇 · 无限弹直购夜】人类限时开放 300 币直购全枪无限子弹 · 僵尸血量 +40% & +40 币！",
+		shortDesc: "人类全枪无限子弹直购降至 200 币 · 僵尸血量 +40% 且 +40 币",
+		chatMsg: "★【大奇遇 · 无限弹直购夜】梵·醺儿：「今晚限时特供～人类全枪无限子弹直购只需 200 币，僵尸同步 +40 币与 +40% 血量♪」",
+		toastMsg: "【大奇遇 · 无限弹直购夜】人类全枪无限子弹直购降至 200 币 · 僵尸血量 +40% & +40 币！",
+	},
+	{
+		id: "all_dash",
+		tier: "big",
+		tag: "全员嘉豪大喷夜",
+		toastClass: "ToastPrism",
+		shortDesc: "全人类免费自带【嘉豪大喷】（按E飞跃，CD 10s）· 全僵尸 1.1× 移速",
+		chatMsg: "★【大奇遇 · 全员嘉豪大喷夜】梵·醺儿：「全员起飞！！今晚全人类免费自带【嘉豪大喷】（按E飞跃，CD 10s，切勿用于卡bug），全僵尸同步获得 1.1× 移速♪」",
+		toastMsg: "【大奇遇 · 全员嘉豪大喷夜】全人类免费【嘉豪大喷】(按E/10s) · 全僵尸 1.1× 移速！",
 	},
 	{
 		id: "all_prismatic",
@@ -330,7 +346,7 @@ const SMALL_ENCOUNTERS = ENCOUNTERS.filter((e) => e.tier === "small");
 const BIG_ENCOUNTERS = ENCOUNTERS.filter((e) => e.tier === "big");
 
 const COPY = {
-	welcomeHuman: "梵·醺儿：「欢迎光临酒诡海克斯～人类需花硬币开启三选一（50/100/200币，仅限本回合有效）♪」",
+	welcomeHuman: `梵·醺儿：「欢迎光临酒诡海克斯～人类需花硬币开启三选一（${CFG.CT_BUY_COSTS.join("/")}币，仅限本回合有效）♪」`,
 	welcomeZombie: "梵·醺儿：「变成僵尸也要优雅狩猎哦～挑一张僵尸海克斯，去把人类抓光吧♪」",
 	notEnough: (price) => `梵·醺儿：「哎呀，硬币还不够呢（需要 ${price} 硬币），多赚点再来吧～」`,
 	boughtWeapon: (label) => `梵·醺儿：「拿好这把【${label}】，配合海克斯把僵尸挡在门外吧！」`,
@@ -404,10 +420,15 @@ class VaultStorage {
 				out.accounts[key] = { b, name, t };
 			}
 		}
+		// 若内存中已有尚未落盘的修改，保留最新记录避免覆盖
+		if (this.dirty && this.data?.accounts) {
+			for (const key of Object.keys(this.data.accounts)) {
+				out.accounts[key] = this.data.accounts[key];
+			}
+		}
 		this.data = out;
 		this.loaded = true;
-		this.dirty = false;
-		this.flushAt = Infinity;
+		if (!this.dirty) this.flushAt = Infinity;
 		Console.Log(`[BarVault] 金库存档已加载，有效账户数: ${Object.keys(out.accounts).length}`);
 	}
 
@@ -514,9 +535,41 @@ class VaultStorage {
 class TavernWallet {
 	constructor() {
 		this.balance = 0;
+		// 随本图钱包保留，死亡、感染和清除回合技能均不推进账期。
+		this.foresightNext = 0;
+		this.foresightLater = 0;
+		this.foresightPaid = 0;
+		this.foresightNote = "";
 		this.shotCredit = 0.0;        // 人类开枪命中分数账本（满 1.0 即结算 1 硬币）
 		this.zmTankCredit = 0.0;      // 僵尸抗伤累加账本
 		this.withdrawnThisRound = 0;
+	}
+
+	investForesight(nextRound) {
+		const principal = this.balance;
+		if (principal <= 0 || !this.spend(principal)) return 0;
+		// 上回合黄金版也可能在下回合到期，合并返还，不能覆盖旧账。
+		if (nextRound) this.foresightNext += principal * 2;
+		else this.foresightLater += principal * 2;
+		this.updateForesightNote();
+		return principal;
+	}
+
+	// 仅在正式回合开局调用一次。连续两回合投入的硬币分开结算。
+	advanceForesight() {
+		if (!this.foresightNext && !this.foresightLater && !this.foresightPaid) return;
+		this.foresightPaid = this.deposit(this.foresightNext);
+		this.foresightNext = this.foresightLater;
+		this.foresightLater = 0;
+		this.updateForesightNote();
+	}
+
+	updateForesightNote() {
+		const parts = [];
+		if (this.foresightPaid) parts.push(`已到账 +${this.foresightPaid}`);
+		if (this.foresightNext) parts.push(`下回合 +${this.foresightNext}`);
+		if (this.foresightLater) parts.push(`两回合后 +${this.foresightLater}`);
+		this.foresightNote = parts.length ? "高瞻远瞩 · " + parts.join(" · ") : "";
 	}
 
 	resetRoundProgress() {
@@ -542,7 +595,7 @@ class TavernWallet {
 
 	/**
 	 * 人类枪械命中结算（原创分数桶算法）：
-	 * 默认 20 发 = 1 币（每发 +1/20），贪婪之杯 10 发 = 1 币（每发 +1/10），
+	 * 每次命中按当前门槛累加获币进度，满 1 币结算，保留余量。
 	 * 瞄头本能爆头计 2 倍，黄金财神夜翻倍。
 	 */
 	recordHumanShot(shotsPerCoin, weight, earnMult) {
@@ -587,6 +640,10 @@ class PlayerSession {
 
 		// UI 状态与单面板缓存
 		this.shopOpen = false;
+		this.codexOpen = false;
+		this.adminOpen = false;
+		this.codexTab = 0;
+		this.codexPage = 0;
 		this.shortcutHeld = false;
 		this.shortcutCdUntil = 0;
 		this.speedApplied = false;
@@ -598,6 +655,8 @@ class PlayerSession {
 			note: null,
 			promptVisible: null,
 			promptText: null,
+			shopDonTier: -1,
+			codexDonTier: -1,
 		};
 
 		this.clearRoundAugments(false);
@@ -610,6 +669,8 @@ class PlayerSession {
 		this.hudCache.note = null;
 		this.hudCache.promptVisible = null;
 		this.hudCache.promptText = null;
+		this.hudCache.shopDonTier = -1;
+		this.hudCache.codexDonTier = -1;
 	}
 
 	/** 跨回合归档：记住上一把选过与最后展示过的海克斯，下一把优先避开重复 */
@@ -631,11 +692,13 @@ class PlayerSession {
 		this.offeredCards = [];
 		this.picking = false;
 		this.freeOfferUsed = false;
-		this.freeRerolls = roundState.startingFreeRerolls();
+		this.freeRerolls = roundState.startingFreeRerolls(this.team);
 		this.paidRerolls = 0;
 		this.rerollCdUntil = 0;
 		this.extraPurchases = 0;
 		this.goddessZmGifted = false;
+		this.donateCoinGifted = false;
+		this.donateCdUntil = 0;
 
 		// 人类强化属性
 		this.ammoMode = 0; // 0 无 / 1 30s 补匣 / 2 全枪真无限
@@ -735,7 +798,9 @@ class PlayerSession {
 	}
 
 	activeCdReduce() {
-		return (this.cdReduceSilver ? 2 : 0) + (this.cdReduceGold ? 3 : 0);
+		const cardRed = (this.cdReduceSilver ? 2 : 0) + (this.cdReduceGold ? 3 : 0);
+		const poolRed = (this.team === TEAM_CT && donatePool.tier >= 3) ? 2 : 0;
+		return cardRed + poolRed;
 	}
 
 	effectiveActiveCd(baseCd) {
@@ -753,12 +818,13 @@ class PlayerSession {
 
 	computeSpeed(now = Instance.GetGameTime()) {
 		const cap = roundState.speedCap(this.team);
-		let spd = Math.min(cap, Number((this.baseSpeed + roundState.speedBonus()).toFixed(3)));
+		const encSpd = roundState.speedBonus(this.team);
+		let spd = Math.min(cap, Number((this.baseSpeed + encSpd).toFixed(3)));
 		if (this.juggernautSlow && this.baseSpeed <= 1.001) {
-			spd = Math.min(cap, Number((0.95 + roundState.speedBonus()).toFixed(3)));
+			spd = Math.min(cap, Number((0.95 + encSpd).toFixed(3)));
 		}
 		if (this.fakeWine && this.baseSpeed <= 1.001) {
-			spd = Math.min(cap, Number((0.90 + roundState.speedBonus()).toFixed(3)));
+			spd = Math.min(cap, Number((0.90 + encSpd).toFixed(3)));
 		}
 		if (this.team === TEAM_CT && this.activeWepSpeed > 0) {
 			spd = Math.min(cap, Number((spd + this.activeWepSpeed).toFixed(3)));
@@ -777,8 +843,91 @@ class PlayerSession {
 }
 
 // ============================================================================
-//  3. 全局回合状态与会话注册表
+//  3. 女神酒池（本局集体众筹，换图重置）+ 全局回合状态与会话注册表
 // ============================================================================
+const DONATE_TIERS = [
+	{
+		tier: 1,
+		need: 2000,
+		name: "微醺开光",
+		badge: "一档 · 2000币",
+		short: "爆率4:4:2 · 奇遇跳过0%冷却 · 免费刷+2 · 全伤+6%",
+		desc: "人类常规爆率 5:4:1 → 4:4:2（棱彩翻倍 20%）；下把起奇遇跳过 0% 冷却（50%起）；全体人类免费刷新 +2、全枪伤害 +6%",
+	},
+	{
+		tier: 2,
+		need: 4000,
+		name: "奇遇狂潮",
+		badge: "二档 · 4000币",
+		short: "爆率3:4:3 · 大奇遇70% · 开局+30币 · 槽位+1",
+		desc: "人类常规爆率升级为 3:4:3（棱彩 30%）；大奇遇概率升至 70%；全体人类每回合开局 +30 硬币、海克斯槽位 +1（可叠加）",
+	},
+	{
+		tier: 3,
+		need: 10000,
+		name: "黄金去银",
+		badge: "三档 · 10000币",
+		short: "去银0:6:4 · 每把必出奇遇 · E技能CD-2s · 移速+0.05",
+		desc: "人类卡池彻底去银（黄金 60% / 棱彩 40%）；每回合 100% 必出奇遇；全体人类主动 E 技能冷却 -2 秒、移速 +0.05（上限 1.35×）",
+	},
+	{
+		tier: 4,
+		need: 20000,
+		name: "酒神降临",
+		badge: "四档 · 20000币",
+		short: "爆率0:4:6+保底彩 · 把把大奇遇 · 首卡免费 · 全伤+15%",
+		desc: "人类爆率升级为 0:4:6 且每次三选一必保底 ≥1 棱彩；每回合 100% 必出大型奇遇；全体人类首张海克斯免费白嫖、全枪伤害累计 +15%",
+	},
+];
+
+const donatePool = {
+	total: 0,
+	tier: 0,
+	donors: new Map(), // playerName -> totalDonated
+
+	computeTier(val = this.total) {
+		let t = 0;
+		for (let i = 0; i < DONATE_TIERS.length; i++) {
+			if (val >= DONATE_TIERS[i].need) t = DONATE_TIERS[i].tier;
+		}
+		return t;
+	},
+	currentInfo() {
+		return this.tier > 0 ? DONATE_TIERS[this.tier - 1] : null;
+	},
+	nextInfo() {
+		return this.tier < DONATE_TIERS.length ? DONATE_TIERS[this.tier] : null;
+	},
+	topDonor() {
+		let bestName = "";
+		let bestVal = 0;
+		for (const [name, amt] of this.donors) {
+			if (amt > bestVal) {
+				bestVal = amt;
+				bestName = name;
+			}
+		}
+		return bestVal > 0 ? { name: bestName, amount: bestVal } : null;
+	},
+	humanOdds() {
+		if (this.tier >= 4) return { silver: 0.00, gold: 0.40, prism: 0.60, label: "酒池四档·保底彩（金40%/彩60%）" };
+		if (this.tier >= 3) return { silver: 0.00, gold: 0.60, prism: 0.40, label: "酒池三档·去银（金60%/彩40%）" };
+		if (this.tier >= 2) return { silver: 0.30, gold: 0.40, prism: 0.30, label: "酒池二档（银30%/金40%/彩30%）" };
+		if (this.tier >= 1) return { silver: 0.40, gold: 0.40, prism: 0.20, label: "酒池一档（银40%/金40%/彩20%）" };
+		return { silver: 0.50, gold: 0.40, prism: 0.10, label: "全池概率（银50% / 金40% / 彩10%）" };
+	},
+	gunDmgBonus() {
+		if (this.tier >= 4) return 0.15;
+		if (this.tier >= 1) return 0.06;
+		return 0;
+	},
+	reset() {
+		this.total = 0;
+		this.tier = 0;
+		this.donors.clear();
+	},
+};
+
 const roundState = {
 	id: 1,
 	ended: false,
@@ -796,13 +945,15 @@ const roundState = {
 	nextEncounterChance: 0.50,
 	nextEncounterMustBeBig: false,
 	lastEncounterId: "",
+	mikuBannerOn: false,
+	mikuBannerVersion: 0,
 	toastVersion: 0,
 	r8ToastCdUntil: 0,
 
-	startingFreeRerolls() {
+	startingFreeRerolls(team = TEAM_CT) {
 		if (this.encounter?.id === "free_reroll") return 10;
-		if (this.encounter?.id === "reroll_frenzy") return 4;
-		return CFG.FREE_REROLLS_DEFAULT;
+		const base = this.encounter?.id === "reroll_frenzy" ? 4 : CFG.FREE_REROLLS_DEFAULT;
+		return base + (team === TEAM_CT && donatePool.tier >= 1 ? 2 : 0);
 	},
 	coinMult() {
 		return this.encounter?.id === "double_coin" ? 2 : 1;
@@ -813,18 +964,33 @@ const roundState = {
 	humanKillBountyExtra() {
 		return this.encounter?.id === "blood_bounty" ? 15 : 0;
 	},
-	extraSlotBonus() {
-		return this.encounter?.id === "extra_slot" ? 1 : 0;
+	extraSlotBonus(s) {
+		const team = s.team;
+		const enc = this.encounter?.id === "extra_slot" ? 1 : 0;
+		const don = (team === TEAM_CT && donatePool.tier >= 2) ? 1 : 0;
+		// 按本回合持有的卡计算，赠卡也生效；同一卡只加一次。
+		const personal = team === TEAM_T
+			? Number(s.ownedCards.includes("zm_p_tycoon"))
+			: Number(s.ownedCards.includes("s_tip")) + Number(s.ownedCards.includes("s_vip_reroll"));
+		return enc + don + personal;
 	},
-	speedBonus() {
-		return this.encounter?.id === "turbo_party" ? 0.10 : 0;
+	speedBonus(team) {
+		let add = 0;
+		if (this.encounter?.id === "turbo_party") add += 0.10;
+		if (this.encounter?.id === "all_dash" && team === TEAM_T) add += 0.10;
+		if (team === TEAM_CT && donatePool.tier >= 3) add += 0.05;
+		return Number(add.toFixed(3));
 	},
 	speedCap(team) {
-		const baseCap = team === TEAM_T ? CFG.MAX_ZM_SPEED : CFG.MAX_CT_SPEED;
-		return this.encounter?.id === "turbo_party" ? Number((baseCap + 0.10).toFixed(2)) : baseCap;
+		let cap = team === TEAM_T ? CFG.MAX_ZM_SPEED : CFG.MAX_CT_SPEED;
+		if (this.encounter?.id === "turbo_party") cap += 0.10;
+		if (this.encounter?.id === "all_dash" && team === TEAM_T) cap += 0.10;
+		if (team === TEAM_CT && donatePool.tier >= 3) cap += 0.05;
+		return Number(cap.toFixed(2));
 	},
 	humanGunBonusExtra() {
-		return this.encounter?.id === "firepower_feast" ? 0.25 : 0;
+		const enc = this.encounter?.id === "firepower_feast" ? 0.25 : 0;
+		return Number((enc + donatePool.gunDmgBonus()).toFixed(3));
 	},
 	zmHpBonusExtra() {
 		if (this.encounter?.id === "firepower_feast") return 0.60;
@@ -833,6 +999,9 @@ const roundState = {
 	},
 	weaponPrice() {
 		return this.encounter?.id === "half_price" ? Math.round(CFG.WEAPON_PRICE / 2) : CFG.WEAPON_PRICE;
+	},
+	infiniteAmmoPrice() {
+		return this.encounter?.id === "inf_ammo_pity" ? CFG.INF_AMMO_PITY_PRICE : CFG.INF_AMMO_PRICE;
 	},
 	isHumanWindowOpen(now = Instance.GetGameTime()) {
 		if (this.ended || !this.humanOpen) return false;
@@ -975,6 +1144,83 @@ let cachedPlayerHud = null;
 let cachedShopHud = null;
 let cachedSpeedMod = null;
 let speedModSpawnTried = false;
+let cachedDashSfxEnt = null;
+let dashSfxEntLookedUp = false;
+let dashSfxPool = [];
+let dashSfxNextIdx = 0;
+let dashSfxLastAt = -999;
+let dashSfxPrecache = null;
+
+function getMapDashSfxEnt() {
+	if (cachedDashSfxEnt && cachedDashSfxEnt.IsValid()) return cachedDashSfxEnt;
+	cachedDashSfxEnt = null;
+	if (dashSfxEntLookedUp) return null;
+	dashSfxEntLookedUp = true;
+	const found = Entities.FindByName(CFG.DASH_SFX_ENT);
+	if (found && found.length > 0 && found[0].IsValid()) {
+		cachedDashSfxEnt = found[0];
+	}
+	return cachedDashSfxEnt;
+}
+
+function playDashJetSfx(pawn) {
+	if (!pawn || !pawn.IsValid()) return;
+	const now = Instance.GetGameTime();
+	if (now - dashSfxLastAt < 0.08) return; // 并发保护：避免全员大喷夜同帧几十路齐爆
+	dashSfxLastAt = now;
+	const orig = pawn.GetAbsOrigin();
+	const pos = { x: orig.x, y: orig.y, z: orig.z + 36 };
+
+	// 优先复用地图里放置的 point_soundevent（命名为 s2_dash_sfx）：100% 预加载 + 自动打进 VPK
+	const mapEnt = getMapDashSfxEnt();
+	if (mapEnt) {
+		try {
+			mapEnt.Teleport({ position: pos });
+			mapEnt.FireInput({ input: "StartSound", delay: 0.02 });
+		} catch (e) {
+			Console.Log(`[BarSfx] s2_dash_sfx 播放失败: ${e}`);
+		}
+		return;
+	}
+
+	// 备用：动态 4 槽 point_soundevent 池（若 Hammer 尚未放置 s2_dash_sfx）
+	dashSfxPool = dashSfxPool.filter((e) => e && e.IsValid());
+	if (dashSfxPool.length < CFG.DASH_SFX_POOL_SIZE) {
+		try {
+			const spawned = Entities.Spawn([{
+				classname: "point_soundevent",
+				origin: pos,
+				soundName: CFG.DASH_SFX_EVENT,
+				startOnSpawn: false,
+				toLocalPlayer: false,
+				stopOnNew: false,
+				entityIndexSelection: 0,
+			}]);
+			if (spawned && spawned.length > 0 && spawned[0] && spawned[0].IsValid()) {
+				const ent = spawned[0];
+				dashSfxPool.push(ent);
+				ent.FireInput({ input: "SetSoundEventName", value: CFG.DASH_SFX_EVENT });
+				ent.FireInput({ input: "StartSound", delay: 0.03 });
+			} else {
+				Console.Log("[BarSfx] point_soundevent 生成返回空");
+			}
+		} catch (e) {
+			Console.Log(`[BarSfx] point_soundevent 生成失败: ${e}`);
+		}
+		return;
+	}
+	const ent = dashSfxPool[dashSfxNextIdx % dashSfxPool.length];
+	dashSfxNextIdx = (dashSfxNextIdx + 1) % dashSfxPool.length;
+	if (ent && ent.IsValid()) {
+		try {
+			ent.Teleport({ position: pos });
+			ent.FireInput({ input: "SetSoundEventName", value: CFG.DASH_SFX_EVENT });
+			ent.FireInput({ input: "StartSound", delay: 0.02 });
+		} catch (e) {
+			Console.Log(`[BarSfx] StartSound 触发失败: ${e}`);
+		}
+	}
+}
 
 function getPlayerHud() {
 	if (cachedPlayerHud && cachedPlayerHud.IsValid()) return cachedPlayerHud;
@@ -982,6 +1228,7 @@ function getPlayerHud() {
 	const found = Entities.FindByName(CFG.HUD_PLAYER_ENT);
 	if (found && found.length > 0 && found[0].IsValid()) {
 		cachedPlayerHud = found[0];
+		if (roundState.mikuBannerOn) cachedPlayerHud.SetHasClass("miku_banner", "Hidden", false);
 		sessions.invalidateAllHudCaches();
 	}
 	return cachedPlayerHud;
@@ -1063,6 +1310,379 @@ function hideAllHudToasts() {
 	}
 }
 
+const CODEX_ITEM_CLASSES = ["ItemSilver", "ItemGold", "ItemPrism", "ItemInfo"];
+const CODEX_PAGE_SIZE = 8;
+
+// 预生成 !hks 海克斯图鉴 6 个标签的结构化卡片列表（每页 8 张，2列×4行，启动时生成一次零开销）
+const CODEX_TABS = (() => {
+	const clsOf = (tier) => (tier === "prismatic" ? "ItemPrism" : (tier === "gold" ? "ItemGold" : "ItemSilver"));
+	const tierLabel = { silver: "白银", gold: "黄金", prismatic: "棱彩" };
+	const mapCard = (c) => ({
+		name: c.name,
+		badge: `${tierLabel[c.tier] || ""}·${c.tag}`,
+		desc: c.desc,
+		cls: clsOf(c.tier),
+	});
+	const hSilver = HUMAN_CARDS.filter((c) => c.tier === "silver").map(mapCard);
+	const hGold = HUMAN_CARDS.filter((c) => c.tier === "gold").map(mapCard);
+	const hPrism = HUMAN_CARDS.filter((c) => c.tier === "prismatic").map(mapCard);
+	const zAll = ZOMBIE_CARDS.map(mapCard);
+	const evAll = [
+		...ENCOUNTERS.filter((e) => e.tier === "small").map((e) => ({
+			name: e.tag,
+			badge: "小活动 · 60%档",
+			desc: e.shortDesc,
+			cls: "ItemGold",
+		})),
+		...ENCOUNTERS.filter((e) => e.tier === "big").map((e) => ({
+			name: e.tag,
+			badge: "大活动 · 40%档",
+			desc: e.shortDesc,
+			cls: "ItemPrism",
+		})),
+	];
+	const rules = [
+		{
+			name: "打开海克斯商店",
+			badge: "按键",
+			desc: "按 Shift + F（静步+检视）开关商店。人类仅开局 80 秒内可抽卡，僵尸全程可用。",
+			cls: "ItemInfo",
+		},
+		{
+			name: "图鉴与随时存钱",
+			badge: "指令",
+			desc: "聊天输入 !hks 随时开关本图鉴，底部的酒吧金库支持全回合随时存入硬币！",
+			cls: "ItemInfo",
+		},
+		{
+			name: "主动技能按键",
+			badge: "操作",
+			desc: "按 E 释放【烈酒超频 / 狂暴冲锋 / 威龙小喷 / 嘉豪大喷】；空中下落按住空格【微醺滑翔】。",
+			cls: "ItemInfo",
+		},
+		{
+			name: "人类赚币与上限",
+			badge: "人类",
+			desc: `枪械每命中僵尸 ${CFG.SHOTS_PER_COIN_BASE} 次获 1 币，贪婪之杯只需 ${CFG.SHOTS_PER_COIN_GREED} 次。常规 3 张（${CFG.CT_BUY_COSTS.join("/")} 币），额外槽位每张 ${CFG.CT_BUY_COSTS[2]} 币。`,
+			cls: "ItemGold",
+		},
+		{
+			name: "僵尸赚币与上限",
+			badge: "僵尸",
+			desc: "承伤每 10,000 伤 = 1 币、抓人 +20 币。基础 7 槽（首张免费），Boss 战再解锁 3 槽。额外槽位可叠加，复活保留。",
+			cls: "ItemPrism",
+		},
+		{
+			name: "刷新与概率机制",
+			badge: "抽卡",
+			desc: "常规概率：人类 50/40/10%，僵尸 50/30/20%。每回合免费刷 1 次，付费 15 币起翻倍（僵尸半价），选卡后重置。",
+			cls: "ItemSilver",
+		},
+		{
+			name: "酒馆奇遇与保底",
+			badge: "奇遇",
+			desc: "小活动 60% / 大活动 40%，每次出现小活动后，下一次触发奇遇必出大活动！",
+			cls: "ItemPrism",
+		},
+		{
+			name: "跨图酒吧金库",
+			badge: "金库",
+			desc: "每次存 100 币（上限 300 币，创意工坊跨图保留），每回合最多在商店取款 50 币。",
+			cls: "ItemInfo",
+		},
+		{
+			name: "全枪无限子弹",
+			badge: "人类直购",
+			desc: `人类开店期间可花 ${CFG.INF_AMMO_PRICE} 币直购，直购夜仅需 ${CFG.INF_AMMO_PITY_PRICE} 币。本回合全枪免换弹，不占海克斯槽位。`,
+			cls: "ItemPrism",
+		},
+		{
+			name: "女神酒池 · 一档（2000币）",
+			badge: "微醺开光",
+			desc: "人类爆率升为 4:4:2（棱彩翻倍 20%）；奇遇跳过 0% 冷却；全体人类每回合免费刷 +2、全枪伤害 +6%（持续至换图）。",
+			cls: "ItemSilver",
+		},
+		{
+			name: "女神酒池 · 二档（4000币）",
+			badge: "奇遇狂潮",
+			desc: "人类爆率升为 3:4:3；大奇遇概率飙升至 70%；全体人类每回合开局 +30 币、海克斯槽位 +1（可叠加）。",
+			cls: "ItemGold",
+		},
+		{
+			name: "女神酒池 · 三档（10000币）",
+			badge: "黄金去银",
+			desc: "人类彻底去银池（黄金 60% / 棱彩 40%）；每回合 100% 必出奇遇；全人类主动 E 技能冷却 -2s、移速 +0.05。",
+			cls: "ItemGold",
+		},
+		{
+			name: "女神酒池 · 四档（20000币）",
+			badge: "酒神降临",
+			desc: "爆率 0:4:6 且三选一必保底 ≥1 棱彩；每回合 100% 必出大型奇遇；全人类首张海克斯免费白嫖、全枪伤害累计 +15%！",
+			cls: "ItemPrism",
+		},
+	];
+	return [
+		{ sub: `人类 · 白银海克斯（共 ${hSilver.length} 张 · 常规爆率 50%）`, items: hSilver },
+		{ sub: `人类 · 黄金海克斯（共 ${hGold.length} 张 · 常规爆率 40%）`, items: hGold },
+		{ sub: `人类 · 棱彩海克斯（共 ${hPrism.length} 张 · 常规爆率 10%）`, items: hPrism },
+		{ sub: `僵尸海克斯全池（共 ${zAll.length} 张 · 银50% / 金30% / 彩20%）`, items: zAll },
+		{ sub: `酒馆奇遇全池（共 ${evAll.length} 个 · 小/大 6:4，出小下次必大）`, items: evAll },
+		{ sub: "酒诡海克斯 · 基础规则与女神酒池四档说明", items: rules },
+	];
+})();
+
+function buildDonateStatText() {
+	const cur = donatePool.currentInfo();
+	const nxt = donatePool.nextInfo();
+	return nxt
+		? `累计 ${donatePool.total} / ${nxt.need}（${cur ? cur.name : "未解锁"} · 详情见 !hks）`
+		: `累计 ${donatePool.total} · ★ 四档满级【${cur.name}】`;
+}
+
+function renderCodexDonateBar(slot, s, hud) {
+	if (!s || !hud) return;
+	const isHuman = s.team === TEAM_CT;
+	const bal = s.wallet.balance;
+	const t = donatePool.tier;
+	hud.SetDialogVariableStringForPlayer(slot, "codex_donate_stat", "c_don_stat", buildDonateStatText());
+	if (s.hudCache.codexDonTier !== t) {
+		s.hudCache.codexDonTier = t;
+		for (let i = 1; i <= 4; i++) {
+			hud.SetHasClassForPlayer(slot, `codex_don_seg_${i}`, "Active", t >= i);
+		}
+	}
+	hud.SetDialogVariableStringForPlayer(slot, "codex_don_all_lbl", "c_don_all", bal > 0 ? `全捐(${bal})` : "全捐");
+	hud.SetHasClassForPlayer(slot, "codex_donate_20", "Disabled", !isHuman || bal < 20);
+	hud.SetHasClassForPlayer(slot, "codex_donate_50", "Disabled", !isHuman || bal < 50);
+	hud.SetHasClassForPlayer(slot, "codex_donate_all", "Disabled", !isHuman || bal <= 0);
+}
+
+function renderShopDonateBar(slot, s, hud) {
+	if (!s || !hud) return;
+	const isHuman = s.team === TEAM_CT;
+	hud.SetHasClassForPlayer(slot, "shop_donate_bar", "Hidden", !isHuman);
+	if (!isHuman) return;
+	const bal = s.wallet.balance;
+	const t = donatePool.tier;
+	hud.SetDialogVariableStringForPlayer(slot, "shop_donate_stat", "s_don_stat", buildDonateStatText());
+	if (s.hudCache.shopDonTier !== t) {
+		s.hudCache.shopDonTier = t;
+		for (let i = 1; i <= 4; i++) {
+			hud.SetHasClassForPlayer(slot, `shop_don_seg_${i}`, "Active", t >= i);
+		}
+	}
+	hud.SetDialogVariableStringForPlayer(slot, "shop_don_all_lbl", "s_don_all", bal > 0 ? `全捐(${bal})` : "全捐");
+	hud.SetHasClassForPlayer(slot, "shop_donate_20", "Disabled", bal < 20);
+	hud.SetHasClassForPlayer(slot, "shop_donate_50", "Disabled", bal < 50);
+	hud.SetHasClassForPlayer(slot, "shop_donate_all", "Disabled", bal <= 0);
+}
+
+function renderCodexBankBar(slot, s, hud) {
+	if (!s || !hud) return;
+	if (!s.isBot && !s.vaultAcc && s.controller && s.controller.IsValid()) {
+		s.vaultAcc = vault.resolveAccount(s.controller);
+	}
+	const vBal = vault.getBalanceByAcc(s.vaultAcc);
+	const depNeed = Math.min(CFG.VAULT_DEPOSIT_STEP, Math.max(0, CFG.VAULT_CAP - vBal));
+	const canDep = vBal < CFG.VAULT_CAP && s.wallet.balance >= depNeed;
+	hud.SetDialogVariableStringForPlayer(slot, "codex_wallet_label", "c_wallet", `身上硬币：${s.wallet.balance}`);
+	hud.SetDialogVariableStringForPlayer(slot, "codex_bank_label", "c_bank", `金库余额：${vBal} / ${CFG.VAULT_CAP}（存 100 / 次 · 跨图永久保留 · 全回合随时可存）`);
+	hud.SetDialogVariableStringForPlayer(slot, "codex_dep_lbl", "c_dep_lbl", vBal >= CFG.VAULT_CAP ? "金库已满" : `存入 ${depNeed} 币`);
+	hud.SetHasClassForPlayer(slot, "codex_bank_deposit", "Disabled", !canDep);
+}
+
+function renderCodexPanel(slot, tabIdx, pageIdx = 0, feedbackMsg = null) {
+	const s = sessions.getBySlot(slot);
+	if (!s) return;
+	const hud = getShopHud();
+	if (!hud) return;
+	const tIdx = Math.max(0, Math.min(CODEX_TABS.length - 1, tabIdx | 0));
+	const tab = CODEX_TABS[tIdx];
+	const totalPages = Math.max(1, Math.ceil(tab.items.length / CODEX_PAGE_SIZE));
+	const pIdx = Math.max(0, Math.min(totalPages - 1, pageIdx | 0));
+	s.codexTab = tIdx;
+	s.codexPage = pIdx;
+
+	hud.SetDialogVariableStringForPlayer(slot, "codex_sub", "codex_sub", tab.sub);
+	for (let i = 0; i < CODEX_TABS.length; i++) {
+		hud.SetHasClassForPlayer(slot, `codex_tab_${i}`, "Active", i === tIdx);
+	}
+
+	const offset = pIdx * CODEX_PAGE_SIZE;
+	for (let i = 0; i < CODEX_PAGE_SIZE; i++) {
+		const item = tab.items[offset + i];
+		const cardId = `codex_item_${i}`;
+		hud.SetHasClassForPlayer(slot, cardId, "Hidden", !item);
+		if (!item) continue;
+		setExclusiveClass(hud, slot, cardId, CODEX_ITEM_CLASSES, item.cls);
+		hud.SetDialogVariableStringForPlayer(slot, `codex_item_name_${i}`, "c_name", item.name);
+		hud.SetDialogVariableStringForPlayer(slot, `codex_item_badge_${i}`, "c_badge", item.badge);
+		hud.SetDialogVariableStringForPlayer(slot, `codex_item_desc_${i}`, "c_desc", item.desc);
+	}
+
+	hud.SetDialogVariableStringForPlayer(slot, "codex_page_label", "c_page", `第 ${pIdx + 1} / ${totalPages} 页 · 本类共 ${tab.items.length} 项`);
+	hud.SetHasClassForPlayer(slot, "codex_page_prev", "Disabled", pIdx <= 0);
+	hud.SetHasClassForPlayer(slot, "codex_page_next", "Disabled", pIdx >= totalPages - 1);
+
+	renderCodexDonateBar(slot, s, hud);
+	renderCodexBankBar(slot, s, hud);
+	const fb = feedbackMsg !== null
+		? feedbackMsg
+		: "提示：输入 !hks 开关图鉴/存钱/捐币 · 聊天输入 !jk（或 !jk 数量 / !jk all）随时给女神酒池捐币！";
+	hud.SetDialogVariableStringForPlayer(slot, "codex_feedback", "c_fb", fb);
+}
+
+function openCodexPanel(controller, slot, tabIdx = null) {
+	if (!controller || !controller.IsValid()) return;
+	if (slot === undefined) slot = controller.GetPlayerSlot();
+	const pawn = controller.GetPlayerPawn();
+	const s = sessions.ensure(pawn, controller, slot);
+	if (!s || s.isBot) return;
+	const hud = getShopHud();
+	if (!hud) return;
+	if (!s.isBot) s.vaultAcc = vault.resolveAccount(controller);
+	if (s.shopOpen) {
+		hud.SetHasClassForPlayer(slot, "shop_panel", "Hidden", true);
+		s.shopOpen = false;
+	}
+	if (s.adminOpen) {
+		hud.SetHasClassForPlayer(slot, "admin_panel", "Hidden", true);
+		s.adminOpen = false;
+	}
+	if (tabIdx !== null) {
+		s.codexTab = tabIdx;
+		s.codexPage = 0;
+	} else if (s.team === TEAM_T && s.codexTab < 3) {
+		s.codexTab = 3;
+		s.codexPage = 0;
+	}
+	renderCodexPanel(slot, s.codexTab, s.codexPage);
+	hud.SetHasClassForPlayer(slot, "codex_panel", "Hidden", false);
+	hud.SetInputCaptureEnabled(slot, true);
+	s.codexOpen = true;
+}
+
+function closeCodexPanel(controller, slot) {
+	if (slot === undefined && controller && controller.IsValid()) slot = controller.GetPlayerSlot();
+	if (slot === undefined) return;
+	const s = sessions.getBySlot(slot);
+	const hud = getShopHud();
+	if (hud) {
+		hud.SetHasClassForPlayer(slot, "codex_panel", "Hidden", true);
+		if (!s || (!s.shopOpen && !s.adminOpen)) hud.SetInputCaptureEnabled(slot, false);
+	}
+	if (s) s.codexOpen = false;
+}
+
+function toggleCodexPanel(controller, slot) {
+	if (!controller || !controller.IsValid()) return;
+	if (slot === undefined) slot = controller.GetPlayerSlot();
+	const s = sessions.getBySlot(slot);
+	if (s && s.codexOpen) closeCodexPanel(controller, slot);
+	else openCodexPanel(controller, slot);
+}
+
+const ADMIN_EV_IDS = [
+	"double_coin", "prism_party", "free_reroll", "inf_ammo_pity", "all_dash", "all_prismatic",
+	"half_price", "goddess_treat", "reroll_frenzy", "blood_bounty", "turbo_party", "no_silver",
+	"firepower_feast", "extra_slot", "none",
+];
+
+function renderMikuButton(hud, slot) {
+	const on = roundState.mikuBannerOn;
+	hud.SetHasClassForPlayer(slot, "adm_miku_banner", "Active", on);
+	hud.SetDialogVariableStringForPlayer(slot, "adm_miku_label", "miku_label",
+		on ? "米库邀约 · 关闭横幅" : "米库邀约 · 开启横幅 30s");
+}
+
+// 独立全场横幅，不占用限时通知栏。提前收起再开时，旧计时器不能关掉新横幅。
+function setMikuBanner(on, feedback = "") {
+	if (roundState.mikuBannerOn === on) return true;
+	const hud = getPlayerHud();
+	if (!hud && on) return false;
+	roundState.mikuBannerOn = on;
+	const version = ++roundState.mikuBannerVersion;
+	if (hud) hud.SetHasClass("miku_banner", "Hidden", !on);
+	if (on) {
+		Instance.Delay(30).then(() => {
+			if (roundState.mikuBannerVersion !== version) return;
+			setMikuBanner(false, "米库邀约横幅已自动收起。");
+		});
+	}
+	if (feedback) {
+		const shop = getShopHud();
+		if (!shop) return true;
+		for (const [slot, s] of sessions.bySlot) {
+			if (!s.adminOpen) continue;
+			renderMikuButton(shop, slot);
+			shop.SetDialogVariableStringForPlayer(slot, "admin_feedback", "adm_fb", feedback);
+		}
+	}
+	return true;
+}
+
+function renderAdminPanel(slot, feedbackMsg = null) {
+	const s = sessions.getBySlot(slot);
+	if (!s) return;
+	const hud = getShopHud();
+	if (!hud) return;
+	const evTag = roundState.encounter ? roundState.encounter.tag : "普通回合";
+	const winSec = roundState.isHumanWindowOpen()
+		? `${Math.max(0, Math.ceil(roundState.humanDeadline - Instance.GetGameTime()))}s`
+		: "已关店";
+	hud.SetDialogVariableStringForPlayer(
+		slot,
+		"admin_status",
+		"adm_stat",
+		`当前奇遇：${evTag} · 酒池：${donatePool.total}(${donatePool.tier}档) · 人类商店：${winSec}`
+	);
+	const curEv = roundState.encounter?.id || "none";
+	for (const eid of ADMIN_EV_IDS) {
+		hud.SetHasClassForPlayer(slot, `adm_ev_${eid}`, "Active", eid === curEv);
+	}
+	hud.SetHasClassForPlayer(slot, "adm_self_wallkick", "Active", !!s.wallKickEnabled);
+	hud.SetHasClassForPlayer(slot, "adm_self_wallrun", "Active", !!s.wallRunEnabled);
+	renderMikuButton(hud, slot);
+	const fb = feedbackMsg !== null
+		? feedbackMsg
+		: "管理员控制台已就绪：点击任意按钮立即对全场生效（按右上角关闭退出）";
+	hud.SetDialogVariableStringForPlayer(slot, "admin_feedback", "adm_fb", fb);
+}
+
+function openAdminPanel(controller, slot) {
+	if (!controller || !controller.IsValid()) return;
+	if (slot === undefined) slot = controller.GetPlayerSlot();
+	const pawn = controller.GetPlayerPawn();
+	const s = sessions.ensure(pawn, controller, slot);
+	if (!s || s.isBot) return;
+	const hud = getShopHud();
+	if (!hud) return;
+	if (s.shopOpen) {
+		hud.SetHasClassForPlayer(slot, "shop_panel", "Hidden", true);
+		s.shopOpen = false;
+	}
+	if (s.codexOpen) {
+		hud.SetHasClassForPlayer(slot, "codex_panel", "Hidden", true);
+		s.codexOpen = false;
+	}
+	s.adminOpen = true;
+	renderAdminPanel(slot);
+	hud.SetHasClassForPlayer(slot, "admin_panel", "Hidden", false);
+	hud.SetInputCaptureEnabled(slot, true);
+}
+
+function closeAdminPanel(controller, slot) {
+	if (slot === undefined && controller && controller.IsValid()) slot = controller.GetPlayerSlot();
+	if (slot === undefined) return;
+	const s = sessions.getBySlot(slot);
+	const hud = getShopHud();
+	if (hud) {
+		hud.SetHasClassForPlayer(slot, "admin_panel", "Hidden", true);
+		if (!s || (!s.shopOpen && !s.codexOpen)) hud.SetInputCaptureEnabled(slot, false);
+	}
+	if (s) s.adminOpen = false;
+}
+
 /** 单面板 Per-Player 渲染器（每个 slot 独立读写同一组面板 ID） */
 function renderPromptForSlot(hud, s, isAliveHuman, isAliveZombie) {
 	const humanOk = roundState.isHumanWindowOpen();
@@ -1118,7 +1738,8 @@ function renderPlayerHud(controller, slot) {
 		hud.SetHasClassForPlayer(slot, "wallet_augments", "Hidden", augStr === "");
 	}
 
-	const noteStr = s.statusNote || "";
+	const payout = s.wallet.foresightNote;
+	const noteStr = payout && s.statusNote ? `${s.statusNote}\n${payout}` : payout || s.statusNote || "";
 	if (s.hudCache.note !== noteStr) {
 		s.hudCache.note = noteStr;
 		hud.SetDialogVariableStringForPlayer(slot, "wallet_note", "note", noteStr);
@@ -1349,20 +1970,193 @@ function resetSessionPerks(slot, s, pawn) {
 function grantGoddessGift(s, controller) {
 	if (!s) return;
 	const evId = roundState.encounter?.id;
+	let dirtyHud = false;
 	if ((evId === "goddess_treat" || evId === "inf_ammo_pity") && s.team === TEAM_T && !s.goddessZmGifted) {
 		s.goddessZmGifted = true;
 		s.wallet.deposit(evId === "inf_ammo_pity" ? 40 : 30);
-		if (controller && controller.IsValid()) {
-			sessions.hudDirty.delete(s.slot);
-			renderPlayerHud(controller, s.slot);
-			if (s.shopOpen) renderShopPanel(s.slot);
+		dirtyHud = true;
+	}
+	if (s.team === TEAM_CT && donatePool.tier >= 2 && !s.donateCoinGifted) {
+		s.donateCoinGifted = true;
+		s.wallet.deposit(30);
+		dirtyHud = true;
+	}
+	if (dirtyHud && controller && controller.IsValid()) {
+		sessions.hudDirty.delete(s.slot);
+		renderPlayerHud(controller, s.slot);
+		if (s.shopOpen) renderShopPanel(s.slot);
+	}
+	if (evId === "all_dash" && s.team === TEAM_CT && !s.eDashEnabled) {
+		s.active = true;
+		s.eDashEnabled = true;
+		s.eDashH = 650;
+		s.eDashZ = 300;
+		s.eDashCd = 10.0;
+		s.eDashReadyAt = 0;
+		s.eSprintHeld = false;
+		sessions.eSprintSet.add(s.slot);
+		if (!s.statusNote) s.statusNote = `按E大喷 (CD ${Math.round(s.effectiveActiveCd(10.0))}s) 就绪`;
+		sessions.markHudDirty(s.slot, s);
+	}
+}
+
+function applyDonateTierUpgrade(oldTier, newTier, triggerName = "") {
+	if (newTier <= oldTier) return;
+	if (newTier >= 1 && roundState.nextEncounterChance < 0.50) {
+		roundState.nextEncounterChance = 0.50;
+	}
+	for (const [slot, s] of sessions.bySlot) {
+		if (s.team !== TEAM_CT) continue;
+		const c = s.controller && s.controller.IsValid() ? s.controller : Instance.GetPlayerController(slot);
+		const p = c && c.IsValid() ? c.GetPlayerPawn() : null;
+		if (oldTier < 1 && newTier >= 1 && roundState.encounter?.id !== "free_reroll") {
+			s.freeRerolls += 2;
+		}
+		if (newTier >= 2 && !s.donateCoinGifted) {
+			s.donateCoinGifted = true;
+			s.wallet.deposit(30);
+		}
+		if (newTier >= 3 && p && p.IsValid() && p.IsAlive()) {
+			applyEffectiveSpeed(p, s);
+		}
+		if (c && c.IsValid()) {
+			sessions.markHudDirty(slot, s);
+			if (s.shopOpen) renderShopPanel(slot);
+		}
+	}
+	scheduler.wake();
+	const info = DONATE_TIERS[newTier - 1];
+	const top = donatePool.topDonor();
+	const who = triggerName ? `在 [${triggerName}] 投币推动下，` : "";
+	const topMsg = top ? `（榜一大哥：${top.name} 累计 ${top.amount} 币）` : "";
+	broadcastServerSay(
+		`★【女神酒池 · ${info.badge} ${info.name}】${who}酒池突破 ${info.need} 币！${info.desc}（持续至换图）${topMsg}`
+	);
+	Console.Log(`[BarDonate] 档位提升 ${oldTier} -> ${newTier} (${info.name}) | 累计=${donatePool.total}`);
+}
+
+function announceDonatePoolReminder(roundId) {
+	if (donatePool.tier <= 0) return;
+	const info = donatePool.currentInfo();
+	const nxt = donatePool.nextInfo();
+	if (!info) return;
+	Instance.Delay(3.5).then(() => {
+		if (roundState.ended || roundState.id !== roundId) return;
+		const nxtHint = nxt ? `｜距下档还差 ${Math.max(0, nxt.need - donatePool.total)} 币（!jk 捐币）` : "｜已满级！";
+		broadcastServerSay(`★【女神酒池 · ${info.badge} ${info.name} 生效中】${info.short}${nxtHint}`);
+	});
+}
+
+function handleDonateCoins(player, slot, amountSpec, source = "chat") {
+	if (!player || !player.IsValid()) return;
+	const pawn = player.GetPlayerPawn();
+	const s = sessions.ensure(pawn, player, slot);
+	if (!s || s.isBot) return;
+	const showErr = (msg) => {
+		const hud = getShopHud();
+		if (!hud) return;
+		if (source === "shop") {
+			s.lastFeedback = msg;
+			hud.SetDialogVariableStringForPlayer(slot, "feedback_text", "feedback", msg);
+		} else if (source === "codex") {
+			hud.SetDialogVariableStringForPlayer(slot, "codex_feedback", "c_fb", msg);
+		}
+	};
+	const team = (pawn && pawn.IsValid()) ? pawn.GetTeamNumber() : player.GetTeamNumber();
+	if (team !== TEAM_CT && s.team !== TEAM_CT) {
+		showErr("梵·醺儿：「只有人类阵营才能给女神酒池捐币哦～」");
+		return;
+	}
+	const now = Instance.GetGameTime();
+	if (now < s.donateCdUntil) {
+		showErr("梵·醺儿：「别点太快啦，稍微歇半秒再捐～」");
+		return;
+	}
+	const bal = s.wallet.balance;
+	if (bal <= 0) {
+		showErr("梵·醺儿：「身上还没有硬币呢，先打僵尸赚点币再来吧～」");
+		return;
+	}
+	let amount = 0;
+	if (amountSpec === "all") {
+		amount = bal;
+	} else if (amountSpec === "default") {
+		amount = Math.min(50, bal);
+	} else {
+		amount = Math.floor(Number(amountSpec) || 0);
+	}
+	if (amount <= 0) {
+		showErr("梵·醺儿：「捐币数量需要大于 0 哦～」");
+		return;
+	}
+	if (bal < amount) {
+		showErr(`梵·醺儿：「身上硬币不够呢（当前余额 ${bal} 币，无法捐赠 ${amount} 币）」`);
+		return;
+	}
+	if (!s.wallet.spend(amount)) return;
+	s.donateCdUntil = now + 0.5;
+	const pName = String(player.GetPlayerName() || `Player#${slot}`).trim() || `Player#${slot}`;
+	const oldTier = donatePool.tier;
+	donatePool.total += amount;
+	donatePool.donors.set(pName, (donatePool.donors.get(pName) || 0) + amount);
+	const newTier = donatePool.computeTier(donatePool.total);
+	donatePool.tier = newTier;
+
+	sessions.hudDirty.delete(slot);
+	renderPlayerHud(player, slot);
+
+	if (newTier > oldTier) {
+		applyDonateTierUpgrade(oldTier, newTier, pName);
+	}
+
+	const nxt = donatePool.nextInfo();
+	const nextStr = nxt ? `距下档(${nxt.need})还差 ${Math.max(0, nxt.need - donatePool.total)} 币` : "已满级四档";
+	const okMsg = `梵·醺儿：「感谢投喂 ${amount} 硬币！酒池累计 ${donatePool.total} 币（${nextStr}）♪」`;
+	const hud = getShopHud();
+	if (source === "shop") {
+		if (newTier > oldTier) {
+			renderShopPanel(slot, okMsg);
+		} else {
+			renderShopBalanceQuick(slot);
+			if (hud) {
+				s.lastFeedback = okMsg;
+				hud.SetDialogVariableStringForPlayer(slot, "feedback_text", "feedback", okMsg);
+			}
+		}
+	} else if (source === "codex") {
+		if (hud) {
+			renderCodexDonateBar(slot, s, hud);
+			renderCodexBankBar(slot, s, hud);
+			hud.SetDialogVariableStringForPlayer(slot, "codex_feedback", "c_fb", okMsg);
+		}
+	} else {
+		if (s.shopOpen) {
+			if (newTier > oldTier) renderShopPanel(slot, okMsg);
+			else {
+				renderShopBalanceQuick(slot);
+				if (hud) {
+					s.lastFeedback = okMsg;
+					hud.SetDialogVariableStringForPlayer(slot, "feedback_text", "feedback", okMsg);
+				}
+			}
+		}
+		if (s.codexOpen && hud) {
+			renderCodexDonateBar(slot, s, hud);
+			renderCodexBankBar(slot, s, hud);
+			hud.SetDialogVariableStringForPlayer(slot, "codex_feedback", "c_fb", okMsg);
+		}
+		if (newTier === oldTier) {
+			s.statusNote = `已捐 ${amount} 币 · 酒池 ${donatePool.total}`;
+			sessions.markHudDirty(slot, s);
+			renderPlayerHud(player, slot);
 		}
 	}
 }
 
 function pickWeightedEncounter() {
 	const mustBig = roundState.nextEncounterMustBeBig;
-	const pickBig = mustBig || Math.random() >= 0.60; // 6:4 开（小 60% / 大 40%），出小后下次必大
+	const bigThreshold = donatePool.tier >= 2 ? 0.30 : 0.60; // 默认 6:4，二档起大奇遇 70%（3:7），四档必大
+	const pickBig = donatePool.tier >= 4 || mustBig || Math.random() >= bigThreshold;
 	let pool = pickBig ? BIG_ENCOUNTERS : SMALL_ENCOUNTERS;
 	if (pool.length === 0) pool = ENCOUNTERS;
 	const fresh = pool.length > 1 ? pool.filter((e) => e.id !== roundState.lastEncounterId) : pool;
@@ -1388,13 +2182,15 @@ function rollRoundEncounter(forcedId = null) {
 		return null;
 	}
 
-	const chance = roundState.nextEncounterChance;
+	const chance = donatePool.tier >= 3
+		? 1.0
+		: (donatePool.tier >= 1 ? Math.max(0.50, roundState.nextEncounterChance) : roundState.nextEncounterChance);
 	if (chance > 0 && Math.random() < chance) {
 		const wasPityBig = roundState.nextEncounterMustBeBig;
 		roundState.encounter = pickWeightedEncounter();
-		roundState.nextEncounterChance = 0.0;
-		const tierLabel = roundState.encounter.tier === "big" ? (wasPityBig ? "大活动·保底必出" : "大活动") : "小活动";
-		Console.Log(`[BarEvent] 触发${tierLabel}【${roundState.encounter.tag}】（本把 ${Math.round(chance * 100)}%），下把必定普通 (0%) | 下次奇遇必大=${roundState.nextEncounterMustBeBig ? "是" : "否"}`);
+		roundState.nextEncounterChance = donatePool.tier >= 1 ? 0.50 : 0.0;
+		const tierLabel = roundState.encounter.tier === "big" ? (donatePool.tier >= 4 ? "大活动·四档必大" : (wasPityBig ? "大活动·保底必出" : "大活动")) : "小活动";
+		Console.Log(`[BarEvent] 触发${tierLabel}【${roundState.encounter.tag}】（本把 ${Math.round(chance * 100)}%），下把概率=${Math.round(roundState.nextEncounterChance * 100)}% | 酒池=${donatePool.tier}档`);
 	} else {
 		roundState.encounter = null;
 		roundState.nextEncounterChance = (chance <= 0.001)
@@ -1428,21 +2224,37 @@ function announceEncounter(roundId, immediate = false) {
 function rollTier(team = TEAM_CT) {
 	if (roundState.encounter?.id === "all_prismatic") return "prismatic";
 	const r = Math.random();
-	if (roundState.encounter?.id === "no_silver") {
-		return r < 0.75 ? "gold" : "prismatic";
-	}
-	if (roundState.encounter?.id === "prism_party") {
-		if (r < 0.35) return "silver";
-		if (r < 0.70) return "gold";
-		return "prismatic";
-	}
+	const evId = roundState.encounter?.id;
 	if (team === TEAM_T) {
+		if (evId === "no_silver") return r < 0.75 ? "gold" : "prismatic";
+		if (evId === "prism_party") {
+			if (r < 0.35) return "silver";
+			if (r < 0.70) return "gold";
+			return "prismatic";
+		}
 		if (r < 0.50) return "silver";
 		if (r < 0.80) return "gold";
 		return "prismatic";
 	}
-	if (r < 0.60) return "silver";
-	if (r < 0.90) return "gold";
+	// 人类：根据女神酒池档位动态升档，奇遇永不反向降级
+	const base = donatePool.humanOdds();
+	let silver = base.silver;
+	let prism = base.prism;
+	if (evId === "no_silver") {
+		silver = 0;
+		prism = Math.max(0.25, prism);
+	} else if (evId === "prism_party") {
+		if (donatePool.tier === 0) {
+			silver = 0.35;
+			prism = 0.30;
+		} else {
+			prism = Math.min(0.85, prism + 0.15);
+			silver = Math.max(0, silver - 0.15);
+		}
+	}
+	const gold = Math.max(0, 1 - silver - prism);
+	if (r < silver) return "silver";
+	if (r < silver + gold) return "gold";
 	return "prismatic";
 }
 
@@ -1450,7 +2262,9 @@ function cardPoolForTeam(team) {
 	return team === TEAM_T ? ZOMBIE_CARDS : HUMAN_CARDS;
 }
 
+const FORESIGHT_CARDS = ["g_foresight", "p_foresight"];
 const MUTUAL_EXCLUDE_PAIRS = [
+	FORESIGHT_CARDS,
 	["p_dash_launch", "g_dash_mini"],
 ];
 
@@ -1468,7 +2282,12 @@ function expandExclusions(excludeSet) {
 }
 
 function drawCard(team, excludeSet, forcedTier = null, primaryAvoid = null, secondaryAvoid = null) {
-	const blocked = expandExclusions(excludeSet);
+	let blocked = expandExclusions(excludeSet);
+	if (team === TEAM_CT && roundState.encounter?.id === "all_dash") {
+		if (blocked === excludeSet) blocked = new Set(excludeSet);
+		blocked.add("p_dash_launch");
+		blocked.add("g_dash_mini");
+	}
 	const tier = forcedTier || rollTier(team);
 	const src = cardPoolForTeam(team);
 	const inTier = src.filter((c) => c.tier === tier && !blocked.has(c.id));
@@ -1484,17 +2303,48 @@ function drawCard(team, excludeSet, forcedTier = null, primaryAvoid = null, seco
 	}
 	if (pool.length === 0) pool = src.filter((c) => !blocked.has(c.id));
 	if (pool.length === 0) return null;
-	return pool[Math.floor(Math.random() * pool.length)];
+	let totalW = 0;
+	for (let i = 0; i < pool.length; i++) totalW += (pool[i].weight ?? 1.0);
+	let pick = Math.random() * totalW;
+	for (let i = 0; i < pool.length; i++) {
+		pick -= (pool[i].weight ?? 1.0);
+		if (pick <= 0) return pool[i];
+	}
+	return pool[pool.length - 1];
+}
+
+function pickedForesightThisRound(s) {
+	return FORESIGHT_CARDS.some(id => s.roundPickedCards.has(id));
+}
+
+// 本回合选过即互斥，感染、复活或清空技能不会解除；上回合待返款不影响本回合选卡。
+function cardExclusions(s) {
+	const used = new Set(s.ownedCards);
+	if (pickedForesightThisRound(s)) {
+		for (const id of FORESIGHT_CARDS) used.add(id);
+	}
+	return used;
 }
 
 function dealThreeCards(s, primaryAvoid = null) {
-	const used = new Set(s.ownedCards);
+	const used = cardExclusions(s);
 	const out = [];
 	for (let i = 0; i < 3; i++) {
 		const card = drawCard(s.team, used, null, primaryAvoid, s.prevRoundAvoid);
 		if (card) {
 			out.push(card.id);
 			used.add(card.id);
+		}
+	}
+	// 酒池四档保底：人类每次三选一至少包含 1 张棱彩卡
+	if (s.team === TEAM_CT && donatePool.tier >= 4 && out.length > 0) {
+		const hasPrism = out.some((cid) => CARD_INDEX.get(cid)?.tier === "prismatic");
+		if (!hasPrism) {
+			const prismCard = drawCard(s.team, used, "prismatic", primaryAvoid, s.prevRoundAvoid);
+			if (prismCard && prismCard.tier === "prismatic") {
+				const repIdx = Math.floor(Math.random() * out.length);
+				out[repIdx] = prismCard.id;
+			}
 		}
 	}
 	s.offeredCards = out;
@@ -1519,7 +2369,7 @@ function allRerollCost(s) {
 }
 
 function maxExtraBuys(s) {
-	const bonus = roundState.extraSlotBonus();
+	const bonus = roundState.extraSlotBonus(s);
 	if (s.team === TEAM_T) {
 		return (roundState.bossStarted ? CFG.ZM_BUY_COSTS.length : CFG.ZM_PRE_BOSS_EXTRA_CAP) + bonus;
 	}
@@ -1528,7 +2378,7 @@ function maxExtraBuys(s) {
 
 function nextBuyCost(s) {
 	const zm = s.team === TEAM_T;
-	if (!zm && s.extraPurchases === 0 && roundState.encounter?.id === "goddess_treat") {
+	if (!zm && s.extraPurchases === 0 && (roundState.encounter?.id === "goddess_treat" || donatePool.tier >= 4)) {
 		return 0;
 	}
 	const table = zm ? CFG.ZM_BUY_COSTS : CFG.CT_BUY_COSTS;
@@ -1553,8 +2403,13 @@ function renderShopPanel(slot, feedbackMsg) {
 
 	const isZm = s.team === TEAM_T;
 	const evTag = roundState.encounter ? ` · ★奇遇：${roundState.encounter.tag}` : "";
+	const donTag = (!isZm && donatePool.tier > 0) ? ` · 酒池${donatePool.tier}档` : "";
 	hud.SetDialogVariableStringForPlayer(slot, "balance_label", "coins", String(s.wallet.balance));
-	const slotBonus = roundState.extraSlotBonus();
+	// 只统计已完成的三选一。赠卡不占槽，僵尸首张免费卡占一槽。
+	const freeSlot = isZm && s.freeOfferUsed ? 1 : 0;
+	const pendingBuy = s.picking && (!isZm || s.freeOfferUsed) ? 1 : 0;
+	const usedSlots = s.extraPurchases + freeSlot - pendingBuy;
+	const slotBonus = roundState.extraSlotBonus(s);
 	const ctMax = CFG.CT_BUY_COSTS.length + slotBonus;
 	const zmPreCap = CFG.ZM_PRE_BOSS_EXTRA_CAP + 1 + slotBonus;
 	const zmFullCap = CFG.ZM_BUY_COSTS.length + 1 + slotBonus;
@@ -1564,24 +2419,24 @@ function renderShopPanel(slot, feedbackMsg) {
 		slot,
 		"slot_info",
 		"slot_info",
-		(isZm ? `僵尸海克斯 · 已选 ${s.ownedCards.length}/${zmCap} 个${zmCapHint}` : `人类海克斯 · 已选 ${s.ownedCards.length}/${ctMax} 个`) + evTag
+		(isZm ? `僵尸海克斯 · 已选 ${usedSlots}/${zmCap} 个${zmCapHint}` : `人类海克斯 · 已选 ${usedSlots}/${ctMax} 个`) + donTag + evTag
 	);
 	hud.SetHasClassForPlayer(slot, "weapon_box", "Hidden", isZm);
-	const showPity = !isZm && roundState.encounter?.id === "inf_ammo_pity";
-	hud.SetHasClassForPlayer(slot, "inf_pity_bar", "Hidden", !showPity);
-	if (showPity) {
+	hud.SetHasClassForPlayer(slot, "inf_pity_bar", "Hidden", s.team !== TEAM_CT);
+	if (s.team === TEAM_CT) {
+		const price = roundState.infiniteAmmoPrice();
 		const hasFullInf = s.ammoMode === 2;
 		hud.SetDialogVariableStringForPlayer(
 			slot,
 			"inf_pity_lbl",
 			"inf_pity_lbl",
-			hasFullInf ? "已拥有无限子弹" : `购买无限子弹 (${CFG.INF_AMMO_PITY_PRICE}币)`
+			hasFullInf ? "已拥有无限子弹" : `购买无限子弹（${price} 硬币）`
 		);
 		hud.SetHasClassForPlayer(
 			slot,
 			"buy_inf_ammo_pity",
 			"Disabled",
-			hasFullInf || s.wallet.balance < CFG.INF_AMMO_PITY_PRICE
+			hasFullInf || s.wallet.balance < price
 		);
 	}
 
@@ -1610,7 +2465,7 @@ function renderShopPanel(slot, feedbackMsg) {
 			? `★ 奇遇【${roundState.encounter.tag}】：${roundState.encounter.shortDesc}`
 			: (isZm
 				? "僵尸 5:3:2（银50% / 金30% / 彩20%）· 僵尸半价 · 每次刷新翻倍（无封顶）"
-				: "全池概率（银60% / 金30% / 彩10%）· 已选不重复 · 15币起每次翻倍（无封顶）");
+				: `${donatePool.humanOdds().label} · 已选不重复 · 15币起每次翻倍（无封顶）`);
 		hud.SetDialogVariableStringForPlayer(slot, "reroll_hint", "rr_hint", hint);
 		hud.SetDialogVariableStringForPlayer(slot, "reroll_all_lbl", "rr_all", aLbl);
 		hud.SetHasClassForPlayer(slot, "hex_reroll_all", "Disabled", !canAll);
@@ -1651,8 +2506,10 @@ function renderShopPanel(slot, feedbackMsg) {
 				: (isZm
 					? "点击右侧可花硬币追加海克斯三选一"
 					: (cost === 0
-						? "★ 女神请客奇遇生效！右侧可免费开启首张海克斯三选一"
-						: `点击右侧花费 ${cost} 硬币开启海克斯三选一${roundState.encounter ? `（奇遇：${roundState.encounter.shortDesc}）` : "（50 / 100 / 200 币）"}`))
+						? (donatePool.tier >= 4 && roundState.encounter?.id !== "goddess_treat"
+							? "★ 女神酒池四档生效！右侧可免费开启首张海克斯三选一"
+							: "★ 女神请客奇遇生效！右侧可免费开启首张海克斯三选一")
+						: `点击右侧花费 ${cost} 硬币开启海克斯三选一${roundState.encounter ? `（奇遇：${roundState.encounter.shortDesc}）` : `（${CFG.CT_BUY_COSTS.join(" / ")} 币）`}`))
 		);
 		if (s.extraPurchases >= maxExtraBuys(s)) {
 			const lockedBeforeBoss = isZm && !roundState.bossStarted && s.extraPurchases < (CFG.ZM_BUY_COSTS.length + slotBonus);
@@ -1668,7 +2525,10 @@ function renderShopPanel(slot, feedbackMsg) {
 		}
 	}
 
-	// 金库栏
+	// 金库栏（若账户缓存为空则即时重解析，避免进服首帧昵称未就绪导致一直显示 0/300）
+	if (!s.isBot && !s.vaultAcc && s.controller && s.controller.IsValid()) {
+		s.vaultAcc = vault.resolveAccount(s.controller);
+	}
 	const vBal = vault.getBalanceByAcc(s.vaultAcc);
 	const remainWd = Math.max(0, CFG.VAULT_WITHDRAW_ROUND_CAP - s.wallet.withdrawnThisRound);
 	const depNeed = Math.min(CFG.VAULT_DEPOSIT_STEP, Math.max(0, CFG.VAULT_CAP - vBal));
@@ -1678,6 +2538,7 @@ function renderShopPanel(slot, feedbackMsg) {
 	hud.SetDialogVariableStringForPlayer(slot, "btn_lbl_withdraw", "wd_lbl", remainWd <= 0 ? "本局已取" : `取 ${Math.min(remainWd, vBal || remainWd)}`);
 	hud.SetHasClassForPlayer(slot, "bank_deposit", "Disabled", !(vBal < CFG.VAULT_CAP && s.wallet.balance >= depNeed));
 	hud.SetHasClassForPlayer(slot, "bank_withdraw", "Disabled", !(remainWd > 0 && vBal > 0));
+	renderShopDonateBar(slot, s, hud);
 
 	if (feedbackMsg !== undefined) {
 		s.lastFeedback = feedbackMsg;
@@ -1704,15 +2565,19 @@ function renderShopBalanceQuick(slot) {
 	} else if (s.extraPurchases < maxExtraBuys(s)) {
 		hud.SetHasClassForPlayer(slot, "hex_buy_extra", "Disabled", s.wallet.balance < nextBuyCost(s));
 	}
+	if (!s.isBot && !s.vaultAcc && s.controller && s.controller.IsValid()) {
+		s.vaultAcc = vault.resolveAccount(s.controller);
+	}
 	const vBal = vault.getBalanceByAcc(s.vaultAcc);
 	const depNeed = Math.min(CFG.VAULT_DEPOSIT_STEP, Math.max(0, CFG.VAULT_CAP - vBal));
 	hud.SetHasClassForPlayer(slot, "bank_deposit", "Disabled", !(vBal < CFG.VAULT_CAP && s.wallet.balance >= depNeed));
-	if (s.team === TEAM_CT && roundState.encounter?.id === "inf_ammo_pity") {
+	if (s.team === TEAM_CT) {
+		renderShopDonateBar(slot, s, hud);
 		hud.SetHasClassForPlayer(
 			slot,
 			"buy_inf_ammo_pity",
 			"Disabled",
-			s.ammoMode === 2 || s.wallet.balance < CFG.INF_AMMO_PITY_PRICE
+			s.ammoMode === 2 || s.wallet.balance < roundState.infiniteAmmoPrice()
 		);
 	}
 }
@@ -1727,11 +2592,21 @@ function openShopPanel(pawn, controller, slot) {
 	const hud = getShopHud();
 	if (!hud) return;
 
+	if (!s.isBot) s.vaultAcc = vault.resolveAccount(controller);
+
 	if (team === TEAM_T && !s.freeOfferUsed && s.offeredCards.length === 0) {
 		dealThreeCards(s);
 	}
 
 	// 注意：开面板不修改玩家移动类型，避免强制定身与僵尸免疫击退
+	if (s.codexOpen) {
+		hud.SetHasClassForPlayer(slot, "codex_panel", "Hidden", true);
+		s.codexOpen = false;
+	}
+	if (s.adminOpen) {
+		hud.SetHasClassForPlayer(slot, "admin_panel", "Hidden", true);
+		s.adminOpen = false;
+	}
 	hud.SetHasClassForPlayer(slot, "shop_panel", "Hidden", false);
 	hud.SetInputCaptureEnabled(slot, true);
 	s.shopOpen = true;
@@ -1747,7 +2622,7 @@ function closeShopPanel(controller, slot) {
 	const hud = getShopHud();
 	if (hud) {
 		hud.SetHasClassForPlayer(slot, "shop_panel", "Hidden", true);
-		hud.SetInputCaptureEnabled(slot, false);
+		if (!s || (!s.codexOpen && !s.adminOpen)) hud.SetInputCaptureEnabled(slot, false);
 	}
 	if (s) s.shopOpen = false;
 	if (controller && controller.IsValid()) renderPlayerHud(controller, slot);
@@ -1762,6 +2637,8 @@ function closeHumanPanels() {
 function closeAllPanels() {
 	for (const [slot, s] of sessions.bySlot) {
 		if (s.shopOpen) closeShopPanel(s.controller, slot);
+		if (s.codexOpen) closeCodexPanel(s.controller, slot);
+		if (s.adminOpen) closeAdminPanel(s.controller, slot);
 	}
 }
 
@@ -1912,7 +2789,18 @@ function healRegen(pawn, s) {
 	if (hp > 0 && hp < maxHp) pawn.SetHealth(Math.min(maxHp, hp + amount));
 }
 
+function foresightError(s) {
+	if (s.team !== TEAM_CT) return "高瞻远瞩仅限人类选择。";
+	if (pickedForesightThisRound(s)) return "本回合已选择高瞻远瞩，黄金和棱彩版本每回合只能选一次。";
+	if (s.wallet.balance < 1) return "身上没有可投入的硬币，请先赚币、从金库取款或选择其他卡。";
+	return "";
+}
+
 function activateCard(cardId, slot, s, pawn) {
+	if (FORESIGHT_CARDS.includes(cardId)) {
+		const error = foresightError(s);
+		if (error) return error;
+	}
 	const now = Instance.GetGameTime();
 	if (!s.ownedCards.includes(cardId)) s.ownedCards.push(cardId);
 	s.roundPickedCards.add(cardId);
@@ -1960,7 +2848,7 @@ function activateCard(cardId, slot, s, pawn) {
 		case "s_tip":
 			s.wallet.deposit(50);
 			s.freeRerolls += 1;
-			msg = "梵·醺儿：「加倍小费到手！+50 硬币，还多送你 1 次免费刷新♪」";
+			msg = "梵·醺儿：「加倍小费！+50 硬币、1 次免费刷新，本回合海克斯槽位 +1♪」";
 			break;
 		case "s_jump":
 			s.gravity = Math.max(CFG.MIN_GRAVITY, Number((s.gravity - 0.10).toFixed(2)));
@@ -1998,7 +2886,7 @@ function activateCard(cardId, slot, s, pawn) {
 		case "s_vip_reroll":
 			s.freeRerolls += 3;
 			s.wallet.deposit(20);
-			msg = "梵·醺儿：「欢迎酒馆熟客～立刻送你 +3 次免费刷新和 +20 硬币♪」";
+			msg = "梵·醺儿：「洗牌熟客！+20 硬币、3 次免费刷新，本回合海克斯槽位 +1♪」";
 			break;
 		case "s_mystery_drink": {
 			const reward = 20 + Math.floor(Math.random() * 81);
@@ -2092,10 +2980,18 @@ function activateCard(cardId, slot, s, pawn) {
 			if (!s.hpCapped50) raiseHumanMaxHp(pawn, 125);
 			msg = "梵·醺儿：「血腥玛丽！每命中僵尸 6 发回 1 HP，血上限 125！」";
 			break;
+		case "g_foresight":
+		case "p_foresight": {
+			const nextRound = cardId === "p_foresight";
+			const principal = s.wallet.investForesight(nextRound);
+			const when = nextRound ? "下回合" : "两回合后";
+			msg = `梵·醺儿：「${CARD_INDEX.get(cardId).name}！已投入 ${principal} 硬币，${when}开局返还 ${principal * 2} 硬币♪」`;
+			break;
+		}
 		case "g_greed":
 			s.greedCup = true;
 			s.killBounty += 10;
-			msg = "梵·醺儿：「贪婪之杯！获币翻倍（10发=1币），击杀僵尸再赏 +10 币！」";
+			msg = `梵·醺儿：「贪婪之杯！每命中僵尸 ${CFG.SHOTS_PER_COIN_GREED} 次获得 1 硬币，击杀僵尸再赏 +10 币！」`;
 			break;
 		case "g_glide":
 			s.glideEnabled = true;
@@ -2226,19 +3122,20 @@ function activateCard(cardId, slot, s, pawn) {
 			sessions.timedAmmo.delete(slot);
 			sessions.fullInfAmmo.add(slot);
 			s.heEnabled = true;
-			s.heInterval = Math.min(s.heInterval, 8.0);
+			s.heInterval = Math.min(s.heInterval, 15.0);
 			s.nextHeAt = now + s.heInterval;
 			sessions.heSet.add(slot);
 			giveHeIfMissing(pawn);
 			s.juggernautSlow = true;
 			applyEffectiveSpeed(pawn, s);
 			fillAllPawnGuns(pawn, true);
-			msg = "梵·醺儿：「棱彩 · 重炮狂潮！内格夫 + 真无限子弹 + 每 8 秒高爆雷！」";
+			msg = "梵·醺儿：「棱彩 · 重炮狂潮！内格夫 + 真无限子弹 + 每 15 秒高爆雷！」";
 			break;
 		case "p_bundle": {
 			const extraNames = [];
-			for (const tier of ["silver", "silver", "gold"]) {
-				const extra = drawCard(TEAM_CT, new Set(s.ownedCards), tier);
+			for (const tier of ["silver", "gold", "gold"]) {
+				// 随机赠卡不能替玩家决定投入全部硬币。
+				const extra = drawCard(TEAM_CT, new Set([...s.ownedCards, ...FORESIGHT_CARDS]), tier);
 				if (extra) {
 					activateCard(extra.id, slot, s, pawn);
 					extraNames.push(extra.name);
@@ -2284,8 +3181,8 @@ function activateCard(cardId, slot, s, pawn) {
 			break;
 		case "p_nuke_nade":
 			s.nukeGrenade = true;
-			s.statusNote = "核弹雷就绪：丢雷 20% 秒杀僵尸";
-			msg = "梵·醺儿：「棱彩 · 核弹雷激活！每次丢出高爆雷都有 20% 概率化作核弹，秒杀炸中的僵尸♪」";
+			s.statusNote = "核弹雷就绪：丢雷 10% 秒杀僵尸";
+			msg = "梵·醺儿：「棱彩 · 核弹雷激活！每次丢出高爆雷都有 10% 概率化作核弹，秒杀炸中的僵尸♪」";
 			break;
 		case "p_e_sprint":
 			s.eSprintEnabled = true;
@@ -2371,7 +3268,7 @@ function activateCard(cardId, slot, s, pawn) {
 			s.freeRerolls += 2;
 			s.zmTankReduce = Math.min(CFG.MAX_ZM_TANK_REDUCE, Number((s.zmTankReduce + 0.50).toFixed(2)));
 			const unit = Math.max(3000, Math.round(CFG.ZM_TANK_DMG_UNIT * (1 - s.zmTankReduce)));
-			msg = `梵·醺儿：「棱彩 · 尸王印钞机！立刻 +100 硬币、+2 次免费刷新，当前每承受 ${unit} 伤害 = +1 币（复活保留）♪」`;
+			msg = `梵·醺儿：「棱彩 · 尸王印钞机！+100 硬币、2 次免费刷新，本回合槽位 +1，当前每承受 ${unit} 伤害 = +1 币（复活保留）♪」`;
 			break;
 		}
 		case "zm_p_sprint":
@@ -2512,6 +3409,7 @@ const scheduler = {
 							const curVel = p.GetAbsVelocity();
 							const vz = Math.min(Math.max(450, s.eDashZ), Math.max(curVel.z, 0) + s.eDashZ);
 							try { p.Teleport({ velocity: { x: vx, y: vy, z: vz } }); } catch (e) {}
+							playDashJetSfx(p);
 							const dashCd = s.effectiveActiveCd(s.eDashCd);
 							s.eDashReadyAt = now + dashCd;
 							const dTag = s.eDashH >= 500 ? "嘉豪大喷" : "威龙小喷";
@@ -2821,6 +3719,7 @@ const scheduler = {
 				if (s && !s.isBot && s.controller && s.controller.IsValid() && s.controller.IsConnected()) {
 					renderPlayerHud(s.controller, slot);
 					if (s.shopOpen) renderShopBalanceQuick(slot);
+					if (s.codexOpen) renderCodexBankBar(slot, s, getShopHud());
 					processed++;
 					if (processed >= CFG.HUD_BATCH_PER_TICK) break;
 				}
@@ -3033,9 +3932,9 @@ Instance.OnScriptInput("bar_boss_started", () => {
 		if (s.team !== TEAM_T) continue;
 		const c = s.controller;
 		if (!c || !c.IsValid() || !c.IsConnected()) continue;
-		if (s.shopOpen) renderShopPanel(slot, "梵·醺儿：「Boss 战打响啦！后 3 层僵尸海克斯（第 8～10 张）现已解锁♪」");
+		if (s.shopOpen) renderShopPanel(slot, "梵·醺儿：「Boss 战打响啦！僵尸最后 3 个海克斯槽位已解锁♪」");
 		if (hud) {
-			hud.SetDialogVariableStringForPlayer(slot, "bar_toast_text", "toast_msg", "【僵尸海克斯解锁】Boss 战已开始！现已解锁第 8～10 张海克斯购买权限！");
+			hud.SetDialogVariableStringForPlayer(slot, "bar_toast_text", "toast_msg", "【僵尸海克斯解锁】Boss 战已开始！现已解锁最后 3 个海克斯槽位！");
 			for (const cls of TOAST_CLASSES) hud.SetHasClassForPlayer(slot, "bar_toast", cls, cls === "ToastPrism");
 			hud.SetHasClassForPlayer(slot, "bar_toast", "Hidden", false);
 			zmNotified = true;
@@ -3047,7 +3946,7 @@ Instance.OnScriptInput("bar_boss_started", () => {
 			hideAllHudToasts();
 		});
 	}
-	Console.Log("[BarHks] Boss 战开始，已解锁僵尸第 8～10 张海克斯购买权限。");
+	Console.Log("[BarHks] Boss 战开始，已解锁僵尸最后 3 个海克斯槽位。");
 });
 
 Instance.OnScriptInput("bar_clear_all_perks", () => {
@@ -3061,6 +3960,269 @@ Instance.OnScriptInput("bar_clear_all_perks", () => {
 		});
 	}
 });
+
+// 管理员面板开关 I/O：和 bar_shop_open 完全一致（谁按按钮就为谁打开，点右上角关闭）
+Instance.OnScriptInput("bar_admin_open", ({ activator }) => {
+	Console.Log(`[BarAdmin] 收到 bar_admin_open | activator=${activator ? activator.GetClassName?.() : "null"}`);
+	if (!activator || !activator.IsValid()) return;
+	const p = activator instanceof CSPlayerPawn ? activator : activator.GetPlayerPawn?.();
+	const c = (p && p.IsValid())
+		? p.GetPlayerController()
+		: (typeof activator.GetPlayerSlot === "function" ? activator : null);
+	if (!c || !c.IsValid()) {
+		Console.Log("[BarAdmin] 未能解析按下按钮的玩家 Controller");
+		return;
+	}
+	const slot = c.GetPlayerSlot();
+	const s = sessions.ensure(p, c, slot);
+	if (!s || s.isBot) return;
+	if (s.adminOpen) renderAdminPanel(slot);
+	else openAdminPanel(c, slot);
+});
+
+function applyEncounterForced(key) {
+	const ev = rollRoundEncounter(key);
+	if (key !== "none" && key !== "normal" && key !== "off" && !ev) {
+		return { ok: false, ev: null };
+	}
+	for (const [slot, s] of sessions.bySlot) {
+		const c = s.controller;
+		if (!c || !c.IsValid()) continue;
+		const p = c.GetPlayerPawn();
+		if (ev?.id === "reroll_frenzy" && s.freeRerolls < 4) s.freeRerolls = 4;
+		if (ev?.id === "free_reroll" && s.freeRerolls < 10) s.freeRerolls = 10;
+		grantGoddessGift(s, c);
+		if (p && p.IsValid() && p.IsAlive()) {
+			applyEffectiveSpeed(p, s);
+			if (p.GetTeamNumber() === TEAM_T) refreshZombieHpAfterBuy(p, slot, s);
+		}
+		sessions.markHudDirty(slot, s);
+		if (s.shopOpen) renderShopPanel(slot);
+	}
+	scheduler.wake();
+	refreshAllPrompts();
+	if (ev) announceEncounter(roundState.id, true);
+	else hideAllHudToasts();
+	return { ok: true, ev };
+}
+
+function adminGrantCoins(teamFilter, amount, adminName) {
+	let count = 0;
+	for (const c of Instance.GetAllPlayerControllers()) {
+		if (!c || !c.IsValid() || !c.IsConnected()) continue;
+		if (typeof c.IsBot === "function" && c.IsBot()) continue;
+		const slot = c.GetPlayerSlot();
+		const p = c.GetPlayerPawn();
+		const team = p && p.IsValid() ? p.GetTeamNumber() : c.GetTeamNumber();
+		if (teamFilter !== 0 && team !== teamFilter) continue;
+		const s = sessions.ensure(p, c, slot);
+		if (!s) continue;
+		s.wallet.deposit(amount);
+		sessions.markHudDirty(slot, s);
+		if (s.shopOpen) renderShopBalanceQuick(slot);
+		if (s.codexOpen) {
+			const hud = getShopHud();
+			if (hud) {
+				renderCodexDonateBar(slot, s, hud);
+				renderCodexBankBar(slot, s, hud);
+			}
+		}
+		count++;
+	}
+	scheduler.wake();
+	const targetLabel = teamFilter === TEAM_CT ? "全体人类" : (teamFilter === TEAM_T ? "全体僵尸" : "全体玩家");
+	broadcastServerSay(`★【管理员福利】${adminName} 为${targetLabel}发放了 +${amount} 硬币！（受益 ${count} 人）`);
+	return { targetLabel, count };
+}
+
+function handleAdminAction(player, slot, s, id) {
+	const adminName = String(player.GetPlayerName() || "管理员").trim() || "管理员";
+	if (id === "adm_miku_banner") {
+		const on = !roundState.mikuBannerOn;
+		if (!setMikuBanner(on, on ? "米库邀约已向全场显示，30 秒后自动收起。" : "米库邀约横幅已关闭。")) {
+			getShopHud()?.SetDialogVariableStringForPlayer(slot, "admin_feedback", "adm_fb", "找不到玩家 HUD，无法开启横幅。");
+		}
+		return;
+	}
+	// 1. 全员/分阵营发币
+	if (id === "adm_coin_all_50" || id === "adm_coin_all_100" || id === "adm_coin_all_300" || id === "adm_coin_ct_100" || id === "adm_coin_zm_100") {
+		let teamFilter = 0;
+		let amt = 100;
+		if (id === "adm_coin_all_50") amt = 50;
+		else if (id === "adm_coin_all_300") amt = 300;
+		else if (id === "adm_coin_ct_100") teamFilter = TEAM_CT;
+		else if (id === "adm_coin_zm_100") teamFilter = TEAM_T;
+		const { targetLabel, count } = adminGrantCoins(teamFilter, amt, adminName);
+		renderAdminPanel(slot, `已为${targetLabel}（${count} 人）发放 +${amt} 硬币！`);
+		return;
+	}
+
+	// 2. 指定酒馆奇遇（即时生效）
+	if (id.startsWith("adm_ev_")) {
+		const evKey = id.slice("adm_ev_".length);
+		const res = applyEncounterForced(evKey);
+		if (!res.ok) {
+			renderAdminPanel(slot, `未知奇遇：${evKey}`);
+			return;
+		}
+		if (res.ev) {
+			renderAdminPanel(slot, `已强制开启奇遇【${res.ev.tag}】并向全服播报！`);
+		} else {
+			broadcastServerSay(`★【管理员控制】${adminName} 已取消当前奇遇，切回普通回合。`);
+			renderAdminPanel(slot, "已取消当前奇遇，恢复普通回合！");
+		}
+		return;
+	}
+
+	// 3. 女神酒池快捷调整
+	if (id === "adm_pool_add_2000" || id === "adm_pool_add_5000" || id === "adm_pool_max") {
+		const add = id === "adm_pool_add_2000"
+			? 2000
+			: (id === "adm_pool_add_5000" ? 5000 : Math.max(0, 20000 - donatePool.total));
+		if (add <= 0) {
+			renderAdminPanel(slot, `女神酒池已达四档满级（当前 ${donatePool.total} 币）！`);
+			return;
+		}
+		const oldTier = donatePool.tier;
+		donatePool.total += add;
+		donatePool.donors.set(adminName, (donatePool.donors.get(adminName) || 0) + add);
+		const newTier = donatePool.computeTier(donatePool.total);
+		donatePool.tier = newTier;
+		if (newTier > oldTier) applyDonateTierUpgrade(oldTier, newTier, adminName);
+		else broadcastServerSay(`★【管理员注池】${adminName} 为女神酒池注入 +${add} 币（当前累计 ${donatePool.total} 币）！`);
+		for (const [sl, ss] of sessions.bySlot) {
+			if (ss.shopOpen) renderShopPanel(sl);
+			if (ss.codexOpen) renderCodexPanel(sl, ss.codexTab, ss.codexPage);
+		}
+		renderAdminPanel(slot, `女神酒池已注入 +${add} 币，当前累计 ${donatePool.total} 币（${donatePool.tier} 档）！`);
+		return;
+	}
+	if (id === "adm_pool_reset") {
+		donatePool.reset();
+		for (const [sl, ss] of sessions.bySlot) {
+			const c = ss.controller;
+			const p = c && c.IsValid() ? c.GetPlayerPawn() : null;
+			if (p && p.IsValid() && p.IsAlive()) applyEffectiveSpeed(p, ss);
+			if (ss.shopOpen) renderShopPanel(sl);
+			if (ss.codexOpen) renderCodexPanel(sl, ss.codexTab, ss.codexPage);
+		}
+		broadcastServerSay(`★【管理员控制】${adminName} 已将本局女神酒池重置为 0 币。`);
+		renderAdminPanel(slot, "已重置女神酒池为 0 币（0 档）！");
+		return;
+	}
+
+	// 4. 局内快捷控制
+	if (id === "adm_shop_reopen") {
+		const now = Instance.GetGameTime();
+		roundState.humanOpen = true;
+		roundState.afterTeleport = false;
+		roundState.humanDeadline = Math.max(now, roundState.humanDeadline) + 60.0;
+		refreshAllPrompts();
+		scheduler.wake();
+		const remain = Math.max(1, Math.ceil(roundState.humanDeadline - now));
+		broadcastServerSay(`★【管理员控制】${adminName} 已为人类延长/重开海克斯商店！当前剩余 ${remain} 秒（按 Shift+F 打开）`);
+		renderAdminPanel(slot, `已为人类延长/重开商店 +60 秒（当前剩余 ${remain}s）！`);
+		return;
+	}
+	if (id === "adm_boss_unlock") {
+		roundState.bossStarted = true;
+		for (const [sl, ss] of sessions.bySlot) {
+			if (ss.shopOpen && ss.team === TEAM_T) renderShopPanel(sl, "梵·醺儿：「管理员已提前解锁僵尸最后 3 个海克斯槽位♪」");
+		}
+		broadcastServerSay(`★【管理员控制】${adminName} 已提前解锁僵尸最后 3 个海克斯槽位！`);
+		renderAdminPanel(slot, "已解锁僵尸最后 3 个海克斯槽位！");
+		return;
+	}
+	if (id === "adm_reroll_all_3") {
+		let count = 0;
+		for (const [sl, ss] of sessions.bySlot) {
+			if (!ss.active) continue;
+			ss.freeRerolls += 3;
+			if (ss.shopOpen) renderShopPanel(sl);
+			count++;
+		}
+		broadcastServerSay(`★【管理员福利】${adminName} 为全员赠送了 +3 次免费海克斯刷新！（受益 ${count} 人）`);
+		renderAdminPanel(slot, `已为全场活跃玩家（${count} 人）增加 +3 次免费刷新！`);
+		return;
+	}
+	if (id === "adm_clear_perks") {
+		clearAllRoundPerks();
+		broadcastServerSay(`★【管理员控制】${adminName} 已清空本回合全员海克斯效果。`);
+		renderAdminPanel(slot, "已清空本回合全员海克斯效果！");
+		return;
+	}
+
+	// 5. 给本人赋予/开关铁驭两个隐藏跑酷 Buff（仅本人本回合生效，不进卡池）
+	if (id === "adm_self_wallkick" || id === "adm_self_wallrun") {
+		const p = player.GetPlayerPawn();
+		if (!p || !p.IsValid() || !p.IsAlive()) {
+			renderAdminPanel(slot, "你当前未存活，请存活后再开启铁驭 Buff！");
+			return;
+		}
+		if (id === "adm_self_wallkick") {
+			if (s.wallKickEnabled) {
+				s.wallKickEnabled = false;
+				s.statusNote = "";
+				sessions.hudDirty.delete(slot);
+				renderPlayerHud(player, slot);
+				renderAdminPanel(slot, "已关闭本人的【铁驭 · 蹬墙弹射】！");
+				return;
+			}
+			// 互斥：关闭贴墙跑以免重复触发
+			if (s.wallRunEnabled) {
+				s.wallRunEnabled = false;
+				if (s.wallRunActive) {
+					s.wallRunActive = false;
+					applyGravityRaw(p, s.gravity);
+				}
+				sessions.wallRunSet.delete(slot);
+			}
+			s.active = true;
+			s.wallKickEnabled = true;
+			s.wallKickFwd = 520;
+			s.wallKickOut = 260;
+			s.wallKickZ = 320;
+			s.wallKickCd = 0.35;
+			s.wallKickReadyAt = 0;
+			s.wallJumpHeld = false;
+			s.statusNote = "铁驭：贴墙空中按空格蹬墙弹射";
+			sessions.hudDirty.delete(slot);
+			renderPlayerHud(player, slot);
+			scheduler.wake();
+			renderAdminPanel(slot, "已为本人开启【铁驭 · 蹬墙弹射】！跳起贴墙按空格即可蹬墙飞出！");
+			return;
+		}
+		if (s.wallRunEnabled) {
+			s.wallRunEnabled = false;
+			if (s.wallRunActive) {
+				s.wallRunActive = false;
+				applyGravityRaw(p, s.gravity);
+			}
+			sessions.wallRunSet.delete(slot);
+			s.statusNote = "";
+			sessions.hudDirty.delete(slot);
+			renderPlayerHud(player, slot);
+			renderAdminPanel(slot, "已关闭本人的【铁驭 · 持续贴墙跑】！");
+			return;
+		}
+		s.active = true;
+		s.wallKickEnabled = false;
+		s.wallRunEnabled = true;
+		s.wallRunActive = false;
+		s.wallRunSpeed = 420;
+		s.wallRunKickFwd = 540;
+		s.wallRunKickOut = 280;
+		s.wallRunKickZ = 340;
+		s.wallRunLockUntil = 0;
+		s.wallRunJumpHeld = false;
+		sessions.wallRunSet.add(slot);
+		s.statusNote = "铁驭：空中贴墙按W贴墙跑 / 空格弹射";
+		sessions.hudDirty.delete(slot);
+		renderPlayerHud(player, slot);
+		scheduler.wake();
+		renderAdminPanel(slot, "已为本人开启【铁驭 · 持续贴墙跑 + 出墙弹射】！跳起贴墙按 W 吸附奔跑，按空格弹射！");
+	}
+}
 
 // ============================================================================
 //  12. 商店面板点击事件（面板由 Shift+F 与地图商店按钮开关）
@@ -3076,6 +4238,69 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 	const id = String(buttonId || "");
 	if (id === "close_shop") {
 		closeShopPanel(player, slot);
+		return;
+	}
+	if (id === "close_codex") {
+		closeCodexPanel(player, slot);
+		return;
+	}
+	if (id === "close_admin") {
+		closeAdminPanel(player, slot);
+		return;
+	}
+	if (id.startsWith("adm_")) {
+		if (!s.adminOpen) return;
+		handleAdminAction(player, slot, s, id);
+		return;
+	}
+	if (id.startsWith("codex_tab_")) {
+		const tabIdx = parseInt(id.slice("codex_tab_".length), 10);
+		if (!isNaN(tabIdx)) renderCodexPanel(slot, tabIdx, 0);
+		return;
+	}
+	if (id === "codex_page_prev") {
+		renderCodexPanel(slot, s.codexTab, Math.max(0, s.codexPage - 1));
+		return;
+	}
+	if (id === "codex_page_next") {
+		renderCodexPanel(slot, s.codexTab, s.codexPage + 1);
+		return;
+	}
+	if (id === "codex_donate_20") {
+		handleDonateCoins(player, slot, 20, "codex");
+		return;
+	}
+	if (id === "codex_donate_50") {
+		handleDonateCoins(player, slot, 50, "codex");
+		return;
+	}
+	if (id === "codex_donate_all") {
+		handleDonateCoins(player, slot, "all", "codex");
+		return;
+	}
+	if (id === "codex_bank_deposit") {
+		vault.ensureLoaded();
+		const acc = vault.resolveAccount(player);
+		if (!acc) {
+			renderCodexPanel(slot, s.codexTab, s.codexPage, "梵·醺儿：「未能识别你的账户名，暂时无法存款哦～」");
+			return;
+		}
+		s.vaultAcc = acc;
+		const cur = vault.getBalanceByAcc(acc);
+		if (cur >= CFG.VAULT_CAP) {
+			renderCodexPanel(slot, s.codexTab, s.codexPage, `梵·醺儿：「金库已经存满 ${CFG.VAULT_CAP} 硬币啦～」`);
+			return;
+		}
+		const amount = Math.min(CFG.VAULT_DEPOSIT_STEP, CFG.VAULT_CAP - cur);
+		if (!s.wallet.spend(amount)) {
+			renderCodexPanel(slot, s.codexTab, s.codexPage, `梵·醺儿：「身上硬币不够呢（本次存入需要 ${amount} 硬币）」`);
+			return;
+		}
+		const nextBal = cur + amount;
+		vault.setBalance(acc, nextBal);
+		sessions.hudDirty.delete(slot);
+		renderCodexPanel(slot, s.codexTab, s.codexPage, `梵·醺儿：「已存入 ${amount} 硬币！金库余额 ${nextBal} / ${CFG.VAULT_CAP}（跨图永久保留♪）」`);
+		renderPlayerHud(player, slot);
 		return;
 	}
 
@@ -3096,6 +4321,14 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 		const idx = parseInt(id.slice(-1), 10);
 		if (!s.picking || idx < 0 || idx >= s.offeredCards.length) return;
 		const chosen = s.offeredCards[idx];
+		if (FORESIGHT_CARDS.includes(chosen)) {
+			const error = foresightError(s);
+			if (error) {
+				s.lastFeedback = error;
+				shopHud.SetDialogVariableStringForPlayer(slot, "feedback_text", "feedback", error);
+				return;
+			}
+		}
 		s.freeOfferUsed = true;
 		s.picking = false;
 		s.offeredCards = [];
@@ -3135,7 +4368,9 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 			renderShopPanel(slot, `梵·醺儿：「本次单卡刷新需要 ${cost} 硬币哦，硬币不太够呢～」`);
 			return;
 		}
-		const next = drawCard(team, new Set([...s.ownedCards, ...s.offeredCards]), null, s.prevRoundAvoid);
+		const used = cardExclusions(s);
+		for (const id of s.offeredCards) used.add(id);
+		const next = drawCard(team, used, null, s.prevRoundAvoid);
 		if (next) {
 			s.offeredCards[idx] = next.id;
 			s.lastDealtCards = s.offeredCards.slice();
@@ -3183,8 +4418,8 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 	if (id === "hex_buy_extra") {
 		if (s.picking) return;
 		if (s.extraPurchases >= maxExtraBuys(s)) {
-			const zmFullExtra = CFG.ZM_BUY_COSTS.length + roundState.extraSlotBonus();
-			const preCapDisp = CFG.ZM_PRE_BOSS_EXTRA_CAP + 1 + roundState.extraSlotBonus();
+			const zmFullExtra = CFG.ZM_BUY_COSTS.length + roundState.extraSlotBonus(s);
+			const preCapDisp = CFG.ZM_PRE_BOSS_EXTRA_CAP + 1 + roundState.extraSlotBonus(s);
 			const lockedBeforeBoss = team === TEAM_T && !roundState.bossStarted && s.extraPurchases < zmFullExtra;
 			renderShopPanel(
 				slot,
@@ -3215,16 +4450,16 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 		return;
 	}
 
-	// 奇遇限时直购：仅在【无限弹直购夜】奇遇回合限时开放，300 硬币直购全枪真无限子弹（不占海克斯槽位）
+	// 人类直购全枪无限子弹，直购夜自动使用特价，不占海克斯槽位
 	if (id === "buy_inf_ammo_pity") {
-		if (team !== TEAM_CT || roundState.encounter?.id !== "inf_ammo_pity") return;
+		if (team !== TEAM_CT || !s.shopOpen) return;
 		if (s.ammoMode === 2) {
 			renderShopPanel(slot, "梵·醺儿：「你本回合已经有全枪真无限子弹啦，不用重复购买咯～」");
 			return;
 		}
-		const price = CFG.INF_AMMO_PITY_PRICE;
+		const price = roundState.infiniteAmmoPrice();
 		if (!s.wallet.spend(price)) {
-			renderShopPanel(slot, `梵·醺儿：「限时直购无限子弹需要 ${price} 硬币哦，硬币还差一点呢～」`);
+			renderShopPanel(slot, `梵·醺儿：「直购无限子弹需要 ${price} 硬币哦，硬币还差一点呢～」`);
 			return;
 		}
 		s.active = true;
@@ -3235,8 +4470,22 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 		fillAllPawnGuns(pawn, true);
 		scheduler.wake();
 		sessions.hudDirty.delete(slot);
-		renderShopPanel(slot, "梵·醺儿：「花费 300 硬币解锁全枪真无限子弹！本回合永不换弹♪」");
+		renderShopPanel(slot, `梵·醺儿：「花费 ${price} 硬币解锁全枪真无限子弹！本回合永不换弹♪」`);
 		renderPlayerHud(player, slot);
+		return;
+	}
+
+	// 女神酒池：Shift+F 主商店快捷捐币（仅人类）
+	if (id === "shop_donate_20") {
+		handleDonateCoins(player, slot, 20, "shop");
+		return;
+	}
+	if (id === "shop_donate_50") {
+		handleDonateCoins(player, slot, 50, "shop");
+		return;
+	}
+	if (id === "shop_donate_all") {
+		handleDonateCoins(player, slot, "all", "shop");
 		return;
 	}
 
@@ -3264,7 +4513,8 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 			renderShopPanel(slot, "梵·醺儿：「未能识别你的账户名，暂时无法存取哦～」");
 			return;
 		}
-		const cur = vault.getBalance(player);
+		s.vaultAcc = acc;
+		const cur = vault.getBalanceByAcc(acc);
 		if (cur >= CFG.VAULT_CAP) {
 			renderShopPanel(slot, `梵·醺儿：「金库已经存满 ${CFG.VAULT_CAP} 硬币啦～」`);
 			return;
@@ -3290,12 +4540,13 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 			renderShopPanel(slot, "梵·醺儿：「未能识别你的账户名，暂时无法取款哦～」");
 			return;
 		}
+		s.vaultAcc = acc;
 		const remain = CFG.VAULT_WITHDRAW_ROUND_CAP - s.wallet.withdrawnThisRound;
 		if (remain <= 0) {
 			renderShopPanel(slot, `梵·醺儿：「本回合 ${CFG.VAULT_WITHDRAW_ROUND_CAP} 硬币取款额度已用完，下局再来取吧～」`);
 			return;
 		}
-		const cur = vault.getBalance(player);
+		const cur = vault.getBalanceByAcc(acc);
 		if (cur <= 0) {
 			renderShopPanel(slot, "梵·醺儿：「金库里空空如也呢，先存点硬币进来吧～」");
 			return;
@@ -3340,7 +4591,7 @@ Instance.OnGunFire(({ weapon }) => {
 	}
 });
 
-const nukeGrenadeRolls = new WeakMap(); // projectile Entity -> boolean（每颗投掷高爆雷仅掷 1 次 20% 核弹判定）
+const nukeGrenadeRolls = new WeakMap(); // projectile Entity -> boolean（每颗投掷高爆雷仅掷 1 次 10% 核弹判定）
 
 Instance.OnGrenadeThrow(({ weapon, projectile }) => {
 	if (!projectile || !projectile.IsValid()) return;
@@ -3353,7 +4604,7 @@ Instance.OnGrenadeThrow(({ weapon, projectile }) => {
 	const s = sessions.getByController(owner.GetPlayerController());
 	if (!s || !s.active || !s.nukeGrenade) return;
 
-	const isNuke = Math.random() < 0.20;
+	const isNuke = Math.random() < 0.10;
 	nukeGrenadeRolls.set(projectile, isNuke);
 	if (isNuke) {
 		s.statusNote = "★ 核弹雷已掷出！！";
@@ -3418,13 +4669,13 @@ Instance.OnModifyPlayerDamage((event) => {
 	const meta = weapon ? getWeaponMeta(weapon) : null;
 	const isGun = !!(meta && meta.isGun);
 
-	// 核弹雷：每颗高爆雷丢出时独立判定 1 次 20%，触发则本次爆炸命中的所有僵尸直接秒杀
+	// 核弹雷：每颗高爆雷丢出时独立判定 1 次 10%，触发则本次爆炸命中的所有僵尸直接秒杀
 	if (aS && aS.active && isBlast && aS.nukeGrenade) {
 		const inf = event.inflictor;
 		let isNuke = false;
 		if (inf && inf.IsValid()) {
 			if (!nukeGrenadeRolls.has(inf)) {
-				nukeGrenadeRolls.set(inf, Math.random() < 0.20);
+				nukeGrenadeRolls.set(inf, Math.random() < 0.10);
 			}
 			isNuke = !!nukeGrenadeRolls.get(inf);
 		}
@@ -3629,6 +4880,7 @@ Instance.OnPlayerReset(({ player }) => {
 		resetSessionPerks(slot, s, player);
 		grantGoddessGift(s, c);
 		if (team === TEAM_T) scheduleZombieSync(c, slot, s);
+		else if (team === TEAM_CT && s.hasSpeedMod()) applyEffectiveSpeed(player, s);
 	} else if (team === TEAM_T) {
 		// 本回合内：
 		// - 首次成为僵尸（CT->T）才清空人类海克斯
@@ -3649,6 +4901,7 @@ Instance.OnPlayerReset(({ player }) => {
 		roundState.zmBaseHpMap.delete(slot);
 		resetSessionPerks(slot, s, player);
 		grantGoddessGift(s, c);
+		if (s.hasSpeedMod()) applyEffectiveSpeed(player, s);
 	} else if (team === TEAM_CT) {
 		grantGoddessGift(s, c);
 		if (s.hasSpeedMod()) applyEffectiveSpeed(player, s);
@@ -3709,6 +4962,8 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
 		const sHud = getShopHud();
 		if (sHud) {
 			sHud.SetHasClassForPlayer(playerSlot, "shop_panel", "Hidden", true);
+			sHud.SetHasClassForPlayer(playerSlot, "codex_panel", "Hidden", true);
+			sHud.SetHasClassForPlayer(playerSlot, "admin_panel", "Hidden", true);
 			sHud.SetInputCaptureEnabled(playerSlot, false);
 		}
 	} catch (e) {
@@ -3720,6 +4975,7 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
 });
 
 Instance.OnRoundEnd(({ winningTeam }) => {
+	setMikuBanner(false);
 	roundState.ended = true;
 	roundState.humanOpen = false;
 	roundState.afterTeleport = false;
@@ -3740,16 +4996,23 @@ Instance.OnRoundEnd(({ winningTeam }) => {
 });
 
 Instance.OnBeginRoundRestart(() => {
+	if (vault.dirty) vault.flush(true);
 	closeAllPanels();
 	cachedPlayerHud = null;
 	cachedShopHud = null;
 	cachedSpeedMod = null;
 	speedModSpawnTried = false;
+	cachedDashSfxEnt = null;
+	dashSfxEntLookedUp = false;
+	dashSfxPool = [];
+	dashSfxNextIdx = 0;
 	sessions.zmSyncQueue.clear();
 	sessions.invalidateAllHudCaches();
 });
 
 Instance.OnRoundStart(() => {
+	setMikuBanner(false);
+	const advanceWallet = !GameRules.IsWarmupPeriod();
 	roundState.id += 1;
 	roundState.ended = false;
 	roundState.bossStarted = false;
@@ -3769,6 +5032,10 @@ Instance.OnRoundStart(() => {
 	cachedShopHud = null;
 	cachedSpeedMod = null;
 	speedModSpawnTried = false;
+	cachedDashSfxEnt = null;
+	dashSfxEntLookedUp = false;
+	dashSfxPool = [];
+	dashSfxNextIdx = 0;
 	sessions.zmSyncQueue.clear();
 	sessions.invalidateAllHudCaches();
 
@@ -3788,12 +5055,16 @@ Instance.OnRoundStart(() => {
 		s.lifeToken++;
 		s.shopOpen = false;
 		resetSessionPerks(slot, s, p);
+		if (advanceWallet) s.wallet.advanceForesight();
+		if (s.wallet.foresightNote) s.lastFeedback = s.wallet.foresightNote;
 		if (validC) {
 			grantGoddessGift(s, c);
+			if (p && p.IsValid() && p.IsAlive() && s.hasSpeedMod()) applyEffectiveSpeed(p, s);
 			renderPlayerHud(c, slot);
 		}
 	}
 	announceEncounter(roundState.id, false);
+	announceDonatePoolReminder(roundState.id);
 	applyRoundTimeCvars();
 	scheduler.wake();
 });
@@ -4160,6 +5431,13 @@ Console.RegisterCheatCommand("bar_give_card", (args) => {
 	}
 	const s = sessions.ensure(p, c, slot);
 	if (!s) return;
+	if (FORESIGHT_CARDS.includes(cardId)) {
+		const error = foresightError(s);
+		if (error) {
+			Console.Log(`[BarHks] ${error}`);
+			return;
+		}
+	}
 	const msg = activateCard(cardId, slot, s, p);
 	sessions.hudDirty.delete(slot);
 	renderPlayerHud(c, slot);
@@ -4173,7 +5451,7 @@ Console.RegisterCheatCommand("bar_event_set", (args) => {
 		Console.Log(
 			`[BarEvent] 当前奇遇: ${roundState.encounter ? `${roundState.encounter.id} (${roundState.encounter.tag}/${roundState.encounter.tier})` : "none (普通回合)"} | 下把概率: ${Math.round(roundState.nextEncounterChance * 100)}% | 下次奇遇必大: ${roundState.nextEncounterMustBeBig ? "是" : "否"}`
 		);
-		Console.Log("用法: bar_event_set <none|half_price|prism_party|goddess_treat|reroll_frenzy|double_coin|all_prismatic|no_silver|extra_slot|blood_bounty|turbo_party|firepower_feast|free_reroll|inf_ammo_pity|boss_unlock>");
+		Console.Log("用法: bar_event_set <none|half_price|prism_party|goddess_treat|reroll_frenzy|double_coin|all_prismatic|no_silver|extra_slot|blood_bounty|turbo_party|firepower_feast|free_reroll|inf_ammo_pity|all_dash|boss_unlock>");
 		return;
 	}
 	if (key === "boss_unlock") {
@@ -4181,39 +5459,121 @@ Console.RegisterCheatCommand("bar_event_set", (args) => {
 		for (const [slot, s] of sessions.bySlot) {
 			if (s.shopOpen) renderShopPanel(slot);
 		}
-		Console.Log("[BarEvent] 已模拟 Boss 战开始，僵尸第 8～10 张海克斯权限已解锁");
+		Console.Log("[BarEvent] 已模拟 Boss 战开始，僵尸最后 3 个海克斯槽位已解锁");
 		return;
 	}
-	const ev = rollRoundEncounter(key);
-	if (key !== "none" && key !== "normal" && key !== "off" && !ev) {
+	const res = applyEncounterForced(key);
+	if (!res.ok) {
 		Console.Log(`[BarEvent] 未知奇遇 ID: ${key}`);
 		return;
 	}
-	for (const [slot, s] of sessions.bySlot) {
-		const c = s.controller;
-		if (!c || !c.IsValid()) continue;
-		const p = c.GetPlayerPawn();
-		if (ev?.id === "reroll_frenzy" && s.freeRerolls < 4) s.freeRerolls = 4;
-		if (ev?.id === "free_reroll" && s.freeRerolls < 10) s.freeRerolls = 10;
-		grantGoddessGift(s, c);
-		if (p && p.IsValid() && p.IsAlive()) {
-			applyEffectiveSpeed(p, s);
-			if (p.GetTeamNumber() === TEAM_T) refreshZombieHpAfterBuy(p, slot, s);
-		}
-		renderPlayerHud(c, slot);
-		if (s.shopOpen) renderShopPanel(slot);
-	}
-	refreshAllPrompts();
-	if (ev) {
-		announceEncounter(roundState.id, true);
-		Console.Log(`[BarEvent] 已强制开启奇遇: ${ev.id} (${ev.tag})`);
+	if (res.ev) {
+		Console.Log(`[BarEvent] 已强制开启奇遇: ${res.ev.id} (${res.ev.tag})`);
 	} else {
-		hideAllHudToasts();
 		Console.Log("[BarEvent] 已切回普通回合");
 	}
 });
 
+Console.RegisterCheatCommand("bar_admin_open", (args) => {
+	const raw = String(args || "").trim();
+	let slot = raw !== "" && !isNaN(parseInt(raw, 10)) ? parseInt(raw, 10) : -1;
+	let c = null;
+	if (slot >= 0) {
+		c = Instance.GetPlayerController(slot);
+	} else {
+		for (let i = 0; i < 64; i++) {
+			const cand = Instance.GetPlayerController(i);
+			if (cand && cand.IsValid() && cand.IsConnected() && !(typeof cand.IsBot === "function" && cand.IsBot())) {
+				c = cand;
+				slot = i;
+				break;
+			}
+		}
+	}
+	if (!c || !c.IsValid()) {
+		Console.Log("[BarAdmin] 未找到玩家");
+		return;
+	}
+	openAdminPanel(c, slot);
+	Console.Log(`[BarAdmin] 已为 ${c.GetPlayerName()} 打开管理员控制台`);
+});
+
+Console.RegisterCheatCommand("bar_donate_add", (args) => {
+	const raw = String(args || "").trim().toLowerCase();
+	if (!raw || raw === "status") {
+		const cur = donatePool.currentInfo();
+		const nxt = donatePool.nextInfo();
+		const top = donatePool.topDonor();
+		Console.Log(
+			`[BarDonate] 累计=${donatePool.total} | 档位=${donatePool.tier} (${cur ? cur.name : "未解锁"}) | 下一档=${nxt ? `${nxt.need}(${nxt.name})` : "满级"} | 榜一=${top ? `${top.name}(${top.amount})` : "无"}`
+		);
+		Console.Log("用法: bar_donate_add <数量|reset|status>  （四档阈值: 2000 / 4000 / 10000 / 20000）");
+		return;
+	}
+	if (raw === "reset") {
+		donatePool.reset();
+		for (const [slot, s] of sessions.bySlot) {
+			const c = s.controller;
+			const p = c && c.IsValid() ? c.GetPlayerPawn() : null;
+			if (p && p.IsValid() && p.IsAlive()) applyEffectiveSpeed(p, s);
+			if (s.shopOpen) renderShopPanel(slot);
+			if (s.codexOpen) renderCodexPanel(slot, s.codexTab, s.codexPage);
+		}
+		Console.Log("[BarDonate] 已重置本局女神酒池为 0 币（0 档）");
+		return;
+	}
+	const add = parseInt(raw, 10);
+	if (isNaN(add) || add <= 0) {
+		Console.Log("用法: bar_donate_add <正整数|reset|status>");
+		return;
+	}
+	const oldTier = donatePool.tier;
+	donatePool.total += add;
+	donatePool.donors.set("测试金主", (donatePool.donors.get("测试金主") || 0) + add);
+	const newTier = donatePool.computeTier(donatePool.total);
+	donatePool.tier = newTier;
+	if (newTier > oldTier) applyDonateTierUpgrade(oldTier, newTier, "测试金主");
+	for (const [slot, s] of sessions.bySlot) {
+		if (s.shopOpen) renderShopPanel(slot);
+		if (s.codexOpen) renderCodexPanel(slot, s.codexTab, s.codexPage);
+	}
+	Console.Log(`[BarDonate] 已注入 +${add} 币，当前累计 ${donatePool.total} 币（${donatePool.tier} 档）`);
+});
+
+Instance.OnPlayerChat(({ player, text }) => {
+	if (!player || !player.IsValid()) return;
+	const raw = String(text || "").trim();
+	const cmd = raw.toLowerCase();
+	if (cmd === "!hks" || cmd === "！hks" || cmd === "/hks") {
+		toggleCodexPanel(player, player.GetPlayerSlot());
+		return;
+	}
+	if (/^[!！/](?:jk|donate)(?:\s+.*)?$/.test(cmd)) {
+		const parts = cmd.split(/\s+/).filter(Boolean);
+		const arg = parts[1] || "";
+		if (!arg) {
+			handleDonateCoins(player, player.GetPlayerSlot(), "default", "chat");
+		} else if (arg === "all" || arg === "全部" || arg === "max") {
+			handleDonateCoins(player, player.GetPlayerSlot(), "all", "chat");
+		} else {
+			const n = parseInt(arg, 10);
+			if (!isNaN(n) && n > 0) handleDonateCoins(player, player.GetPlayerSlot(), n, "chat");
+		}
+	}
+});
+
 Instance.OnActivate(() => {
+	vault.load();
+	try {
+		if (!dashSfxPrecache && typeof Instance.Precache === "function") {
+			dashSfxPrecache = Instance.Precache({
+				resources: [CFG.DASH_SFX_VSND],
+				entities: ["point_soundevent"],
+			});
+		}
+	} catch (e) {
+		Console.Log(`[BarSfx] Precache 失败: ${e}`);
+	}
 	if (roundState.humanDeadline <= 0) {
 		roundState.humanDeadline = Instance.GetGameTime() + CFG.HUMAN_WINDOW_SEC;
 	}
@@ -4222,7 +5582,6 @@ Instance.OnActivate(() => {
 	scheduler.wake();
 });
 
-vault.load();
 roundState.humanDeadline = Instance.GetGameTime() + CFG.HUMAN_WINDOW_SEC;
 scheduler.wake();
-Console.Log("[BarHks] 梵·醺儿的酒诡海克斯（原创架构 · 单面板HUD · 20发1币 · 无定身 · 僵尸复活三段保留）已加载。");
+Console.Log(`[BarHks] 梵·醺儿的酒诡海克斯（原创架构 · 单面板HUD · ${CFG.SHOTS_PER_COIN_BASE}次命中1币 · 无定身 · 僵尸复活三段保留）已加载。`);

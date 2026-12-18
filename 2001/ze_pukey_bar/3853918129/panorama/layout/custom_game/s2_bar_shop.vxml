@@ -133,10 +133,43 @@
                     </Panel>
                 </Panel>
             </Panel>
+            <Panel id="shop_donate_bar" class="CodexDonateBar">
+                <Panel class="CodexDonateInfo">
+                    <Panel class="CodexBankTop">
+                        <Label class="UtilTitleDonate" text="女神酒池" />
+                        <Label id="shop_donate_stat" class="CodexDonateStat" text="{s:s_don_stat}" />
+                    </Panel>
+                    <Panel class="DonateTrack">
+                        <Panel id="shop_don_seg_1" class="DonateSeg DonateSegGap">
+                            <Label text="一档 2000" />
+                        </Panel>
+                        <Panel id="shop_don_seg_2" class="DonateSeg DonateSegGap">
+                            <Label text="二档 4000" />
+                        </Panel>
+                        <Panel id="shop_don_seg_3" class="DonateSeg DonateSegGap">
+                            <Label text="三档 10000" />
+                        </Panel>
+                        <Panel id="shop_don_seg_4" class="DonateSeg DonateSegPrism">
+                            <Label text="四档 20000" />
+                        </Panel>
+                    </Panel>
+                </Panel>
+                <Panel class="CodexDonateBtns">
+                    <Button id="shop_donate_20" class="CodexDonBtn">
+                        <Label text="捐 20" />
+                    </Button>
+                    <Button id="shop_donate_50" class="CodexDonBtn">
+                        <Label text="捐 50" />
+                    </Button>
+                    <Button id="shop_donate_all" class="CodexDonBtn CodexDonBtnAll">
+                        <Label id="shop_don_all_lbl" text="{s:s_don_all}" />
+                    </Button>
+                </Panel>
+            </Panel>
             <Panel id="inf_pity_bar" class="InfPityBar Hidden">
                 <Panel class="InfPityInfo">
-                    <Label class="InfPityTitle" text="∞ 限时直购 · 全枪无限子弹" />
-                    <Label class="InfPitySub" text="本奇遇回合限时开放，不占海克斯槽位，本回合全枪永不换弹" />
+                    <Label class="InfPityTitle" text="∞ 全枪无限子弹" />
+                    <Label class="InfPitySub" text="给你们的保底~不想海克斯的可以高价跟我买喔" />
                 </Panel>
                 <Button id="buy_inf_ammo_pity" class="InfPityBtn">
                     <Label id="inf_pity_lbl" text="{s:inf_pity_lbl}" />
@@ -144,6 +177,296 @@
             </Panel>
             <Panel class="FeedbackBar">
                 <Label id="feedback_text" class="FeedbackText" text="{s:feedback}" />
+            </Panel>
+        </Panel>
+        <Panel id="codex_panel" class="CodexPanel Hidden" hittest="true">
+            <Panel class="HeaderRow">
+                <Panel class="HeaderLeft">
+                    <Label class="Title" text="海克斯图鉴说明书" />
+                    <Label id="codex_sub" class="SlotInfo" text="{s:codex_sub}" />
+                </Panel>
+                <Panel class="HeaderRight">
+                    <Button id="close_codex" class="CloseButton">
+                        <Label text="✕ 关闭" />
+                    </Button>
+                </Panel>
+            </Panel>
+            <Panel class="Divider" />
+            <Panel class="CodexTabs">
+                <Button id="codex_tab_0" class="CodexTab Active">
+                    <Label text="人类·白银" />
+                </Button>
+                <Button id="codex_tab_1" class="CodexTab">
+                    <Label text="人类·黄金" />
+                </Button>
+                <Button id="codex_tab_2" class="CodexTab">
+                    <Label text="人类·棱彩" />
+                </Button>
+                <Button id="codex_tab_3" class="CodexTab">
+                    <Label text="僵尸海克斯" />
+                </Button>
+                <Button id="codex_tab_4" class="CodexTab">
+                    <Label text="酒馆奇遇" />
+                </Button>
+                <Button id="codex_tab_5" class="CodexTab CodexTabLast">
+                    <Label text="玩法说明" />
+                </Button>
+            </Panel>
+            <Panel class="CodexGrid">
+                <Panel class="CodexRow">
+                    <Panel id="codex_item_0" class="CodexItem CodexItemLeft ItemSilver">
+                        <Panel class="CodexItemTop">
+                            <Label id="codex_item_name_0" class="CodexItemName" text="{s:c_name}" />
+                            <Label id="codex_item_badge_0" class="CodexItemBadge" text="{s:c_badge}" />
+                        </Panel>
+                        <Label id="codex_item_desc_0" class="CodexItemDesc" text="{s:c_desc}" />
+                    </Panel>
+                    <Panel id="codex_item_1" class="CodexItem ItemSilver">
+                        <Panel class="CodexItemTop">
+                            <Label id="codex_item_name_1" class="CodexItemName" text="{s:c_name}" />
+                            <Label id="codex_item_badge_1" class="CodexItemBadge" text="{s:c_badge}" />
+                        </Panel>
+                        <Label id="codex_item_desc_1" class="CodexItemDesc" text="{s:c_desc}" />
+                    </Panel>
+                </Panel>
+                <Panel class="CodexRow">
+                    <Panel id="codex_item_2" class="CodexItem CodexItemLeft ItemSilver">
+                        <Panel class="CodexItemTop">
+                            <Label id="codex_item_name_2" class="CodexItemName" text="{s:c_name}" />
+                            <Label id="codex_item_badge_2" class="CodexItemBadge" text="{s:c_badge}" />
+                        </Panel>
+                        <Label id="codex_item_desc_2" class="CodexItemDesc" text="{s:c_desc}" />
+                    </Panel>
+                    <Panel id="codex_item_3" class="CodexItem ItemSilver">
+                        <Panel class="CodexItemTop">
+                            <Label id="codex_item_name_3" class="CodexItemName" text="{s:c_name}" />
+                            <Label id="codex_item_badge_3" class="CodexItemBadge" text="{s:c_badge}" />
+                        </Panel>
+                        <Label id="codex_item_desc_3" class="CodexItemDesc" text="{s:c_desc}" />
+                    </Panel>
+                </Panel>
+                <Panel class="CodexRow">
+                    <Panel id="codex_item_4" class="CodexItem CodexItemLeft ItemSilver">
+                        <Panel class="CodexItemTop">
+                            <Label id="codex_item_name_4" class="CodexItemName" text="{s:c_name}" />
+                            <Label id="codex_item_badge_4" class="CodexItemBadge" text="{s:c_badge}" />
+                        </Panel>
+                        <Label id="codex_item_desc_4" class="CodexItemDesc" text="{s:c_desc}" />
+                    </Panel>
+                    <Panel id="codex_item_5" class="CodexItem ItemSilver">
+                        <Panel class="CodexItemTop">
+                            <Label id="codex_item_name_5" class="CodexItemName" text="{s:c_name}" />
+                            <Label id="codex_item_badge_5" class="CodexItemBadge" text="{s:c_badge}" />
+                        </Panel>
+                        <Label id="codex_item_desc_5" class="CodexItemDesc" text="{s:c_desc}" />
+                    </Panel>
+                </Panel>
+                <Panel class="CodexRow CodexRowLast">
+                    <Panel id="codex_item_6" class="CodexItem CodexItemLeft ItemSilver">
+                        <Panel class="CodexItemTop">
+                            <Label id="codex_item_name_6" class="CodexItemName" text="{s:c_name}" />
+                            <Label id="codex_item_badge_6" class="CodexItemBadge" text="{s:c_badge}" />
+                        </Panel>
+                        <Label id="codex_item_desc_6" class="CodexItemDesc" text="{s:c_desc}" />
+                    </Panel>
+                    <Panel id="codex_item_7" class="CodexItem ItemSilver">
+                        <Panel class="CodexItemTop">
+                            <Label id="codex_item_name_7" class="CodexItemName" text="{s:c_name}" />
+                            <Label id="codex_item_badge_7" class="CodexItemBadge" text="{s:c_badge}" />
+                        </Panel>
+                        <Label id="codex_item_desc_7" class="CodexItemDesc" text="{s:c_desc}" />
+                    </Panel>
+                </Panel>
+            </Panel>
+            <Panel class="CodexPager">
+                <Button id="codex_page_prev" class="CodexPageBtn">
+                    <Label text="◀ 上一页" />
+                </Button>
+                <Label id="codex_page_label" class="CodexPageLabel" text="{s:c_page}" />
+                <Button id="codex_page_next" class="CodexPageBtn">
+                    <Label text="下一页 ▶" />
+                </Button>
+            </Panel>
+            <Panel id="codex_donate_bar" class="CodexDonateBar">
+                <Panel class="CodexDonateInfo">
+                    <Panel class="CodexBankTop">
+                        <Label class="UtilTitleDonate" text="女神酒池" />
+                        <Label id="codex_donate_stat" class="CodexDonateStat" text="{s:c_don_stat}" />
+                    </Panel>
+                    <Panel class="DonateTrack">
+                        <Panel id="codex_don_seg_1" class="DonateSeg DonateSegGap">
+                            <Label text="一档 2000" />
+                        </Panel>
+                        <Panel id="codex_don_seg_2" class="DonateSeg DonateSegGap">
+                            <Label text="二档 4000" />
+                        </Panel>
+                        <Panel id="codex_don_seg_3" class="DonateSeg DonateSegGap">
+                            <Label text="三档 10000" />
+                        </Panel>
+                        <Panel id="codex_don_seg_4" class="DonateSeg DonateSegPrism">
+                            <Label text="四档 20000" />
+                        </Panel>
+                    </Panel>
+                </Panel>
+                <Panel class="CodexDonateBtns">
+                    <Button id="codex_donate_20" class="CodexDonBtn">
+                        <Label text="捐 20" />
+                    </Button>
+                    <Button id="codex_donate_50" class="CodexDonBtn">
+                        <Label text="捐 50" />
+                    </Button>
+                    <Button id="codex_donate_all" class="CodexDonBtn CodexDonBtnAll">
+                        <Label id="codex_don_all_lbl" text="{s:c_don_all}" />
+                    </Button>
+                </Panel>
+            </Panel>
+            <Panel id="codex_bank_bar" class="CodexBankBar">
+                <Panel class="CodexBankInfo">
+                    <Panel class="CodexBankTop">
+                        <Label class="UtilTitleBank" text="酒吧金库 · 随时存款" />
+                        <Label id="codex_wallet_label" class="CodexWalletText" text="{s:c_wallet}" />
+                    </Panel>
+                    <Label id="codex_bank_label" class="BankHint" text="{s:c_bank}" />
+                </Panel>
+                <Button id="codex_bank_deposit" class="CodexDepBtn">
+                    <Label id="codex_dep_lbl" text="{s:c_dep_lbl}" />
+                </Button>
+            </Panel>
+            <Panel class="FeedbackBar">
+                <Label id="codex_feedback" class="FeedbackText" text="{s:c_fb}" />
+            </Panel>
+        </Panel>
+        <Panel id="admin_panel" class="AdminPanel Hidden" hittest="true">
+            <Panel class="HeaderRow">
+                <Panel class="HeaderLeft">
+                    <Label class="AdminTitle" text="酒馆管理员控制台" />
+                    <Label id="admin_status" class="SlotInfo" text="{s:adm_stat}" />
+                </Panel>
+                <Panel class="HeaderRight">
+                    <Button id="close_admin" class="CloseButton">
+                        <Label text="✕ 关闭" />
+                    </Button>
+                </Panel>
+            </Panel>
+            <Panel class="AdminDivider" />
+            <Panel class="AdminSection">
+                <Label class="AdminSecTitle" text="全员经济发币（点击立即发放并通知全服）" />
+                <Panel class="AdminBtnRow AdminBtnRowLast">
+                    <Button id="adm_coin_all_50" class="AdmBtn AdmBtnGold AdmBtnGap">
+                        <Label text="全员 +50 币" />
+                    </Button>
+                    <Button id="adm_coin_all_100" class="AdmBtn AdmBtnGold AdmBtnGap">
+                        <Label text="全员 +100 币" />
+                    </Button>
+                    <Button id="adm_coin_all_300" class="AdmBtn AdmBtnGold AdmBtnGap">
+                        <Label text="全员 +300 币" />
+                    </Button>
+                    <Button id="adm_coin_ct_100" class="AdmBtn AdmBtnBlue AdmBtnGap">
+                        <Label text="仅人类 +100" />
+                    </Button>
+                    <Button id="adm_coin_zm_100" class="AdmBtn AdmBtnRed">
+                        <Label text="仅僵尸 +100" />
+                    </Button>
+                </Panel>
+            </Panel>
+            <Panel class="AdminSection">
+                <Label class="AdminSecTitle" text="指定本回合奇遇（大活动为紫红按钮，点击即时生效）" />
+                <Panel class="AdminBtnRow">
+                    <Button id="adm_ev_double_coin" class="AdmBtn AdmBtnBig AdmBtnGap">
+                        <Label text="★ 双倍硬币" />
+                    </Button>
+                    <Button id="adm_ev_prism_party" class="AdmBtn AdmBtnBig AdmBtnGap">
+                        <Label text="★ 棱彩之夜" />
+                    </Button>
+                    <Button id="adm_ev_free_reroll" class="AdmBtn AdmBtnBig AdmBtnGap">
+                        <Label text="★ 十连洗牌" />
+                    </Button>
+                    <Button id="adm_ev_inf_ammo_pity" class="AdmBtn AdmBtnBig AdmBtnGap">
+                        <Label text="★ 无限弹直购" />
+                    </Button>
+                    <Button id="adm_ev_all_dash" class="AdmBtn AdmBtnBig AdmBtnGap">
+                        <Label text="★ 全员大喷" />
+                    </Button>
+                    <Button id="adm_ev_all_prismatic" class="AdmBtn AdmBtnBig">
+                        <Label text="★ 全员棱彩" />
+                    </Button>
+                </Panel>
+                <Panel class="AdminBtnRow">
+                    <Button id="adm_ev_half_price" class="AdmBtn AdmBtnSmall AdmBtnGap">
+                        <Label text="全员半价" />
+                    </Button>
+                    <Button id="adm_ev_goddess_treat" class="AdmBtn AdmBtnSmall AdmBtnGap">
+                        <Label text="女神请客" />
+                    </Button>
+                    <Button id="adm_ev_reroll_frenzy" class="AdmBtn AdmBtnSmall AdmBtnGap">
+                        <Label text="狂刷海克斯" />
+                    </Button>
+                    <Button id="adm_ev_blood_bounty" class="AdmBtn AdmBtnSmall AdmBtnGap">
+                        <Label text="血色悬赏" />
+                    </Button>
+                    <Button id="adm_ev_turbo_party" class="AdmBtn AdmBtnSmall">
+                        <Label text="全员极速" />
+                    </Button>
+                </Panel>
+                <Panel class="AdminBtnRow AdminBtnRowLast">
+                    <Button id="adm_ev_no_silver" class="AdmBtn AdmBtnSmall AdmBtnGap">
+                        <Label text="无银之夜" />
+                    </Button>
+                    <Button id="adm_ev_firepower_feast" class="AdmBtn AdmBtnSmall AdmBtnGap">
+                        <Label text="火力倾泻" />
+                    </Button>
+                    <Button id="adm_ev_extra_slot" class="AdmBtn AdmBtnSmall AdmBtnGap">
+                        <Label text="豪饮加杯" />
+                    </Button>
+                    <Button id="adm_ev_none" class="AdmBtn AdmBtnMuted">
+                        <Label text="取消奇遇（普通）" />
+                    </Button>
+                </Panel>
+            </Panel>
+            <Panel class="AdminSection">
+                <Label class="AdminSecTitle" text="女神酒池 &amp; 局内快捷控制" />
+                <Panel class="AdminBtnRow">
+                    <Button id="adm_pool_add_2000" class="AdmBtn AdmBtnGold AdmBtnGap">
+                        <Label text="酒池 +2000" />
+                    </Button>
+                    <Button id="adm_pool_add_5000" class="AdmBtn AdmBtnGold AdmBtnGap">
+                        <Label text="酒池 +5000" />
+                    </Button>
+                    <Button id="adm_pool_max" class="AdmBtn AdmBtnBig AdmBtnGap">
+                        <Label text="酒池拉满四档" />
+                    </Button>
+                    <Button id="adm_pool_reset" class="AdmBtn AdmBtnMuted">
+                        <Label text="酒池清零" />
+                    </Button>
+                </Panel>
+                <Panel class="AdminBtnRow">
+                    <Button id="adm_shop_reopen" class="AdmBtn AdmBtnBlue AdmBtnGap">
+                        <Label text="人类开店 +60s" />
+                    </Button>
+                    <Button id="adm_boss_unlock" class="AdmBtn AdmBtnBlue AdmBtnGap">
+                        <Label text="解锁僵尸后3槽" />
+                    </Button>
+                    <Button id="adm_reroll_all_3" class="AdmBtn AdmBtnSmall AdmBtnGap">
+                        <Label text="全员免费刷 +3" />
+                    </Button>
+                    <Button id="adm_clear_perks" class="AdmBtn AdmBtnRed">
+                        <Label text="清空全员海克斯" />
+                    </Button>
+                </Panel>
+                <Panel class="AdminBtnRow AdminBtnRowLast">
+                    <Button id="adm_self_wallkick" class="AdmBtn AdmBtnBig AdmBtnGap">
+                        <Label text="本人 · 铁驭蹬墙弹射" />
+                    </Button>
+                    <Button id="adm_self_wallrun" class="AdmBtn AdmBtnBig AdmBtnGap">
+                        <Label text="本人 · 铁驭持续贴墙跑" />
+                    </Button>
+                    <Button id="adm_miku_banner" class="AdmBtn AdmBtnBlue">
+                        <Label id="adm_miku_label" text="{s:miku_label}" />
+                    </Button>
+                </Panel>
+            </Panel>
+            <Panel class="FeedbackBar">
+                <Label id="admin_feedback" class="FeedbackText" text="{s:adm_fb}" />
             </Panel>
         </Panel>
     </Panel>
