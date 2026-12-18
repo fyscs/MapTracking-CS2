@@ -115,6 +115,7 @@ let lastTick = 0;
 const AUTO_ATTACK_COOLDOWNS = { summon_beam: 12, summon_orbs: 20, dante_ball: 24, zombie_attack: 50, dash: 18 };
 let autoAttacks = null;
 const hudLanguages = new Map();
+Instance.OnPlayerDisconnect(({ playerSlot }) => hudLanguages.delete(playerSlot));
 const BOSS_TEXT = {
     en: { time: "Time left", idle: "Preparing attack", punch: "Punch", summon_beam: "Energy Beam", summon_orbs: "Gravity Orb", dante_ball: "Chaos Orb", zombie_attack: "Zombie Assault", dash: "Dash" },
     ru: { time: "Осталось", idle: "Подготовка атаки", punch: "Удар рукой", summon_beam: "Энергетический луч", summon_orbs: "Гравитационный шар", dante_ball: "Шар хаоса", zombie_attack: "Атака зомби", dash: "Рывок" },

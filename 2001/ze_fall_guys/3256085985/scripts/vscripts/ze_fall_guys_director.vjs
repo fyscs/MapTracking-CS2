@@ -4,7 +4,7 @@
 import { Instance, Entities } from "cs_script/point_script";
 
 /*
- * ZE Fall Guys — minigame director (v1.0)
+ * ZE Fall Guys Director
  *
  * Pressure P replaces the fixed math_counter scoring scheme of 10 per CT,
  * 3 per zombie and -15 per finisher. Pressure drains over time, falls with
@@ -16,8 +16,8 @@ import { Instance, Entities } from "cs_script/point_script";
  * With no course entities, the director still runs for timing tests.
  */
 
-const DEBUG = true;
-const VERSION = "1.2";
+const DEBUG = false;
+const VERSION = "1.3";
 const FIX_DATE = "18.12.2026";
 
 const TEAM_T = 2;
@@ -159,8 +159,6 @@ const CFG = {
 
     /* Screen HUD (custom_hud_layout) */
     HUD_ENABLED: true,
-    HUD_AUTO_SPAWN: true,  // Create the custom_hud_layout entity automatically.
-    HUD_LAYOUT: "panorama/layout/custom_game/ze_fall_guys_hud.vxml",
     HUD_ENTITY_NAME: "fg_hud_layout",
 
     /* Mode selection, results and leaderboards */
@@ -1115,7 +1113,6 @@ const S = {
 // over the network every 0.2 seconds.
 const HUD = {
     ent: null,
-    spawnTried: false,
     warned: false,
     vars: {},
     bars: {},
@@ -1542,7 +1539,7 @@ function TeleportTeams(course) {
 /* 6. Mode lifecycle */
 
 function BeginRound() {
-    Watchdog.reset();
+    Watchdog.beginRound();
     ClearModeCue();
     weaponOwnerTeams.clear();
     S.modesDisabled = false;
@@ -2501,27 +2498,6 @@ function HudEnsure() {
         return e;
     }
 
-    // Otherwise create one instance per map.
-    if (!CFG.HUD_AUTO_SPAWN || HUD.spawnTried) return null;
-    HUD.spawnTried = true;
-
-    try {
-        Entities.Spawn([{
-            classname: "custom_hud_layout",
-            targetname: CFG.HUD_ENTITY_NAME,
-            layout: CFG.HUD_LAYOUT,
-        }]);
-        Log("HUD: создан custom_hud_layout (" + CFG.HUD_LAYOUT + ")");
-    } catch (err) {
-        Log("HUD: не удалось создать custom_hud_layout: " + err);
-    }
-
-    e = EntByName(CFG.HUD_ENTITY_NAME);
-    if (e && typeof e.SetDialogVariableString === "function") {
-        HUD.ent = e;
-        return e;
-    }
-
     if (!HUD.warned) {
         HUD.warned = true;
         Log("HUD: сущность " + CFG.HUD_ENTITY_NAME + " не найдена — экранный HUD выключен");
@@ -2554,12 +2530,23 @@ function HudLocalizedValue(panel, value, language) {
     return names[language === "ru" ? 0 : 1];
 }
 
+function StoreHud(slot) {
+    return EntByName("fg_store_slot_" + slot) || HudEnsure();
+}
+
 function HudSetVar(panelId, varName, value) {
     const key = panelId + ":" + varName;
     if (HUD.vars[key] === value) return;
     const e = HudEnsure();
     if (!e) return;
     HUD.vars[key] = value;
+    if (panelId === "fg_top_prog" || panelId === "fg_contacts_version") {
+        for (const [slot, lang] of HUD_PLAYER_LANGUAGE) {
+            const text = HudLocalizedValue(panelId, value, lang);
+            StoreHud(slot)?.SetDialogVariableStringForPlayer(slot, panelId, varName, text);
+        }
+        return;
+    }
     try {
         e.SetDialogVariableString(panelId, varName, HudIsLocalizedPanel(panelId) ? HudLocalizedValue(panelId, value, "en") : value);
         if (!HudIsLocalizedPanel(panelId)) return;
@@ -2585,8 +2572,9 @@ for (const language of ["en", "ru", "zh"]) {
         if (!hud) return;
         for (const [key, value] of Object.entries(HUD.vars)) {
             const [panel, variable] = key.split(":");
-            if (HudIsLocalizedPanel(panel)) {
-                hud.SetDialogVariableStringForPlayer(slot, panel, variable, HudLocalizedValue(panel, value, language));
+            if (HudIsLocalizedPanel(panel) || panel === "fg_contacts_version") {
+                const target = panel === "fg_top_prog" || panel === "fg_contacts_version" ? StoreHud(slot) : hud;
+                target.SetDialogVariableStringForPlayer(slot, panel, variable, HudLocalizedValue(panel, value, language));
             }
         }
     });
@@ -2917,8 +2905,7 @@ function HudRefresh() {
     HudPanel("fg_top", false);
     HudSetVar("fg_top_prog", "prog", S.roundDone + "/" + CFG.MODES_PER_ROUND);
 
-    // The shop supplies each player's persistent wallet display.
-    HudPanel("fg_wallet", true);
+
 
     if (inPrep) return;
     if (!inRun) return;
@@ -3461,7 +3448,7 @@ function AdminAction(name, action) {
                 const language = HUD_PLAYER_LANGUAGE.get(slot) || "en";
                 const tr = (en, ru, zh) => ({ en, ru, zh })[language];
                 const status = action(ev?.caller, tr, language);
-                const hud = HudEnsure();
+                const hud = StoreHud(slot);
                 if (hud) {
                     const failed = typeof status !== "string";
                     hud.SetDialogVariableStringForPlayer(slot, "fg_admin_status", "admin_status", failed ? status.error : status);
@@ -3487,10 +3474,10 @@ const Watchdog = (() => {
         "point_soundevent", "logic_relay", "point_script", "info_target", "func_button"];
     const groups = ["npc", "rider", "rocket", "pilot", "turret", "spawner", "launcher", "ship"];
     const roots = new Map();
+    let enabled = true;
     let count, peak, rate, last, partial, level, cooldown, added, burst, lastAlert, alert;
 
     function reset() {
-        roots.clear();
         count = peak = rate = last = null;
         partial = true;
         level = cooldown = added = burst = 0;
@@ -3499,12 +3486,31 @@ const Watchdog = (() => {
     }
     reset();
 
+    function setEnabled(on) {
+        if (enabled === on) return;
+        enabled = on;
+        reset();
+        for (const name of [CFG.SQUID_ENTITY, CFG.RIDE_ENTITY, CFG.LAUNCHER_ENTITY, "fg_spaceship", CFG.ROCKET_RIDE_ENTITY]) {
+            if (on && name !== CFG.SQUID_ENTITY && name !== CFG.RIDE_ENTITY) continue;
+            const target = EntByName(name);
+            if (!target) continue;
+            const squid = name === CFG.SQUID_ENTITY || name === CFG.RIDE_ENTITY;
+            FireEnt(target, "RunScriptInput", on ? "wd_on" : squid ? "wd_off" : "wd_0", 0);
+        }
+        Instance.Msg("[WATCHDOG] " + (on ? "enabled" : "disabled"));
+    }
+
+    function beginRound() {
+        roots.clear();
+        setEnabled(true);
+        reset();
+    }
 
     for (const kind of groups) {
         Instance.OnScriptInput("track_" + kind, ev => {
             const root = ev?.activator;
             if (!root?.IsValid() || roots.has(root)) return;
-            added++;
+            if (enabled) added++;
             if (roots.size < 2048) roots.set(root, kind);
         });
     }
@@ -3522,6 +3528,7 @@ const Watchdog = (() => {
 
     function snapshot(lang) {
         const tr = (en, ru, zh) => lang === "ru" ? ru : lang === "zh" ? zh : en;
+        if (!enabled) return tr("Entity monitor disabled until round restart", "Детектор энтити выключен до перезапуска раунда", "实体监控已关闭，下一回合自动开启");
         const totals = Object.fromEntries(groups.map(key => [key, 0]));
         for (const [root, kind] of roots) if (root.IsValid()) totals[kind]++;
         const state = count == null && level === 0 ? tr("NO DATA","НЕТ ДАННЫХ","无数据") :
@@ -3537,7 +3544,7 @@ const Watchdog = (() => {
             {growth:"Резкий рост",burst:"Всплеск спавна",lag:"Задержка обновления",invalid:"Ошибка координат"},
             {growth:"快速增长",burst:"生成突增",lag:"更新延迟",invalid:"坐标异常"});
         return [
-            state+"    |    "+label+" "+(count ?? "—")+"    /    "+tr("Map limit","Лимит карты","地图阈值")+" "+LIMIT+
+            tr("Monitor ON","Детектор ВКЛ","监控开启")+"    ·    "+state+"    |    "+label+" "+(count ?? "—")+"    /    "+tr("Map limit","Лимит карты","地图阈值")+" "+LIMIT+
             "    ·    "+tr("Peak","Пик","峰值")+" "+(peak ?? "—")+"    ·    Δ/s "+(rate ?? "—"),
             tr("Network slot limit","Лимит сетевых слотов","网络槽位上限")+" "+NETWORK_SLOTS+
             "    ·    "+tr("Network usage unavailable","Занятость сетевых слотов неизвестна","网络槽位占用未知"),
@@ -3555,6 +3562,7 @@ const Watchdog = (() => {
     }
 
     function update() {
+        if (!enabled) return;
         const now = Instance.GetGameTime();
         if (last !== null && now >= last && now-last < 1) return;
         if (last !== null && now < last) reset();
@@ -3614,22 +3622,31 @@ const Watchdog = (() => {
     function show(pawn) {
         const slot = PlayerSlot(pawn);
         if (slot === null || pawn.GetPlayerController()?.GetPlayerPawn() !== pawn) return;
-        const hud = HudEnsure();
+        const hud = StoreHud(slot);
         if (!hud) return;
         const lang = HUD_PLAYER_LANGUAGE.get(slot) || "en";
         update();
         hud.SetDialogVariableStringForPlayer(slot, "fg_admin_status", "admin_status", snapshot(lang));
-        hud.SetHasClassForPlayer(slot, "fg_admin_status", "admin-error", level >= 2 || count == null);
+        hud.SetHasClassForPlayer(slot, "fg_admin_status", "admin-error", enabled && (level >= 2 || count == null));
+        AdminShopInput("AdminHudStatus", pawn);
     }
 
     Instance.OnScriptInput("WatchdogStatus", () => {
         update();
         Instance.Msg("[WATCHDOG] " + snapshot("en"));
     });
-    return { reset, update, show };
+    return { beginRound, update, show, setEnabled };
 })();
 
 Instance.OnScriptInput("admin_watchdog", ev => WithMapAdmin(ev?.activator, Watchdog.show));
+for (const on of [true, false]) {
+    Instance.OnScriptInput(on ? "admin_watchdog_on" : "admin_watchdog_off", ev => {
+        WithMapAdmin(ev?.activator, pawn => {
+            Watchdog.setEnabled(on);
+            Watchdog.show(pawn);
+        });
+    });
+}
 
 Instance.OnScriptInput("AdminCheck", (ev) => {
     WithMapAdmin(ev?.activator, (pawn) => AdminShopInput("AdminMenuAllowed", pawn));

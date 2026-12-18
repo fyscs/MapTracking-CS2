@@ -54,7 +54,7 @@ const pushTriggers = new Map();
 let nextPushScan = 0;
 let chargeBatch = null;
 let lastChargePattern = null;
-let lastTick = 0, nextScan = 0, hudEntity = null;
+let lastTick = 0, nextScan = 0;
 let roundEnding = false, boardingOpensAt = 0;
 let bossAreaCheck = null;
 let zombieHullLocked = false;
@@ -448,13 +448,9 @@ function boardingPosition(entry, pawn, yaw) {
         if (!route.startedInSolid && !route.didHit) return position;
     }
 }
-function getHud() {
-    const h = find(CFG.HUD);
+function getHud(slot) {
+    const h = find("fg_player_slot_" + slot) || find(CFG.HUD);
     if (!valid(h)) return null;
-    if (h !== hudEntity) {
-        hudEntity = h;
-        for (const id of ["title", "stats", "aim"]) h.SetDialogVariableString("fg_ship_" + id, "ship_text", "");
-    }
     return h;
 }
 
@@ -465,7 +461,7 @@ const TEXT = {
 };
 
 function hud(s, now) {
-    const h = getHud();
+    const h = getHud(s.slot);
     if (!h) return;
     const t = TEXT[languages.get(s.slot)] || TEXT.en;
     const values = {
@@ -484,7 +480,7 @@ function hud(s, now) {
     }
 } function hideFlightHud(slot) {
     cleanupStep("hide flight HUD", () => {
-        const h = getHud();
+        const h = getHud(slot);
         if (h) for (const id of ["fg_ship_hud", "fg_ship_crosshair"]) h.SetHasClassForPlayer(slot, id, "hidden", true);
     });
 }
@@ -1368,7 +1364,7 @@ function reset() {
     }
     finishChargeBatch();
     for (const [e, data] of pickups) if (valid(e) && data.color) e.SetColor(data.color);
-    pickups.clear(); triggerCooldown.clear(); reentry.clear(); nextScan = 0; lastTick = 0; hudEntity = null;
+    pickups.clear(); triggerCooldown.clear(); reentry.clear(); nextScan = 0; lastTick = 0;
 }
 Instance.OnScriptInput("ShipStart", ev => start(ev.activator, ev.caller));
 Instance.OnScriptInput("get_ct_star_ship", () => boardTeam(3));

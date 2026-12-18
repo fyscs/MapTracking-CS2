@@ -761,8 +761,15 @@
                     <Button id="admin_watchdog" class="admin-btn">
                         <Label id="fg_admin_watchdog" class="admin-btn-text" text="{s:localized}" hittest="false" />
                     </Button>
+                    <Button id="admin_watchdog_on" class="admin-btn">
+                        <Label id="fg_admin_watchdog_on" class="admin-btn-text" text="{s:localized}" hittest="false" />
+                    </Button>
+                    <Button id="admin_watchdog_off" class="admin-btn">
+                        <Label id="fg_admin_watchdog_off" class="admin-btn-text" text="{s:localized}" hittest="false" />
+                    </Button>
                 </Panel>
                 <Label id="fg_admin_status" class="admin-status" text="{s:admin_status}" hittest="false" />
+                <Label id="fg_admin_hud_info" class="admin-status" text="{s:hud_info}" hittest="false" />
                 <Label id="fg_i18n_38" class="admin-heading" text="{s:localized}" hittest="false" />
                 <Label id="fg_i18n_39" class="admin-help" text="{s:localized}" hittest="false" />
                 <Panel class="admin-row" hittest="false">

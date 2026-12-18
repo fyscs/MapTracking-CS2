@@ -509,12 +509,12 @@ function CarryPos(pawn) {
 
 /* Shop panel */
 
-function Hud() {
-    return EntByName(CFG.HUD_NAME);
+function Hud(slot) {
+    return EntByName("fg_store_slot_" + slot) || EntByName(CFG.HUD_NAME);
 }
 
 function SetVar(slot, panel, varName, value) {
-    const e = Hud();
+    const e = Hud(slot);
     if (!e) return;
 
     try {

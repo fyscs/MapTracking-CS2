@@ -193,6 +193,8 @@ const MENU_TRANSLATIONS = {
     "Покупка лечения отключена": ["Healing purchases are disabled", "治疗购买已禁用"],
     "Лечение доступно только живым КТ": ["Healing is available to living CTs only", "只有存活的反恐精英可以购买治疗"],
     "Здоровье уже полное": ["Health is already full", "生命值已满"],
+    "ВКЛЮЧИТЬ ДЕТЕКТОР": ["ENABLE ENTITY MONITOR", "开启实体监控"],
+    "ВЫКЛЮЧИТЬ ДЕТЕКТОР": ["DISABLE ENTITY MONITOR", "关闭实体监控"],
     "СТАТУС СЕРВЕРА": ["SERVER STATUS", "服务器状态"],
     "ОТКЛЮЧИТЬ РЕЖИМЫ ДО КОНЦА РАУНДА": ["DISABLE MODES FOR THIS ROUND", "本回合停用模式"],
     "МАГАЗИН": [
@@ -754,6 +756,8 @@ const MENU_STATIC_LABELS = [
     ["fg_heal_desc", "Восстанавливает здоровье до максимума"],
     ["fg_admin_heal_on", "РАЗРЕШИТЬ ПОКУПКУ ЛЕЧЕНИЯ"],
     ["fg_admin_heal_off", "ЗАПРЕТИТЬ ПОКУПКУ ЛЕЧЕНИЯ"],
+    ["fg_admin_watchdog_on", "ВКЛЮЧИТЬ ДЕТЕКТОР"],
+    ["fg_admin_watchdog_off", "ВЫКЛЮЧИТЬ ДЕТЕКТОР"],
     ["fg_admin_watchdog", "СТАТУС СЕРВЕРА"],
     ["fg_admin_disable_modes", "ОТКЛЮЧИТЬ РЕЖИМЫ ДО КОНЦА РАУНДА"],
     [
@@ -1074,11 +1078,13 @@ Instance.OnScriptInput("ShipHudLanguage", ev => {
 function ApplyMenuLanguage(hud, slot) {
     const language = WALLET.get(slot)?.language || "en";
     if (MENU_LANGUAGE_SENT.get(slot) === language) return;
+    const personal = PlayerHud(slot);
     for (const [panel, text] of MENU_STATIC_LABELS) {
-        hud.SetDialogVariableStringForPlayer(slot, panel, "localized", MenuText(slot, text));
+        const target = panel === "fg_hint" || panel === "fg_ride_hint" ? personal : hud;
+        target?.SetDialogVariableStringForPlayer(slot, panel, "localized", MenuText(slot, text));
     }
     for (const code of ["en", "ru", "zh"]) {
-        hud.SetHasClassForPlayer(slot, "store_lang_" + code, "selected", code === language);
+        hud?.SetHasClassForPlayer(slot, "store_lang_" + code, "selected", code === language);
     }
     const director = MapDirector();
     const shop = EntByName("fg_shop");
@@ -1139,40 +1145,113 @@ function EnsureWalletRecord(pawn) {
 
 /* Wealth leaderboard HUD */
 
-let hudEnt = null;
-let hudInited = false;
+// Personal layouts are collapsed in XML. Only the owning slot reveals the root.
+const playerLayouts = new Map();
+const storeLayouts = new Map();
+// A template can become available after the first player activates.
+const retryLayoutAt = new Map();
+const initialized = new WeakSet();
 
-function Hud() {
-    if (hudEnt && EntValid(hudEnt)) return hudEnt;
-    hudEnt = EntByName(CFG.HUD_ENTITY_NAME);
-    return hudEnt;
+function HudStatusText() {
+    const count = map => [...map.values()].filter(EntValid).length;
+    return "[FG HUD] player=" + count(playerLayouts) + " store=" + count(storeLayouts) +
+        " open=" + STORE_OPEN.size + " fallback=" + ([...retryLayoutAt.keys()].join(",") || "none");
 }
 
-// SetDialogVariableStringForPlayer overrides the shared value.
-// Clients display an empty string if the shared value is unset.
-// Set defaults for everyone before applying per-player overrides.
-function InitWalletDefaults(e) {
-    if (hudInited) return;
-    hudInited = true;
+Instance.OnScriptInput("HudStatus", () => Instance.Msg(HudStatusText()));
+Instance.OnScriptInput("AdminHudStatus", ev => {
+    const director = MapDirector();
+    const slot = SlotOf(ev?.activator);
+    if (!director || ev?.caller !== director || slot === null || !STORE_OPEN.has(slot) ||
+        ADMIN_MENU_SESSIONS.get(slot)?.pawn !== ev.activator || StoreTab(slot) !== "admin") return;
+    Hud(slot)?.SetDialogVariableStringForPlayer(slot, "fg_admin_hud_info", "hud_info", HudStatusText());
+});
+
+function SharedHud() {
+    return EntByName(CFG.HUD_ENTITY_NAME);
+}
+function PlayerHud(slot) {
+    const h = playerLayouts.get(slot);
+    return EntValid(h) ? h : SharedHud();
+}
+function Hud(slot) {
+    const h = storeLayouts.get(slot);
+    if (EntValid(h)) return h;
+    return STORE_OPEN.has(slot) || !playerLayouts.has(slot) ? SharedHud() : null;
+}
+function releaseLayout(map, slot) {
+    const h = map.get(slot);
+    map.delete(slot);
+    if (!EntValid(h)) return;
+    try { h.SetInputCaptureEnabled(slot, false); } catch {}
+    try { h.ResetForPlayer(slot); } catch {}
+    try { h.Kill(); } catch (err) { Instance.Msg("[FG HUD] cleanup failed for slot " + slot + ": " + err); }
+}
+
+function ensureLayout(slot, store) {
+    const map = store ? storeLayouts : playerLayouts;
+    const kind = store ? "store" : "player";
+    if (EntValid(map.get(slot))) return map.get(slot);
+    if (map.has(slot)) {
+        map.delete(slot);
+        if (store) CloseStore(slot);
+    }
+    const deadline = retryLayoutAt.get(kind);
+    if (deadline !== undefined && GameNow() < deadline) return SharedHud();
+    const name = "fg_" + kind + "_slot_" + slot;
+    let h = null;
+    let created = false;
     try {
-        e.SetDialogVariableString("fg_w_coins", "coins", "0");
-        e.SetDialogVariableString("fg_w_gain", "gain", "");
-        e.SetDialogVariableString("fg_w_msg", "msg", "");
-        e.SetDialogVariableString("fg_store_balance", "store_coins", "0");
-        e.SetDialogVariableString("fg_admin_target", "admin_target", "");
-        e.SetDialogVariableString("fg_admin_status", "admin_status", "");
-        for (let i = 0; i < ADMIN_PAGE_SIZE; i++) {
-            e.SetDialogVariableString("admin_player_" + i + "_name", "admin_name", "");
+        h = EntByName(name);
+        if (!h) {
+            created = true;
+            const templateName = "fg_" + kind + "_hud_tpl";
+            const template = EntByName(templateName);
+            if (typeof template?.ForceSpawn !== "function") throw Error("missing point_template " + templateName);
+            const parts = template.ForceSpawn() || [];
+            h = parts.find(part => EntValid(part) && typeof part.SetHasClassForPlayer === "function");
+            if (!h) throw Error(templateName + " returned no custom_hud_layout");
+            h.SetEntityName(name);
         }
-    } catch (err) { Log("InitWalletDefaults: " + err); }
+        if (!EntValid(h) || typeof h.SetHasClassForPlayer !== "function" || h.GetEntityName() !== name)
+            throw Error("missing custom_hud_layout " + name);
+        h.ResetForPlayer?.(slot);
+        h.SetHasClassForPlayer(slot, "fg_" + kind + "_owner", "hidden", false);
+        map.set(slot,h);
+        if (!store) {
+            SENT.delete(slot);
+            SHOWN.delete(slot);
+            const shared = SharedHud();
+            for (const id of ["fg_hint_row","fg_wallet","fg_msg","fg_ship_hud","fg_ship_crosshair"]) {
+                shared?.SetHasClassForPlayer(slot, id, "hidden", true);
+            }
+        }
+        retryLayoutAt.delete(kind);
+        MENU_LANGUAGE_SENT.delete(slot);
+        return h;
+    } catch (err) {
+        map.delete(slot);
+        if (created && EntValid(h) && h !== SharedHud()) { try { h.Kill(); } catch {} }
+        if (!store) {
+            try { SharedHud()?.SetHasClassForPlayer(slot, "fg_hint_row", "hidden", false); } catch {}
+        }
+        if (!retryLayoutAt.has(kind)) Instance.Msg("[FG HUD] " + kind + " using shared fallback: " + err);
+        retryLayoutAt.set(kind, GameNow() + 2);
+        return SharedHud();
+    }
+}
+
+function InitWalletDefaults(e) {
+    if (initialized.has(e)) return;
+    initialized.add(e);
+    for (const [panel,key,value] of [["fg_w_coins","coins","0"],["fg_w_gain","gain",""],["fg_w_msg","msg",""]]) {
+        try { e.SetDialogVariableString(panel,key,value); } catch {}
+    }
 }
 
 let riderTopDirty = false;
 function RefreshTop() {
     riderTopDirty = false;
-    const e = Hud();
-    if (!e) return;
-
     const list = [];
     for (const r of WALLET.values()) {
         if (r.coins > 0) list.push(r);
@@ -1182,16 +1261,18 @@ function RefreshTop() {
         return (a.name < b.name) ? -1 : 1;
     });
 
-    // The director owns fg_top_prog. Localize the placeholder independently of player names.
-    e.SetHasClass("fg_top_empty", "hidden", list.length !== 0);
-    e.SetHasClass("fg_top_1", "hidden", list.length === 0);
-
-    for (let i = 1; i <= CFG.TOP_SIZE; i++) {
-        const r = list[i - 1];
-        const text = r
-            ? (i + ". " + r.name + "   " + r.coins)
-            : "";
-        try { e.SetDialogVariableString("fg_top_" + i, "t" + i, text); } catch (err) { /* Panel missing */ }
+    const targets = new Set();
+    for (const slot of STORE_OPEN) {
+        const e = Hud(slot);
+        if (!e || targets.has(e)) continue;
+        targets.add(e);
+        e.SetHasClass("fg_top_empty", "hidden", list.length !== 0);
+        e.SetHasClass("fg_top_1", "hidden", list.length === 0);
+        for (let i = 1; i <= CFG.TOP_SIZE; i++) {
+            const r = list[i-1];
+            const text = r ? (i + ". " + r.name + "   " + r.coins) : "";
+            try { e.SetDialogVariableString("fg_top_" + i, "t" + i, text); } catch {}
+        }
     }
 }
 
@@ -1262,7 +1343,7 @@ function PushWallet(e, slot) {
 }
 
 function RefreshWallet(slot) {
-    const e = Hud();
+    const e = PlayerHud(slot);
     if (!e) return;
     InitWalletDefaults(e);
     PushWallet(e, slot);
@@ -1272,11 +1353,6 @@ function RefreshWallet(slot) {
 // and players can join or leave during the map.
 function TickWallets() {
     if (riderTopDirty) RefreshTop();
-    const e = Hud();
-    if (!e) return;
-
-    InitWalletDefaults(e);
-
     const players = AllPlayers();
     for (let i = 0; i < players.length; i++) {
         const p = players[i];
@@ -1293,7 +1369,11 @@ function TickWallets() {
             }
         }
 
-        ApplyMenuLanguage(e, slot);
+        const e = ensureLayout(slot, false);
+        if (!e) continue;
+        InitWalletDefaults(e);
+        if (STORE_OPEN.has(slot) && storeLayouts.has(slot) && !EntValid(storeLayouts.get(slot))) CloseStore(slot);
+        ApplyMenuLanguage(Hud(slot), slot);
 
         // Open the shop with CTRL + SHIFT.
         CheckStoreCombo(p, slot);
@@ -1310,11 +1390,9 @@ function TickWallets() {
 }
 
 function ShowWallet(slot, on) {
-    const e = Hud();
+    const e = PlayerHud(slot);
     if (!e) return;
     try { e.SetHasClassForPlayer(slot, "fg_wallet", "hidden", !on); } catch (err) { /* Panel unavailable */ }
-    // Fall back to global visibility if per-player classes are unavailable.
-    if (on) { try { e.SetHasClass("fg_wallet", "hidden", false); } catch (err) { /* Panel unavailable */ } }
 }
 
 /* Player notifications */
@@ -1326,7 +1404,7 @@ function TellError(slot, text) {
 }
 
 function Tell(slot, text, isError = false) {
-    const e = Hud();
+    const e = PlayerHud(slot);
     if (!e) return;
 
     InitWalletDefaults(e);
@@ -1341,12 +1419,13 @@ function TickMessages() {
     if (MSG_UNTIL.size === 0) return;
 
     const now = GameNow();
-    const e = Hud();
-    if (!e) { MSG_UNTIL.clear(); return; }
+
 
     for (const [slot, until] of MSG_UNTIL) {
         if (now < until) continue;
         MSG_UNTIL.delete(slot);
+        const e = PlayerHud(slot);
+        if (!e) continue;
         e.SetHasClassForPlayer(slot, "fg_msg", "message-error", false);
         try { LocalizedText(e, slot, "fg_w_msg", "msg", ""); } catch (err) { /* Panel unavailable */ }
     }
@@ -1890,7 +1969,7 @@ function ShiftBet(slot, dir) {
     if (idx >= size) idx = 0;
     CASINO_BET.set(slot, idx);
 
-    const e = Hud();
+    const e = Hud(slot);
     if (e) {
         try { LocalizedText(e, slot, "fg_s_bet", "s_bet", BetLabel(slot)); } catch (err) { /* Panel unavailable */ }
     }
@@ -1921,7 +2000,7 @@ const REEL_MID = 2;  // Center cell index
 
 // Highlight only the center cell and preserve the numbers.
 function ReelHighlight(slot, hitCls) {
-    const e = Hud();
+    const e = Hud(slot);
     if (!e) return;
 
     const idMid = "fg_roll_" + (REEL_MID + 1);
@@ -1935,7 +2014,7 @@ function ReelHighlight(slot, hitCls) {
 }
 
 function ReelShow(slot, cells, hitCls) {
-    const e = Hud();
+    const e = Hud(slot);
     if (!e) return;
 
     for (let i = 0; i < REEL_CELLS; i++) {
@@ -1997,7 +2076,7 @@ function CasinoPlay(slot, pawn, kind) {
     r.coins -= bet;
     PlayPurchaseSound(slot);
 
-    const e = Hud();
+    const e = Hud(slot);
     if (e) {
         try { LocalizedText(e, slot, "fg_s_casino", "s_casino", "Крутится..."); } catch (err) { /* Panel unavailable */ }
     }
@@ -2112,7 +2191,7 @@ function FinishSpin(slot, s) {
     const text = "Выпало " + n + " (" + color + ") — " +
         (payout > 0 ? ("выигрыш " + (payout - s.bet) + "!") : ("проигрыш " + s.bet));
 
-    const e = Hud();
+    const e = Hud(slot);
     if (e) {
         try { LocalizedText(e, slot, "fg_s_casino", "s_casino", text); } catch (err) { /* Panel unavailable */ }
     }
@@ -2242,7 +2321,7 @@ function StoreValues(slot) {
 // Flash the panel briefly to acknowledge the click even in builds
 // where :active or :hover is unavailable.
 function FlashPanel(slot, panelId, klass, seconds) {
-    const e = Hud();
+    const e = Hud(slot);
     if (!e) return;
 
     try { e.SetHasClassForPlayer(slot, panelId, klass, true); } catch (err) { /* Panel unavailable */ }
@@ -2251,9 +2330,6 @@ function FlashPanel(slot, panelId, klass, seconds) {
 
 function TickFlashes(now) {
     if (FLASH.size === 0) return;
-
-    const e = Hud();
-    if (!e) return;
 
     const done = [];
     for (const [key, until] of FLASH) {
@@ -2265,7 +2341,7 @@ function TickFlashes(now) {
         const key = done[i];
         const parts = key.split(":");
         try {
-            e.SetHasClassForPlayer(parseInt(parts[0], 10), parts[1], parts[2], false);
+            Hud(Number(parts[0]))?.SetHasClassForPlayer(parseInt(parts[0], 10), parts[1], parts[2], false);
         } catch (err) { /* Panel unavailable */ }
         FLASH.delete(key);
     }
@@ -2289,7 +2365,7 @@ function RefreshHealCard(hud, slot, pawn) {
     hud.SetDialogVariableStringForPlayer(slot, "fg_heal_health", "heal_health", healthText);
 }
 function RefreshStore(slot, pawn = PawnOf(slot)) {
-    const e = Hud();
+    const e = Hud(slot);
     if (!e) return;
     const wallet = WALLET.get(slot);
     SetVarCached(slot, "fg_store_balance", "store_coins", String(wallet ? wallet.coins : 0));
@@ -2364,7 +2440,7 @@ for (const enabled of [true, false]) {
 }
 
 function RefreshAdminPicker(slot, session) {
-    const hud = Hud();
+    const hud = Hud(slot);
     if (!hud) return;
     const players = AllPlayers().filter((pawn) => EntValid(pawn) && SlotOf(pawn) !== null && TeamOfSafe(pawn) >= 2);
     players.sort((a, b) => SlotOf(a) - SlotOf(b));
@@ -2416,7 +2492,7 @@ function HandleAdminClick(id, pawn, slot) {
         if (match && ADMIN_COIN_AMOUNTS.includes(Number(match[1]))) {
             const recipient = session.target ? "player" : "all";
             SendAdminRequest("admin_grant_" + recipient + "_" + match[1], pawn, session.target || undefined);
-        } else if (/^admin_(watchdog|level_[1-4]|restart|npc|placed|finish|disable_modes|start_(bullsquid|rocket)|reset_coins|(zone|heal|turret|spawner|launcher)_(on|off))$/.test(id)) {
+        } else if (/^admin_(watchdog(?:_on|_off)?|level_[1-4]|restart|npc|placed|finish|disable_modes|start_(bullsquid|rocket)|reset_coins|(zone|heal|turret|spawner|launcher)_(on|off))$/.test(id)) {
             SendAdminRequest(id, pawn);
         }
         return;
@@ -2434,7 +2510,7 @@ Instance.OnScriptInput("AdminMenuAllowed", (ev) => {
     if (ADMIN_MENU_SESSIONS.get(slot)?.pawn !== pawn) {
         ADMIN_MENU_SESSIONS.set(slot, { pawn, page: 0, players: [], target: null, pickerOpen: false });
     }
-    const hud = Hud();
+    const hud = Hud(slot);
     if (hud) hud.SetHasClassForPlayer(slot, "store_tab_admin", "hidden", false);
     Log("Admin menu allowed: slot " + slot);
 });
@@ -2503,7 +2579,7 @@ function SetStoreTab(slot, tab) {
 
     STORE_TAB.set(slot, t);
 
-    const e = Hud();
+    const e = Hud(slot);
     if (!e) return;
 
     try {
@@ -2554,9 +2630,10 @@ function OpenStore(pawn) {
 
     const slot = SlotOf(pawn);
     if (slot === null) return;
-    if (STORE_OPEN.has(slot) && ADMIN_MENU_SESSIONS.get(slot)?.pawn === pawn) return;
+    if (STORE_OPEN.has(slot) && EntValid(Hud(slot)) && ADMIN_MENU_SESSIONS.get(slot)?.pawn === pawn) return;
 
-    const e = Hud();
+    ensureLayout(slot, false);
+    const e = ensureLayout(slot, true);
     if (!e) {
         Log("OpenStore: нет сущности HUD " + CFG.HUD_ENTITY_NAME);
         return;
@@ -2567,17 +2644,20 @@ function OpenStore(pawn) {
     e.SetHasClassForPlayer(slot, "store_tab_admin", "hidden", true);
     e.SetHasClassForPlayer(slot, "fg_admin_status", "admin-error", false);
     LocalizedText(e, slot, "fg_admin_status", "admin_status", "");
+    e.SetDialogVariableStringForPlayer(slot, "fg_admin_hud_info", "hud_info", "");
     SENT_STORE.delete(slot);
     ClearPanels(slot);
 
-    InitWalletDefaults(e);
+    if (!storeLayouts.has(slot)) MENU_LANGUAGE_SENT.delete(slot);
+    ApplyMenuLanguage(e, slot);
+    RefreshTop();
     RefreshStore(slot);
     SetStoreTab(slot, StoreTab(slot));
     ShiftBet(slot, 0);
 
     // Show the menu after restoring the selected tab and its cards.
     try { e.SetHasClassForPlayer(slot, "fg_store", "hidden", false); } catch (err) { /* Panel unavailable */ }
-    try { e.SetHasClassForPlayer(slot, "fg_hint", "hidden", true); } catch (errH) { /* No hint available */ }
+    try { PlayerHud(slot)?.SetHasClassForPlayer(slot, "fg_hint", "hidden", true); } catch (errH) { /* No hint available */ }
 
     // Required for cursor visibility and click handling
     let captured = false;
@@ -2604,17 +2684,17 @@ function CloseStore(slot) {
     if (slot === null || slot === undefined) return;
     if (!STORE_OPEN.has(slot)) return;
 
+    const e = Hud(slot);
     STORE_OPEN.delete(slot);
     ADMIN_MENU_SESSIONS.delete(slot);
     if (STORE_TAB.get(slot) === "admin") STORE_TAB.delete(slot);
     SENT_STORE.delete(slot);
     ClearPanels(slot);
 
-    const e = Hud();
     if (!e) return;
 
     try { e.SetHasClassForPlayer(slot, "fg_store", "hidden", true); } catch (err) { /* Panel unavailable */ }
-    try { if (CFG.HINT_VISIBLE) e.SetHasClassForPlayer(slot, "fg_hint", "hidden", false); } catch (errH) { /* No hint available */ }
+    try { if (CFG.HINT_VISIBLE) PlayerHud(slot)?.SetHasClassForPlayer(slot, "fg_hint", "hidden", false); } catch (errH) { /* No hint available */ }
     try { e.SetInputCaptureEnabled(slot, false); } catch (err) { /* Panel unavailable */ }
 
     Log("слот " + slot + ": магазин закрыт");
@@ -2699,15 +2779,17 @@ function OnStoreClick(ev) {
         const pawn = c.GetPlayerPawn?.();
         if (SlotOf(pawn) !== slot || pawn.GetPlayerController() !== c) return;
 
+        const layout = Hud(slot);
+        if (!layout || ev.layout !== layout) return;
         const id = ev.buttonId || "";
         if (/^store_lang_(en|ru|zh)$/.test(id)) {
             const record = WALLET.get(slot);
             if (!record) return;
             record.language = id.slice("store_lang_".length);
             MENU_LANGUAGE_SENT.delete(slot);
-            ApplyMenuLanguage(Hud(), slot);
+            ApplyMenuLanguage(Hud(slot), slot);
             for (const entry of (MENU_DYNAMIC_TEXT.get(slot) || new Map()).values()) {
-                LocalizedText(Hud(), slot, entry.panel, entry.variable, entry.value);
+                LocalizedText(entry.panel.startsWith("fg_w_") ? PlayerHud(slot) : Hud(slot), slot, entry.panel, entry.variable, entry.value);
             }
             SENT_STORE.delete(slot);
             SENT.delete(slot);
@@ -3123,9 +3205,27 @@ Instance.OnPlayerReset(function (ev) {
     } catch (err) { Log("OnPlayerReset: " + err); }
 });
 
-// Show wallets and refresh balances and the wealth leaderboard at round start.
+// Activation can precede the first pawn, especially for late spectators.
+// The shop stays lazy. TickWallets also covers players already on the map.
+Instance.OnPlayerActivate(({player}) => {
+    if (!EntValid(player) || player.IsConnected?.() === false) return;
+    const slot = player.GetPlayerSlot();
+    if (slot == null || slot < 0) return;
+    const h = ensureLayout(slot, false);
+    if (!h) return;
+    if (h === playerLayouts.get(slot))
+        h.SetHasClassForPlayer(slot, "fg_player_owner", "hidden", false);
+    SENT.delete(slot);
+    SHOWN.delete(slot);
+    MENU_LANGUAGE_SENT.delete(slot);
+});
+
 Instance.OnPlayerDisconnect(({ playerSlot: slot }) => {
     if (slot == null) return;
+    try { CloseStore(slot); } catch (err) { Log("Close disconnected shop: " + err); }
+    releaseLayout(storeLayouts,slot);
+    releaseLayout(playerLayouts,slot);
+    try { SharedHud()?.ResetForPlayer?.(slot); } catch {}
     ClearOwnerWeaponLists(slot);
     ClearShipShop(slot);
     ClearPanels(slot);
@@ -3142,6 +3242,7 @@ Instance.OnPlayerDisconnect(({ playerSlot: slot }) => {
 });
 
 Instance.OnRoundStart(function () {
+    retryLayoutAt.clear();
     BUFF_ON.clear();
     healPurchaseEnabled = true;
     MENU_LANGUAGE_SENT.clear();
@@ -3172,6 +3273,7 @@ Instance.OnRoundStart(function () {
             const slot = SlotOf(players[i]);
             if (slot === null) continue;
 
+            ensureLayout(slot, false);
             ShowWallet(slot, true);
             RefreshWallet(slot);
         }
@@ -3194,7 +3296,7 @@ function SetVarCached(slot, panel, varName, value) {
     if (VAR_SIG.get(key) === value) return false;
     VAR_SIG.set(key, value);
 
-    const e = Hud();
+    const e = Hud(slot);
     if (!e) return false;
 
     try { LocalizedText(e, slot, panel, varName, value); } catch (err) { return false; }
@@ -3407,7 +3509,7 @@ for (const input of ["ShipShopEnter", "ShipShopExit", "ShipBuyDone", "ShipBuyUna
 }
 
 function RefreshWeapon(slot, pawn = PawnOf(slot)) {
-    const e = Hud();
+    const e = Hud(slot);
     if (!e) return;
     const team = TeamOfSafe(pawn);
     const onShip = EntValid(pawn) && pawn.IsAlive() && SHIP_PILOTS.get(slot) === pawn && (team === TEAM_CT || team === 2);
@@ -3655,7 +3757,7 @@ function SpawnerUpCost(track, lvl) {
 }
 
 function RefreshSpawners(slot) {
-    const e = Hud();
+    const e = Hud(slot);
     if (!e) return;
 
     const lvls = SpawnerLevels(slot);
@@ -3850,7 +3952,7 @@ function LauncherUpCost(track, lvl) {
 }
 
 function RefreshLaunchers(slot) {
-    const e = Hud();
+    const e = Hud(slot);
     if (!e) return;
 
     const lvls = LauncherLevels(slot);

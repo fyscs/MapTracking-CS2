@@ -538,7 +538,17 @@ function SpawnTemplate(pos, yaw) {
 // some builds expose no wildcard results. Local caps always apply.
 let entitySampleAt = -1;
 let entitySample = 0;
+let monitorEnabled = true;
+for (const on of [true, false]) {
+    Instance.OnScriptInput(on ? "wd_on" : "wd_off", () => {
+        monitorEnabled = on;
+        watchAt = -Infinity;
+        entitySampleAt = -1;
+        entitySample = 0;
+    });
+}
 function EntityPressure(forceScan = false) {
+    if (!monitorEnabled) return false;
     const pressure = watchPressure();
     if (!forceScan && pressure != null) return pressure >= 2;
     const now = Instance.GetGameTime();
