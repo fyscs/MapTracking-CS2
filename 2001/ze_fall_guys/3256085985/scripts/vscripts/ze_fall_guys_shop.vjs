@@ -749,7 +749,6 @@ const MENU_STATIC_LABELS = [
     ["fg_contacts_feedback", "Есть идея или нашли ошибку? Напишите мне в Discord."],
     ["fg_hint", "Меню [CTRL+SHIFT]"],
     ["fg_ride_hint", "ВЫЙТИ [CTRL + SPACE]"],
-    ["fg_go_text", "ВПЕРЁД!"],
     ["fg_top_empty", "пока никого"],
     ["fg_heal_title", "ПОПОЛНЕНИЕ ЗДОРОВЬЯ"],
     ["fg_heal_desc", "Восстанавливает здоровье до максимума"],
@@ -759,22 +758,6 @@ const MENU_STATIC_LABELS = [
     ["fg_admin_watchdog_off", "ВЫКЛЮЧИТЬ ДЕТЕКТОР"],
     ["fg_admin_watchdog", "СТАТУС СЕРВЕРА"],
     ["fg_admin_disable_modes", "ОТКЛЮЧИТЬ РЕЖИМЫ ДО КОНЦА РАУНДА"],
-    [
-        "fg_i18n_0",
-        "ПРОГРЕСС РЕЖИМА"
-    ],
-    [
-        "fg_i18n_1",
-        "ВЫБОР РЕЖИМА"
-    ],
-    [
-        "fg_i18n_2",
-        "ПРОШЛИ РЕЖИМ"
-    ],
-    [
-        "fg_res_empty",
-        "Никто не прошёл"
-    ],
     [
         "fg_i18n_4",
         "МАГАЗИН"
@@ -1062,22 +1045,16 @@ function SendShipLanguage(pawn) {
     const shop = EntByName("fg_shop");
     if (!shop || !EntValid(pawn)) return;
     const slot = pawn.GetPlayerController()?.GetPlayerSlot();
-    for (const name of ["fg_spaceship", "fg_dante"]) {
-        const target = EntByName(name);
-        if (target) Instance.EntFireAtTarget({             target, input: "RunScriptInput",
-            value: "HudLanguage_" + (WALLET.get(slot)?.language || "en"), activator: pawn, caller: shop         });
-    }
+    const target = EntByName("fg_spaceship");
+    if (target) Instance.EntFireAtTarget({
+        target, input: "RunScriptInput",
+        value: "HudLanguage_" + (WALLET.get(slot)?.language || "en"), activator: pawn, caller: shop,
+    });
 }
-Instance.OnScriptInput("DanteHudLanguage", ev => {
-    if (ev.caller === EntByName("fg_dante")) SendShipLanguage(ev.activator);
-});
 Instance.OnScriptInput("ShipHudLanguage", ev => {
     if (ev.caller === EntByName("fg_spaceship")) SendShipLanguage(ev.activator);
 });
-const PERSONAL_LABELS = new Set([
-    "fg_hint", "fg_ride_hint", "fg_go_text", "fg_i18n_0", "fg_i18n_1",
-    "fg_i18n_2", "fg_res_empty", "fg_i18n_64",
-]);
+const PERSONAL_LABELS = new Set(["fg_hint", "fg_ride_hint", "fg_i18n_64"]);
 
 function ApplyMenuLanguage(hud, slot) {
     const language = WALLET.get(slot)?.language || "en";

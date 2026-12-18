@@ -6,6 +6,18 @@
         <include src="s2r://panorama/styles/custom_game/ze_fall_guys_hud.vcss" />
     </styles>
     <Panel class="Root">
+        <Panel id="fg_mode_go" class="mode-go hidden" hittest="false">
+            <Panel class="mode-go-spark mode-go-spark-left" hittest="false" />
+            <Panel class="mode-go-spark mode-go-spark-right" hittest="false" />
+            <Label id="fg_go_text" class="mode-go-text" text="GO!" hittest="false" />
+        </Panel>
+        <Panel id="fg_mode_finish" class="mode-finish hidden" hittest="false">
+            <Panel class="mode-finish-ribbon" hittest="false">
+                <Panel class="mode-finish-accent mode-finish-accent-left" hittest="false" />
+                <Panel class="mode-finish-accent mode-finish-accent-right" hittest="false" />
+                <Label id="fg_mode_finish_text" class="mode-finish-text" text="MODE COMPLETE!" hittest="false" />
+            </Panel>
+        </Panel>
         <Panel id="fg_dante_hud" class="hidden" hittest="false">
             <Panel class="dante-health-header" hittest="false">
                 <Label class="dante-name" text="Dante" hittest="false" />
@@ -14,12 +26,21 @@
             <Panel class="fg-bar" hittest="false">
                 <Panel id="fg_dante_fill" class="fg-fill" hittest="false" />
             </Panel>
+            <Panel class="dante-info-row" hittest="false">
+                <Panel id="fg_dante_attack_hud" class="hidden" hittest="false">
+                    <Label id="fg_dante_attack" class="dante-detail-text" text="{s:attack}" hittest="false" />
+                </Panel>
+                <Panel class="dante-timer-slot" hittest="false">
+                    <Label id="fg_dante_timer" class="dante-detail-text" text="{s:timer}" hittest="false" />
+                </Panel>
+            </Panel>
         </Panel>
         <Panel id="fg_hud" class="hidden" hittest="false">
-            <Panel class="fg-gap-19" hittest="false" />
+            <Label id="fg_mode" class="fg-mode" text="{s:mode_text}" hittest="false" />
             <Label id="fg_time" class="fg-time" text="{s:time_text}" hittest="false" />
             <Panel id="fg_p_row" class="fg-progress" hittest="false">
                 <Panel class="fg-progress-head" hittest="false">
+                    <Label id="fg_i18n_0" class="fg-progress-label" text="MODE PROGRESS" hittest="false" />
                     <Label id="fg_p_pct" class="fg-progress-value" text="{s:p_text}" hittest="false" />
                 </Panel>
                 <Panel class="fg-bar" hittest="false">
@@ -29,9 +50,22 @@
                 </Panel>
             </Panel>
         </Panel>
+        <Panel id="fg_roulette" class="hidden" hittest="false">
+            <Label id="fg_i18n_1" class="fg-rl-title" text="MODE SELECTION" hittest="false" />
+            <Panel class="fg-rl-window" hittest="false">
+                <Panel class="fg-rl-strip" hittest="false">
+                    <Panel class="fg-rl-row" hittest="false">
+                        <Label id="fg_roulette_prev" class="fg-rl-name fg-rl-previous" text="{s:rl_previous}" hittest="false" />
+                    </Panel>
+                    <Panel class="fg-rl-row" hittest="false">
+                        <Label id="fg_roulette_name" class="fg-rl-name" text="{s:rl_text}" hittest="false" />
+                    </Panel>
+                </Panel>
+            </Panel>
+        </Panel>
         <Panel id="fg_results" class="hidden" hittest="false">
-            <Panel class="fg-gap-24" hittest="false" />
-            <Panel id="fg_results_empty_space" class="hidden" hittest="false" />
+            <Label id="fg_i18n_2" class="fg-panel-title" text="QUALIFIED" hittest="false" />
+            <Label id="fg_res_empty" class="fg-list-row hidden" text="No finishers yet" hittest="false" />
             <Panel id="fg_res_1" class="fg-list-row fg-result-entry hidden" hittest="false">
                 <Label id="fg_res_name_1" class="fg-result-name" text="{s:result_name}" hittest="false" />
                 <Label id="fg_res_time_1" class="fg-result-time" text="{s:result_time}" hittest="false" />
