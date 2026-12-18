@@ -9,7 +9,7 @@ const CFG = {
     TICK: 0.02, TEMPLATE: "fg_ship_tpl", MODEL: "fg_ship_model", PHYS: "fg_ship_phybox",
     MODEL_RESOURCE: "models/candy_spaceship/candy_spaceship_v2.vmdl",
     BOARDING_REPLICATION_DELAY: 0.1, BOARDING_TIMEOUT: 5,
-    SCRIPT: "fg_spaceship", HUD: "fg_hud_layout", EXIT: "fg_ship_exit",
+    SCRIPT: "fg_spaceship", EXIT: "fg_ship_exit",
     TEAM: 0,  // 0 = both teams; 2 = T; 3 = CT
     HP: 500, ZOMBIE_HP: 100, SPEED: 850, REVERSE_SPEED: 420, BOOST_SPEED: 1550, ACCEL: 1250,
     BOOST_ACCEL: 2100, BOOST_SPEED_LOSS: 280, REVERSE_ACCEL: 1050, REVERSE_BRAKE: 3200,
@@ -449,7 +449,7 @@ function boardingPosition(entry, pawn, yaw) {
     }
 }
 function getHud(slot) {
-    const h = find("fg_player_slot_" + slot) || find(CFG.HUD);
+    const h = find("fg_player_slot_" + slot);
     if (!valid(h)) return null;
     return h;
 }

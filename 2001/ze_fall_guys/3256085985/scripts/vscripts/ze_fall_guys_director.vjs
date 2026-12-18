@@ -17,7 +17,7 @@ import { Instance, Entities } from "cs_script/point_script";
  */
 
 const DEBUG = false;
-const VERSION = "1.3";
+const VERSION = "1.4";
 const FIX_DATE = "18.12.2026";
 
 const TEAM_T = 2;
@@ -2478,6 +2478,8 @@ function Banner(text) {
 
 function HudReset() {
     HUD.ent = null;
+    HUD_FINISH.clear();
+    HUD_ROLL.clear();
     HUD.vars = {};
     HUD.bars = {};
     HUD.panels = {};
@@ -2531,34 +2533,65 @@ function HudLocalizedValue(panel, value, language) {
 }
 
 function StoreHud(slot) {
-    return EntByName("fg_store_slot_" + slot) || HudEnsure();
+    return EntByName("fg_store_slot_" + slot);
 }
 
+// Keep translated strings and animation flags on the owner's layout only.
+const HUD_PERSONAL = new Map();
+const HUD_FINISH = new Map();
+const HUD_ROLL = new Map();
+const HUD_LABELS = {
+    fg_hud: "fg_mode_labels", fg_p_row: "fg_progress_caption",
+    fg_results: "fg_result_labels", fg_res_empty: "fg_res_empty",
+    fg_mode_go: "fg_mode_go", fg_mode_finish: "fg_mode_finish", fg_roulette: "fg_roulette",
+};
+function PersonalHud(slot) {
+    let hud = HUD_PERSONAL.get(slot);
+    if (!EntValid(hud)) {
+        hud = EntByName("fg_player_slot_" + slot);
+        if (hud) HUD_PERSONAL.set(slot, hud);
+    }
+    return hud;
+}
+function EachPersonal(write) {
+    for (const [slot, language] of HUD_PLAYER_LANGUAGE) {
+        const hud = PersonalHud(slot);
+        if (!hud) continue;
+        try { write(hud, slot, language); } catch (err) { Log("HUD slot " + slot + ": " + err); }
+    }
+}
+function RouletteClass(cls, on) {
+    if (HUD_ROLL.get(cls) === on) return;
+    HUD_ROLL.set(cls, on);
+    EachPersonal((hud, slot) => hud.SetHasClassForPlayer(slot, "fg_roulette", cls, on));
+}
+function FinishLabel(hud, slot, language) {
+    const text = HUD_FINISH.get(slot)
+        ? { en: "QUALIFIED!", ru: "ПРОЙДЕНО!", zh: "晋级成功！" }
+        : { en: "MODE COMPLETE!", ru: "РЕЖИМ ЗАВЕРШЁН!", zh: "模式结束！" };
+    hud.SetDialogVariableStringForPlayer(slot, "fg_mode_finish_text", "mode_finish", text[language]);
+}
+function StoreLabel(panel) {
+    return panel === "fg_top_prog" || panel === "fg_contacts_version";
+}
+function PersonalLabel(panel) {
+    return panel === "fg_mode" || panel === "fg_roulette_name" || panel === "fg_roulette_prev";
+}
 function HudSetVar(panelId, varName, value) {
     const key = panelId + ":" + varName;
     if (HUD.vars[key] === value) return;
-    const e = HudEnsure();
-    if (!e) return;
     HUD.vars[key] = value;
-    if (panelId === "fg_top_prog" || panelId === "fg_contacts_version") {
+    if (StoreLabel(panelId)) {
         for (const [slot, lang] of HUD_PLAYER_LANGUAGE) {
             const text = HudLocalizedValue(panelId, value, lang);
             StoreHud(slot)?.SetDialogVariableStringForPlayer(slot, panelId, varName, text);
         }
-        return;
+    } else if (PersonalLabel(panelId)) {
+        EachPersonal((hud, slot, lang) => hud.SetDialogVariableStringForPlayer(
+            slot, panelId, varName, HudLocalizedValue(panelId, value, lang)));
+    } else {
+        try { HudEnsure()?.SetDialogVariableString(panelId, varName, value); } catch (err) { /* Panel missing */ }
     }
-    try {
-        e.SetDialogVariableString(panelId, varName, HudIsLocalizedPanel(panelId) ? HudLocalizedValue(panelId, value, "en") : value);
-        if (!HudIsLocalizedPanel(panelId)) return;
-        for (const [slot, language] of HUD_PLAYER_LANGUAGE) {
-            e.SetDialogVariableStringForPlayer(slot, panelId, varName, HudLocalizedValue(panelId, value, language));
-        }
-    } catch (err) { /* Panel missing */ }
-}
-
-function HudIsLocalizedPanel(panel) {
-    return panel === "fg_mode" || panel === "fg_roulette_name" ||
-        panel === "fg_roulette_prev" || panel === "fg_top_prog";
 }
 
 for (const language of ["en", "ru", "zh"]) {
@@ -2568,15 +2601,19 @@ for (const language of ["en", "ru", "zh"]) {
         const slot = PlayerSlot(ev.activator);
         if (slot === null) return;
         HUD_PLAYER_LANGUAGE.set(slot, language);
-        const hud = HudEnsure();
-        if (!hud) return;
+        HUD_PERSONAL.delete(slot);
+        const hud = PersonalHud(slot);
+        const store = StoreHud(slot);
         for (const [key, value] of Object.entries(HUD.vars)) {
             const [panel, variable] = key.split(":");
-            if (HudIsLocalizedPanel(panel) || panel === "fg_contacts_version") {
-                const target = panel === "fg_top_prog" || panel === "fg_contacts_version" ? StoreHud(slot) : hud;
-                target.SetDialogVariableStringForPlayer(slot, panel, variable, HudLocalizedValue(panel, value, language));
-            }
+            const target = StoreLabel(panel) ? store : PersonalLabel(panel) ? hud : null;
+            target?.SetDialogVariableStringForPlayer(slot, panel, variable, HudLocalizedValue(panel, value, language));
         }
+        if (!hud) return;
+        if (HUD.panels.fg_mode_finish) FinishLabel(hud, slot, language);
+        for (const [cls, on] of HUD_ROLL) hud.SetHasClassForPlayer(slot, "fg_roulette", cls, on);
+        for (const [id, panel] of Object.entries(HUD_LABELS))
+            hud.SetHasClassForPlayer(slot, panel, "hidden", !HUD.panels[id]);
     });
 }
 
@@ -2626,25 +2663,21 @@ let modeCueUntil = 0;
 
 function ClearModeCue() {
     modeCueUntil = 0;
+    HUD_FINISH.clear();
     for (const { panel } of Object.values(MODE_CUES)) HudPanel(panel, false);
 }
 function ShowModeCue(stage, now) {
     ClearModeCue();
     if (stage === "finish") {
-        const hud = HudEnsure();
-        if (hud) {
-            for (const pawn of AllPlayers()) {
-                const slot = PlayerSlot(pawn);
-                if (slot === null) continue;
-                const qualified = (S.type === "zm" || S.type === "zm+")
-                    ? IsAlive(pawn) && TeamOf(pawn) === TEAM_CT
-                    : IsModeWinner(pawn, slot);
-                const language = HUD_PLAYER_LANGUAGE.get(slot) || "en";
-                hud.SetDialogVariableStringForPlayer(slot, "fg_mode_finish_text", "mode_finish",
-                    qualified ? { en: "QUALIFIED!", ru: "ПРОЙДЕНО!", zh: "晋级成功！" }[language]
-                        : { en: "MODE COMPLETE!", ru: "РЕЖИМ ЗАВЕРШЁН!", zh: "模式结束！" }[language]);
-            }
+        for (const pawn of AllPlayers()) {
+            const slot = PlayerSlot(pawn);
+            if (slot === null) continue;
+            const qualified = (S.type === "zm" || S.type === "zm+")
+                ? IsAlive(pawn) && TeamOf(pawn) === TEAM_CT
+                : IsModeWinner(pawn, slot);
+            HUD_FINISH.set(slot, qualified);
         }
+        EachPersonal(FinishLabel);
     }
     const cue = MODE_CUES[stage];
     modeCueUntil = now + cue.duration;
@@ -2656,15 +2689,21 @@ function ShowModeCue(stage, now) {
 // Cache visibility changes to the hidden class to limit network updates.
 function HudPanel(id, on) {
     if (HUD.panels[id] === on) return;
+    HUD.panels[id] = on;
+    const panel = HUD_LABELS[id];
+    if (panel) {
+        EachPersonal((hud, slot) => hud.SetHasClassForPlayer(slot, panel, "hidden", !on));
+        if (panel === id) return;
+    }
     const e = HudEnsure();
     if (!e) return;
-    HUD.panels[id] = on;
     try { e.SetHasClass(id, "hidden", !on); } catch (err) { /* Panel missing */ }
 }
 
 // Display up to RESULTS_ROWS finishers.
 function HudResults(rows) {
     HudPanel("fg_res_empty", rows.length === 0);
+    HudPanel("fg_results_empty_space", rows.length === 0);
     for (let i = 1; i <= CFG.RESULTS_ROWS; i++) {
         const row = rows[i - 1];
         HudSetVar("fg_res_name_" + i, "result_name", row ? row.name : "");
@@ -2773,10 +2812,10 @@ function RollRouletteName(name, interval) {
     HudSetVar("fg_roulette_name", "rl_text", name);
     const oldFrame = S.rouletteFrame;
     S.rouletteFrame = oldFrame === "roulette-roll-a" ? "roulette-roll-b" : "roulette-roll-a";
-    if (oldFrame) e.SetHasClass("fg_roulette", oldFrame, false);
-    e.SetHasClass("fg_roulette", S.rouletteFrame, true);
-    e.SetHasClass("fg_roulette", "roulette-medium", interval >= 0.14 && interval < 0.23);
-    e.SetHasClass("fg_roulette", "roulette-slow", interval >= 0.23);
+    if (oldFrame) RouletteClass(oldFrame, false);
+    RouletteClass(S.rouletteFrame, true);
+    RouletteClass("roulette-medium", interval >= 0.14 && interval < 0.23);
+    RouletteClass("roulette-slow", interval >= 0.23);
     S.rouletteCurrent = name;
 }
 
@@ -2798,8 +2837,8 @@ function RouletteStart(finalName, slot, fixed) {
     S.rouletteSpin = Math.max(1, CFG.SELECTION_TIME - CFG.ROULETTE_HOLD);
     const e = HudEnsure();
     if (e) {
-        e.SetHasClass("fg_roulette", "roulette-roll-a", false);
-        e.SetHasClass("fg_roulette", "roulette-roll-b", false);
+        RouletteClass("roulette-roll-a", false);
+        RouletteClass("roulette-roll-b", false);
     }
     S.rouletteFrame = "";
     S.rouletteCurrent = fixed ? finalName : RandomModeNameForSlot(S.rouletteSlot);
@@ -3229,6 +3268,8 @@ Instance.OnPlayerDisconnect(function (ev) {
         if (ev && ev.playerSlot !== undefined && ev.playerSlot !== null) {
             weaponOwnerTeams.delete(ev.playerSlot);
             HUD_PLAYER_LANGUAGE.delete(ev.playerSlot);
+            HUD_PERSONAL.delete(ev.playerSlot);
+            HUD_FINISH.delete(ev.playerSlot);
             ADMIN_PENDING.delete(ev.playerSlot);
             S.excluded.delete(ev.playerSlot);
             S.finished.delete(ev.playerSlot);

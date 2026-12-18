@@ -35,7 +35,6 @@ const CFG = {
 
     SHOP_NAME: "fg_shop",
     SQUID_NAME: "fg_squid",
-    HUD_NAME: "fg_hud_layout",
 
     TURRET_GUN: "fg_turret_gun",  // Both turrets and CTs are valid targets.
     TEAM_CT: 3,
@@ -426,7 +425,7 @@ function CarryPos(pawn) {
     };
 }
 function Hud(slot) {
-    return EntByName("fg_store_slot_" + slot) || EntByName(CFG.HUD_NAME);
+    return EntByName("fg_store_slot_" + slot);
 }
 
 function SetVar(slot, panel, varName, value) {

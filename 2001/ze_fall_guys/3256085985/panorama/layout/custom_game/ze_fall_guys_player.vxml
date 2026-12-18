@@ -7,6 +7,53 @@
     </styles>
     <Panel class="Root">
         <Panel id="fg_player_owner" class="Root hidden" hittest="false">
+            <Panel id="fg_mode_go" class="mode-go hidden" hittest="false">
+                <Panel class="mode-go-spark mode-go-spark-left" hittest="false" />
+                <Panel class="mode-go-spark mode-go-spark-right" hittest="false" />
+                <Label id="fg_go_text" class="mode-go-text" text="{s:localized}" hittest="false" />
+            </Panel>
+            <Panel id="fg_mode_finish" class="mode-finish hidden" hittest="false">
+                <Panel class="mode-finish-ribbon" hittest="false">
+                    <Panel class="mode-finish-accent mode-finish-accent-left" hittest="false" />
+                    <Panel class="mode-finish-accent mode-finish-accent-right" hittest="false" />
+                    <Label id="fg_mode_finish_text" class="mode-finish-text" text="{s:mode_finish}" hittest="false" />
+                </Panel>
+            </Panel>
+            <Panel id="fg_dante_labels" class="hidden" hittest="false">
+                <Panel class="fg-gap-32" hittest="false" />
+                <Panel class="dante-info-row" hittest="false">
+                    <Panel id="fg_dante_attack_hud" class="hidden" hittest="false">
+                        <Label id="fg_dante_attack" class="dante-detail-text" text="{s:attack}" hittest="false" />
+                    </Panel>
+                    <Panel class="dante-timer-slot" hittest="false">
+                        <Label id="fg_dante_timer" class="dante-detail-text" text="{s:timer}" hittest="false" />
+                    </Panel>
+                </Panel>
+            </Panel>
+            <Panel id="fg_mode_labels" class="hidden" hittest="false">
+                <Label id="fg_mode" class="fg-mode" text="{s:mode_text}" hittest="false" />
+                <Panel class="fg-gap-19" hittest="false" />
+                <Panel id="fg_progress_caption" class="fg-progress hidden" hittest="false">
+                    <Label id="fg_i18n_0" class="fg-progress-label" text="{s:localized}" hittest="false" />
+                </Panel>
+            </Panel>
+            <Panel id="fg_roulette" class="hidden" hittest="false">
+                <Label id="fg_i18n_1" class="fg-rl-title" text="{s:localized}" hittest="false" />
+                <Panel class="fg-rl-window" hittest="false">
+                    <Panel class="fg-rl-strip" hittest="false">
+                        <Panel class="fg-rl-row" hittest="false">
+                            <Label id="fg_roulette_prev" class="fg-rl-name fg-rl-previous" text="{s:rl_previous}" hittest="false" />
+                        </Panel>
+                        <Panel class="fg-rl-row" hittest="false">
+                            <Label id="fg_roulette_name" class="fg-rl-name" text="{s:rl_text}" hittest="false" />
+                        </Panel>
+                    </Panel>
+                </Panel>
+            </Panel>
+            <Panel id="fg_result_labels" class="hidden" hittest="false">
+                <Label id="fg_i18n_2" class="fg-panel-title" text="{s:localized}" hittest="false" />
+                <Label id="fg_res_empty" class="fg-list-row hidden" text="{s:localized}" hittest="false" />
+            </Panel>
             <Panel id="fg_ship_crosshair" class="hidden" hittest="false">
                 <Label id="fg_ship_aim" text="{s:ship_text}" hittest="false" />
             </Panel>

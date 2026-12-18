@@ -115,17 +115,23 @@ let lastTick = 0;
 const AUTO_ATTACK_COOLDOWNS = { summon_beam: 12, summon_orbs: 20, dante_ball: 24, zombie_attack: 50, dash: 18 };
 let autoAttacks = null;
 const hudLanguages = new Map();
-Instance.OnPlayerDisconnect(({ playerSlot }) => hudLanguages.delete(playerSlot));
+Instance.OnPlayerDisconnect(({ playerSlot }) => {
+    hudLanguages.delete(playerSlot);
+    boss?.details?.delete(playerSlot);
+});
 const BOSS_TEXT = {
     en: { time: "Time left", idle: "Preparing attack", punch: "Punch", summon_beam: "Energy Beam", summon_orbs: "Gravity Orb", dante_ball: "Chaos Orb", zombie_attack: "Zombie Assault", dash: "Dash" },
     ru: { time: "Осталось", idle: "Подготовка атаки", punch: "Удар рукой", summon_beam: "Энергетический луч", summon_orbs: "Гравитационный шар", dante_ball: "Шар хаоса", zombie_attack: "Атака зомби", dash: "Рывок" },
     zh: { time: "剩余时间", idle: "准备攻击", punch: "重拳", summon_beam: "能量光束", summon_orbs: "引力球", dante_ball: "混沌球", zombie_attack: "僵尸突袭", dash: "冲刺" },
 };
 function hideBossHud(state) {
-    if (!valid(state.hud)) return;
-    state.hud.SetHasClass("fg_dante_hud", "hidden", true);
-    state.hud.SetHasClass("fg_dante_attack_hud", "hidden", true);
-    state.hud.SetHasClass("fg_dante_attack_hud", "dante-attack-live", false);
+    if (valid(state.hud)) state.hud.SetHasClass("fg_dante_hud", "hidden", true);
+    for (const [slot, info] of state.details) {
+        if (!valid(info.hud)) continue;
+        info.hud.SetHasClassForPlayer(slot, "fg_dante_labels", "hidden", true);
+        info.hud.SetHasClassForPlayer(slot, "fg_dante_attack_hud", "dante-attack-live", false);
+    }
+    state.details.clear();
 }
 function showBossAttack(name, until) {
     if (!boss || boss.dying) return;
@@ -141,12 +147,7 @@ function updateBossInfo(state, now) {
     const signature = seconds + "|" + attack;
     if (state.hudInfoSignature === signature) return;
     state.hudInfoSignature = signature;
-    state.hud.SetHasClass("fg_dante_attack_hud", "hidden", false);
-    state.hud.SetHasClass("fg_dante_attack_hud", "dante-attack-live", attack !== "idle");
     const clock = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-    state.hud.SetDialogVariableString("fg_dante_attack", "attack", attack === "idle" ? "" : BOSS_TEXT.en[attack]);
-    state.hud.SetDialogVariableString("fg_dante_timer", "timer", BOSS_TEXT.en.time + "  " + clock);
-    state.hud.SetHasClass("fg_dante_timer", "dante-time-low", seconds <= 30);
     for (const pawn of Instance.FindEntitiesByClass("player") || []) {
         if (!valid(pawn)) continue;
         const slot = pawn.GetPlayerController()?.GetPlayerSlot?.();
@@ -157,9 +158,28 @@ function updateBossInfo(state, now) {
             if (valid(shop)) Instance.EntFireAtTarget({                 target: shop, input: "RunScriptInput",
                 value: "DanteHudLanguage", caller: Instance.FindEntityByName("fg_dante"), activator: pawn             });
         }
+        const previous = state.details.get(slot);
+        const hud = valid(previous?.hud) ? previous.hud : Instance.FindEntityByName("fg_player_slot_" + slot);
+        if (!valid(hud)) continue;
         const t = BOSS_TEXT[hudLanguages.get(slot)] || BOSS_TEXT.en;
-        state.hud.SetDialogVariableStringForPlayer(slot, "fg_dante_attack", "attack", attack === "idle" ? "" : t[attack]);
-        state.hud.SetDialogVariableStringForPlayer(slot, "fg_dante_timer", "timer", t.time + "  " + clock);
+        const title = attack === "idle" ? "" : t[attack];
+        const timer = t.time + "  " + clock;
+        const fresh = hud !== previous?.hud;
+        try {
+            if (fresh || previous.title !== title) {
+                hud.SetDialogVariableStringForPlayer(slot, "fg_dante_attack", "attack", title);
+                hud.SetHasClassForPlayer(slot, "fg_dante_attack_hud", "dante-attack-live", attack !== "idle");
+            }
+            if (fresh || previous.timer !== timer)
+                hud.SetDialogVariableStringForPlayer(slot, "fg_dante_timer", "timer", timer);
+            if (fresh || previous.low !== (seconds <= 30))
+                hud.SetHasClassForPlayer(slot, "fg_dante_timer", "dante-time-low", seconds <= 30);
+            if (fresh) {
+                hud.SetHasClassForPlayer(slot, "fg_dante_attack_hud", "hidden", false);
+                hud.SetHasClassForPlayer(slot, "fg_dante_labels", "hidden", false);
+            }
+            state.details.set(slot, { hud, title, timer, low: seconds <= 30 });
+        } catch (err) { state.details.delete(slot); }
     }
 }
 function bossTimeout(state) {
@@ -374,8 +394,8 @@ function removeBoss() {
     if (!boss) return;
     const state = boss;
     boss = null;
+    hideBossHud(state);
     if (valid(state.hud)) {
-        hideBossHud(state);
         state.hud.SetHasClass("fg_dante_fill", "fgw" + state.fillStep, false);
     }
     setPunchTrigger(state, false);
@@ -410,7 +430,7 @@ function bindBoss(parts) {
         animation: null, dying: false, removeAt: 0, attackTarget: null, attackUntil: 0,
         yaw: model.GetAbsAngles().yaw - CFG.MODEL_YAW_OFFSET, elevation: 0, reason: "",
         deadline: Instance.GetGameTime() + CFG.FIGHT_TIME, timedOut: false,
-        languageRequested: new Set(), hudAttack: "idle", hudAttackUntil: 0,
+        details: new Map(), languageRequested: new Set(), hudAttack: "idle", hudAttackUntil: 0,
     };
     return state;
 }

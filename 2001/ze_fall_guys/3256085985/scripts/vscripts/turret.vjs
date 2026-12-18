@@ -46,7 +46,6 @@ const CFG = {
     ROCKET_SCRIPT: "fg_rl",    // Projectile script receiving damage directly
     SQUID_SCRIPT: "fg_squid",  // Bullsquid point_script receiving damage reports
     SHOP_NAME: "fg_shop",
-    HUD_NAME: "fg_hud_layout",
 
     MAX_TURRETS: 3,
 
@@ -510,7 +509,7 @@ function CarryPos(pawn) {
 /* Shop panel */
 
 function Hud(slot) {
-    return EntByName("fg_store_slot_" + slot) || EntByName(CFG.HUD_NAME);
+    return EntByName("fg_store_slot_" + slot);
 }
 
 function SetVar(slot, panel, varName, value) {

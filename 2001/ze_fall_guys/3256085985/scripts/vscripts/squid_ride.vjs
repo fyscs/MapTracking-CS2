@@ -113,7 +113,6 @@ const CFG = {
     STRIP_WEAPONS: true,           // Remove the player's equipment during the ride.
     RETURN_KNIFE: "weapon_knife",  // Restore equipment afterward.
 
-    HUD_ENTITY_NAME: "fg_hud_layout",  // Custom HUD entity
     RIDE_HINT_PANEL: "fg_ride_hint",   // HUD panel for the EXIT [CTRL + SPACE] hint
 
     EXIT_DUCK: 1 << 5,  // CTRL
@@ -222,11 +221,12 @@ function RideHint(pawn, on) {
     const slot = SlotOf(pawn);
     if (slot === null) return;
 
-    const hud = EntByName("fg_player_slot_" + slot) || EntByName(CFG.HUD_ENTITY_NAME);
+    const hud = EntByName("fg_player_slot_" + slot);
     if (!hud) return;
 
     try {
         hud.SetHasClassForPlayer(slot, CFG.RIDE_HINT_PANEL, "hidden", !on);
+        return hud;
     } catch (err) { /* Missing panel or unsupported per-player classes */ }
 }
 
@@ -998,7 +998,6 @@ function SquidRideStart(pawn) {
     }
     SetFov(pawn, CFG.FOV);
     HideRider(pawn);
-    RideHint(pawn, true);
 
     // Move the root of the model and hitbox pair. The child follows.
     let root = model;
@@ -1012,6 +1011,7 @@ function SquidRideStart(pawn) {
     } catch (errP) { /* ignore */ }
 
     const ride = {
+        hintHud: RideHint(pawn, true),
         children: parts.spawned,
         ignore: [model, phys, parts.hurt, pawn].filter(EntValid),
         model: model,
@@ -1229,6 +1229,7 @@ function TickRide(ride, now) {
 
     if (ride.hp <= 0) { KillRide(ride, "скуид убит"); return true; }
     // Exit with CTRL + SPACE.
+    if (!EntValid(ride.hintHud)) ride.hintHud = RideHint(ride.rider, true);
     if (InputOf(ride.rider, CFG.EXIT_DUCK) && InputOf(ride.rider, CFG.EXIT_JUMP)) {
         StopRide(ride, "выход CTRL+SPACE", false);
         return true;
