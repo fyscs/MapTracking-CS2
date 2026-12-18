@@ -874,30 +874,16 @@ function DetachCamera(pawn) {
     } catch (err) { /* Camera already reset. */ }
 }
 
-// Point scripts run independently. Treat the wildcard scan as advisory:
-// some builds expose no wildcard results. Local caps always apply.
-let entitySampleAt = -1;
-let entitySample = 0;
+// Only the director handles global counts. Local caps remain active.
 let monitorEnabled = true;
 for (const on of [true, false]) {
     Instance.OnScriptInput(on ? "wd_on" : "wd_off", () => {
         monitorEnabled = on;
         watchAt = -Infinity;
-        entitySampleAt = -1;
-        entitySample = 0;
     });
 }
-function EntityPressure(forceScan = false) {
-    if (!monitorEnabled) return false;
-    const pressure = watchPressure();
-    if (!forceScan && pressure != null) return pressure >= 2;
-    const now = Instance.GetGameTime();
-    if (now >= entitySampleAt || now < entitySampleAt - 0.5) {
-        entitySampleAt = now + 0.5;
-        try { entitySample = Instance.FindEntitiesByClass("*").length; }
-        catch (err) { entitySample = 0; }
-    }
-    return entitySample >= 14336;
+function EntityPressure() {
+    return monitorEnabled && watchPressure() >= 2;
 }
 
 function RemoveRideParts(parts) {
