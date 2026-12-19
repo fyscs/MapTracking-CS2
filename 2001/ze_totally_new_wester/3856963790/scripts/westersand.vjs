@@ -757,6 +757,18 @@ Instance.OnModifyPlayerDamage((event) =>
 	}
 });
 
+Instance.OnScriptInput("RefillAmmo", ({ caller, activator }) => {
+    if(activator?.IsValid() && activator.IsAlive() && activator.GetTeamNumber() === 3)
+    {
+        const active_weapon = activator.GetActiveWeapon();
+        if(active_weapon)
+        {
+            active_weapon.SetClipAmmo(150);
+        }
+    }
+});
+
+
 /*
  * GAME TEXT HUD USAGE
  *

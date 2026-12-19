@@ -1596,31 +1596,6 @@
     "mirror_player": "0",
     "use_landmark_angles": "0",
     "landmark": "",
-    "target": "[PR#]TD_Boss_Zombiecage",
-    "filtername": "",
-    "spawnflags": "1",
-    "globalname": "",
-    "StartDisabled": "1",
-    "local.scales": "1.000000 1.000000 1.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "",
-    "vscripts": "",
-    "targetname": "[PR#]Teleport_DesertHall",
-    "classname": "trigger_teleport",
-    "origin": "-2912.000000 -7840.000000 640.000000",
-    "angles": "0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "582",
-    "model": "maps/ze_totally_new_wester/entities/teleport_deserthall_582.vmdl"
-  },
-  {
-    "check_if_dest_clear_for_player": "0",
-    "mirror_player": "0",
-    "use_landmark_angles": "0",
-    "landmark": "",
     "target": "[PR#]TD_Tomb_Middle2",
     "filtername": "[PR#]Filter_Team_Zombies",
     "spawnflags": "1",
@@ -2233,60 +2208,6 @@
         "limit": 1
       }
     ]
-  },
-  {
-    "thinkalways": "0",
-    "damageforce": "0.000000 0.000000 0.000000",
-    "nodmgforce": "1",
-    "forgivedelay": "3.000000",
-    "damagemodel": "0",
-    "damagetype": "0",
-    "damagecap": "20",
-    "damage": "999999",
-    "master": "",
-    "filtername": "",
-    "spawnflags": "1",
-    "globalname": "",
-    "StartDisabled": "1",
-    "local.scales": "1.000000 1.000000 1.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "",
-    "vscripts": "",
-    "targetname": "[PR#]Nuke_Trigger",
-    "classname": "trigger_hurt",
-    "origin": "-4416.000000 -5000.000000 992.000000",
-    "angles": "0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "917",
-    "model": "maps/ze_totally_new_wester/entities/nuke_trigger_917.vmdl"
-  },
-  {
-    "check_if_dest_clear_for_player": "0",
-    "mirror_player": "0",
-    "use_landmark_angles": "0",
-    "landmark": "",
-    "target": "[PR#]TD_DesertHall",
-    "filtername": "",
-    "spawnflags": "1",
-    "globalname": "",
-    "StartDisabled": "1",
-    "local.scales": "1.000000 1.000000 1.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "",
-    "vscripts": "",
-    "targetname": "[PR#]Teleport_Ravine",
-    "classname": "trigger_teleport",
-    "origin": "-3968.000000 -6048.000000 1856.000000",
-    "angles": "0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "921",
-    "model": "maps/ze_totally_new_wester/entities/teleport_ravine_921.vmdl"
   },
   {
     "filtername": "[PR#]Filter_Team_Zombies",
@@ -13641,21 +13562,21 @@
     "Case18": "",
     "Case17": "",
     "Case16": "",
-    "Case15": "15.0",
-    "Case14": "14.0",
-    "Case13": "13.0",
-    "Case12": "12.0",
-    "Case11": "11.0",
-    "Case10": "10.0",
-    "Case09": "9.0",
-    "Case08": "8.0",
-    "Case07": "7.0",
-    "Case06": "6.0",
-    "Case05": "5.0",
-    "Case04": "4.0",
-    "Case03": "3.0",
-    "Case02": "2.0",
-    "Case01": "1.0",
+    "Case15": "15",
+    "Case14": "14",
+    "Case13": "13",
+    "Case12": "12",
+    "Case11": "11",
+    "Case10": "10",
+    "Case09": "9",
+    "Case08": "8",
+    "Case07": "7",
+    "Case06": "6",
+    "Case05": "5",
+    "Case04": "4",
+    "Case03": "3",
+    "Case02": "2",
+    "Case01": "1",
     "vscripts": "",
     "targetname": "[PR#]Map_Teleport",
     "classname": "logic_case",
@@ -26344,6 +26265,85 @@
     ]
   },
   {
+    "check_if_dest_clear_for_player": "0",
+    "mirror_player": "0",
+    "use_landmark_angles": "0",
+    "landmark": "",
+    "target": "[PR#]TD_DesertHall",
+    "filtername": "",
+    "spawnflags": "1",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]Teleport_Ravine",
+    "classname": "trigger_teleport",
+    "origin": "-3968.000000 -6048.000000 1856.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "921",
+    "model": "maps/ze_totally_new_wester/entities/teleport_ravine_921.vmdl"
+  },
+  {
+    "check_if_dest_clear_for_player": "0",
+    "mirror_player": "0",
+    "use_landmark_angles": "0",
+    "landmark": "",
+    "target": "[PR#]TD_Boss_Zombiecage",
+    "filtername": "",
+    "spawnflags": "1",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]Teleport_DesertHall",
+    "classname": "trigger_teleport",
+    "origin": "-2912.000000 -7840.000000 640.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "582",
+    "model": "maps/ze_totally_new_wester/entities/teleport_deserthall_582.vmdl"
+  },
+  {
+    "thinkalways": "0",
+    "damageforce": "0.000000 0.000000 0.000000",
+    "nodmgforce": "1",
+    "forgivedelay": "3.000000",
+    "damagemodel": "0",
+    "damagetype": "0",
+    "damagecap": "20",
+    "damage": "999999",
+    "master": "",
+    "filtername": "",
+    "spawnflags": "1",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]Nuke_Trigger",
+    "classname": "trigger_hurt",
+    "origin": "-4416.000000 -5000.000000 992.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "917",
+    "model": "maps/ze_totally_new_wester/entities/nuke_trigger_917.vmdl"
+  },
+  {
     "cpoint7_parent": "0",
     "cpoint6_parent": "0",
     "cpoint5_parent": "0",
@@ -26713,7 +26713,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2910",
-    "precomputed_vis_clusters": "1220 1253 1254 1255 1256 1306 1339 1346 1359 1360 1361 1362 1363 1364 1367 1368 1369 1381 1383 1384 1385 1386 1387 1388 1391 1392 1395 1396 1397 1398 1399 1400 1404 1409 1413 1414 1415 1417 1418 1419 1420 1421 1422 1423 1424 1425 1426 1428 1429 1436 1437 1438 1439 1440 1449"
+    "precomputed_vis_clusters": "1020 1021 1026 1050 1051 1089 1114 1121 1128 1129 1130 1131 1134 1135 1140 1141 1142 1143 1144 1145 1148 1150 1151 1152 1153 1154 1157 1159 1161 1162 1163 1164 1166 1167 1168 1169 1170 1171 1172 1173 1174 1175 1176 1182 1183 1184 1185 1200"
   },
   {
     "bakedshadowindex": "-1",
@@ -26808,7 +26808,7 @@
     "hammerUniqueId": "2911"
   },
   {
-    "bakedshadowindex": "2",
+    "bakedshadowindex": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-1684619870",
     "precomputedsubfrusta": "6",
@@ -26897,10 +26897,10 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2913",
-    "precomputed_vis_clusters": "1417 1418 1421 1431 1438 1440 1443 1449"
+    "precomputed_vis_clusters": "1166 1167 1170 1178 1183 1185 1188 1194 1200"
   },
   {
-    "bakedshadowindex": "1",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-1266193335",
     "precomputedsubfrusta": "6",
@@ -26989,7 +26989,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2914",
-    "precomputed_vis_clusters": "1417 1418 1419 1420 1421 1422 1424 1425 1430 1431 1432 1433 1443 1445 1449"
+    "precomputed_vis_clusters": "1166 1167 1168 1169 1170 1172 1173 1177 1178 1179 1188 1190 1200"
   },
   {
     "bakedshadowindex": "1",
@@ -27081,7 +27081,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2915",
-    "precomputed_vis_clusters": "1443 1445 1448 1449 1485 1493"
+    "precomputed_vis_clusters": "1188 1190 1193 1194 1196 1197 1199 1200 1202 1234 1239"
   },
   {
     "bakedshadowindex": "1",
@@ -27173,7 +27173,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2916",
-    "precomputed_vis_clusters": "1449 1485 1486 1488 1493 1504 1508"
+    "precomputed_vis_clusters": "1200 1234 1235 1237 1239 1241 1242 1245 1246 1249 1254 1257 1260"
   },
   {
     "bakedshadowindex": "-1",
@@ -27809,10 +27809,10 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2924",
-    "precomputed_vis_clusters": "1464 1467 1470 1471 1472 1473 1474 1475 1476 1477 1480 1481 1482 1500 1508 1517 1518 1519 1520 1521 1522 1523 1524 1525 1527 1528 1529 1530 1531 1533 1534 1535 1536 1537 1538 1539 1540 1541 1542 1543 1544 1545 1546 1547 1554 1555 1556 1557 1558 1559 1560 1561 1562 1564 1565 1566 1568 1570 1574 1575 1576 1577 1578 1580 1581 1582 1583 1584 1589 1590 1591 1592 1594 1595 1596 1597 1600 1601 1602 1604 1605 1606 1612 1613 1614 1615 1616 1619 1621 1622 1623 1624 1625 1627 1628 1629 1633 1634 1635 1636 1637 1638 1639 1643 1687 1689 1690 1692 1693 1694 1699 1704 1705 1707 1709"
+    "precomputed_vis_clusters": "1216 1217 1218 1219 1223 1225 1226 1227 1228 1229 1230 1231 1251 1260 1271 1272 1273 1274 1275 1276 1277 1278 1280 1281 1282 1283 1284 1285 1286 1287 1288 1289 1290 1291 1292 1293 1294 1295 1296 1297 1302 1303 1305 1306 1307 1308 1309 1310 1311 1312 1313 1314 1316 1317 1318 1321 1322 1323 1324 1325 1326 1327 1330 1331 1332 1333 1335 1336 1338 1339 1340 1344 1345 1346 1347 1348 1349 1350 1353 1354 1357 1358 1359 1360 1361 1363 1364 1393 1396 1397 1399 1405"
   },
   {
-    "bakedshadowindex": "2",
+    "bakedshadowindex": "3",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "430261552",
     "precomputedsubfrusta": "6",
@@ -27901,7 +27901,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2925",
-    "precomputed_vis_clusters": "1464 1467 1470 1471 1472 1473 1474 1475 1476 1477 1480 1481 1482 1500 1508 1519 1521 1524 1525 1528 1529 1530 1531 1533 1534 1535 1536 1537 1538 1540 1541 1542 1543 1544 1545 1546 1547 1554 1555 1556 1557 1558 1559 1560 1561 1562 1564 1565 1566 1568 1570 1574 1575 1576 1577 1578 1580 1581 1582 1583 1584 1589 1590 1591 1592 1594 1595 1596 1597 1600 1601 1602 1604 1605 1606 1612 1613 1614 1615 1616 1619 1621 1622 1623 1624 1625 1627 1628 1629 1633 1634 1635 1636 1637 1638 1639 1643 1687 1689 1690 1693 1696 1704 1705 1707 1709"
+    "precomputed_vis_clusters": "1216 1217 1218 1219 1223 1225 1226 1227 1228 1229 1230 1231 1251 1259 1260 1273 1274 1276 1277 1280 1281 1282 1283 1284 1285 1286 1287 1288 1289 1291 1292 1293 1294 1295 1296 1297 1302 1303 1305 1306 1307 1308 1309 1310 1311 1312 1313 1314 1316 1317 1318 1321 1322 1323 1324 1325 1326 1327 1330 1331 1332 1333 1335 1336 1338 1339 1340 1344 1345 1346 1347 1348 1349 1350 1353 1354 1357 1358 1359 1360 1361 1363 1364 1393 1394 1396 1397 1399 1405"
   },
   {
     "bakedshadowindex": "-1",
@@ -28180,7 +28180,7 @@
     "hammerUniqueId": "2928"
   },
   {
-    "bakedshadowindex": "3",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "232909853",
     "precomputedsubfrusta": "6",
@@ -28269,7 +28269,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2929",
-    "precomputed_vis_clusters": "1464 1467 1470 1471 1472 1473 1474 1475 1476 1477 1480 1481 1482 1531 1535 1536 1537 1540 1541 1542 1543 1544 1545 1546 1547 1554 1555 1556 1562 1564 1565 1566 1570 1574 1575 1576 1577 1578 1580 1581 1582 1583 1584 1589 1590 1591 1592 1594 1595 1596 1597 1600 1601 1602 1604 1605 1606 1612 1613 1614 1615 1616 1619 1622 1623 1624 1625 1627 1628 1629 1633 1634 1637 1638 1639 1643 1648 1687 1690 1693 1707 1709"
+    "precomputed_vis_clusters": "1216 1217 1218 1219 1223 1225 1226 1227 1228 1229 1230 1231 1283 1285 1286 1287 1288 1291 1292 1293 1294 1295 1296 1297 1302 1303 1305 1306 1307 1308 1309 1312 1314 1316 1318 1321 1322 1323 1324 1325 1326 1327 1330 1331 1332 1333 1335 1336 1338 1339 1340 1344 1345 1346 1347 1348 1349 1350 1353 1354 1357 1358 1359 1360 1361 1363 1364 1369 1393 1399 1405"
   },
   {
     "precomputedsubfrusta": "6",
@@ -29249,7 +29249,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2946",
-    "precomputed_vis_clusters": "1726 1743 1745 1746 1747 1748 1749"
+    "precomputed_vis_clusters": "1415 1424 1425 1426 1427 1428"
   },
   {
     "bakedshadowindex": "-1",
@@ -29344,8 +29344,7 @@
     "hammerUniqueId": "2947"
   },
   {
-    "bakedshadowindex": "-1",
-    "desiredstationary": "1",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-83297087",
     "precomputedsubfrusta": "6",
@@ -29372,7 +29371,7 @@
     "precomputedobbextent": "274.256348 274.343018 128.134766",
     "precomputedobbangles": "-0.000000 0.000000 0.000000",
     "precomputedobborigin": "6637.859375 7186.221680 -2943.998047",
-    "precomputedfieldsvalid": "0",
+    "precomputedfieldsvalid": "1",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -29413,7 +29412,7 @@
     "colortemperature": "6600.000000",
     "color": "255 80 3",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -29433,7 +29432,8 @@
     "origin": "6872.000000 6952.000000 -3000.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "2950"
+    "hammerUniqueId": "2950",
+    "precomputed_vis_clusters": "1378 1382 1383 1386 1387 1388 1389 1390 1391"
   },
   {
     "bakedshadowindex": "3",
@@ -29525,7 +29525,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2951",
-    "precomputed_vis_clusters": "1644 1645 1646 1647 1650 1651 1652 1653 1654 1655"
+    "precomputed_vis_clusters": "1365 1366 1367 1368 1371 1372 1373 1374"
   },
   {
     "precomputedsubfrusta": "6",
@@ -30064,7 +30064,8 @@
     "hammerUniqueId": "2962"
   },
   {
-    "bakedshadowindex": "2",
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-1875331946",
     "precomputedsubfrusta": "6",
@@ -30091,7 +30092,7 @@
     "precomputedobbextent": "790.687500 993.897949 539.938721",
     "precomputedobbangles": "0.000000 -45.000004 0.000000",
     "precomputedobborigin": "12842.287109 -6351.696289 6811.635742",
-    "precomputedfieldsvalid": "1",
+    "precomputedfieldsvalid": "0",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -30132,7 +30133,7 @@
     "colortemperature": "6600.000000",
     "color": "141 212 255",
     "colormode": "0",
-    "directlight": "3",
+    "directlight": "1",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -30152,11 +30153,10 @@
     "origin": "12656.000000 -6208.000000 6400.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "2963",
-    "precomputed_vis_clusters": "3355 3356 3357 3358 3373 3375 3379 3382 3383 3389 3398 3399 3400 3405 3420 3423 3437"
+    "hammerUniqueId": "2963"
   },
   {
-    "bakedshadowindex": "3",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-301234882",
     "precomputedsubfrusta": "6",
@@ -30245,11 +30245,10 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2964",
-    "precomputed_vis_clusters": "3379 3382 3383 3389 3399 3400 3405 3420 3423 3437 3442"
+    "precomputed_vis_clusters": "3487 3492 3494 3503 3510 3511 3516 3530 3531 3541 3544"
   },
   {
-    "bakedshadowindex": "-1",
-    "desiredstationary": "1",
+    "bakedshadowindex": "3",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-1846287882",
     "precomputedsubfrusta": "6",
@@ -30276,7 +30275,7 @@
     "precomputedobbextent": "1002.280273 788.283691 539.361328",
     "precomputedobbangles": "-0.000000 45.000004 0.000000",
     "precomputedobborigin": "13271.337891 -5926.043945 6811.074219",
-    "precomputedfieldsvalid": "0",
+    "precomputedfieldsvalid": "1",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -30317,7 +30316,7 @@
     "colortemperature": "6600.000000",
     "color": "141 212 255",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -30337,7 +30336,8 @@
     "origin": "13120.000000 -5744.000000 6400.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "2965"
+    "hammerUniqueId": "2965",
+    "precomputed_vis_clusters": "3503 3510 3511 3516 3522 3525 3530 3531 3533 3537 3541 3542 3544"
   },
   {
     "bakedshadowindex": "-1",
@@ -30432,8 +30432,7 @@
     "hammerUniqueId": "2966"
   },
   {
-    "bakedshadowindex": "-1",
-    "desiredstationary": "1",
+    "bakedshadowindex": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-749621451",
     "precomputedsubfrusta": "6",
@@ -30460,7 +30459,7 @@
     "precomputedobbextent": "963.022461 710.152344 562.460938",
     "precomputedobbangles": "0.000000 -21.000000 0.000000",
     "precomputedobborigin": "13500.370117 -6077.533691 6834.136230",
-    "precomputedfieldsvalid": "0",
+    "precomputedfieldsvalid": "1",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -30501,7 +30500,7 @@
     "colortemperature": "6600.000000",
     "color": "141 212 255",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -30521,7 +30520,8 @@
     "origin": "13632.000000 -5792.000000 6400.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "2967"
+    "hammerUniqueId": "2967",
+    "precomputed_vis_clusters": "3503 3511 3516 3522 3525 3530 3531 3533 3541 3542 3544 3545"
   },
   {
     "bakedshadowindex": "-1",
@@ -31168,7 +31168,8 @@
     "hammerUniqueId": "2974"
   },
   {
-    "bakedshadowindex": "1",
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-1968784557",
     "precomputedsubfrusta": "6",
@@ -31195,7 +31196,7 @@
     "precomputedobbextent": "975.263672 789.256348 539.978516",
     "precomputedobbangles": "0.000000 -45.000004 0.000000",
     "precomputedobborigin": "13251.598633 -6855.579590 6811.675781",
-    "precomputedfieldsvalid": "1",
+    "precomputedfieldsvalid": "0",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -31236,7 +31237,7 @@
     "colortemperature": "6600.000000",
     "color": "141 212 255",
     "colormode": "0",
-    "directlight": "3",
+    "directlight": "1",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -31256,8 +31257,7 @@
     "origin": "13120.000000 -7056.000000 6400.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "2975",
-    "precomputed_vis_clusters": "3389 3399 3400 3401 3405 3413 3416 3437"
+    "hammerUniqueId": "2975"
   },
   {
     "bakedshadowindex": "-1",
@@ -32395,7 +32395,7 @@
     "angles": "0.000000 180.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3043",
-    "precomputed_vis_clusters": "1985 1988 1992 1995 1997 1998 2001 2002 2003 2005 2007 2009 2013 2014 2016 2017 2018 2021 2025 2027 2030 3548 3550 3556"
+    "precomputed_vis_clusters": "2459 2462 2470 2473 2474 2477 2478 2479 2482 2485 2486 2487 2489 2490 2491 2492 2494 2496 2497 2498 2503 2506 2510 2511 2512 2513 2515 2517 2518 2520 2521 2524 2525 2526 2528 2531 3617 3631"
   },
   {
     "bakedshadowindex": "1",
@@ -32473,10 +32473,10 @@
     "angles": "0.000000 180.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3044",
-    "precomputed_vis_clusters": "1985 1988 1992 1995 1998 2001 2002 2003 2005 2007 2017 2018 2021 2025 2027 2030 3548 3550 3556"
+    "precomputed_vis_clusters": "2459 2462 2470 2473 2477 2478 2479 2482 2486 2487 2489 2490 2491 2492 2494 2496 2497 2498 2506 2510 2511 2513 2515 2517 2518 2520 2521 2524 2525 2526 2528 2531 3617 3631"
   },
   {
-    "bakedshadowindex": "2",
+    "bakedshadowindex": "3",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-1627376",
     "precomputedsubfrusta": "6",
@@ -32565,7 +32565,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3045",
-    "precomputed_vis_clusters": "1458 1459 1460 1461 1462 1463"
+    "precomputed_vis_clusters": "1210 1211 1212 1213 1214"
   },
   {
     "bakedshadowindex": "1",
@@ -32657,10 +32657,10 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3059",
-    "precomputed_vis_clusters": "3152 3183 3187 3190 3195 3196 3242 3243 3247 3248 3250 3251 3253 3254 3255 3256 3257 3258 3263 3264 3265 3266 3267 3268 3269 3270 3271 3272 3278 3279 3280 3281 3288 3289 3290 3291 3296"
+    "precomputed_vis_clusters": "3359 3384 3385 3394 3418 3421 3422 3423 3424 3425 3426 3427"
   },
   {
-    "bakedshadowindex": "3",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-1639011953",
     "precomputedsubfrusta": "6",
@@ -32749,7 +32749,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3060",
-    "precomputed_vis_clusters": "3152 3183 3190 3195 3196 3242 3243 3247 3250 3253 3254 3255 3257 3271 3288 3289 3290 3291"
+    "precomputed_vis_clusters": "3359 3380 3381 3384 3385 3418 3421 3422 3423 3427"
   },
   {
     "bakedshadowindex": "-1",
@@ -32933,7 +32933,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3062",
-    "precomputed_vis_clusters": "3122 3130 3132 3135 3136 3140 3142 3143 3150 3152 3187 3195"
+    "precomputed_vis_clusters": "3358 3359 3384"
   },
   {
     "bakedshadowindex": "-1",
@@ -33028,7 +33028,7 @@
     "hammerUniqueId": "3063"
   },
   {
-    "bakedshadowindex": "2",
+    "bakedshadowindex": "3",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-1894167424",
     "precomputedsubfrusta": "6",
@@ -33117,7 +33117,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3064",
-    "precomputed_vis_clusters": "3183 3190 3193 3194 3195 3197 3289 3291"
+    "precomputed_vis_clusters": "3359 3380 3381 3384 3427"
   },
   {
     "bakedshadowindex": "1",
@@ -33209,7 +33209,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3065",
-    "precomputed_vis_clusters": "3140 3148 3151 3152 3167 3183 3289"
+    "precomputed_vis_clusters": "3359 3375 3380 3381 3384 3427"
   },
   {
     "bakedshadowindex": "2",
@@ -33301,7 +33301,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3066",
-    "precomputed_vis_clusters": "3123 3124 3127 3129 3134 3140 3142 3144 3151 3152 3187 3195"
+    "precomputed_vis_clusters": "3358 3359 3384"
   },
   {
     "bakedshadowindex": "1",
@@ -33393,10 +33393,10 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3067",
-    "precomputed_vis_clusters": "3142 3144 3152 3186 3187 3190 3195 3199"
+    "precomputed_vis_clusters": "3358 3359 3384 3385"
   },
   {
-    "bakedshadowindex": "3",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "938022198",
     "precomputedsubfrusta": "6",
@@ -33485,11 +33485,10 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3068",
-    "precomputed_vis_clusters": "3152 3183 3189 3190 3192 3195 3198 3289"
+    "precomputed_vis_clusters": "3359 3380 3381 3384 3427"
   },
   {
-    "bakedshadowindex": "-1",
-    "desiredstationary": "1",
+    "bakedshadowindex": "3",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-744823008",
     "precomputedsubfrusta": "6",
@@ -33516,7 +33515,7 @@
     "precomputedobbextent": "512.055420 226.589600 197.345703",
     "precomputedobbangles": "6.000000 -6.000000 0.000000",
     "precomputedobborigin": "7737.182129 -6062.250977 7853.552734",
-    "precomputedfieldsvalid": "0",
+    "precomputedfieldsvalid": "1",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -33557,7 +33556,7 @@
     "colortemperature": "6600.000000",
     "color": "255 149 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -33577,7 +33576,8 @@
     "origin": "7744.000000 -6016.000000 7872.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3069"
+    "hammerUniqueId": "3069",
+    "precomputed_vis_clusters": "3355 3356 3357 3359 3367 3368 3369 3370 3372 3373 3380 3381 3384 3427"
   },
   {
     "precomputedsubfrusta": "6",
@@ -38232,7 +38232,7 @@
     "hammerUniqueId": "3173"
   },
   {
-    "bakedshadowindex": "2",
+    "bakedshadowindex": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "1565861042",
     "precomputedboundsmaxs": "-6128.163574 7.022705 2970.131836",
@@ -38307,7 +38307,7 @@
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3174",
-    "precomputed_vis_clusters": "2197 2200 2202 2203 2204 2205 2259 2260 2261 2262 2263 2264 2265 2268 2269 2286 3931 3933 4039"
+    "precomputed_vis_clusters": "2678 2681 2682 2683 2684 2694 2768 2773 2774 2775 2779 2780 2781 2782 2783 2784 2785 2795 2796 2829 3883 3884 3886 3892 3894 3895 3900 3901 3903 3904 3909 3933 4045"
   },
   {
     "bakedshadowindex": "2",
@@ -38385,10 +38385,10 @@
     "angles": "0.000000 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3175",
-    "precomputed_vis_clusters": "2160 2164 2167 2169 2178 2179 2190 2204 2208 2209 2210 2218 2222 2225 2226 2231 2232 2233 2234 2236 2238 2239 2242 2243 2244 2248 2254 2259 2260 2261 2262 2266 2267 2285"
+    "precomputed_vis_clusters": "2649 2652 2655 2656 2661 2662 2672 2673 2675 2684 2694 2695 2697 2699 2701 2703 2739 2741 2742 2744 2749 2750 2751 2753 2754 2756 2757 2758 2760 2766 2768 2769 2771 2772 2773 2774 2775 2776 2777 2778 2779 2780 2787 2788 2791 2792 2794 2827"
   },
   {
-    "bakedshadowindex": "1",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "976525833",
     "precomputedboundsmaxs": "-5936.163574 7.022736 2688.156738",
@@ -38463,7 +38463,7 @@
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3176",
-    "precomputed_vis_clusters": "2191 2192 2193 2194 2195 2196 2197 2199 2200 2201 2202 2203 2204 2205 2259 2260 2261 2262 2263 2264 2265 2268 2269 2286 3931 3933 4039"
+    "precomputed_vis_clusters": "2676 2677 2678 2679 2680 2681 2682 2683 2684 2694 2768 2773 2774 2775 2779 2780 2781 2782 2783 2784 2785 2786 2795 2796 2829 3884 3886 3889 3892 3894 3895 3900 3901 3909 3933 4045"
   },
   {
     "bakedshadowindex": "1",
@@ -38541,7 +38541,7 @@
     "angles": "0.000000 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3177",
-    "precomputed_vis_clusters": "2164 2178 2179 2190 2204 2208 2209 2210 2218 2222 2225 2226 2231 2232 2233 2234 2236 2239 2242 2248 2254 2259 2260 2261 2262 2263 2265 2266 2267 2285"
+    "precomputed_vis_clusters": "2652 2661 2662 2672 2673 2675 2684 2694 2695 2697 2699 2701 2703 2739 2742 2744 2749 2750 2751 2753 2754 2756 2760 2766 2768 2769 2771 2772 2773 2774 2775 2776 2777 2778 2779 2780 2781 2784 2787 2788 2791 2794 2827"
   },
   {
     "precomputedsubfrusta": "6",
@@ -41982,7 +41982,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3271",
-    "precomputed_vis_clusters": "225 226 242 243 244 645 646 647 648 651 652 653 654 655 656 657 658 659 660 663 665 666 728"
+    "precomputed_vis_clusters": "346 347 358 359 360 361 362 363 364 638 639 641 642 643 644 647 648 654 655 656 657 659 660"
   },
   {
     "bakedshadowindex": "-1",
@@ -44590,7 +44590,7 @@
     "model": "maps/ze_totally_new_wester/entities/ehe_wall_3318.vmdl"
   },
   {
-    "bakedshadowindex": "3",
+    "bakedshadowindex": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-152763932",
     "precomputedboundsmaxs": "-5476.149414 4.013336 2152.062500",
@@ -44665,10 +44665,10 @@
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3322",
-    "precomputed_vis_clusters": "2286 2288 2289 2290 2291 2292 4039 4043"
+    "precomputed_vis_clusters": "2828 2829 2830 2832 2833 2834 2835 4045"
   },
   {
-    "bakedshadowindex": "1",
+    "bakedshadowindex": "3",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-2129173701",
     "precomputedboundsmaxs": "-5281.742188 46.365593 2152.062500",
@@ -44743,7 +44743,7 @@
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3323",
-    "precomputed_vis_clusters": "2286 2288 2289 2290 2291 2292 2293 2294 2295 2296 4039 4043"
+    "precomputed_vis_clusters": "2828 2829 2833 2834 2835 2836 2837 4045"
   },
   {
     "bakedshadowindex": "2",
@@ -44821,10 +44821,10 @@
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3324",
-    "precomputed_vis_clusters": "2286 2289 2290 2291 2292 2293 2294 2295 2296 4043"
+    "precomputed_vis_clusters": "2828 2833 2834 2835 2836 2837"
   },
   {
-    "bakedshadowindex": "3",
+    "bakedshadowindex": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-439044714",
     "precomputedboundsmaxs": "-5119.903320 222.641296 2152.062500",
@@ -44899,7 +44899,7 @@
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3325",
-    "precomputed_vis_clusters": "2289 2290 2291 2292 2293 2294 2295 2296 4043 4050 4064"
+    "precomputed_vis_clusters": "2833 2834 2835 2836 2837 4057 4059 4061 4068 4077"
   },
   {
     "bakedshadowindex": "1",
@@ -44991,7 +44991,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3333",
-    "precomputed_vis_clusters": "2934 2969 2971 2975 2976 2996 2999"
+    "precomputed_vis_clusters": "2260 3256 3274 3284 3288 3297"
   },
   {
     "fogshadows": "-1",
@@ -47433,7 +47433,7 @@
     "hammerUniqueId": "3395"
   },
   {
-    "bakedshadowindex": "2",
+    "bakedshadowindex": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "1145912837",
     "precomputedsubfrusta": "6",
@@ -47523,10 +47523,11 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3415",
-    "precomputed_vis_clusters": "2652 2711 2792 2796 2797 2800 2801 2802 2804 2854 2855 2856 2857 2859 2862 2863 2864 2865 2866 2867 2868 2869 2870 2871 2872 2873 2874 2899 2900 2901 2902 2904 2905 2906 2907 2908 2934 2945 2946 2947 2948 2952 2955"
+    "precomputed_vis_clusters": "1582 1591 1770 1779 1804 1809 1948 2094 2097 2102 2159 2161 2166 2167 2191 2192 2193 2218 2220 2233 2235 2242 2243 2244 2245 2246 2247 2248 2249 2250 2251 2252 2253 2254 2255 2256 2257 2258 2259 2261 2262 2263 2268 2270 2271 2274 2279 2281 3235 3236 3237 3238 3239 3240 3241 3256 3267 3268 3269 3270 3272"
   },
   {
-    "bakedshadowindex": "3",
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-286721882",
     "precomputedsubfrusta": "6",
@@ -47553,7 +47554,7 @@
     "precomputedobbextent": "768.042603 247.332275 237.523071",
     "precomputedobbangles": "7.000000 -1.000000 4.999999",
     "precomputedobborigin": "-1446.780029 -6041.156250 2227.165039",
-    "precomputedfieldsvalid": "1",
+    "precomputedfieldsvalid": "0",
     "spawnflags": "0",
     "fogshadows": "-1",
     "fog": "0",
@@ -47595,7 +47596,7 @@
     "colortemperature": "6600.000000",
     "color": "255 143 15",
     "colormode": "0",
-    "directlight": "3",
+    "directlight": "1",
     "enabled": "1",
     "brightness_legacy": "0.500000",
     "brightness": "-1.000000",
@@ -47615,8 +47616,7 @@
     "origin": "-1440.000000 -6080.000000 2288.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3416",
-    "precomputed_vis_clusters": "2652 2711 2792 2800 2801 2804 2854 2855 2856"
+    "hammerUniqueId": "3416"
   },
   {
     "precomputedsubfrusta": "6",
@@ -48490,7 +48490,7 @@
     "hammerUniqueId": "3437"
   },
   {
-    "bakedshadowindex": "1",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-295986352",
     "precomputedsubfrusta": "6",
@@ -48579,7 +48579,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3438",
-    "precomputed_vis_clusters": "2626 2629 2633 2634 2639 2640 2643 2645 2646 2647 2651 2652 2700 2701 2703 2708 2709 2711 2712 2713 2791 2792 2793 2801 2804 2815 2855"
+    "precomputed_vis_clusters": "1454 1579 1672 1676 1677 1684 1685 1686 1698 1718 1722 1727 1730 1731 1735 1736 1737 1738 1741 1745 1746 1748 1754 1755 1756 1762 1763 1769 1772 1776 1777 1778 1779 1781 1783 1784 1785 1787 1788 1789 1790 1791 1792 1793 1794 1795 1800 1801 1802 1803 1804 1805 1807 1808 1809 1810 1812 1813 1815 1957 1988 2003 2004 2005 2006 2007 2008 2011 2012 2013 2014 2015 2016 2017 2018 2019 2020 2021 2047 2048 2055 2063 2069 2070 2073 2078 2080 2081 2084 2085 2086 2087 2088 2089 2090 2091 2092 2094 2096 2097 2099 2101 2102 2104 2107 2108 2110 2113 2115 2119 2121 2123 2125 2126 2128 2161 2215 2218 2220 2223 2226 2227 2229 2257 2263 2267 2268 2269 2270 2271 2272 2274 2277 2279 2281 2282"
   },
   {
     "precomputedsubfrusta": "6",
@@ -48847,7 +48847,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3443",
-    "precomputed_vis_clusters": "2403 2415 2416 2417 2420 2422 2657 2658"
+    "precomputed_vis_clusters": "1852 1871 1907 3040 3046 3062 3070 3072 3073 3074 3077 3078 3079 3081 3082 3084 3086 3087 3088 3089 3090 3096 3097 3098 3099 3102 3103 3104 3105 3106 3107 3112 3114 3115 3116 3119 3122 3125 3127 3128 3129 3130 3131 3132 3134 3140 3144 3145"
   },
   {
     "precomputedsubfrusta": "6",
@@ -49164,7 +49164,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3476",
-    "precomputed_vis_clusters": "225 226 228 241 242 243 244"
+    "precomputed_vis_clusters": "346 347 349 357 358 359 360 361 362 363 364 365"
   },
   {
     "bakedshadowindex": "1",
@@ -49256,7 +49256,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3499",
-    "precomputed_vis_clusters": "222"
+    "precomputed_vis_clusters": "343"
   },
   {
     "precomputedsubfrusta": "6",
@@ -52263,8 +52263,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics",
-    "origin": "-7117.188965 197.650024 2049.641357",
-    "angles": "-66.771095 242.655151 92.546173",
+    "origin": "-7117.188477 197.651108 2049.641113",
+    "angles": "-66.810974 242.658691 92.545677",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3858"
   },
@@ -52350,8 +52350,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics",
-    "origin": "-7114.111328 204.514359 2049.590332",
-    "angles": "21.476244 101.270638 -91.039825",
+    "origin": "-7114.110352 204.524719 2049.586914",
+    "angles": "21.785192 101.255112 -91.041931",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3859"
   },
@@ -64921,8 +64921,7 @@
     "hammerUniqueId": "3190"
   },
   {
-    "bakedshadowindex": "-1",
-    "desiredstationary": "1",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-1651011376",
     "precomputedboundsmaxs": "-6209.103027 3072.101074 2479.062500",
@@ -64930,7 +64929,7 @@
     "precomputedobbextent": "484.252686 463.699707 98.169373",
     "precomputedobbangles": "5.000000 0.000000 0.000000",
     "precomputedobborigin": "-6683.168457 2608.401367 2360.585693",
-    "precomputedfieldsvalid": "0",
+    "precomputedfieldsvalid": "1",
     "spawnflags": "0",
     "fogshadows": "-1",
     "fog": "0",
@@ -64978,7 +64977,7 @@
     "colortemperature": "6600.000000",
     "color": "255 255 153",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.746090",
     "brightness": "0.804688",
@@ -64996,7 +64995,8 @@
     "origin": "-6912.000000 2624.000000 2479.000000",
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3189"
+    "hammerUniqueId": "3189",
+    "precomputed_vis_clusters": "3976 4001 4003 4004 4005 4006 4009 4010 4012 4014 4019 4021 4022 4023 4024 4026 4029 4091"
   },
   {
     "bakedshadowindex": "-1",
@@ -65152,10 +65152,11 @@
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3180",
-    "precomputed_vis_clusters": "3977 3979 4000 4002 4004 4005 4006 4012 4013 4014 4016 4017 4021 4023 4025 4026 4027 4030 4041 4092"
+    "precomputed_vis_clusters": "3975 3976 3977 3978 3993 3995 3997 3998 4001 4003 4004 4005 4006 4009 4012 4019 4021 4022 4023 4024 4029 4050 4091"
   },
   {
-    "bakedshadowindex": "1",
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-119408870",
     "precomputedboundsmaxs": "-5985.103027 3080.201904 2479.062500",
@@ -65163,85 +65164,6 @@
     "precomputedobbextent": "590.553223 362.734619 112.029663",
     "precomputedobbangles": "6.000000 0.000000 0.000000",
     "precomputedobborigin": "-6565.181641 2717.467285 2353.612549",
-    "precomputedfieldsvalid": "1",
-    "spawnflags": "0",
-    "fogshadows": "-1",
-    "fog": "0",
-    "fogstrength": "-5",
-    "forceshadowsenabled": "0",
-    "light_style_target3": "",
-    "light_style_target2": "",
-    "light_style_target1": "",
-    "light_style_target0": "",
-    "light_style_output_event3": "event_3",
-    "light_style_output_event2": "event_2",
-    "light_style_output_event1": "event_1",
-    "light_style_output_event0": "event_0",
-    "light_style": "",
-    "transmit_always": "0",
-    "fade_size_end": "0.025000",
-    "fade_size_start": "0.050000",
-    "brightnessscale": "1.000000",
-    "rendertocubemaps": "1",
-    "shadowfade_size_end": "0.050000",
-    "shadowfade_size_start": "0.100000",
-    "pvs_modify_entity": "0",
-    "shadowpriority": "-1",
-    "shadowmapsize": "-1",
-    "castshadows": "2",
-    "minroughness": "0.000000",
-    "bakespeculartocubemaps_scale": "1.000000",
-    "bakespeculartocubemaps_size": "6.000000 6.000000 0.000000",
-    "bakespeculartocubemaps": "0",
-    "lightcookie": "",
-    "shear": "0.000000 0.000000",
-    "soft_y": "0.745145",
-    "soft_x": "0.745145",
-    "shape": "1.000000",
-    "size_params": "1.000000 1.000000 2.747949",
-    "luminaire_anisotropy": "0.000000",
-    "luminaire_size": "4.000000",
-    "luminaire_shape": "1",
-    "bouncescale": "3.000000",
-    "bouncelight": "1",
-    "skirt_near": "0.050000",
-    "skirt": "0.100000",
-    "range": "256.000000",
-    "brightness_lumens": "606.000000",
-    "colortemperature": "6600.000000",
-    "color": "255 255 153",
-    "colormode": "0",
-    "directlight": "3",
-    "enabled": "1",
-    "brightness_legacy": "1.746090",
-    "brightness": "0.804688",
-    "brightness_units": "1",
-    "clientSideEntity": "1",
-    "local.scales": "1.000000 1.000000 1.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "",
-    "vscripts": "",
-    "targetname": "",
-    "classname": "light_barn",
-    "origin": "-6688.000000 2944.000000 2479.000000",
-    "angles": "90.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3183",
-    "precomputed_vis_clusters": "4013 4017 4021 4023 4025 4026 4027 4030 4031 4092 4093 4094"
-  },
-  {
-    "bakedshadowindex": "-1",
-    "desiredstationary": "1",
-    "light_map_uniqueid": "533376197",
-    "light_path_uniqueid": "1485755998",
-    "precomputedboundsmaxs": "-5985.103027 3092.614746 2479.062500",
-    "precomputedboundsmins": "-7143.084473 2098.732666 2222.939697",
-    "precomputedobbextent": "581.078613 495.507568 110.908203",
-    "precomputedobbangles": "6.000000 1.000000 -0.000000",
-    "precomputedobborigin": "-6554.013184 2590.461182 2353.749268",
     "precomputedfieldsvalid": "0",
     "spawnflags": "0",
     "fogshadows": "-1",
@@ -65305,20 +65227,20 @@
     "vscripts": "",
     "targetname": "",
     "classname": "light_barn",
-    "origin": "-6688.000000 2688.000000 2479.000000",
+    "origin": "-6688.000000 2944.000000 2479.000000",
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3182"
+    "hammerUniqueId": "3183"
   },
   {
-    "bakedshadowindex": "2",
+    "bakedshadowindex": "1",
     "light_map_uniqueid": "533376197",
-    "light_path_uniqueid": "-1515472873",
-    "precomputedboundsmaxs": "-5985.103027 3037.779297 2479.062500",
-    "precomputedboundsmins": "-7143.084473 1836.665039 2222.939697",
-    "precomputedobbextent": "580.196289 600.557129 110.852112",
-    "precomputedobbangles": "6.000000 0.000000 0.000000",
-    "precomputedobborigin": "-6554.758301 2437.222168 2353.701172",
+    "light_path_uniqueid": "1485755998",
+    "precomputedboundsmaxs": "-5985.103027 3092.614746 2479.062500",
+    "precomputedboundsmins": "-7143.084473 2098.732666 2222.939697",
+    "precomputedobbextent": "581.078613 495.507568 110.908203",
+    "precomputedobbangles": "6.000000 1.000000 -0.000000",
+    "precomputedobborigin": "-6554.013184 2590.461182 2353.749268",
     "precomputedfieldsvalid": "1",
     "spawnflags": "0",
     "fogshadows": "-1",
@@ -65382,11 +65304,89 @@
     "vscripts": "",
     "targetname": "",
     "classname": "light_barn",
+    "origin": "-6688.000000 2688.000000 2479.000000",
+    "angles": "90.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "3182",
+    "precomputed_vis_clusters": "4001 4003 4004 4005 4009 4010 4012 4019 4020 4021 4022 4023 4024 4026 4027 4028 4029 4031 4032 4091 4092"
+  },
+  {
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "-1515472873",
+    "precomputedboundsmaxs": "-5985.103027 3037.779297 2479.062500",
+    "precomputedboundsmins": "-7143.084473 1836.665039 2222.939697",
+    "precomputedobbextent": "580.196289 600.557129 110.852112",
+    "precomputedobbangles": "6.000000 0.000000 0.000000",
+    "precomputedobborigin": "-6554.758301 2437.222168 2353.701172",
+    "precomputedfieldsvalid": "0",
+    "spawnflags": "0",
+    "fogshadows": "-1",
+    "fog": "0",
+    "fogstrength": "-5",
+    "forceshadowsenabled": "0",
+    "light_style_target3": "",
+    "light_style_target2": "",
+    "light_style_target1": "",
+    "light_style_target0": "",
+    "light_style_output_event3": "event_3",
+    "light_style_output_event2": "event_2",
+    "light_style_output_event1": "event_1",
+    "light_style_output_event0": "event_0",
+    "light_style": "",
+    "transmit_always": "0",
+    "fade_size_end": "0.025000",
+    "fade_size_start": "0.050000",
+    "brightnessscale": "1.000000",
+    "rendertocubemaps": "1",
+    "shadowfade_size_end": "0.050000",
+    "shadowfade_size_start": "0.100000",
+    "pvs_modify_entity": "0",
+    "shadowpriority": "-1",
+    "shadowmapsize": "-1",
+    "castshadows": "2",
+    "minroughness": "0.000000",
+    "bakespeculartocubemaps_scale": "1.000000",
+    "bakespeculartocubemaps_size": "6.000000 6.000000 0.000000",
+    "bakespeculartocubemaps": "0",
+    "lightcookie": "",
+    "shear": "0.000000 0.000000",
+    "soft_y": "0.745145",
+    "soft_x": "0.745145",
+    "shape": "1.000000",
+    "size_params": "1.000000 1.000000 2.747949",
+    "luminaire_anisotropy": "0.000000",
+    "luminaire_size": "4.000000",
+    "luminaire_shape": "1",
+    "bouncescale": "3.000000",
+    "bouncelight": "1",
+    "skirt_near": "0.050000",
+    "skirt": "0.100000",
+    "range": "256.000000",
+    "brightness_lumens": "606.000000",
+    "colortemperature": "6600.000000",
+    "color": "255 255 153",
+    "colormode": "0",
+    "directlight": "1",
+    "enabled": "1",
+    "brightness_legacy": "1.746090",
+    "brightness": "0.804688",
+    "brightness_units": "1",
+    "clientSideEntity": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "",
+    "classname": "light_barn",
     "origin": "-6688.000000 2432.000000 2479.000000",
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3181",
-    "precomputed_vis_clusters": "3979 4000 4002 4004 4005 4006 4012 4013 4014 4016 4017 4021 4023 4025 4026 4027 4030 4092"
+    "hammerUniqueId": "3181"
   },
   {
     "precomputedsubfrusta": "6",
@@ -70083,7 +70083,7 @@
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "14530",
-    "precomputed_vis_clusters": "244 664"
+    "precomputed_vis_clusters": "365 658"
   },
   {
     "bakedshadowindex": "-1",
@@ -70267,7 +70267,7 @@
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "14532",
-    "precomputed_vis_clusters": "242 244"
+    "precomputed_vis_clusters": "359 360 361 362 364 365"
   },
   {
     "bakedshadowindex": "-1",
@@ -70543,7 +70543,7 @@
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "14535",
-    "precomputed_vis_clusters": "235 240 242"
+    "precomputed_vis_clusters": "355 356 362"
   },
   {
     "bakedshadowindex": "1",
@@ -70635,7 +70635,7 @@
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "14536",
-    "precomputed_vis_clusters": "229 230 232 233 234 235 236 237 238 239 240"
+    "precomputed_vis_clusters": "350 351 352 353 354 355 356"
   },
   {
     "bakedshadowindex": "3",
@@ -70727,7 +70727,7 @@
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "14537",
-    "precomputed_vis_clusters": "664 677"
+    "precomputed_vis_clusters": "658 665"
   },
   {
     "bakedshadowindex": "2",
@@ -70819,7 +70819,7 @@
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "14538",
-    "precomputed_vis_clusters": "664 670 672 673 675 677"
+    "precomputed_vis_clusters": "658 663 665"
   },
   {
     "bakedshadowindex": "1",
@@ -70911,7 +70911,7 @@
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "14539",
-    "precomputed_vis_clusters": "664 667 668 669 670 671 672 673 674 675 676 677"
+    "precomputed_vis_clusters": "658 661 662 663 664 665"
   },
   {
     "precomputedsubfrusta": "6",
@@ -71179,11 +71179,10 @@
     "angles": "90.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "14529",
-    "precomputed_vis_clusters": "244 664"
+    "precomputed_vis_clusters": "365 658"
   },
   {
-    "bakedshadowindex": "-1",
-    "desiredstationary": "1",
+    "bakedshadowindex": "3",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "1145825821",
     "precomputedsubfrusta": "6",
@@ -71210,7 +71209,7 @@
     "precomputedobbextent": "1023.989990 383.001221 274.376160",
     "precomputedobbangles": "-1.000000 -6.000000 -1.000000",
     "precomputedobborigin": "-1143.398438 -5985.394531 2317.545166",
-    "precomputedfieldsvalid": "0",
+    "precomputedfieldsvalid": "1",
     "spawnflags": "0",
     "fogshadows": "-1",
     "fog": "0",
@@ -71252,7 +71251,7 @@
     "colortemperature": "6600.000000",
     "color": "255 143 15",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "0.500000",
     "brightness": "-1.000000",
@@ -71272,7 +71271,8 @@
     "origin": "-1152.000000 -6080.000000 2240.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3439"
+    "hammerUniqueId": "3439",
+    "precomputed_vis_clusters": "1582 1779 1804 1809 2092 2094 2097 2099 2159 2161 2166 2167 2191 2192 2193 2218 2220 2235 2242 2243 2244 2245 2246 2247 2248 2249 2250 2251 2252 2253 2254 2255 2256 2257 2258 2259 2262 2263 2268 2270 2271 2274 2279 2281 3237 3239 3268 3272"
   },
   {
     "fogshadows": "-1",
@@ -71522,8 +71522,7 @@
     "hammerUniqueId": "2890"
   },
   {
-    "bakedshadowindex": "-1",
-    "desiredstationary": "1",
+    "bakedshadowindex": "3",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-711563777",
     "precomputedsubfrusta": "6",
@@ -71550,7 +71549,7 @@
     "precomputedobbextent": "2047.744385 1536.574951 1024.497314",
     "precomputedobbangles": "-0.000000 0.000000 0.000000",
     "precomputedobborigin": "-4607.775391 8704.211914 -2047.985352",
-    "precomputedfieldsvalid": "0",
+    "precomputedfieldsvalid": "1",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -71591,7 +71590,7 @@
     "colortemperature": "6600.000000",
     "color": "255 80 3",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -71611,10 +71610,11 @@
     "origin": "-4608.000000 8960.000000 -1912.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "2891"
+    "hammerUniqueId": "2891",
+    "precomputed_vis_clusters": "712 713 716 717 718 722 728 729 730 731 732 733 736 737 743 744 745 746 748 750 759 760 761 762 763 766 767 769 770 771 772 773 774 775 776 777 778 779 780 781 782 783 784 785 786 788 789 792 793 794 795 796 799 800 801 802 803 805 806 807 808 809 810 811 812 813 814 815 816 817 818 819 820 821 822 823 824 825 826 827 828 830 831 832 833 836 837 838 843 844 845 846 847 850 851 853 862 865 868 870 871 872 876 877 879 880 970 973 974 975 976 977 978 979 980 981 982 983 984 985 986 987 992 993 994 995 996 997 998 999 1000 1002 1003 1004 1005 1006 1007 1008 1021 1026 1027 1042 1043 1066 1067 1068 1069 1070 1071 1072 1073 1074 1075 1076"
   },
   {
-    "bakedshadowindex": "2",
+    "bakedshadowindex": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-991869093",
     "precomputedsubfrusta": "6",
@@ -71703,7 +71703,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2892",
-    "precomputed_vis_clusters": "746 747 748 753 762 763 766 767 768 769 773 774 776 785 786 787 788 789 790 791 792 794 796 797 800 803 804 810 812 813 814 815 816 817 818 821 822 825 826 827 828 832 833 834 835 838 839 840 841 844 845 848 851 852 853 855 856 857 858 859 861 862 863 864 865 866 867 868 869 870 871 872 873 878 879 880 881 882 886 889 890 891 892 893 894 895 896 897 898 899 900 901 902 903 904 908 909 910 911 912 913 914 915 916 917 918 919 926 929 941 942 943 944 945 953 954 955 956 957 958 961 962 965 966 968 971 972 987 989 990 991 992 993 996 997 998 999 1000 1001 1009 1010 1011 1012 1013 1014 1017 1018 1019 1020 1027 1031 1043 1044 1045 1046 1047 1049 1133 1134 1135 1136 1137 1142 1143 1146 1147 1148 1149 1151 1152 1153 1154 1155 1156 1157 1158 1159 1160 1161 1162 1163 1164 1172 1174 1175 1176 1177 1178 1179 1180 1181 1182 1183 1184 1185 1186 1189 1190 1191 1192 1193 1194 1195 1196 1197 1198 1199 1200 1201 1202 1203 1204 1205 1206 1207 1212 1219 1221 1224 1225 1226 1227 1245 1246 1255 1256 1271 1272 1273 1275 1276 1277 1278 1279 1280 1281 1282 1283 1284 1285 1286 1287 1288 1289 1290 1293 1296 1299 1300 1301 1302 1304 1305 1306 1307 1310 1324"
+    "precomputed_vis_clusters": "716 717 718 729 730 731 732 733 736 737 743 744 745 746 748 750 759 760 761 762 763 766 767 769 770 771 772 773 774 775 776 777 779 780 782 784 785 786 787 788 789 791 792 793 794 795 796 797 798 799 801 802 803 805 807 808 809 810 811 812 813 814 815 818 819 820 821 822 823 824 825 826 831 832 836 837 838 839 843 844 845 846 847 850 851 853 862 864 865 868 869 870 871 872 876 877 879 880 883 889 899 900 901 902 904 970 973 974 975 976 979 980 981 982 983 984 985 986 987 990 991 992 993 994 995 996 997 998 999 1000 1001 1002 1003 1004 1005 1006 1007 1008 1013 1019 1021 1024 1025 1026 1027 1042 1043 1066 1067 1068 1069 1070 1071 1072 1073 1074 1075 1076 1079 1084 1085 1086 1088 1089 1092 1093 1103"
   },
   {
     "bakedshadowindex": "-1",
@@ -72074,7 +72074,7 @@
     "hammerUniqueId": "2899"
   },
   {
-    "bakedshadowindex": "1",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "1112852842",
     "precomputedsubfrusta": "6",
@@ -72163,10 +72163,11 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2898",
-    "precomputed_vis_clusters": "742 745 746 747 748 749 753 754 759 760 761 762 763 764 765 766 767 768 769 770 771 772 773 774 776 778 779 780 781 782 783 784 785 786 787 788 789 790 791 792 793 794 795 796 797 798 799 800 801 802 803 804 805 806 807 808 809 810 812 813 814 815 816 817 818 819 820 821 822 824 825 826 827 830 832 833 834 838 839 840 848 851 852 853 854 855 856 857 858 859 860 861 862 863 866 867 868 869 873 878 879 880 881 882 889 890 891 892 895 896 897 898 902 903 904 912 913 914 915 916 917 918 919 926 929 935 936 937 938 939 941 942 943 944 945 947 948 949 950 951 953 954 955 956 957 958 959 960 961 962 963 965 966 968 970 971 972 973 974 975 976 977 978 979 982 983 984 985 987 989 990 991 992 993 996 997 998 999 1000 1001 1003 1004 1005 1006 1007 1008 1009 1010 1011 1012 1013 1014 1015 1016 1017 1018 1019 1020 1023 1027 1031 1043 1044 1045 1046 1047 1049 1066 1067 1104 1134 1135 1136 1137 1142 1143 1147 1148 1149 1154 1155 1156 1157 1162 1163 1164 1168 1170 1171 1172 1173 1174 1175 1176 1177 1178 1179 1180 1181 1182 1183 1184 1185 1186 1196 1197 1198 1199 1200 1201 1202 1203 1204 1205 1206 1207 1212 1219 1221 1224 1225 1226 1227 1245 1246 1255 1256 1280 1281 1282 1283 1284 1285 1286 1287 1288 1289 1290 1296 1299 1300 1301 1302 1304 1310 1324"
+    "precomputed_vis_clusters": "713 714 715 716 717 718 719 722 724 726 727 728 729 730 731 732 733 734 735 736 737 739 740 741 742 743 744 745 746 747 748 749 750 751 752 753 754 755 756 757 759 760 761 762 763 764 765 766 767 768 769 770 771 772 773 775 776 782 784 785 786 787 788 789 790 791 792 794 795 796 799 801 802 803 807 808 809 813 814 815 821 822 823 824 825 826 831 832 835 836 837 838 839 840 841 842 843 844 845 846 847 848 849 850 851 852 853 854 855 856 857 859 860 861 862 864 865 868 869 870 871 872 873 874 875 876 877 878 879 880 883 889 899 900 901 902 904 908 920 953 970 974 975 976 979 981 984 986 987 988 989 990 991 992 993 994 995 996 997 998 999 1004 1005 1006 1007 1008 1013 1019 1021 1024 1025 1026 1027 1042 1043 1071 1072 1073 1074 1075 1076 1079 1084 1085 1086 1093 1103"
   },
   {
-    "bakedshadowindex": "3",
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "375678932",
     "precomputedsubfrusta": "6",
@@ -72193,7 +72194,7 @@
     "precomputedobbextent": "2047.744385 1536.517578 1024.500732",
     "precomputedobbangles": "-0.000000 0.000000 0.000000",
     "precomputedobborigin": "-4607.775391 8703.839844 -2048.017822",
-    "precomputedfieldsvalid": "1",
+    "precomputedfieldsvalid": "0",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -72234,7 +72235,7 @@
     "colortemperature": "6600.000000",
     "color": "255 80 3",
     "colormode": "0",
-    "directlight": "3",
+    "directlight": "1",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -72254,8 +72255,7 @@
     "origin": "-4608.000000 8448.000000 -1912.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "2897",
-    "precomputed_vis_clusters": "740 741 742 744 745 746 747 748 749 753 754 757 758 759 760 761 762 763 764 765 766 767 768 769 770 771 772 773 774 775 776 777 778 779 780 781 782 783 784 785 786 787 788 789 790 791 792 793 794 795 796 797 800 801 803 804 805 806 807 808 809 810 812 813 814 815 816 817 818 819 820 821 822 824 825 826 827 829 830 831 832 833 834 836 838 839 840 847 848 851 852 853 854 855 856 857 858 859 862 863 866 867 868 869 873 877 878 879 880 881 882 889 890 891 892 895 896 897 898 902 903 904 912 913 914 915 916 917 918 919 920 921 924 925 926 929 935 936 937 938 939 941 942 943 944 947 948 949 951 953 954 955 956 958 959 960 961 962 963 964 966 967 968 969 970 972 973 975 976 977 978 979 981 982 984 985 987 989 990 991 992 993 996 997 998 999 1000 1001 1003 1004 1005 1006 1007 1008 1010 1011 1012 1013 1014 1015 1016 1017 1018 1019 1020 1131 1132 1133 1134 1135 1136 1137 1142 1143 1147 1149 1154 1156 1157 1163 1164 1168 1170 1176 1177 1178 1179 1180 1181 1182 1183 1184 1185 1186 1196 1197 1198 1199 1200 1201 1202 1203 1204 1205 1206 1207 1221 1226 1227 1280 1281 1282 1283 1284 1285 1286 1287 1288 1289 1290"
+    "hammerUniqueId": "2897"
   },
   {
     "bakedshadowindex": "-1",
@@ -73787,7 +73787,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2918",
-    "precomputed_vis_clusters": "1548 1549 1550 1551 1552"
+    "precomputed_vis_clusters": "1299 1300 1301"
   },
   {
     "precomputedsubfrusta": "6",
@@ -73966,7 +73966,8 @@
     "hammerUniqueId": "15033"
   },
   {
-    "bakedshadowindex": "3",
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "1505897659",
     "precomputedsubfrusta": "6",
@@ -73993,7 +73994,7 @@
     "precomputedobbextent": "218.388916 336.082031 128.126831",
     "precomputedobbangles": "-0.000000 0.000000 0.000000",
     "precomputedobborigin": "6693.753906 7247.979004 -2943.992188",
-    "precomputedfieldsvalid": "1",
+    "precomputedfieldsvalid": "0",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -74034,7 +74035,7 @@
     "colortemperature": "6600.000000",
     "color": "255 217 64",
     "colormode": "0",
-    "directlight": "3",
+    "directlight": "1",
     "enabled": "1",
     "brightness_legacy": "0.250000",
     "brightness": "-2.000000",
@@ -74054,11 +74055,10 @@
     "origin": "6784.000000 7200.000000 -2944.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3375",
-    "precomputed_vis_clusters": "1671 1674 1675 1676 1677 1678 1679 1680 1681 1682"
+    "hammerUniqueId": "3375"
   },
   {
-    "bakedshadowindex": "2",
+    "bakedshadowindex": "3",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "50992743",
     "precomputedsubfrusta": "6",
@@ -74147,7 +74147,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3374",
-    "precomputed_vis_clusters": "1671 1674 1675 1676 1677 1678 1679 1680 1681 1682"
+    "precomputed_vis_clusters": "1378 1382 1383 1386 1387 1388 1389 1390 1391"
   },
   {
     "bakedshadowindex": "1",
@@ -74239,7 +74239,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3373",
-    "precomputed_vis_clusters": "1666 1671 1674 1675 1676 1677 1678 1680 1681 1682"
+    "precomputed_vis_clusters": "1378 1382 1383 1386 1387 1388 1389 1391"
   },
   {
     "bakedshadowindex": "2",
@@ -74331,7 +74331,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3372",
-    "precomputed_vis_clusters": "1650 1666"
+    "precomputed_vis_clusters": "1371 1378"
   },
   {
     "precomputedsubfrusta": "6",
@@ -74422,8 +74422,7 @@
     "hammerUniqueId": "3376"
   },
   {
-    "bakedshadowindex": "-1",
-    "desiredstationary": "1",
+    "bakedshadowindex": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-245270860",
     "precomputedsubfrusta": "6",
@@ -74450,97 +74449,6 @@
     "precomputedobbextent": "384.044189 172.259766 171.441162",
     "precomputedobbangles": "-0.000000 0.000000 0.000000",
     "precomputedobborigin": "5087.982422 7084.104004 -2731.317139",
-    "precomputedfieldsvalid": "0",
-    "fogshadows": "-1",
-    "fog": "0",
-    "fogstrength": "-5",
-    "light_style_target3": "",
-    "light_style_target2": "",
-    "light_style_target1": "",
-    "light_style_target0": "",
-    "light_style_output_event3": "event_3",
-    "light_style_output_event2": "event_2",
-    "light_style_output_event1": "event_1",
-    "light_style_output_event0": "event_0",
-    "light_style": "",
-    "transmit_always": "0",
-    "fade_size_end": "0.025000",
-    "fade_size_start": "0.050000",
-    "showlight": "0",
-    "rendertocubemaps": "1",
-    "brightnessscale": "1.000000",
-    "shadowfade_size_end": "0.050000",
-    "shadowfade_size_start": "0.100000",
-    "pvs_modify_entity": "0",
-    "shadowpriority": "-1",
-    "shadowmapsize": "-1",
-    "castshadows": "2",
-    "minroughness": "0.000000",
-    "bakespeculartocubemaps_scale": "1.000000",
-    "bakespeculartocubemaps": "0",
-    "lightcookie": "",
-    "inner_angle": "180.000000",
-    "outer_angle": "180.000000",
-    "size_params": "2.000000 24.000000 0.150000",
-    "shape": "0",
-    "bouncescale": "3.000000",
-    "bouncelight": "1",
-    "skirt": "1.000000",
-    "range": "384.000000",
-    "brightness_lumens": "250.000000",
-    "colortemperature": "6600.000000",
-    "color": "255 217 64",
-    "colormode": "0",
-    "directlight": "1",
-    "enabled": "1",
-    "brightness_legacy": "0.250000",
-    "brightness": "-2.000000",
-    "brightness_nits": "2454.000000",
-    "brightness_candelas": "20.000000",
-    "brightness_units": "0",
-    "clientSideEntity": "1",
-    "local.scales": "1.000000 1.000000 1.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "",
-    "vscripts": "",
-    "targetname": "",
-    "classname": "light_omni2",
-    "origin": "5088.000000 7040.000000 -2688.000000",
-    "angles": "0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3371"
-  },
-  {
-    "bakedshadowindex": "2",
-    "light_map_uniqueid": "533376197",
-    "light_path_uniqueid": "2097238172",
-    "precomputedsubfrusta": "6",
-    "precomputedobbextent5": "147.119141 192.061523 128.119629",
-    "precomputedobbangles5": "-0.000000 45.000004 0.000000",
-    "precomputedobborigin5": "4432.251465 7071.778809 -2688.002930",
-    "precomputedobbextent4": "128.066650 63.588379 128.045166",
-    "precomputedobbangles4": "-0.000000 0.000000 0.000000",
-    "precomputedobborigin4": "4671.996094 6975.474121 -2688.023438",
-    "precomputedobbextent3": "192.057983 90.577637 128.092651",
-    "precomputedobbangles3": "0.000000 -45.000004 0.000000",
-    "precomputedobborigin3": "4600.243164 7239.765625 -2688.036621",
-    "precomputedobbextent2": "128.047607 128.015137 63.585815",
-    "precomputedobbangles2": "-0.000000 0.000000 0.000000",
-    "precomputedobborigin2": "4672.014648 7039.995117 -2623.476562",
-    "precomputedobbextent1": "128.027344 128.019775 63.586182",
-    "precomputedobbangles1": "-0.000000 0.000000 0.000000",
-    "precomputedobborigin1": "4671.982910 7039.990234 -2752.523682",
-    "precomputedobbextent0": "191.559570 128.159180 128.126709",
-    "precomputedobbangles0": "-0.000000 0.000000 0.000000",
-    "precomputedobborigin0": "4864.497070 7039.999512 -2688.000000",
-    "precomputedboundsmaxs": "5056.026367 7345.680664 -2559.875977",
-    "precomputedboundsmins": "4383.875488 6911.846680 -2902.758301",
-    "precomputedobbextent": "336.075439 231.440674 158.488647",
-    "precomputedobbangles": "0.000000 0.000000 -12.000000",
-    "precomputedobborigin": "4719.951172 7116.456055 -2711.005371",
     "precomputedfieldsvalid": "1",
     "fogshadows": "-1",
     "fog": "0",
@@ -74599,14 +74507,106 @@
     "vscripts": "",
     "targetname": "",
     "classname": "light_omni2",
+    "origin": "5088.000000 7040.000000 -2688.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "3371",
+    "precomputed_vis_clusters": "1371 1378"
+  },
+  {
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "2097238172",
+    "precomputedsubfrusta": "6",
+    "precomputedobbextent5": "147.119141 192.061523 128.119629",
+    "precomputedobbangles5": "-0.000000 45.000004 0.000000",
+    "precomputedobborigin5": "4432.251465 7071.778809 -2688.002930",
+    "precomputedobbextent4": "128.066650 63.588379 128.045166",
+    "precomputedobbangles4": "-0.000000 0.000000 0.000000",
+    "precomputedobborigin4": "4671.996094 6975.474121 -2688.023438",
+    "precomputedobbextent3": "192.057983 90.577637 128.092651",
+    "precomputedobbangles3": "0.000000 -45.000004 0.000000",
+    "precomputedobborigin3": "4600.243164 7239.765625 -2688.036621",
+    "precomputedobbextent2": "128.047607 128.015137 63.585815",
+    "precomputedobbangles2": "-0.000000 0.000000 0.000000",
+    "precomputedobborigin2": "4672.014648 7039.995117 -2623.476562",
+    "precomputedobbextent1": "128.027344 128.019775 63.586182",
+    "precomputedobbangles1": "-0.000000 0.000000 0.000000",
+    "precomputedobborigin1": "4671.982910 7039.990234 -2752.523682",
+    "precomputedobbextent0": "191.559570 128.159180 128.126709",
+    "precomputedobbangles0": "-0.000000 0.000000 0.000000",
+    "precomputedobborigin0": "4864.497070 7039.999512 -2688.000000",
+    "precomputedboundsmaxs": "5056.026367 7345.680664 -2559.875977",
+    "precomputedboundsmins": "4383.875488 6911.846680 -2902.758301",
+    "precomputedobbextent": "336.075439 231.440674 158.488647",
+    "precomputedobbangles": "0.000000 0.000000 -12.000000",
+    "precomputedobborigin": "4719.951172 7116.456055 -2711.005371",
+    "precomputedfieldsvalid": "0",
+    "fogshadows": "-1",
+    "fog": "0",
+    "fogstrength": "-5",
+    "light_style_target3": "",
+    "light_style_target2": "",
+    "light_style_target1": "",
+    "light_style_target0": "",
+    "light_style_output_event3": "event_3",
+    "light_style_output_event2": "event_2",
+    "light_style_output_event1": "event_1",
+    "light_style_output_event0": "event_0",
+    "light_style": "",
+    "transmit_always": "0",
+    "fade_size_end": "0.025000",
+    "fade_size_start": "0.050000",
+    "showlight": "0",
+    "rendertocubemaps": "1",
+    "brightnessscale": "1.000000",
+    "shadowfade_size_end": "0.050000",
+    "shadowfade_size_start": "0.100000",
+    "pvs_modify_entity": "0",
+    "shadowpriority": "-1",
+    "shadowmapsize": "-1",
+    "castshadows": "2",
+    "minroughness": "0.000000",
+    "bakespeculartocubemaps_scale": "1.000000",
+    "bakespeculartocubemaps": "0",
+    "lightcookie": "",
+    "inner_angle": "180.000000",
+    "outer_angle": "180.000000",
+    "size_params": "2.000000 24.000000 0.150000",
+    "shape": "0",
+    "bouncescale": "3.000000",
+    "bouncelight": "1",
+    "skirt": "1.000000",
+    "range": "384.000000",
+    "brightness_lumens": "250.000000",
+    "colortemperature": "6600.000000",
+    "color": "255 217 64",
+    "colormode": "0",
+    "directlight": "1",
+    "enabled": "1",
+    "brightness_legacy": "0.250000",
+    "brightness": "-2.000000",
+    "brightness_nits": "2454.000000",
+    "brightness_candelas": "20.000000",
+    "brightness_units": "0",
+    "clientSideEntity": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "",
+    "classname": "light_omni2",
     "origin": "4672.000000 7040.000000 -2688.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3370",
-    "precomputed_vis_clusters": "1644 1645 1646 1647 1650 1651 1652"
+    "hammerUniqueId": "3370"
   },
   {
-    "bakedshadowindex": "1",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "679488023",
     "precomputedsubfrusta": "6",
@@ -74695,7 +74695,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3369",
-    "precomputed_vis_clusters": "1644 1645 1646 1647 1650 1651 1652 1653 1654 1655 1656 1657 1658 1661 1662 1663"
+    "precomputed_vis_clusters": "1365 1366 1367 1368 1371 1372 1373 1374 1375 1377"
   },
   {
     "bakedshadowindex": "-1",
@@ -74790,7 +74790,8 @@
     "hammerUniqueId": "3378"
   },
   {
-    "bakedshadowindex": "1",
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "866082715",
     "precomputedsubfrusta": "6",
@@ -74817,99 +74818,6 @@
     "precomputedobbextent": "219.009277 362.321289 140.697998",
     "precomputedobbangles": "-1.000000 14.000000 2.000000",
     "precomputedobborigin": "6766.500488 10181.208008 -2943.681885",
-    "precomputedfieldsvalid": "1",
-    "fogshadows": "-1",
-    "fog": "0",
-    "fogstrength": "-5",
-    "light_style_target3": "",
-    "light_style_target2": "",
-    "light_style_target1": "",
-    "light_style_target0": "",
-    "light_style_output_event3": "event_3",
-    "light_style_output_event2": "event_2",
-    "light_style_output_event1": "event_1",
-    "light_style_output_event0": "event_0",
-    "light_style": "",
-    "transmit_always": "0",
-    "fade_size_end": "0.025000",
-    "fade_size_start": "0.050000",
-    "showlight": "0",
-    "rendertocubemaps": "1",
-    "brightnessscale": "1.000000",
-    "shadowfade_size_end": "0.050000",
-    "shadowfade_size_start": "0.100000",
-    "pvs_modify_entity": "0",
-    "shadowpriority": "-1",
-    "shadowmapsize": "-1",
-    "castshadows": "2",
-    "minroughness": "0.000000",
-    "bakespeculartocubemaps_scale": "1.000000",
-    "bakespeculartocubemaps": "0",
-    "lightcookie": "",
-    "inner_angle": "180.000000",
-    "outer_angle": "180.000000",
-    "size_params": "2.000000 24.000000 0.150000",
-    "shape": "0",
-    "bouncescale": "3.000000",
-    "bouncelight": "1",
-    "skirt": "1.000000",
-    "range": "384.000000",
-    "brightness_lumens": "250.000000",
-    "colortemperature": "6600.000000",
-    "color": "255 217 64",
-    "colormode": "0",
-    "directlight": "3",
-    "enabled": "1",
-    "brightness_legacy": "0.250000",
-    "brightness": "-2.000000",
-    "brightness_nits": "2454.000000",
-    "brightness_candelas": "20.000000",
-    "brightness_units": "0",
-    "clientSideEntity": "1",
-    "local.scales": "1.000000 1.000000 1.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "",
-    "vscripts": "",
-    "targetname": "",
-    "classname": "light_omni2",
-    "origin": "6784.000000 10208.000000 -2944.000000",
-    "angles": "0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3363",
-    "precomputed_vis_clusters": "1667 1726 1743 1745 1746 1747 1748 1749"
-  },
-  {
-    "bakedshadowindex": "-1",
-    "desiredstationary": "1",
-    "light_map_uniqueid": "533376197",
-    "light_path_uniqueid": "456296152",
-    "precomputedsubfrusta": "6",
-    "precomputedobbextent5": "191.561768 128.231445 128.129639",
-    "precomputedobbangles5": "-0.000000 0.000000 0.000000",
-    "precomputedobborigin5": "6431.500977 10367.999023 -2943.997070",
-    "precomputedobbextent4": "192.061279 90.576172 128.086670",
-    "precomputedobbangles4": "0.000000 -45.000004 0.000000",
-    "precomputedobborigin4": "6695.761230 10168.233398 -2944.060791",
-    "precomputedobbextent3": "128.021484 63.604492 128.028931",
-    "precomputedobbangles3": "-0.000000 0.000000 0.000000",
-    "precomputedobborigin3": "6623.980957 10432.541992 -2944.009766",
-    "precomputedobbextent2": "128.018311 128.021484 63.593506",
-    "precomputedobbangles2": "-0.000000 0.000000 0.000000",
-    "precomputedobborigin2": "6623.997070 10368.041992 -2879.468994",
-    "precomputedobbextent1": "128.063477 128.024414 63.593506",
-    "precomputedobbangles1": "-0.000000 0.000000 0.000000",
-    "precomputedobborigin1": "6623.982422 10368.039062 -3008.531006",
-    "precomputedobbextent0": "192.059326 179.172363 141.276978",
-    "precomputedobbangles0": "0.000000 -45.000004 0.000000",
-    "precomputedobborigin0": "6886.411133 10358.886719 -2930.861816",
-    "precomputedboundsmaxs": "6912.178711 10615.723633 -2697.379150",
-    "precomputedboundsmins": "6239.937988 10060.461914 -3072.129883",
-    "precomputedobbextent": "336.120361 308.049805 165.471680",
-    "precomputedobbangles": "-0.000000 0.000000 15.000001",
-    "precomputedobborigin": "6576.058594 10360.979492 -2936.927734",
     "precomputedfieldsvalid": "0",
     "fogshadows": "-1",
     "fog": "0",
@@ -74968,10 +74876,102 @@
     "vscripts": "",
     "targetname": "",
     "classname": "light_omni2",
+    "origin": "6784.000000 10208.000000 -2944.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "3363"
+  },
+  {
+    "bakedshadowindex": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "456296152",
+    "precomputedsubfrusta": "6",
+    "precomputedobbextent5": "191.561768 128.231445 128.129639",
+    "precomputedobbangles5": "-0.000000 0.000000 0.000000",
+    "precomputedobborigin5": "6431.500977 10367.999023 -2943.997070",
+    "precomputedobbextent4": "192.061279 90.576172 128.086670",
+    "precomputedobbangles4": "0.000000 -45.000004 0.000000",
+    "precomputedobborigin4": "6695.761230 10168.233398 -2944.060791",
+    "precomputedobbextent3": "128.021484 63.604492 128.028931",
+    "precomputedobbangles3": "-0.000000 0.000000 0.000000",
+    "precomputedobborigin3": "6623.980957 10432.541992 -2944.009766",
+    "precomputedobbextent2": "128.018311 128.021484 63.593506",
+    "precomputedobbangles2": "-0.000000 0.000000 0.000000",
+    "precomputedobborigin2": "6623.997070 10368.041992 -2879.468994",
+    "precomputedobbextent1": "128.063477 128.024414 63.593506",
+    "precomputedobbangles1": "-0.000000 0.000000 0.000000",
+    "precomputedobborigin1": "6623.982422 10368.039062 -3008.531006",
+    "precomputedobbextent0": "192.059326 179.172363 141.276978",
+    "precomputedobbangles0": "0.000000 -45.000004 0.000000",
+    "precomputedobborigin0": "6886.411133 10358.886719 -2930.861816",
+    "precomputedboundsmaxs": "6912.178711 10615.723633 -2697.379150",
+    "precomputedboundsmins": "6239.937988 10060.461914 -3072.129883",
+    "precomputedobbextent": "336.120361 308.049805 165.471680",
+    "precomputedobbangles": "-0.000000 0.000000 15.000001",
+    "precomputedobborigin": "6576.058594 10360.979492 -2936.927734",
+    "precomputedfieldsvalid": "1",
+    "fogshadows": "-1",
+    "fog": "0",
+    "fogstrength": "-5",
+    "light_style_target3": "",
+    "light_style_target2": "",
+    "light_style_target1": "",
+    "light_style_target0": "",
+    "light_style_output_event3": "event_3",
+    "light_style_output_event2": "event_2",
+    "light_style_output_event1": "event_1",
+    "light_style_output_event0": "event_0",
+    "light_style": "",
+    "transmit_always": "0",
+    "fade_size_end": "0.025000",
+    "fade_size_start": "0.050000",
+    "showlight": "0",
+    "rendertocubemaps": "1",
+    "brightnessscale": "1.000000",
+    "shadowfade_size_end": "0.050000",
+    "shadowfade_size_start": "0.100000",
+    "pvs_modify_entity": "0",
+    "shadowpriority": "-1",
+    "shadowmapsize": "-1",
+    "castshadows": "2",
+    "minroughness": "0.000000",
+    "bakespeculartocubemaps_scale": "1.000000",
+    "bakespeculartocubemaps": "0",
+    "lightcookie": "",
+    "inner_angle": "180.000000",
+    "outer_angle": "180.000000",
+    "size_params": "2.000000 24.000000 0.150000",
+    "shape": "0",
+    "bouncescale": "3.000000",
+    "bouncelight": "1",
+    "skirt": "1.000000",
+    "range": "384.000000",
+    "brightness_lumens": "250.000000",
+    "colortemperature": "6600.000000",
+    "color": "255 217 64",
+    "colormode": "0",
+    "directlight": "3",
+    "enabled": "1",
+    "brightness_legacy": "0.250000",
+    "brightness": "-2.000000",
+    "brightness_nits": "2454.000000",
+    "brightness_candelas": "20.000000",
+    "brightness_units": "0",
+    "clientSideEntity": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "",
+    "classname": "light_omni2",
     "origin": "6624.000000 10368.000000 -2944.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3362"
+    "hammerUniqueId": "3362",
+    "precomputed_vis_clusters": "1415 1424 1425 1426 1427 1428"
   },
   {
     "bakedshadowindex": "2",
@@ -75063,7 +75063,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3361",
-    "precomputed_vis_clusters": "1726 1744 1745 1746 1747 1748 1749"
+    "precomputed_vis_clusters": "1415 1425 1426 1427 1428"
   },
   {
     "precomputedsubfrusta": "6",
@@ -75243,10 +75243,10 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3360",
-    "precomputed_vis_clusters": "1724 1726"
+    "precomputed_vis_clusters": "1413 1415"
   },
   {
-    "bakedshadowindex": "3",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-1779247843",
     "precomputedsubfrusta": "6",
@@ -75335,7 +75335,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3359",
-    "precomputed_vis_clusters": "1724 1726"
+    "precomputed_vis_clusters": "1413 1415"
   },
   {
     "bakedshadowindex": "1",
@@ -75427,10 +75427,10 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3358",
-    "precomputed_vis_clusters": "1706 1722 1723 1724 1725"
+    "precomputed_vis_clusters": "1398 1412 1413 1414"
   },
   {
-    "bakedshadowindex": "2",
+    "bakedshadowindex": "3",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-113481318",
     "precomputedsubfrusta": "6",
@@ -75519,10 +75519,10 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3357",
-    "precomputed_vis_clusters": "1706 1713 1714 1716 1717 1718 1719 1721 1722 1723 1724 1725"
+    "precomputed_vis_clusters": "1398 1408 1409 1410 1411 1412 1413 1414"
   },
   {
-    "bakedshadowindex": "3",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-531304265",
     "precomputedsubfrusta": "6",
@@ -75611,7 +75611,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3356",
-    "precomputed_vis_clusters": "1619 1622 1632 1633 1634 1696 1697 1701 1702 1703 1704 1706 1709 1711 1712 1713 1714 1715 1716 1717 1718 1719 1720 1721 1722 1723"
+    "precomputed_vis_clusters": "1340 1345 1356 1357 1358 1394 1395 1397 1398 1403 1405 1407 1408 1409 1410 1411 1412"
   },
   {
     "bakedshadowindex": "3",
@@ -75703,7 +75703,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2940",
-    "precomputed_vis_clusters": "1649 1667 1670"
+    "precomputed_vis_clusters": "1370 1379 1381"
   },
   {
     "precomputedsubfrusta": "6",
@@ -75970,7 +75970,7 @@
     "hammerUniqueId": "2958"
   },
   {
-    "bakedshadowindex": "2",
+    "bakedshadowindex": "3",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "2136213625",
     "precomputedsubfrusta": "6",
@@ -76059,7 +76059,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2941",
-    "precomputed_vis_clusters": "1667 1670 1710 1732 1733"
+    "precomputed_vis_clusters": "1379 1381 1406 1417 1419"
   },
   {
     "precomputedsubfrusta": "6",
@@ -76239,7 +76239,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2943",
-    "precomputed_vis_clusters": "1667 1739 1741 1742"
+    "precomputed_vis_clusters": "1379 1421 1422 1423"
   },
   {
     "bakedshadowindex": "2",
@@ -76331,7 +76331,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2949",
-    "precomputed_vis_clusters": "1667 1672 1673 1734 1735 1736 1737 1738 1739 1740 1741 1742"
+    "precomputed_vis_clusters": "1379 1384 1385 1416 1420 1421 1422 1423"
   },
   {
     "precomputedsubfrusta": "6",
@@ -76511,7 +76511,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2948",
-    "precomputed_vis_clusters": "1649 1667 1668 1670 1710 1729 1730 1732 1733"
+    "precomputed_vis_clusters": "1370 1379 1380 1381 1406 1417 1419"
   },
   {
     "bakedshadowindex": "2",
@@ -76603,10 +76603,10 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2945",
-    "precomputed_vis_clusters": "1649 1667 1668 1670"
+    "precomputed_vis_clusters": "1370 1379 1380 1381"
   },
   {
-    "bakedshadowindex": "3",
+    "bakedshadowindex": "2",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-1250708043",
     "precomputedsubfrusta": "6",
@@ -76695,7 +76695,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2944",
-    "precomputed_vis_clusters": "1667 1668 1670 1710 1733"
+    "precomputed_vis_clusters": "1379 1380 1381 1406 1419"
   },
   {
     "precomputedsubfrusta": "6",
@@ -77666,6 +77666,9 @@
     "hammerUniqueId": "3353"
   },
   {
+    "bakedshadowindex": "3",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "242289138",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "96.234375 191.979248 111.801758",
     "precomputedobbangles5": "45.000004 0.000000 0.000000",
@@ -77731,7 +77734,7 @@
     "colortemperature": "6600.000000",
     "color": "255 152 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -77751,9 +77754,13 @@
     "origin": "7040.000000 -7488.000000 6528.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3055"
+    "hammerUniqueId": "3055",
+    "precomputed_vis_clusters": "3344 3345 3346 3348 3349 3351"
   },
   {
+    "bakedshadowindex": "2",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "-550564731",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "255.718262 223.607422 128.181885",
     "precomputedobbangles5": "0.000000 -15.999999 0.000000",
@@ -77819,7 +77826,7 @@
     "colortemperature": "6600.000000",
     "color": "255 152 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -77839,7 +77846,8 @@
     "origin": "7552.000000 -7488.000000 6528.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3054"
+    "hammerUniqueId": "3054",
+    "precomputed_vis_clusters": "3345 3346 3347"
   },
   {
     "precomputedsubfrusta": "6",
@@ -77931,6 +77939,9 @@
     "hammerUniqueId": "3079"
   },
   {
+    "bakedshadowindex": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "2065905113",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "255.561279 192.193604 128.173340",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -77996,7 +78007,7 @@
     "colortemperature": "6600.000000",
     "color": "255 152 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -78016,7 +78027,8 @@
     "origin": "8064.000000 -7488.000000 6528.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3053"
+    "hammerUniqueId": "3053",
+    "precomputed_vis_clusters": "3345 3347 3383"
   },
   {
     "precomputedsubfrusta": "6",
@@ -78108,6 +78120,9 @@
     "hammerUniqueId": "3078"
   },
   {
+    "bakedshadowindex": "3",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "-567857354",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "255.561279 192.225098 128.183350",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -78173,7 +78188,7 @@
     "colortemperature": "6600.000000",
     "color": "255 152 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -78193,9 +78208,13 @@
     "origin": "8576.000000 -7488.000000 6528.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3052"
+    "hammerUniqueId": "3052",
+    "precomputed_vis_clusters": "3347 3383 3405 3406 3407 3408 3409 3410 3411 3412 3413"
   },
   {
+    "bakedshadowindex": "2",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "694040182",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "249.705811 193.331787 196.195312",
     "precomputedobbangles5": "26.999998 0.000000 0.000000",
@@ -78261,7 +78280,7 @@
     "colortemperature": "6600.000000",
     "color": "255 152 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -78281,9 +78300,14 @@
     "origin": "9088.000000 -7488.000000 6528.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3051"
+    "hammerUniqueId": "3051",
+    "precomputed_vis_clusters": "3383 3387 3389 3405 3406 3407 3408 3409 3410 3411 3412 3413 3414 3415 3416 3417 3418 3419"
   },
   {
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "-875517420",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "181.046875 256.061523 128.209961",
     "precomputedobbangles5": "-0.000000 45.000004 0.000000",
@@ -78308,7 +78332,7 @@
     "precomputedobbextent": "452.899414 512.051758 128.206299",
     "precomputedobbangles": "-0.000000 5.000000 0.000000",
     "precomputedobborigin": "9146.910156 -6778.847656 6528.002930",
-    "precomputedfieldsvalid": "1",
+    "precomputedfieldsvalid": "0",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -78464,6 +78488,10 @@
     "hammerUniqueId": "3077"
   },
   {
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "365406677",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "257.125000 257.205811 132.949951",
     "precomputedobbangles5": "-1.000000 -45.000000 1.000000",
@@ -78488,7 +78516,7 @@
     "precomputedobbextent": "497.597656 512.044434 128.218018",
     "precomputedobbangles": "-0.000000 0.000000 0.000000",
     "precomputedobborigin": "9073.536133 -6399.984375 6527.991211",
-    "precomputedfieldsvalid": "1",
+    "precomputedfieldsvalid": "0",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -78552,7 +78580,7 @@
     "hammerUniqueId": "3056"
   },
   {
-    "bakedshadowindex": "2",
+    "bakedshadowindex": "3",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-997681433",
     "precomputedsubfrusta": "6",
@@ -78642,9 +78670,13 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3076",
-    "precomputed_vis_clusters": "3190 3195 3200 3201 3214 3232 3233 3234 3235 3236 3237 3238 3239 3240 3241 3242 3243 3244 3245 3246 3247 3248 3249 3250 3251 3252 3253 3254 3255 3256 3257 3258 3259 3260 3261 3262 3263 3264 3265 3266 3267 3268 3269 3270 3271 3272 3273 3274 3275 3276 3277 3278 3279 3280 3281 3282 3283 3284 3285 3293 3294 3296 3297 3298 3299 3300"
+    "precomputed_vis_clusters": "3384 3385 3386 3387 3388 3389 3390 3391 3393 3394 3395 3396 3397 3403 3417 3418 3419 3420 3421 3422 3423 3424 3425 3426 3429 3430 3431 3432 3433 3435 3437 3438 3439 3440 3441 3442"
   },
   {
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "421444299",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "256.055908 181.044922 128.219727",
     "precomputedobbangles5": "-0.000000 45.000004 0.000000",
@@ -78669,7 +78701,7 @@
     "precomputedobbextent": "452.857910 512.005615 128.211670",
     "precomputedobbangles": "0.000000 -5.000000 0.000000",
     "precomputedobborigin": "9146.941406 -6021.110352 6527.984375",
-    "precomputedfieldsvalid": "1",
+    "precomputedfieldsvalid": "0",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -78733,6 +78765,9 @@
     "hammerUniqueId": "3058"
   },
   {
+    "bakedshadowindex": "3",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "1987319551",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "224.253906 256.055908 128.184570",
     "precomputedobbangles5": "0.000000 -45.000004 0.000000",
@@ -78798,7 +78833,7 @@
     "colortemperature": "6600.000000",
     "color": "255 149 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -78818,9 +78853,14 @@
     "origin": "7040.000000 -6016.000000 6528.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3005"
+    "hammerUniqueId": "3005",
+    "precomputed_vis_clusters": "3342 3350 3351 3360 3362 3365 3371 3377 3378"
   },
   {
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "434537298",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "256.055908 256.061523 128.195557",
     "precomputedobbangles5": "-0.000000 45.000004 0.000000",
@@ -78845,7 +78885,7 @@
     "precomputedobbextent": "416.116699 512.044434 128.191650",
     "precomputedobbangles": "-0.000000 0.000000 0.000000",
     "precomputedobborigin": "6944.055176 -6399.984375 6527.995117",
-    "precomputedfieldsvalid": "1",
+    "precomputedfieldsvalid": "0",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -78909,6 +78949,9 @@
     "hammerUniqueId": "3003"
   },
   {
+    "bakedshadowindex": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "-999085679",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "256.061035 224.000732 128.195557",
     "precomputedobbangles5": "0.000000 -45.000004 0.000000",
@@ -78974,7 +79017,7 @@
     "colortemperature": "6600.000000",
     "color": "255 149 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -78994,9 +79037,14 @@
     "origin": "7040.000000 -6784.000000 6528.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3000"
+    "hammerUniqueId": "3000",
+    "precomputed_vis_clusters": "3338 3339 3342 3345 3346 3348 3349 3350 3351"
   },
   {
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "-1901469",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "256.061523 252.045410 128.179688",
     "precomputedobbangles5": "0.000000 -45.000004 0.000000",
@@ -79021,7 +79069,7 @@
     "precomputedobbextent": "512.015137 429.455811 128.192627",
     "precomputedobbangles": "0.000000 -7.000000 0.000000",
     "precomputedobborigin": "6826.083008 -6702.045410 6528.003906",
-    "precomputedfieldsvalid": "1",
+    "precomputedfieldsvalid": "0",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -79085,6 +79133,10 @@
     "hammerUniqueId": "2999"
   },
   {
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "1688309224",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "256.061523 256.055908 128.184570",
     "precomputedobbangles5": "0.000000 -45.000004 0.000000",
@@ -79109,7 +79161,7 @@
     "precomputedobbextent": "511.808105 510.459473 128.188965",
     "precomputedobbangles": "0.000000 -39.999992 0.000000",
     "precomputedobborigin": "6815.150879 -6401.373535 6528.007324",
-    "precomputedfieldsvalid": "1",
+    "precomputedfieldsvalid": "0",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -79173,7 +79225,7 @@
     "hammerUniqueId": "3004"
   },
   {
-    "bakedshadowindex": "1",
+    "bakedshadowindex": "3",
     "light_map_uniqueid": "533376197",
     "light_path_uniqueid": "-99917361",
     "precomputedsubfrusta": "6",
@@ -79262,9 +79314,12 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3096",
-    "precomputed_vis_clusters": "3097 3098 3099 3100 3101 3102 3103 3118"
+    "precomputed_vis_clusters": "3338 3339 3340 3342 3350"
   },
   {
+    "bakedshadowindex": "2",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "-622856097",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "159.621094 224.065674 128.158691",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -79330,7 +79385,7 @@
     "colortemperature": "6600.000000",
     "color": "255 149 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -79350,9 +79405,14 @@
     "origin": "6528.000000 -6784.000000 6528.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3001"
+    "hammerUniqueId": "3001",
+    "precomputed_vis_clusters": "3338 3339 3340 3342 3348 3349 3350 3351"
   },
   {
+    "bakedshadowindex": "-1",
+    "desiredstationary": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "-467473951",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "159.621094 319.924072 128.173584",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -79377,7 +79437,7 @@
     "precomputedobbextent": "472.106934 511.896240 154.387207",
     "precomputedobbangles": "-3.000000 -18.999998 1.000000",
     "precomputedobborigin": "6565.743652 -6412.675293 6521.334961",
-    "precomputedfieldsvalid": "1",
+    "precomputedfieldsvalid": "0",
     "fogshadows": "-1",
     "fog": "0",
     "fogstrength": "-5",
@@ -79618,7 +79678,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3095",
-    "precomputed_vis_clusters": "3118 3154 3156 3157 3175"
+    "precomputed_vis_clusters": "3350 3360 3362"
   },
   {
     "precomputedsubfrusta": "6",
@@ -82490,9 +82550,12 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "3442",
-    "precomputed_vis_clusters": "2309 2310 2315 2347 2397 2402 2403 2406 2408"
+    "precomputed_vis_clusters": "2840 2856 2859 2866 2946 2947 2949 2959 2962 2963 2967 3004 3007 3011 3014 3015 3016 3018 3019 3021 3024 3025 3028 3032 3033 3034 3035 3036 3037 3040 3042 3046 3047 3049 3051 3055 3056"
   },
   {
+    "bakedshadowindex": "2",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "-1261101272",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "249.705811 193.331787 196.195312",
     "precomputedobbangles5": "26.999998 0.000000 0.000000",
@@ -82558,7 +82621,7 @@
     "colortemperature": "6600.000000",
     "color": "255 152 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -82578,9 +82641,13 @@
     "origin": "9088.000000 -5312.000000 6528.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3050"
+    "hammerUniqueId": "3050",
+    "precomputed_vis_clusters": "3394 3428 3429 3437 3438 3439 3440 3441 3442"
   },
   {
+    "bakedshadowindex": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "-19998794",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "255.561279 192.225098 128.213623",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -82646,7 +82713,7 @@
     "colortemperature": "6600.000000",
     "color": "255 152 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -82666,7 +82733,8 @@
     "origin": "8576.000000 -5312.000000 6528.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3049"
+    "hammerUniqueId": "3049",
+    "precomputed_vis_clusters": "3382 3428 3437 3440"
   },
   {
     "precomputedsubfrusta": "6",
@@ -82758,6 +82826,9 @@
     "hammerUniqueId": "3081"
   },
   {
+    "bakedshadowindex": "3",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "2070027730",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "255.561279 192.193604 128.173340",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -82823,7 +82894,7 @@
     "colortemperature": "6600.000000",
     "color": "255 152 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -82843,7 +82914,8 @@
     "origin": "8064.000000 -5312.000000 6528.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3048"
+    "hammerUniqueId": "3048",
+    "precomputed_vis_clusters": "3377 3379 3382 3428"
   },
   {
     "precomputedsubfrusta": "6",
@@ -82935,6 +83007,9 @@
     "hammerUniqueId": "3080"
   },
   {
+    "bakedshadowindex": "2",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "715785394",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "255.712158 223.735840 128.182129",
     "precomputedobbangles5": "-0.000000 15.999999 0.000000",
@@ -83000,7 +83075,7 @@
     "colortemperature": "6600.000000",
     "color": "255 152 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -83020,9 +83095,13 @@
     "origin": "7552.000000 -5312.000000 6528.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3047"
+    "hammerUniqueId": "3047",
+    "precomputed_vis_clusters": "3350 3365 3377 3378 3379 3382"
   },
   {
+    "bakedshadowindex": "1",
+    "light_map_uniqueid": "533376197",
+    "light_path_uniqueid": "-1047969576",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "96.234375 192.037109 111.794922",
     "precomputedobbangles5": "45.000004 0.000000 0.000000",
@@ -83088,7 +83167,7 @@
     "colortemperature": "6600.000000",
     "color": "255 152 5",
     "colormode": "0",
-    "directlight": "1",
+    "directlight": "3",
     "enabled": "1",
     "brightness_legacy": "1.000000",
     "brightness": "0.000000",
@@ -83108,7 +83187,8 @@
     "origin": "7040.000000 -5312.000000 6528.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "3046"
+    "hammerUniqueId": "3046",
+    "precomputed_vis_clusters": "3350 3365 3371 3377 3378 3379"
   },
   {
     "precomputedsubfrusta": "6",
@@ -87370,18 +87450,6 @@
   },
   {
     "cull_mode": "2",
-    "box_size": "4248.000000 768.000000 1280.000000",
-    "StartDisabled": "0",
-    "targetname": "[PR#]visbox_1",
-    "vscripts": "",
-    "classname": "info_visibility_box",
-    "origin": "5452.000000 -6016.000000 7808.000000",
-    "angles": "0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "15284"
-  },
-  {
-    "cull_mode": "2",
     "box_size": "512.000244 7168.000000 512.000000",
     "StartDisabled": "0",
     "targetname": "[PR#]visbox_2",
@@ -87519,27 +87587,6 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "15311"
-  },
-  {
-    "wait": "1.000000",
-    "filtername": "",
-    "spawnflags": "1",
-    "globalname": "",
-    "StartDisabled": "0",
-    "local.scales": "1.000000 1.000000 1.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "",
-    "targetname": "[PR#]Map_Snow_Trigger2",
-    "vscripts": "",
-    "classname": "trigger_multiple",
-    "origin": "5424.000000 -6016.000000 7808.000000",
-    "angles": "0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "15310",
-    "model": "maps/ze_totally_new_wester/entities/map_snow_trigger2_15310.vmdl"
   },
   {
     "wait": "1.000000",
@@ -102917,9 +102964,73 @@
     "model": "maps/ze_totally_new_wester/entities/unnamed_29920.vmdl"
   },
   {
+    "wait": "1.000000",
+    "filtername": "",
+    "spawnflags": "1",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "targetname": "[PR#]Map_Snow_Trigger2",
+    "vscripts": "",
+    "classname": "trigger_multiple",
+    "origin": "5424.000000 -6016.000000 7808.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "15310",
+    "model": "maps/ze_totally_new_wester/entities/map_snow_trigger2_15310.vmdl"
+  },
+  {
+    "InitialDelay": "0.000000",
+    "RefireTime": "1.200000",
+    "UpperRandomBound": "2.500000",
+    "LowerRandomBound": "1.200000",
+    "PauseAfterFiring": "0",
+    "UseRandomTime": "0",
+    "spawnflags": "0",
+    "StartDisabled": "1",
+    "vscripts": "",
+    "targetname": "[PR#]Chaos_Timer_Sethfix",
+    "classname": "logic_timer",
+    "origin": "3360.000000 -5623.395020 7952.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "29973",
+    "connections": [
+      {
+        "output": "OnTimer",
+        "target": "[PR#]Chaos_Random",
+        "input": "PickRandom",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "AddOutput",
+        "param": "UseRandomTime 0",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnUser2",
+        "target": "!self",
+        "input": "AddOutput",
+        "param": "OnTimer\u003EChaos_Laser_Move*\u003EFireUser1\u003E\u003E0.02\u003E-1",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
+  },
+  {
     "bakedshadowindex": "0",
     "light_map_uniqueid": "533376197",
-    "light_path_uniqueid": "934446149",
+    "light_path_uniqueid": "-1726813665",
     "brightness_legacy": "-nan(ind)",
     "brightness_lumens": "0",
     "cascaderenderstaticobj": "-1",
@@ -102988,6 +103099,6 @@
     "origin": "-14344.000000 13320.000000 40.000000",
     "angles": "74.999977 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "30094"
+    "hammerUniqueId": "30100"
   }
 ]

@@ -687,19 +687,27 @@
         "limit": -1
       },
       {
-        "output": "OnUser1",
-        "target": "!self",
-        "input": "KeyValue",
-        "param": "UseRandomTime 0",
-        "delay": 0,
-        "limit": 1
-      },
-      {
         "output": "OnUser2",
         "target": "!self",
         "input": "AddOutput",
         "param": "OnTimer\u003EChaos_Laser_Move*\u003EFireUser1\u003E\u003E0.02\u003E-1",
         "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]Chaos_Timer_Sethfix",
+        "input": "Keyvalue",
+        "param": "targetname Chaos_Timer",
+        "delay": 0.009999999776482582,
         "limit": 1
       }
     ]
