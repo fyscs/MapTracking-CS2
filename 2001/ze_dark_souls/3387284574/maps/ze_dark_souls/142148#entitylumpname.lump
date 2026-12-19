@@ -25,7 +25,7 @@
     "_template_lump_ent_index": "0"
   },
   {
-    "filtername": "[PR#]Item_Damage_Filter_Knight",
+    "filtername": "",
     "spawnflags": "1032",
     "globalname": "",
     "StartDisabled": "0",
@@ -36,38 +36,38 @@
     "parentAttachmentName": "",
     "parentname": "[PR#]DO_Move\u00260000",
     "vscripts": "",
-    "targetname": "[PR#]DO_Hurt\u00260000",
+    "targetname": "[PR#]DO_Scripted_NPC_Hurt\u00260000",
     "classname": "trigger_once",
     "origin": "0.000000 0.000000 23.000000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "141165",
-    "model": "maps/ze_dark_souls/entities/do_hurt_141165.vmdl",
+    "model": "maps/ze_dark_souls/entities/do_scripted_npc_hurt_141165.vmdl",
     "_template_lump_ent_index": "1",
     "connections": [
       {
         "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValue",
-        "param": "targetname npc_hitbox_setdamage",
+        "target": "[PR#]knight_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageKnight",
         "delay": 0,
-        "limit": 1
+        "limit": -1
       },
       {
         "output": "OnStartTouch",
-        "target": "[PR#]DO_NPC_Damage_MagicBoost_KNIGHT",
-        "input": "Test",
-        "param": "",
-        "delay": 0.019999999552965164,
-        "limit": 1
+        "target": "[PR#]snake_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageSnake",
+        "delay": 0,
+        "limit": -1
       },
       {
         "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValue",
-        "param": "targetname npc_hitbox",
-        "delay": 0.05000000074505806,
-        "limit": 1
+        "target": "[PR#]capra_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageCapra",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },

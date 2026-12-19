@@ -25,6 +25,37 @@
     "_template_lump_ent_index": "0"
   },
   {
+    "filtername": "",
+    "spawnflags": "1032",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]FB_Move\u00260000",
+    "vscripts": "",
+    "targetname": "[PR#]FB_Scripted_NPC_Hurt\u00260000",
+    "classname": "trigger_once",
+    "origin": "0.009766 0.000000 31.000000",
+    "angles": "-0.000000 -0.000014 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "208023",
+    "model": "maps/ze_dark_souls/entities/fb_scripted_npc_hurt_208023.vmdl",
+    "_template_lump_ent_index": "1",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]skel_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageSkeleton",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
     "filtername": "[PR#]Item_Damage_Filter_Borov_01",
     "spawnflags": "1032",
     "globalname": "",
@@ -43,7 +74,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "141159",
     "model": "maps/ze_dark_souls/entities/fb_hurt_141159.vmdl",
-    "_template_lump_ent_index": "1",
+    "_template_lump_ent_index": "2",
     "connections": [
       {
         "output": "OnStartTouch",
@@ -90,7 +121,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "141209",
     "model": "maps/ze_dark_souls/entities/fb_hurt_141209.vmdl",
-    "_template_lump_ent_index": "2",
+    "_template_lump_ent_index": "3",
     "connections": [
       {
         "output": "OnStartTouch",
@@ -121,7 +152,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "141211",
     "model": "maps/ze_dark_souls/entities/fb_hurt_141211.vmdl",
-    "_template_lump_ent_index": "3",
+    "_template_lump_ent_index": "4",
     "connections": [
       {
         "output": "OnStartTouch",
@@ -152,7 +183,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "141213",
     "model": "maps/ze_dark_souls/entities/fb_hurt_141213.vmdl",
-    "_template_lump_ent_index": "4",
+    "_template_lump_ent_index": "5",
     "connections": [
       {
         "output": "OnStartTouch",
@@ -192,7 +223,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "141691",
     "model": "maps/ze_dark_souls/entities/fb_hurt_141691.vmdl",
-    "_template_lump_ent_index": "5",
+    "_template_lump_ent_index": "6",
     "connections": [
       {
         "output": "OnStartTouch",
@@ -223,7 +254,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "145278",
     "model": "maps/ze_dark_souls/entities/fb_hurt_145278.vmdl",
-    "_template_lump_ent_index": "6",
+    "_template_lump_ent_index": "7",
     "connections": [
       {
         "output": "OnStartTouch",
@@ -270,7 +301,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "153045",
     "model": "maps/ze_dark_souls/entities/fb_hurt_153045.vmdl",
-    "_template_lump_ent_index": "7",
+    "_template_lump_ent_index": "8",
     "connections": [
       {
         "output": "OnStartTouch",
@@ -302,7 +333,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "142432",
-    "_template_lump_ent_index": "8",
+    "_template_lump_ent_index": "9",
     "connections": [
       {
         "output": "OnPass",
@@ -425,7 +456,7 @@
     "angles": "-0.000000 -89.999924 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "143084",
-    "_template_lump_ent_index": "9"
+    "_template_lump_ent_index": "10"
   },
   {
     "MoveSoundMaxTime": "0.000000",
@@ -474,6 +505,6 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "143247",
     "model": "maps/ze_dark_souls/entities/fb_move_143247.vmdl",
-    "_template_lump_ent_index": "10"
+    "_template_lump_ent_index": "11"
   }
 ]

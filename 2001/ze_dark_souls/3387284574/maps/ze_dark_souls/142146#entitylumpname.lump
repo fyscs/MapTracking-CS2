@@ -25,6 +25,61 @@
     "_template_lump_ent_index": "0"
   },
   {
+    "filtername": "",
+    "spawnflags": "1032",
+    "globalname": "",
+    "StartDisabled": "0",
+    "useLocalOffset": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]GHSA_Move\u00260000",
+    "vscripts": "",
+    "targetname": "[PR#]GHSA_Scripted_NPC_Hurt\u00260000",
+    "classname": "trigger_once",
+    "origin": "-0.004395 -0.003906 35.000000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "141163",
+    "model": "maps/ze_dark_souls/entities/ghsa_scripted_npc_hurt_141163.vmdl",
+    "_template_lump_ent_index": "1",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]knight_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageKnight",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]skel_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageSkeleton",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]snake_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageSnake",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]capra_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageCapra",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
     "filtername": "[PR#]Item_Damage_Filter_Clown",
     "spawnflags": "1032",
     "globalname": "",
@@ -43,60 +98,13 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "141137",
     "model": "maps/ze_dark_souls/entities/ghsa_hurt_141137.vmdl",
-    "_template_lump_ent_index": "1",
+    "_template_lump_ent_index": "2",
     "connections": [
       {
         "output": "OnStartTouch",
         "target": "[PR#]GHSA_Boss_Damage_Relay_Clown",
         "input": "Trigger",
         "param": "",
-        "delay": 0,
-        "limit": 1
-      }
-    ]
-  },
-  {
-    "filtername": "[PR#]Item_Damage_Filter_Knight",
-    "spawnflags": "1032",
-    "globalname": "",
-    "StartDisabled": "0",
-    "useLocalOffset": "0",
-    "local.scales": "0.000000 0.000000 0.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "parentAttachmentName": "",
-    "parentname": "[PR#]GHSA_Move\u00260000",
-    "vscripts": "",
-    "targetname": "[PR#]GHSA_Hurt\u00260000",
-    "classname": "trigger_once",
-    "origin": "-0.004395 -0.003906 35.000000",
-    "angles": "-0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "141163",
-    "model": "maps/ze_dark_souls/entities/ghsa_hurt_141163.vmdl",
-    "_template_lump_ent_index": "2",
-    "connections": [
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]GHSA_NPC_Damage_MagicBoost_KNIGHT",
-        "input": "Test",
-        "param": "",
-        "delay": 0.019999999552965164,
-        "limit": 1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValue",
-        "param": "targetname npc_hitbox",
-        "delay": 0.05000000074505806,
-        "limit": 1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValue",
-        "param": "targetname npc_hitbox_setdamage",
         "delay": 0,
         "limit": 1
       }

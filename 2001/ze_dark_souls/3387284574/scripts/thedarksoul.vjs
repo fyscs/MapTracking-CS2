@@ -531,6 +531,8 @@ I.OnRoundStart(() => {
     Level_RoundStart();
     I.Delay(1).then(() => {
         GameRules.SetRoundRemainingTime((120 * 60) - 1);
+    }).catch(error => {
+        Console.Log(`[thedarksoul] Failed to set round remaining time: ${error}`);
     });
 });
 I.OnPlayerDisconnect((event) => {

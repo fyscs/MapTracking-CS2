@@ -393,6 +393,7 @@
     ]
   },
   {
+    "wait": "1.000000",
     "filtername": "[PR#]Boulder_Damage_Filter",
     "spawnflags": "5128",
     "globalname": "",
@@ -405,7 +406,7 @@
     "parentname": "",
     "vscripts": "",
     "targetname": "[PR#]Thrower_Boulder_Break_Hurt",
-    "classname": "trigger_once",
+    "classname": "trigger_multiple",
     "origin": "-0.040039 -0.007812 -0.056641",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
@@ -474,6 +475,70 @@
         "target": "!activator",
         "input": "IgniteLifeTime",
         "param": "3",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "",
+    "spawnflags": "5128",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]Thrower_Boulder_Break_Hurt",
+    "classname": "trigger_multiple",
+    "origin": "-0.040039 -0.007812 -0.056641",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "212401",
+    "model": "maps/ze_dark_souls/entities/thrower_boulder_break_hurt_212401.vmdl",
+    "_template_lump_ent_index": "8",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]skel_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageSkeleton",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]snake_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageSnake",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]knight_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageKnight",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]capra_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageCapra",
         "delay": 0,
         "limit": -1
       }

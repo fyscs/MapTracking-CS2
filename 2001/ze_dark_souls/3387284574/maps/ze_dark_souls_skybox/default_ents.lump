@@ -188,7 +188,7 @@
     "voxel_size": "48.0",
     "flood_fill": "1",
     "voxelize": "1",
-    "indoor_outdoor_level": "0",
+    "indoor_outdoor_level": "2",
     "edge_fade_dists": "0.000000 0.000000 0.000000",
     "clientSideEntity": "1",
     "classname": "env_combined_light_probe_volume",
@@ -4311,6 +4311,14 @@
         "param": "",
         "delay": 0.019999999552965164,
         "limit": -1
+      },
+      {
+        "output": "OnGetValue",
+        "target": "[PR#]FMB_Scripted_NPC_Total",
+        "input": "SetValue",
+        "param": "",
+        "delay": 0.019999999552965164,
+        "limit": -1
       }
     ]
   },
@@ -5472,5 +5480,13 @@
         "limit": -1
       }
     ]
+  },
+  {
+    "scale": "16",
+    "classname": "sky_camera",
+    "origin": "-1280.000000 5376.000000 576.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "0.062500 0.062500 0.062500",
+    "hammerUniqueId": "829"
   }
 ]

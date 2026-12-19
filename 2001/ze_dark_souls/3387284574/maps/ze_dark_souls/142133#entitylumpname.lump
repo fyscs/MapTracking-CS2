@@ -810,5 +810,36 @@
         "limit": 1
       }
     ]
+  },
+  {
+    "filtername": "",
+    "spawnflags": "1032",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]ChSt_Scripted_NPC_Hurt",
+    "classname": "trigger_once",
+    "origin": "-16.000000 0.002930 4.000000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "208025",
+    "model": "maps/ze_dark_souls/entities/chst_scripted_npc_hurt_208025.vmdl",
+    "_template_lump_ent_index": "12",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]skel_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageSkeleton",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   }
 ]

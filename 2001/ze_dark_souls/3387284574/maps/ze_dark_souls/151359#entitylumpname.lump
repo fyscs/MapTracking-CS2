@@ -124,5 +124,39 @@
         "limit": -1
       }
     ]
+  },
+  {
+    "entityIndexSelection": "0",
+    "sourceEntityAttachment": "",
+    "saveAndRestore": "0",
+    "stopOnNew": "0",
+    "toLocalPlayer": "0",
+    "startOnSpawn": "0",
+    "sourceEntityName": "",
+    "soundName": "darksouls.ambient.Wolf_scream",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]Sirwolf_Hitbox",
+    "targetname": "[PR#]phase2_wolf_sound_lowhp",
+    "vscripts": "",
+    "classname": "point_soundevent",
+    "origin": "602.088867 460.670898 88.000000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "212463",
+    "_template_lump_ent_index": "2",
+    "connections": [
+      {
+        "output": "OnSoundFinished",
+        "target": "!self",
+        "input": "StartSound",
+        "param": "",
+        "delay": 5,
+        "limit": -1
+      }
+    ]
   }
 ]

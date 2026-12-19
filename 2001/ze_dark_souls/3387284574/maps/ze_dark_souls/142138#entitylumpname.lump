@@ -629,6 +629,14 @@
         "param": "",
         "delay": 0.10000000149011612,
         "limit": 1
+      },
+      {
+        "output": "OnUser2",
+        "target": "[PR#]WDB_Scripted_NPC_Hurt\u00260000",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.25,
+        "limit": -1
       }
     ]
   },
@@ -672,61 +680,6 @@
     ]
   },
   {
-    "filtername": "[PR#]Item_Damage_Filter_Knight",
-    "spawnflags": "1032",
-    "globalname": "",
-    "StartDisabled": "0",
-    "useLocalOffset": "0",
-    "local.scales": "0.000000 0.000000 0.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "parentAttachmentName": "",
-    "parentname": "",
-    "vscripts": "",
-    "targetname": "[PR#]WDB_Spikes_Hurt\u00260000",
-    "classname": "trigger_once",
-    "origin": "-9.000000 -4.000000 -16.126953",
-    "angles": "-0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "141161",
-    "model": "maps/ze_dark_souls/entities/wdb_spikes_hurt_141161.vmdl",
-    "_template_lump_ent_index": "3",
-    "connections": [
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]WDB_NPC_Damage_MagicBoost_KNIGHT",
-        "input": "Test",
-        "param": "",
-        "delay": 0.019999999552965164,
-        "limit": 1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValue",
-        "param": "targetname npc_hitbox",
-        "delay": 0.05000000074505806,
-        "limit": 1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "KeyValue",
-        "param": "targetname npc_hitbox_setdamage",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "FireUser4",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      }
-    ]
-  },
-  {
     "filtername": "[PR#]Item_Damage_Filter_Golem",
     "spawnflags": "1032",
     "globalname": "",
@@ -745,7 +698,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "141203",
     "model": "maps/ze_dark_souls/entities/wdb_spikes_hurt_141203.vmdl",
-    "_template_lump_ent_index": "4",
+    "_template_lump_ent_index": "3",
     "connections": [
       {
         "output": "OnStartTouch",
@@ -784,7 +737,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "141205",
     "model": "maps/ze_dark_souls/entities/wdb_spikes_hurt_141205.vmdl",
-    "_template_lump_ent_index": "5",
+    "_template_lump_ent_index": "4",
     "connections": [
       {
         "output": "OnStartTouch",
@@ -831,7 +784,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "141207",
     "model": "maps/ze_dark_souls/entities/wdb_spikes_hurt_141207.vmdl",
-    "_template_lump_ent_index": "6",
+    "_template_lump_ent_index": "5",
     "connections": [
       {
         "output": "OnStartTouch",
@@ -879,7 +832,7 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "141689",
     "model": "maps/ze_dark_souls/entities/wdb_spikes_hurt_141689.vmdl",
-    "_template_lump_ent_index": "7",
+    "_template_lump_ent_index": "6",
     "connections": [
       {
         "output": "OnEndTouch",
@@ -963,7 +916,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "142680",
-    "_template_lump_ent_index": "8",
+    "_template_lump_ent_index": "7",
     "connections": [
       {
         "output": "OnUser1",
@@ -1198,7 +1151,7 @@
     "angles": "89.999962 -0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "26148",
-    "_template_lump_ent_index": "9"
+    "_template_lump_ent_index": "8"
   },
   {
     "PassthroughCaller": "0",
@@ -1212,7 +1165,7 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "142622",
-    "_template_lump_ent_index": "10",
+    "_template_lump_ent_index": "9",
     "connections": [
       {
         "output": "OnSpawn",
@@ -1319,6 +1272,53 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "143083",
-    "_template_lump_ent_index": "11"
+    "_template_lump_ent_index": "10"
+  },
+  {
+    "filtername": "",
+    "spawnflags": "1032",
+    "globalname": "",
+    "StartDisabled": "0",
+    "useLocalOffset": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]WDB_Scripted_NPC_Hurt\u00260000",
+    "classname": "trigger_once",
+    "origin": "-9.000000 -4.000000 -16.126953",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "141161",
+    "model": "maps/ze_dark_souls/entities/wdb_scripted_npc_hurt_141161.vmdl",
+    "_template_lump_ent_index": "11",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]knight_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageKnight",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]snake_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageSnake",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]capra_01_script",
+        "input": "RunScriptInput",
+        "param": "DamageCapra",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   }
 ]
