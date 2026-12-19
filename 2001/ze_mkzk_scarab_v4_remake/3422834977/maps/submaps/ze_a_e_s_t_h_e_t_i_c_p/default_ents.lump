@@ -1068,7 +1068,7 @@
         "target": "[PR#]BreakCylinder",
         "input": "Break",
         "param": "",
-        "delay": 10,
+        "delay": 3,
         "limit": 1
       },
       {
@@ -1078,6 +1078,14 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]sm_zerotptg",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -21474,7 +21482,7 @@
         "target": "[PR#]mgruntimer",
         "input": "Enable",
         "param": "",
-        "delay": 1,
+        "delay": 1.5,
         "limit": -1
       },
       {
@@ -21482,7 +21490,7 @@
         "target": "[PR#]SpawnTg",
         "input": "Enable",
         "param": "",
-        "delay": 20,
+        "delay": 15,
         "limit": -1
       }
     ]
@@ -21774,26 +21782,26 @@
     "filtername": "[PR#]Human",
     "spawnflags": "1",
     "globalname": "",
-    "StartDisabled": "0",
+    "StartDisabled": "1",
     "local.scales": "0.000000 0.000000 0.000000",
     "local.angles": "0.000000 0.000000 0.000000",
     "local.origin": "0.000000 0.000000 0.000000",
     "useLocalOffset": "0",
     "parentAttachmentName": "",
-    "parentname": "[PR#]StairWay1",
+    "parentname": "",
     "vscripts": "",
-    "targetname": "",
+    "targetname": "[PR#]sm_zerotptg",
     "classname": "trigger_multiple",
     "origin": "1578.935547 160.000000 5504.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7173",
-    "model": "maps/submaps/ze_a_e_s_t_h_e_t_i_c_p/entities/unnamed_7173.vmdl",
+    "model": "maps/submaps/ze_a_e_s_t_h_e_t_i_c_p/entities/sm_zerotptg_7173.vmdl",
     "connections": [
       {
         "output": "OnStartTouch",
-        "target": "[PR#]cfgspeed_runhighct*",
-        "input": "Test",
+        "target": "[PR#]sm_zerotp",
+        "input": "TeleportToCurrentPos",
         "param": "",
         "delay": 0,
         "limit": -1
@@ -22485,5 +22493,24 @@
         "limit": 1
       }
     ]
+  },
+  {
+    "teleport_use_current_angle": "0",
+    "teleport_parented_entities": "0",
+    "spawnflags": "0",
+    "target": "!activator",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]sm_zerotp",
+    "classname": "point_teleport",
+    "origin": "560.000000 160.000000 5924.000000",
+    "angles": "0.000000 179.999954 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "7319"
   }
 ]
