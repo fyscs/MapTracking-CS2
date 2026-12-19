@@ -1019,6 +1019,17 @@ async function scheduleChatFade(id) {
     renderChat();
 }
 
+Instance.OnScriptInput('ReceiveChat', ({ activator }) => {
+    if (!activator?.IsValid()) return;
+
+    const name = activator.GetEntityName();
+    if (!name.startsWith('chat_msg_')) return;
+
+    const text = name.slice(9);
+
+    pushChatMessage(text);
+});
+
 const playerScores = new Map();
 
 function ensureScoreEntry(player) {

@@ -44436,5 +44436,55 @@
         "limit": 1
       }
     ]
+  },
+  {
+    "teleport_use_current_angle": "0",
+    "teleport_parented_entities": "0",
+    "spawnflags": "0",
+    "target": "!activator",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]sm_tp2_1b",
+    "classname": "point_teleport",
+    "origin": "2112.000000 -448.000122 -6544.000000",
+    "angles": "0.000000 247.500061 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "23707"
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "",
+    "classname": "trigger_multiple",
+    "origin": "1984.000000 -1024.000000 -7008.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "23708",
+    "model": "maps/submaps/ze_frostdrake_tower_p_d/entities/unnamed_23708.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]sm_tp2_1b",
+        "input": "TeleportToCurrentPos",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   }
 ]

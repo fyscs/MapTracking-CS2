@@ -281,6 +281,74 @@ Instance.OnScriptInput("HealTo150", ({ activator }) => {
     }
 });
 
+let lastMode = 0;
+let lastRoute = '';
+let replayed = false;
+
+Instance.OnRoundEnd(({ winningTeam }) => {
+    if (replayed || winningTeam === 3) {
+        lastMode = 0;
+        lastRoute = '';
+    }
+    replayed = false;
+});
+
+Instance.OnScriptInput('TryReplay', () => {
+    if ([1, 3, 5].includes(lastMode)) return;
+
+    EntFire('modevotetext', 'Kill');
+    EntFire('modevote2', 'Kill');
+});
+
+Instance.OnScriptInput('RecordMode', ({ caller }) => {
+    if (!caller?.IsValid()) return;
+
+    const name = caller.GetEntityName();
+    const match = name.match(/^mgmode([1-9])$/);
+    if (!match) return;
+
+    lastMode = Number(match[1]);
+
+    if (lastMode !== 3) {
+        lastRoute = '';
+    }
+});
+
+Instance.OnScriptInput('RecordRoute', ({ caller }) => {
+    if (!caller?.IsValid()) return;
+
+    const name = caller.GetEntityName();
+    if (!/^mgrunroad[1-9]$/.test(name)) return;
+
+    lastRoute = name;
+});
+
+function pickMode() {
+    Instance.ServerCommand("say 模式记录异常，已取消重赛");
+    EntFire('script', 'RunScriptInput', 'PickMode');
+}
+
+Instance.OnScriptInput('ReplayMode', () => {
+    if (!Number.isInteger(lastMode) || lastMode < 1 || lastMode > 9) return pickMode();
+
+    if (lastMode === 3 && !/^mgrunroad[1-9]$/.test(lastRoute)) return pickMode();
+
+    const modeRelay = Instance.FindEntityByName(`mgmode${lastMode}`);
+    if (!modeRelay?.IsValid()) return pickMode();
+
+    if (lastMode === 3) {
+        const routeRelay = Instance.FindEntityByName(lastRoute);
+        if (!routeRelay?.IsValid()) return pickMode();
+    }
+    replayed = true;
+
+    EntFire(`mgmode${lastMode}`, 'Trigger');
+
+    if (lastMode === 3) {
+        EntFire(lastRoute, 'Trigger');
+    }
+});
+
 const EFFECT_ORDER = ['blackhole', 'freeze', 'laugh', 'wind', 'water'];
 const playerQuotas = new Map();
 let grenadeEnabled = false;
@@ -503,6 +571,7 @@ function followThink() {
             position: player.GetAbsOrigin(),
             angles: player.GetAbsAngles(),
         });
+
     }
 
     thinkStarted = activePairs.size > 0 || playerFollowers.size > 0;
