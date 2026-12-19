@@ -33,19 +33,24 @@
                 <Label class="RbPickSub" text="点击卡牌自选 · 每次触发可刷新 1 次" />
                 <Panel class="RbPickCards" hittest="false">
                     <Button id="rb_pick_1" class="RbPickCard P1">
-                        <Panel class="RbPickDeco" hittest="false">
-                            <Panel class="RbPickCornerBar C_TL_H" hittest="false" />
-                            <Panel class="RbPickCornerBar C_TL_V" hittest="false" />
-                            <Panel class="RbPickCornerBar C_TR_H" hittest="false" />
-                            <Panel class="RbPickCornerBar C_TR_V" hittest="false" />
-                            <Panel class="RbPickCornerBar C_BL_H" hittest="false" />
-                            <Panel class="RbPickCornerBar C_BL_V" hittest="false" />
-                            <Panel class="RbPickCornerBar C_BR_H" hittest="false" />
-                            <Panel class="RbPickCornerBar C_BR_V" hittest="false" />
-                            <Label class="RbPickNo" text="01" />
+                        <Panel class="RbPickBand" hittest="false" />
+                        <Panel class="RbPickCrystal" hittest="false">
+                            <Panel class="RbPickFx RbPickFxA" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxB" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxC" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxD" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxR1" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxR2" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxR3" hittest="false" />
                         </Panel>
+                        <Panel class="RbPickRar" hittest="false">
+                            <Label class="RbPickPip RbPickPip1" text="◆" />
+                            <Label class="RbPickPip RbPickPip2" text="◆" />
+                            <Label class="RbPickPip RbPickPip3" text="◆" />
+                        </Panel>
+                        <Label class="RbPickNo" text="01" />
+                        <Label class="RbPickGlyph" text="◆" />
                         <Panel class="RbPickBody" hittest="false">
-                            <Panel class="RbPickBand" hittest="false" />
                             <Label class="RbPickKind" text="{s:Kind}" />
                             <Label class="RbPickName" text="{s:Name}" />
                             <Panel class="RbPickOrn" hittest="false">
@@ -55,6 +60,7 @@
                             </Panel>
                             <Label class="RbPickDesc" text="{s:Desc}" />
                         </Panel>
+                        <Label class="RbPickHint" text="点 击 选 择" />
                         <Panel class="RbPickGlow" hittest="false">
                             <Panel class="RbPickGlowEdge E_T" hittest="false" />
                             <Panel class="RbPickGlowEdge E_B" hittest="false" />
@@ -64,22 +70,37 @@
                             <Panel class="RbPickSpark S_R" hittest="false" />
                             <Panel class="RbPickSpark S_B" hittest="false" />
                             <Panel class="RbPickSpark S_L" hittest="false" />
+                        </Panel>
+                        <Panel class="RbPickShards" hittest="false">
+                            <Panel class="RbPickShard RbPickS1" hittest="false" />
+                            <Panel class="RbPickShard RbPickS2" hittest="false" />
+                            <Panel class="RbPickShard RbPickS3" hittest="false" />
+                            <Panel class="RbPickShard RbPickS4" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK1" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK2" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK3" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK4" hittest="false" />
                         </Panel>
                     </Button>
                     <Button id="rb_pick_2" class="RbPickCard P2">
-                        <Panel class="RbPickDeco" hittest="false">
-                            <Panel class="RbPickCornerBar C_TL_H" hittest="false" />
-                            <Panel class="RbPickCornerBar C_TL_V" hittest="false" />
-                            <Panel class="RbPickCornerBar C_TR_H" hittest="false" />
-                            <Panel class="RbPickCornerBar C_TR_V" hittest="false" />
-                            <Panel class="RbPickCornerBar C_BL_H" hittest="false" />
-                            <Panel class="RbPickCornerBar C_BL_V" hittest="false" />
-                            <Panel class="RbPickCornerBar C_BR_H" hittest="false" />
-                            <Panel class="RbPickCornerBar C_BR_V" hittest="false" />
-                            <Label class="RbPickNo" text="02" />
+                        <Panel class="RbPickBand" hittest="false" />
+                        <Panel class="RbPickCrystal" hittest="false">
+                            <Panel class="RbPickFx RbPickFxA" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxB" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxC" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxD" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxR1" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxR2" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxR3" hittest="false" />
                         </Panel>
+                        <Panel class="RbPickRar" hittest="false">
+                            <Label class="RbPickPip RbPickPip1" text="◆" />
+                            <Label class="RbPickPip RbPickPip2" text="◆" />
+                            <Label class="RbPickPip RbPickPip3" text="◆" />
+                        </Panel>
+                        <Label class="RbPickNo" text="02" />
+                        <Label class="RbPickGlyph" text="◆" />
                         <Panel class="RbPickBody" hittest="false">
-                            <Panel class="RbPickBand" hittest="false" />
                             <Label class="RbPickKind" text="{s:Kind}" />
                             <Label class="RbPickName" text="{s:Name}" />
                             <Panel class="RbPickOrn" hittest="false">
@@ -89,6 +110,7 @@
                             </Panel>
                             <Label class="RbPickDesc" text="{s:Desc}" />
                         </Panel>
+                        <Label class="RbPickHint" text="点 击 选 择" />
                         <Panel class="RbPickGlow" hittest="false">
                             <Panel class="RbPickGlowEdge E_T" hittest="false" />
                             <Panel class="RbPickGlowEdge E_B" hittest="false" />
@@ -98,22 +120,37 @@
                             <Panel class="RbPickSpark S_R" hittest="false" />
                             <Panel class="RbPickSpark S_B" hittest="false" />
                             <Panel class="RbPickSpark S_L" hittest="false" />
+                        </Panel>
+                        <Panel class="RbPickShards" hittest="false">
+                            <Panel class="RbPickShard RbPickS1" hittest="false" />
+                            <Panel class="RbPickShard RbPickS2" hittest="false" />
+                            <Panel class="RbPickShard RbPickS3" hittest="false" />
+                            <Panel class="RbPickShard RbPickS4" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK1" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK2" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK3" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK4" hittest="false" />
                         </Panel>
                     </Button>
                     <Button id="rb_pick_3" class="RbPickCard P3">
-                        <Panel class="RbPickDeco" hittest="false">
-                            <Panel class="RbPickCornerBar C_TL_H" hittest="false" />
-                            <Panel class="RbPickCornerBar C_TL_V" hittest="false" />
-                            <Panel class="RbPickCornerBar C_TR_H" hittest="false" />
-                            <Panel class="RbPickCornerBar C_TR_V" hittest="false" />
-                            <Panel class="RbPickCornerBar C_BL_H" hittest="false" />
-                            <Panel class="RbPickCornerBar C_BL_V" hittest="false" />
-                            <Panel class="RbPickCornerBar C_BR_H" hittest="false" />
-                            <Panel class="RbPickCornerBar C_BR_V" hittest="false" />
-                            <Label class="RbPickNo" text="03" />
+                        <Panel class="RbPickBand" hittest="false" />
+                        <Panel class="RbPickCrystal" hittest="false">
+                            <Panel class="RbPickFx RbPickFxA" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxB" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxC" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxD" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxR1" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxR2" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxR3" hittest="false" />
                         </Panel>
+                        <Panel class="RbPickRar" hittest="false">
+                            <Label class="RbPickPip RbPickPip1" text="◆" />
+                            <Label class="RbPickPip RbPickPip2" text="◆" />
+                            <Label class="RbPickPip RbPickPip3" text="◆" />
+                        </Panel>
+                        <Label class="RbPickNo" text="03" />
+                        <Label class="RbPickGlyph" text="◆" />
                         <Panel class="RbPickBody" hittest="false">
-                            <Panel class="RbPickBand" hittest="false" />
                             <Label class="RbPickKind" text="{s:Kind}" />
                             <Label class="RbPickName" text="{s:Name}" />
                             <Panel class="RbPickOrn" hittest="false">
@@ -123,6 +160,7 @@
                             </Panel>
                             <Label class="RbPickDesc" text="{s:Desc}" />
                         </Panel>
+                        <Label class="RbPickHint" text="点 击 选 择" />
                         <Panel class="RbPickGlow" hittest="false">
                             <Panel class="RbPickGlowEdge E_T" hittest="false" />
                             <Panel class="RbPickGlowEdge E_B" hittest="false" />
@@ -132,6 +170,16 @@
                             <Panel class="RbPickSpark S_R" hittest="false" />
                             <Panel class="RbPickSpark S_B" hittest="false" />
                             <Panel class="RbPickSpark S_L" hittest="false" />
+                        </Panel>
+                        <Panel class="RbPickShards" hittest="false">
+                            <Panel class="RbPickShard RbPickS1" hittest="false" />
+                            <Panel class="RbPickShard RbPickS2" hittest="false" />
+                            <Panel class="RbPickShard RbPickS3" hittest="false" />
+                            <Panel class="RbPickShard RbPickS4" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK1" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK2" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK3" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK4" hittest="false" />
                         </Panel>
                     </Button>
                 </Panel>

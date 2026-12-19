@@ -38,6 +38,79 @@ import { Instance, Entities, Console, CSDamageTypes, CSDamageFlags, CSInputs, CS
 // 不需要也不做客户端 bind（不改玩家按键配置）。注意与地图 trigger 的 +use 共用 E 键。
 const SKILL_KEY = CSInputs.USE;
 
+// —— E 键交互避让：按 E 时若准星正对着可交互实体（地图按钮/门/可拾取武器等），
+// 这一下 E 是地图交互用的，不应同时触发词条技能（否则按按钮会误触技能）。
+// cs_script 没有「当前使用实体」接口，用眼睛前向 TraceLine 近似判定；
+// 只在 E 按下瞬间调用，且复用参数对象，不产生每 tick 分配。
+const USE_INTERACT_RANGE = 100;
+const useInteractArgs = {
+    start: { x: 0, y: 0, z: 0 },
+    end: { x: 0, y: 0, z: 0 },
+    ignoreEntity: null,
+    ignorePlayers: true,
+};
+function IsUseInteract(pawn) {
+    try {
+        if (!pawn || typeof pawn.GetEyePosition !== "function" || typeof pawn.GetEyeAngles !== "function") {
+            return false;
+        }
+        const eye = pawn.GetEyePosition();
+        const ang = pawn.GetEyeAngles();
+        const yawR = (ang.yaw || 0) * Math.PI / 180;
+        const pitchR = (ang.pitch || 0) * Math.PI / 180;
+        const cp = Math.cos(pitchR);
+        const a = useInteractArgs;
+        a.start.x = eye.x; a.start.y = eye.y; a.start.z = eye.z;
+        a.end.x = eye.x + Math.cos(yawR) * cp * USE_INTERACT_RANGE;
+        a.end.y = eye.y + Math.sin(yawR) * cp * USE_INTERACT_RANGE;
+        a.end.z = eye.z - Math.sin(pitchR) * USE_INTERACT_RANGE;
+        a.ignoreEntity = pawn;
+        const tr = Instance.TraceLine(a);
+        if (!tr || !tr.didHit || !tr.hitEntity) {
+            return false;
+        }
+        const cls = typeof tr.hitEntity.GetClassName === "function"
+            ? String(tr.hitEntity.GetClassName() || "").toLowerCase()
+            : "";
+        if (cls && (cls.indexOf("button") >= 0
+            || cls.indexOf("door") >= 0
+            || cls.indexOf("weapon_") === 0
+            || cls.indexOf("item_") === 0
+            || cls.indexOf("hostage") === 0
+            || cls.indexOf("physbox") >= 0)) {
+            return true;
+        }
+        // 兜底：按钮若是非实体碰撞 / 被前景挡住，按「附近 func_button 位于角色前方视野内」判定
+        const btns = Entities.FindByClass("func_button");
+        if (btns && btns.length) {
+            const fx = Math.cos(yawR) * cp;
+            const fy = Math.sin(yawR) * cp;
+            const fz = -Math.sin(pitchR);
+            for (const bt of btns) {
+                if (!bt || typeof bt.IsValid !== "function" || !bt.IsValid()) {
+                    continue;
+                }
+                const o = bt.GetAbsOrigin();
+                const dx = o.x - eye.x;
+                const dy = o.y - eye.y;
+                const dz = o.z - eye.z;
+                const d2 = dx * dx + dy * dy + dz * dz;
+                if (d2 > USE_INTERACT_RANGE * USE_INTERACT_RANGE || d2 < 0.0001) {
+                    continue;
+                }
+                const d = Math.sqrt(d2);
+                if ((dx * fx + dy * fy + dz * fz) / d >= 0.80) {
+                    return true;            // 正前方约 ±37° 内、100 单位内的按钮 → 视为按按钮
+                }
+            }
+        }
+        return false;
+    } catch (err) {
+        return false;
+    }
+}
+
+
 // ------------------------------------------------------------------ 配置
 const LAYOUT_NAME = "rb_gold_hud";
 const LAYOUT_FILE = "panorama/layout/custom_game/rogue_gold.vxml";
@@ -70,7 +143,7 @@ const POPUP_TIMEOUT = 20;
 const ROLL_SECONDS = 1.0;            // "正在凝取"蓄力过渡时长（同普通池 ROLL_SECONDS）
 const REVEAL_IN_DELAY = 0.04;        // 撤 Show → 重新 Show 的间隔，保证入场动画重播
 const REVEAL_OUT_SECONDS = 0.24;     // 退场动画时长，播完才真正折叠
-// 公共播报（所有玩家可见，顶部存活 HUD 正下方）
+// 公共播报（所有玩家可见，屏幕中间偏左、小地图右侧）
 const BROADCAST_ID = "rg_broadcast";
 const BROADCAST_SECONDS = 4.0;       // 单条播报停留
 const BROADCAST_IN_DELAY = 0.04;     // 撤 Show → 重新 Show 的间隔
@@ -145,8 +218,8 @@ const POOL = [
     },
     {
         id: "g_awp", name: "玻璃大炮", tag: "AWP",
-        desc: "使用 AWP 射击时每枪有 1 颗弹丸必定造成 11451 伤害（其余弹丸保留原本伤害），但每射一发随机扣除 2~6 点生命",
-        w: 10, glassWeapon: "weapon_awp", glassDamage: 11451, selfShotHpMin: 2, selfShotHpMax: 6,
+        desc: "使用 AWP 射击时每枪有 1 颗弹丸必定造成 11451 伤害（其余弹丸保留原本伤害），但每射一发随机扣除 3~15 点生命",
+        w: 10, glassWeapon: "weapon_awp", glassDamage: 11451, selfShotHpMin: 3, selfShotHpMax: 15,
     },
     {
         id: "g_r8", name: "67连射", tag: "R8",
@@ -168,10 +241,15 @@ const POOL = [
         desc: "最大生命提升至 1000 点，但无法购买手枪/冲锋枪/霰弹枪/手雷以外的武器",
         w: 12, tankHp: 1000,
     },
+    {
+        id: "g_katana", name: "赛博武士刀", tag: "KATANA",
+        desc: "第一人称正前方浮现赛博武士刀：按 E 左右交替挥砍，每次斩击造成 2500 伤害并击退前方僵尸（冷却 0.5 秒）；使用喷气背包后 5 秒内用赛博武士刀击杀僵尸可重置喷气冷却",
+        w: 7, katana: 1,   // 人类金色池总权重 141 → 抽中概率约 5%（7/141 ≈ 4.96%）
+    },
     // ---------------- 僵尸金色（仅 T 阵营触发） ----------------
     // EXG 自带僵尸回血每秒几千（还有回血技能），固定小回血/抓人回血会被盖掉，
     // 这里改成：残血（<5000）一次性比例回复 + 冷却；或空中多段跳。
-    // keyvalue speed 是「250 的倍率」且会覆盖服务器的 1.16：僵尸地速倍率按 290/250 折算，如 290→360 要发 1.44。
+    // keyvalue speed 是「250 的倍率」且会覆盖服务器的 1.16：僵尸地速倍率按 290/250 折算，如 290→345 要发 1.38。
     // 抓人一般直接感染，只有人类穿「免抓套」（30% 免抓）才吃爪伤，所以不放爪伤词条。
     {
         id: "g_z_king", name: "不灭尸王", tag: "TANK",
@@ -186,8 +264,8 @@ const POOL = [
     },
     {
         id: "g_z_frenzy", name: "狂暴尸潮", tag: "FRENZY",
-        desc: "地速 x1.44，生命低于 5000 时恢复 60% 最大生命（8 秒冷却）",
-        w: 50, zombie: true, speed: 1.44, lowHpPct: 0.60, lowHpEvery: 8,
+        desc: "地速 x1.38，生命低于 5000 时恢复 60% 最大生命（8 秒冷却）",
+        w: 50, zombie: true, speed: 1.38, lowHpPct: 0.60, lowHpEvery: 8,
     },
     {
         id: "g_z_jump", name: "尸跃·极", tag: "JUMP",
@@ -283,7 +361,23 @@ function GetLayout() {
 }
 
 // ------------------------------------------------------------------ 效果合并
+// eff 缓存：同一 slot 的 buffs 没变化时直接复用上次算好的效果对象。
+// 之前每次 GetEff 都新建一个大对象并遍历整张词条表；rogue_buff 是 100Hz × 64 人 = 每秒 6400 次，
+// 既吃服务帧又制造大量垃圾对象（JS GC 停顿会表现为 150~200ms 的延迟尖峰）。
+const effCache = new Map();
+function ClearEffCache(slot) {
+    if (slot === undefined) {
+        effCache.clear();
+    } else {
+        effCache.delete(slot);
+    }
+}
+
 function GetEff(slot) {
+    const cached = effCache.get(slot);
+    if (cached) {
+        return cached;
+    }
     const eff = {
         ammoFull: false, critChance: 0, critMult: 1, nadeEvery: 0, speed: 1,
         executeWeapon: "", executeChance: 0, executeDamage: 0,
@@ -295,6 +389,7 @@ function GetEff(slot) {
         lowHpPct: 0, lowHpEvery: 10,
         airJumps: 0,
         summonChicken: 0,
+        katana: 0,
         nukeNade: 0,
         tankHp: 0,
         shadow: 0,
@@ -304,6 +399,7 @@ function GetEff(slot) {
     };
     const rec = buffs.get(slot);
     if (!rec) {
+        effCache.set(slot, eff);
         return eff;
     }
     for (const b of POOL) {
@@ -373,6 +469,9 @@ function GetEff(slot) {
         if (b.summonChicken) {
             eff.summonChicken = 1;
         }
+        if (b.katana) {
+            eff.katana = 1;
+        }
         if (b.nukeNade) {
             eff.nukeNade = 1;
         }
@@ -392,6 +491,7 @@ function GetEff(slot) {
             eff.armorRegenEvery = Math.min(eff.armorRegenEvery, b.armorRegenEvery || 2);
         }
     }
+    effCache.set(slot, eff);
     return eff;
 }
 
@@ -493,6 +593,7 @@ function Grant(slot, b) {
         // 旧金色留下的运行态一起清掉：地速降回、护甲/残血/跳跃计时归零
         ResetGoldSpeed(slot, "替换金色词条");
         ClearChickensOfSlot(slot, "替换金色词条");
+        ClearKatanaOfSlot(slot, "替换金色词条");
         RestoreTankHp(slot, "替换金色词条");
         ClearShadowOfSlot(slot, "替换金色词条");
         nextRegen.delete(slot);
@@ -507,6 +608,7 @@ function Grant(slot, b) {
         r8ShotState.delete(slot);
     }
     rec.set(b.id, 1);
+    ClearEffCache(slot);
 }
 
 // ------------------------------------------------------------------ 金色：超级血牛 / 暗影芭比
@@ -1286,6 +1388,9 @@ function BroadcastText(slot, b) {
     if (b.id === "g_awp") {
         return who + " 抽到了玻璃大炮！";
     }
+    if (b.id === "g_katana") {
+        return who + " 抽到了赛博武士刀，他现在是嘉豪了！";
+    }
     if (b.id === "g_z_jump") {
         return who + " 抽到了三段跳，他要开始破点了！";
     }
@@ -1299,10 +1404,8 @@ function SetBroadcastClass(layout, cls, on) {
 }
 
 function BroadcastGold(slot, b) {
-    // 公共播报只保留「玻璃大炮」「67连射」「三段跳」三条，其余金色不发全服播报
-    if (b.id !== "g_awp" && b.id !== "g_r8" && b.id !== "g_z_jump") {
-        return;
-    }
+    // 只给「67连射 / 玻璃大炮 / 赛博武士刀 / 三段跳」这四条有专属文案的金色词条发全服播报；
+    // 是否播报由 BroadcastText 是否返回文案决定，新增文案时不必再改白名单
     const text = BroadcastText(slot, b);
     if (!text) {
         return;
@@ -1538,7 +1641,7 @@ Instance.OnGunFire((event) => {
     // 67连射：R8 每次射击都有 5% 概率炸膛，直接猝死
     const wname = data.GetName();
 
-    // 玻璃大炮：每射一发 AWP 随机扣 2~10 点生命（最低留 1 点，不自杀）
+    // 玻璃大炮：每射一发 AWP 随机扣 3~15 点生命（最低留 1 点，不自杀）
     if (eff.selfShotHpMax > 0 && wname === eff.glassWeapon) {
         const lo = eff.selfShotHpMin;
         const hi = Math.max(lo, eff.selfShotHpMax);
@@ -1587,6 +1690,7 @@ function RemoveBuffById(slot, id, why) {
         return false;
     }
     rec.delete(id);
+    ClearEffCache(slot);
     if (rec.size === 0) {
         buffs.delete(slot);
     }
@@ -2136,6 +2240,56 @@ function KeepAmmoFull(slot, pawn, now) {
 
 let goldTickLogged = false;
 let lastGoldTickErrAt = -99;
+let lastGoldLogicAt = -99;     // 金色主逻辑上次运行时间（20Hz 节拍）
+
+// 是否正有人处在挥刀动画中（用于临时加密 think 提升流畅度）
+function KatanaAnySwinging(now) {
+    for (const rec of katanaState.values()) {
+        if (rec && now >= rec.swingStart && now - rec.swingStart < KATANA_SWING_TIME) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// 赛博武士刀状态记录（moveArgs 复用：每次 think 调用 Move 不再新建 {position, angles}）
+function NewKatanaRec(pawn) {
+    const rec = {
+        ent: null, pawn: pawn,
+        swingStart: -99, side: "R", swingAnim: "", idleAnim: "idle_L", hitDone: false,
+        keyHeldPrev: false, pressBufferedAt: -99,
+        pos: { x: 0, y: 0, z: 0 },
+        ang: { pitch: 0, yaw: 0, roll: 0 },
+        moveArgs: null,
+    };
+    rec.moveArgs = { position: rec.pos, angles: rec.ang };
+    return rec;
+}
+
+// 持刀者 50Hz 快速节拍（每次 think 调用；有人持刀时 think 加密到 0.02s）：
+// 只遍历 katanaState（通常 0~几个），做 E 键采样、实体生成/跟随、命中结算。
+// 其余金色逻辑在 TickGold 里仍按 20Hz 节拍跑，不会因为有人持刀而整体 2.5 倍开销。
+function KatanaFastTick(now) {
+    if (katanaState.size === 0) {
+        return;
+    }
+    for (const [slot, rec] of katanaState) {
+        const pawn = rec.pawn;
+        let ok = false;
+        try {
+            ok = !!pawn && typeof pawn.IsValid === "function" && pawn.IsValid()
+                && (typeof pawn.IsAlive !== "function" || pawn.IsAlive());
+        } catch (err) {
+            ok = false;
+        }
+        if (ok) {
+            TickKatana(slot, pawn, now);
+        } else {
+            // 角色失效/死亡：回收状态与实体，避免残留记录让 think 一直停在 64Hz
+            ClearKatanaOfSlot(slot, "角色失效");
+        }
+    }
+}
 
 function Tick() {
     const now = Instance.GetGameTime();
@@ -2143,16 +2297,40 @@ function Tick() {
         goldTickLogged = true;
         Console.Log("[rogue_gold] tick 循环已运行 now=" + now.toFixed(2));
     }
+    // 1) 持刀者：每次 think 都跑（有人持刀时 think=50Hz → E 键采样窗口 20ms，刀跟随更跟手）
     try {
-        TickGold(now);
-    } catch (err) {
-        // 任何一处抛异常都不能断掉 SetNextThink，否则整个金色脚本永久停摆
+        KatanaFastTick(now);
+    } catch (errK) {
         if (now - lastGoldTickErrAt >= 5.0) {
             lastGoldTickErrAt = now;
-            Console.Log("[rogue_gold] tick 出错：" + err);
+            Console.Log("[rogue_gold] 赛博武士刀 tick 出错：" + errK);
         }
     }
-    Instance.SetNextThink(now + TICK_INTERVAL);
+    // 1.1) 命中结算限流：每 tick 最多 KATANA_HITS_PER_TICK 次（与持刀人数解耦）
+    try {
+        TickKatanaHitQueue(now);
+    } catch (errQ) {
+        if (now - lastGoldTickErrAt >= 5.0) {
+            lastGoldTickErrAt = now;
+            Console.Log("[rogue_gold] 赛博武士刀命中队列出错：" + errQ);
+        }
+    }
+    // 2) 其余金色逻辑：固定约 20Hz 节拍（持刀期间 think 虽加密到 50Hz，重逻辑不跟着跑 2.5 倍）
+    if (now - lastGoldLogicAt >= TICK_INTERVAL - 0.01) {
+        lastGoldLogicAt = now;
+        try {
+            TickGold(now);
+        } catch (err) {
+            // 任何一处抛异常都不能断掉 SetNextThink，否则整个金色脚本永久停摆
+            if (now - lastGoldTickErrAt >= 5.0) {
+                lastGoldTickErrAt = now;
+                Console.Log("[rogue_gold] tick 出错：" + err);
+            }
+        }
+    }
+    // 有人持刀/挥刀（或命中队列还没排空）时 think 加密到 ~50Hz（E 键采样窗口 20ms，刀跟随更跟手）；没人持刀回到 20Hz
+    const gap = (katanaState.size > 0 || katanaHitQueue.length > 0 || KatanaAnySwinging(now)) ? KATANA_ANIM_TICK : TICK_INTERVAL;
+    Instance.SetNextThink(now + gap);
 }
 
 function TickGold(now) {
@@ -2259,7 +2437,7 @@ function TickGold(now) {
 
         // 自爆小鸡：按 E 召唤（僵尸金色）
         if (eff.summonChicken > 0 && typeof pawn.WasInputJustPressed === "function"
-            && pawn.WasInputJustPressed(SKILL_KEY)) {
+            && pawn.WasInputJustPressed(SKILL_KEY) && !IsUseInteract(pawn)) {
             TrySummonChicken(slot, pawn, now);
         }
         // 右下角列表里「自爆小鸡」后面显示冷却倒计时（文本变化才写面板）
@@ -2270,13 +2448,27 @@ function TickGold(now) {
         // 暗影芭比：按 E 开启半透明隐身（僵尸金色）
         if (eff.shadow > 0) {
             if (typeof pawn.WasInputJustPressed === "function"
-                && pawn.WasInputJustPressed(SKILL_KEY)) {
+                && pawn.WasInputJustPressed(SKILL_KEY) && !IsUseInteract(pawn)) {
                 TryStartShadow(slot, pawn, now);
             }
             TickShadow(slot, pawn, now);
             UpdateShadowCooldownText(slot);
         } else if (shadowActive.has(slot) || shadowReadyAt.has(slot)) {
             ClearShadowOfSlot(slot, "无暗影芭比");
+        }
+
+        // 赛博武士刀（人类金色）：跟随 / E 键输入 / 命中结算都在 KatanaFastTick（每次 think，持刀时 50Hz）里跑；
+        // 这里只负责获得词条时补建状态（实体由下一次 fast tick 生成）、换角色时重建、失去词条时清理
+        if (eff.katana > 0) {
+            const krec = katanaState.get(slot);
+            if (!krec) {
+                katanaState.set(slot, NewKatanaRec(pawn));
+            } else if (krec.pawn !== pawn) {
+                ClearKatanaOfSlot(slot, "换角色");
+                katanaState.set(slot, NewKatanaRec(pawn));
+            }
+        } else if (katanaState.has(slot)) {
+            ClearKatanaOfSlot(slot, "无赛博武士刀词条");
         }
 
         if (eff.nadeEvery > 0 && now >= (nextNade.get(slot) || 0)) {
@@ -2289,10 +2481,603 @@ function TickGold(now) {
 
     TickZhpSignals(now);
     TickNukePending(now);
+    TickKatanaKnockPending(now);
     TickChickens(now);
     TickBlastFx(now);
 }
 
+
+// ------------------------------------------------------------------ 人类金色：赛博武士刀
+// 获得词条后眼前浮现一把赛博武士刀（prop_dynamic 世界实体，模型自带骨骼动画）。
+// 每 tick 跟随玩家眼睛位置与视线；E 键触发左右交替挥砍（swing_L / swing_R），
+// 命中前方触发盒内僵尸 push + 上抛下砸（受「词条免疫」抵消）。
+// 赛博武士刀（斩龙剑神器移植版：功能与左右挥砍动画扒自 ze_Mountain_Ultimate 的 Human_Item_BSK_* 神器）
+// 模型 errata_katana_god.vmdl = 赛博武士刀网格绑定到斩龙剑 berserker 骨架，
+// 自带骨骼动画 swing_L / swing_R（0.5s，原切）与 idle_L / idle_R / idle_spawn（循环）。
+// E 键左右交替挥砍：正面范围击退僵尸（push 800 + 上抛下砸）；无体力、无重劈、伤害占位暂不结算。
+const KATANA_MODEL = "models/errata_katana_god.vmdl";
+const KATANA_LOG_TAG = "[rogue_gold] 赛博武士刀";
+const KATANA_SWING_TIME = 0.5;       // swing_L / swing_R 动画时长（原斩龙剑动画 0.5s）
+const KATANA_COOLDOWN = 0.5;         // 两次挥砍最小间隔（秒；与动画时长一致）
+const KATANA_INPUT_BUFFER = 0.15;    // 冷却快好时提前按 E 的输入缓冲（秒），到期自动出刀不漏按
+const KATANA_HIT_AT = 0.10;          // 起手后多久结算一次击退（原神器判定窗口 0~0.3s）
+// —— 每次斩击伤害：原斩龙剑 trigger_hurt 是 5000，这里定为 2500 ——
+const KATANA_DMG_SWING = 2500;       // 每次斩击对命中僵尸造成的伤害
+// —— 原斩龙剑「正面 E 左右挥砍」触发盒（原：前向约 8~196、左右 ±101、高度 ±90）；
+// 按需求整体缩小约 30%（×0.7）：前向 -4~137、左右 ±71、高度 ±63 ——
+const KATANA_SWING_FWD_MIN = -4;     // 前向起点（原 -6 → -4）
+const KATANA_SWING_REACH = 137;      // 前向终点（原 196 × 0.7 ≈ 137）
+const KATANA_SWING_SIDE = 71;        // 左右半宽（原 ±101 × 0.7 ≈ 71）
+const KATANA_SWING_DZ = 63;          // 高度差容差（原 90 × 0.7 = 63）
+// —— 击退：原神器 trigger_push speed=1050、pushdir=-30（前方上抬 30°），basevelocity z +250 → 0.2s 后 -150 ——
+const KATANA_PUSH = 800;             // 击退速度（原 1050，按要求改 800）
+const KATANA_PUSH_UP_DEG = 30;       // 击退方向相对前方上抬角度
+const KATANA_KNOCKUP_Z = 250;        // 命中瞬间的竖直速度（上抛）
+const KATANA_KNOCK_DOWN_AT = 0.2;    // 上抛后多久改成下砸
+const KATANA_KNOCK_DOWN_Z = -150;    // 下砸时的竖直速度
+const KATANA_ANIM_TICK = 0.02;       // 持刀期间加密 think（64tick 下对齐 1 tick ≈ 64Hz 轻量快拍：输入采样/刀跟随）；重逻辑 TickGold 仍按 20Hz 节拍
+// —— 持刀实体锚点（相对眼睛；正前方居中）——
+const KATANA_MODEL_SCALE = 0.5;      // 模型整体缩放（原尺寸太大，缩一半；SetModelScale 会连同骨骼动画位移一起缩）
+const KATANA_OFF_FWD = 24;           // 刀锚点相对眼睛：前方（放到第一人称正前方）
+const KATANA_OFF_RIGHT = 0;          // 刀锚点相对眼睛：右方（0 = 水平居中）
+const KATANA_OFF_DOWN = 18;          // 刀锚点相对眼睛：下方（相对正前方略往下压一点）
+const KATANA_BASE_PITCH = 0;         // 实体姿态相对视线的俯仰偏移（骨骼动画里已含姿态，保持 0）
+const KATANA_BASE_YAW = 0;           // 实体姿态相对视线的偏航偏移
+const KATANA_BASE_ROLL = 0;          // 实体姿态相对视线的翻滚偏移
+const KATANA_DEG2RAD = Math.PI / 180;
+// —— 音效：复用地图里已有的 point_soundevent 池（喷气背包的 jet_fire_snd），
+//    每次播放前用 SetSoundEventName 切成本次要播的 soundevent 再 StopSound/StartSound ——
+const KATANA_SND_POOL_ENTITY = "jet_fire_snd";   // 复用地图里的 point_soundevent 池（与喷气背包共用，8 份）
+const KATANA_SND_SLASH = ["katana.slash1", "katana.slash2", "katana.slash3"];   // 三个斩击声随机
+const KATANA_SND_HIT = "katana.hit";             // 命中反馈音
+// 喷气背包 × 赛博武士刀 组合：使用喷气背包后 5 秒内，用武士刀击杀一只僵尸 → 重置喷气背包冷却
+const KATANA_JET_COMBO_WINDOW = 5.0; // 喷气背包使用后的组合窗口（秒）
+const jetUsedAt = new Map();         // slot -> 最近一次使用喷气背包的时间（buff 脚本 rb_gold_jet_used 通知）
+const katanaHitAt = new Map();       // slot -> 最近一次武士刀命中僵尸的时间（OnPlayerKill 兜底判定用）
+const KATANA_KILL_CREDIT_WINDOW = 0.6;   // 击杀发生在武士刀命中后多久内才算武士刀击杀
+
+const katanaState = new Map();       // slot -> { ent, pawn, swingStart, side, swingAnim, idleAnim, hitDone, pos, ang }
+const katanaLogAt = new Map();
+// —— 命中结算限流（优化 B）：多人同时按 E 时，同一 tick 里会堆叠多次「全表遍历 + TakeDamage」。
+//    出刀瞬间只做快照入队，由 TickKatanaHitQueue 每 tick 最多结算 KATANA_HITS_PER_TICK 次，
+//    超出的顺延到后续 tick（50Hz × 4 = 每秒 200 次，远高于 50 人 × 每秒 2 刀 = 100 次的实际需求）。
+const KATANA_HITS_PER_TICK = 4;      // 每个 think 最多结算几次命中
+const KATANA_HIT_QUEUE_MAX = 48;     // 队列硬上限（正常不会触及；满了先立刻结算一条再入队，绝不丢刀、也不无界增长）
+const KATANA_HIT_STALE = 0.5;        // 排队超过这么久就作废（避免卡顿后补刀，判定已不成立）
+const katanaHitQueue = [];
+let katanaPrecache = null;
+const katanaSndScratch = { x: 0, y: 0, z: 0 };   // 播音效用的复用手位对象（Teleport 同步读取，安全）
+let katanaSndPool = null;            // point_soundevent 池缓存
+let katanaSndIdx = 0;                // 池内轮询下标（尽量避开刚用过的那个）
+let katanaSndWarned = false;
+
+function KatanaLog(slot, text) {
+    const now = Instance.GetGameTime();
+    if (now - (katanaLogAt.get(slot) || -99) >= 1.5) {
+        katanaLogAt.set(slot, now);
+        Console.Log(KATANA_LOG_TAG + "：" + text);
+    }
+}
+
+// 模型预载进度（Instance.Precache 返回句柄，全部加载完才可 spawn）
+function KatanaPrecacheReady() {
+    try {
+        if (!katanaPrecache && typeof Instance.Precache === "function") {
+            katanaPrecache = Instance.Precache({
+                entities: ["prop_dynamic"],
+                resources: [KATANA_MODEL],
+            });
+        }
+        if (katanaPrecache && typeof katanaPrecache.IsLoadedForAll === "function") {
+            return !!katanaPrecache.IsLoadedForAll();
+        }
+    } catch (err) {
+        // 预载接口异常：不挡后续尝试
+    }
+    return true;
+}
+
+function SpawnKatanaEnt(pos, ang) {
+    // prop_dynamic 优先；某些版本不允许脚本 spawn 它时退回 prop_dynamic_override
+    for (let ci = 0; ci < 2; ci++) {
+        const cls = ci === 0 ? "prop_dynamic" : "prop_dynamic_override";
+        try {
+            const spawned = Entities.Spawn([{
+                classname: cls,
+                origin: pos,
+                angles: ang,
+                model: KATANA_MODEL,
+            }]);
+            const ent = spawned && spawned[0];
+            if (!ent || typeof ent.IsValid !== "function" || !ent.IsValid()) {
+                continue;
+            }
+            try {
+                if (typeof ent.SetModel === "function") {
+                    ent.SetModel(KATANA_MODEL);
+                }
+            } catch (err2) {
+                // 有的版本 model 键已生效，SetModel 失败可忽略
+            }
+            try {
+                // 整体缩小一半（放在 SetModel 之后，避免被模型重置回 1）
+                if (typeof ent.SetModelScale === "function") {
+                    ent.SetModelScale(KATANA_MODEL_SCALE);
+                } else if (typeof ent.FireInput === "function") {
+                    ent.FireInput({ input: "SetModelScale", value: String(KATANA_MODEL_SCALE) });
+                }
+            } catch (errScale) {
+                // 缩放失败时保持原尺寸
+            }
+            try {
+                if (typeof ent.FireInput === "function") {
+                    ent.FireInput({ input: "DisableCollision" });   // 纯视觉：不挡人 / 不挡子弹
+                }
+            } catch (err3) {
+                // 忽略
+            }
+            return ent;
+        } catch (err) {
+            Console.Log(KATANA_LOG_TAG + " " + cls + " 生成失败：" + err);
+        }
+    }
+    return null;
+}
+
+// 给刀的 prop_dynamic 发动画输入（对应原神器 Model 的 SetAnimation / SetIdleAnimationLooping 输出）
+function KatanaFireAnim(rec, anim, idle) {
+    try {
+        if (!rec || !rec.ent || typeof rec.ent.FireInput !== "function") {
+            return;
+        }
+        if (anim) {
+            rec.ent.FireInput({ input: "SetAnimation", value: anim });
+        }
+        if (idle) {
+            rec.ent.FireInput({ input: "SetIdleAnimationLooping", value: idle });
+        }
+    } catch (err) {
+        // 动画输入失败不影响逻辑
+    }
+}
+
+// 查找地图里的 point_soundevent 池（复用喷气背包的 jet_fire_snd；只在第一次/实体失效时查）
+function KatanaSndPool() {
+    if (katanaSndPool && katanaSndPool.length > 0) {
+        return katanaSndPool;
+    }
+    const pool = [];
+    try {
+        const found = Entities.FindByName(KATANA_SND_POOL_ENTITY);
+        if (found) {
+            for (const e of found) {
+                if (e && typeof e.IsValid === "function" && e.IsValid()) {
+                    pool.push(e);
+                }
+            }
+        }
+    } catch (err) {
+        // 找不到当没有
+    }
+    katanaSndPool = pool;
+    if (!pool.length && !katanaSndWarned) {
+        katanaSndWarned = true;
+        Console.Log(KATANA_LOG_TAG + " 音效未播放：地图里找不到 targetname=" + KATANA_SND_POOL_ENTITY
+            + " 的 point_soundevent（喷气背包/武士刀共用池）");
+    }
+    return pool;
+}
+
+// 在 pos 处播一次 soundevent：轮询取池里一个 point_soundevent → 挪到 pos → 切 soundName → StopSound/StartSound
+function PlayKatanaSnd(pos, evName) {
+    try {
+        const pool = KatanaSndPool();
+        if (!pool.length || !pos || !evName) {
+            return;
+        }
+        const ent = pool[katanaSndIdx % pool.length];
+        katanaSndIdx++;
+        if (!ent || typeof ent.IsValid !== "function" || !ent.IsValid()) {
+            katanaSndPool = null;        // 实体失效：下次重新查找
+            return;
+        }
+        if (typeof ent.Teleport === "function") {
+            ent.Teleport({ position: pos });
+        } else if (typeof ent.Move === "function") {
+            ent.Move({ position: pos });
+        }
+        if (typeof ent.FireInput === "function") {
+            ent.FireInput({ input: "StopSound" });
+            ent.FireInput({ input: "SetSoundEventName", value: evName });
+            ent.FireInput({ input: "StartSound" });
+        }
+    } catch (err) {
+        // 音效失败不影响逻辑
+    }
+}
+
+// 上抛 0.2s 后改成下砸（原神器 trigger_hurt OnStartTouch 的 KeyValue basevelocity 0 0 -150）
+const katanaKnockPending = [];
+function TickKatanaKnockPending(now) {
+    for (let i = katanaKnockPending.length - 1; i >= 0; i--) {
+        const it = katanaKnockPending[i];
+        if (now < it.at) {
+            continue;
+        }
+        katanaKnockPending.splice(i, 1);
+        try {
+            const zp = it.pawn;
+            if (!zp || typeof zp.IsValid !== "function" || !zp.IsValid() || !zp.IsAlive()) {
+                continue;
+            }
+            const v = typeof zp.GetAbsVelocity === "function" ? zp.GetAbsVelocity() : null;
+            if (!v || typeof zp.Teleport !== "function") {
+                continue;
+            }
+            v.z = KATANA_KNOCK_DOWN_Z;
+            zp.Teleport({ velocity: v });
+        } catch (err) {
+            // 忽略
+        }
+    }
+}
+
+// 正面左右挥砍命中：把触发盒（前向 8~196、左右 ±101、高度 ±90）内的僵尸沿前方上抬 30° push 800，
+// 并上抛（z=250 → 0.2s 后 z=-150），同时结算 2500 斩击伤害。以上全部受「词条免疫」抵消。
+// po / yawDeg 是出刀瞬间的快照（见 QueueKatanaHit），不再实时读取玩家当前位置，避免排队期间判定漂移。
+function KatanaPushHit(slot, pawn, po, yawDeg, now) {
+    try {
+        const yawRad = (yawDeg || 0) * KATANA_DEG2RAD;
+        const fx = Math.cos(yawRad);
+        const fy = Math.sin(yawRad);
+        const upRad = KATANA_PUSH_UP_DEG * KATANA_DEG2RAD;
+        const horiz = Math.cos(upRad) * KATANA_PUSH;
+        const vert = Math.sin(upRad) * KATANA_PUSH;
+        let hit = 0;
+        let hitLog = "";
+        let killed = 0;                 // 本次斩击击杀的僵尸数（喷气×武士刀组合判定用）
+        for (const c of Instance.GetAllPlayerControllers()) {
+            if (!c || !c.IsValid() || !c.IsConnected()) {
+                continue;
+            }
+            const zp = c.GetPlayerPawn();
+            if (!zp || !zp.IsValid() || !zp.IsAlive()) {
+                continue;
+            }
+            if (typeof zp.GetTeamNumber !== "function" || zp.GetTeamNumber() !== TEAM_ZOMBIE) {
+                continue;
+            }
+            const zo = zp.GetAbsOrigin();
+            if (!zo) {
+                continue;
+            }
+            const dz = zo.z - po.z;
+            if (Math.abs(dz) > KATANA_SWING_DZ) {
+                continue;
+            }
+            const dx = zo.x - po.x;
+            const dy = zo.y - po.y;
+            const fwd = dx * fx + dy * fy;              // 前向距离
+            if (fwd < KATANA_SWING_FWD_MIN || fwd > KATANA_SWING_REACH) {
+                continue;
+            }
+            const lat = dx * fy - dy * fx;              // 横向偏移
+            if (Math.abs(lat) > KATANA_SWING_SIDE) {
+                continue;
+            }
+            // 词条免疫：赛博武士刀的 push（击退 / 上抛下砸）和 2500 斩击伤害全部无效，
+            // 免疫僵尸也不算命中、不播 hitsound、不计入喷气×武士刀组合判定
+            if (IsImmunePawn(zp)) {
+                continue;
+            }
+            if (typeof zp.GetAbsVelocity === "function" && typeof zp.Teleport === "function") {
+                const v = zp.GetAbsVelocity();
+                if (v) {
+                    v.x = fx * horiz;
+                    v.y = fy * horiz;
+                    v.z = KATANA_KNOCKUP_Z;     // 上抛（原神器 KeyValue basevelocity 0 0 250），0.2s 后改 -150
+                    zp.Teleport({ velocity: v });
+                    katanaKnockPending.push({ pawn: zp, at: now + KATANA_KNOCK_DOWN_AT });
+                }
+            }
+            if (KATANA_DMG_SWING > 0) {
+                try {
+                    zp.TakeDamage({ damage: KATANA_DMG_SWING, attacker: pawn, inflictor: pawn });
+                } catch (errDmg) {
+                    // 伤害接口异常忽略
+                }
+                try {
+                    if ((typeof zp.IsAlive === "function" && !zp.IsAlive())
+                        || (typeof zp.GetHealth === "function" && zp.GetHealth() <= 0)) {
+                        killed++;
+                    }
+                } catch (errAlive) {
+                    // 忽略
+                }
+            }
+            hit++;
+            hitLog += " slot" + c.GetPlayerSlot();
+        }
+        if (hit > 0) {
+            katanaHitAt.set(slot, now);     // 记下命中时间，供 OnPlayerKill 兜底判定「武士刀击杀」
+            // 命中反馈音效：在玩家前方 50 单位处播一次 hitsound（复用 scratch 对象）
+            katanaSndScratch.x = po.x + fx * 50;
+            katanaSndScratch.y = po.y + fy * 50;
+            katanaSndScratch.z = po.z + 40;
+            PlayKatanaSnd(katanaSndScratch, KATANA_SND_HIT);
+            KatanaLog(slot, "击退 " + hit + " 只僵尸（" + hitLog.trim() + "）");
+        }
+        // —— 喷气背包 × 赛博武士刀 组合：喷气背包使用后 5 秒内，武士刀斩击击杀僵尸 → 重置喷气背包冷却 ——
+        if (killed > 0) {
+            const usedAt = jetUsedAt.get(slot);
+            if (usedAt !== undefined && now - usedAt <= KATANA_JET_COMBO_WINDOW) {
+                jetUsedAt.delete(slot);
+                katanaHitAt.delete(slot);
+                try {
+                    Entities.FireInput({
+                        name: "buffscript",
+                        input: "RunScriptInput",
+                        value: "rb_jet_reset",
+                        activator: pawn,
+                    });
+                } catch (errSig) {
+                    // 通知失败不影响结算
+                }
+                KatanaLog(slot, "喷气×武士刀组合：喷气后 " + (now - usedAt).toFixed(1)
+                    + " 秒内击杀 " + killed + " 只僵尸，喷气背包冷却已重置");
+            }
+        }
+    } catch (err) {
+        Console.Log(KATANA_LOG_TAG + " 击退出错：" + err);
+    }
+}
+
+// 出刀瞬间：只做快照入队，不立刻结算（优化 B）。
+function QueueKatanaHit(slot, pawn, eyeAng, now) {
+    try {
+        const po = typeof pawn.GetAbsOrigin === "function" ? pawn.GetAbsOrigin() : null;
+        if (!po) {
+            return;
+        }
+        // 队列满了：先立刻结算最早的一条，保证不丢刀、队列也不会无界增长
+        while (katanaHitQueue.length >= KATANA_HIT_QUEUE_MAX) {
+            const old = katanaHitQueue.shift();
+            if (old) {
+                DrainKatanaHit(old, now);
+            }
+        }
+        katanaHitQueue.push({
+            slot: slot, pawn: pawn,
+            x: po.x, y: po.y, z: po.z,
+            yaw: (eyeAng && eyeAng.yaw) || 0,
+            at: now,
+        });
+    } catch (err) {
+        // 快照失败就退回即时结算，绝不吞这一刀
+        try {
+            const po = typeof pawn.GetAbsOrigin === "function" ? pawn.GetAbsOrigin() : null;
+            if (po) {
+                KatanaPushHit(slot, pawn, po, (eyeAng && eyeAng.yaw) || 0, now);
+            }
+        } catch (err2) {
+            // 忽略
+        }
+    }
+}
+
+// 结算队列里的一条：持刀者失效（死亡 / 换角色 / 掉线）则整条作废
+function DrainKatanaHit(h, now) {
+    try {
+        if (!h || !h.pawn || typeof h.pawn.IsValid !== "function" || !h.pawn.IsValid()) {
+            return;
+        }
+        if (typeof h.pawn.IsAlive === "function" && !h.pawn.IsAlive()) {
+            return;
+        }
+        if (now - h.at > KATANA_HIT_STALE) {
+            return;                     // 排队太久：判定窗口已过，这一刀作废
+        }
+        KatanaPushHit(h.slot, h.pawn, { x: h.x, y: h.y, z: h.z }, h.yaw, h.at);
+    } catch (err) {
+        Console.Log(KATANA_LOG_TAG + " 命中队列结算出错：" + err);
+    }
+}
+
+// 每个 think 最多结算 KATANA_HITS_PER_TICK 次命中，其余顺延
+function TickKatanaHitQueue(now) {
+    let n = 0;
+    while (n < KATANA_HITS_PER_TICK && katanaHitQueue.length > 0) {
+        const h = katanaHitQueue.shift();
+        n++;
+        DrainKatanaHit(h, now);
+    }
+}
+
+function TickKatana(slot, pawn, now) {
+    let rec = katanaState.get(slot);
+    if (rec && rec.pawn !== pawn) {
+        RemoveKatanaEnt(rec);           // 换 pawn（复活/重生）：旧实体作废
+        katanaState.delete(slot);
+        rec = null;
+    }
+    if (!rec) {
+        rec = NewKatanaRec(pawn);
+        katanaState.set(slot, rec);
+    }
+    // 眼睛位置 / 朝向
+    let eye = null;
+    try {
+        if (typeof pawn.GetEyePosition === "function") {
+            eye = pawn.GetEyePosition();
+        }
+    } catch (err) {
+        eye = null;
+    }
+    if (!eye) {
+        try {
+            const o = typeof pawn.GetAbsOrigin === "function" ? pawn.GetAbsOrigin() : null;
+            if (o) {
+                eye = { x: o.x, y: o.y, z: o.z + 50 };
+            }
+        } catch (err2) {
+            eye = null;
+        }
+    }
+    if (!eye) {
+        return;
+    }
+    let eyeAng = null;
+    try {
+        if (typeof pawn.GetEyeAngles === "function") {
+            eyeAng = pawn.GetEyeAngles();
+        }
+    } catch (err3) {
+        eyeAng = null;
+    }
+    if (!eyeAng) {
+        eyeAng = { pitch: 0, yaw: 0, roll: 0 };
+    }
+
+    // E 键：左右交替挥砍（原神器 Button → Com_SwingL/R 交替：swing_L + idle_L / swing_R + idle_R）
+    // 输入修复：WasInputJustPressed 只反映"脚本这次 think 所在的引擎 tick"，轻点 E 若落在两次 think
+    // 之间会整键丢失 → 叠加 IsInputPressed 的按住边沿兜底；冷却结束前 0.15s 内提前按的 E 做缓冲，
+    // 冷却一到自动出刀。
+    let pressNow = false;
+    try {
+        const just = typeof pawn.WasInputJustPressed === "function"
+            && pawn.WasInputJustPressed(SKILL_KEY);
+        const held = typeof pawn.IsInputPressed === "function"
+            && pawn.IsInputPressed(SKILL_KEY);
+        pressNow = just || (held && !rec.keyHeldPrev);
+        rec.keyHeldPrev = held;
+        if (pressNow && IsUseInteract(pawn)) {
+            pressNow = false;           // 这一下 E 用于地图交互（按按钮/开门/捡枪），不挥刀
+        }
+    } catch (errKey) {
+        rec.keyHeldPrev = false;
+    }
+    if (pressNow) {
+        rec.pressBufferedAt = now;
+    }
+    const buffered = rec.pressBufferedAt >= 0
+        && now - rec.pressBufferedAt <= KATANA_INPUT_BUFFER;
+    if ((pressNow || buffered) && now >= rec.swingStart + KATANA_COOLDOWN) {
+        rec.pressBufferedAt = -99;
+        rec.swingStart = now;
+        rec.hitDone = false;
+        rec.side = rec.side === "L" ? "R" : "L";
+        rec.swingAnim = rec.side === "L" ? "swing_L" : "swing_R";
+        rec.idleAnim = rec.side === "L" ? "idle_L" : "idle_R";
+        if (rec.ent) {
+            KatanaFireAnim(rec, rec.swingAnim, rec.idleAnim);
+        }
+        // 挥砍音效：三个斩击声随机选一个，在玩家前方 28 单位处发声（复用 scratch 对象）
+        const yawSnd = (eyeAng.yaw || 0) * KATANA_DEG2RAD;
+        katanaSndScratch.x = eye.x + Math.cos(yawSnd) * 28;
+        katanaSndScratch.y = eye.y + Math.sin(yawSnd) * 28;
+        katanaSndScratch.z = eye.z - 8;
+        PlayKatanaSnd(katanaSndScratch, KATANA_SND_SLASH[(Math.random() * KATANA_SND_SLASH.length) | 0]);
+    }
+
+    // 实体锚点：眼睛 + 偏移；朝向 = 视线 + 基准偏移（挥砍姿态全在骨骼动画里）
+    const yawRad = (eyeAng.yaw || 0) * KATANA_DEG2RAD;
+    const cosYaw = Math.cos(yawRad);
+    const sinYaw = Math.sin(yawRad);
+    const rx = sinYaw;                  // 水平右向
+    const ry = -cosYaw;
+    const pos = rec.pos;
+    pos.x = eye.x + cosYaw * KATANA_OFF_FWD + rx * KATANA_OFF_RIGHT;
+    pos.y = eye.y + sinYaw * KATANA_OFF_FWD + ry * KATANA_OFF_RIGHT;
+    pos.z = eye.z - KATANA_OFF_DOWN;
+    const ang = rec.ang;
+    ang.pitch = (eyeAng.pitch || 0) + KATANA_BASE_PITCH;
+    ang.yaw = (eyeAng.yaw || 0) + KATANA_BASE_YAW;
+    ang.roll = (eyeAng.roll || 0) + KATANA_BASE_ROLL;
+
+    if (!rec.ent || typeof rec.ent.IsValid !== "function" || !rec.ent.IsValid()) {
+        rec.ent = null;
+        if (!KatanaPrecacheReady()) {
+            return;                     // 模型还在预载
+        }
+        rec.ent = SpawnKatanaEnt(pos, ang);
+        if (!rec.ent) {
+            KatanaLog(slot, "实体未生成（模型 " + KATANA_MODEL + "）");
+            return;
+        }
+        // 生成后先播待机（idle_L 循环）；若正好在挥砍窗口内，补播当前挥砍
+        KatanaFireAnim(rec, "idle_L", "idle_L");
+        rec.idleAnim = "idle_L";
+        const since0 = now - rec.swingStart;
+        if (since0 >= 0 && since0 < KATANA_SWING_TIME && rec.swingAnim) {
+            KatanaFireAnim(rec, rec.swingAnim, rec.idleAnim);
+            KatanaLog(slot, "赛博武士刀已就位（slot " + slot + "，补播 " + rec.swingAnim + "）");
+        } else {
+            KatanaLog(slot, "赛博武士刀已就位（slot " + slot + "）");
+        }
+        return;
+    }
+    try {
+        // 复用 moveArgs（内部引用 rec.pos / rec.ang，每 tick 就地改写数值，不再新建对象）
+        const mv = rec.moveArgs || (rec.moveArgs = { position: rec.pos, angles: rec.ang });
+        if (typeof rec.ent.Move === "function") {
+            rec.ent.Move(mv);
+        } else if (typeof rec.ent.Teleport === "function") {
+            rec.ent.Teleport(mv);
+        }
+    } catch (err) {
+        // 单帧移动异常忽略
+    }
+
+    // 挥砍命中结算：起手后 KATANA_HIT_AT 秒快照入队，由 TickKatanaHitQueue 限流结算
+    const since = now - rec.swingStart;
+    if (!rec.hitDone && since >= KATANA_HIT_AT && since < KATANA_SWING_TIME) {
+        rec.hitDone = true;
+        QueueKatanaHit(slot, pawn, eyeAng, now);
+    }
+}
+
+function RemoveKatanaEnt(rec) {
+    if (!rec || !rec.ent) {
+        return;
+    }
+    try {
+        if (typeof rec.ent.IsValid === "function" && rec.ent.IsValid()) {
+            if (typeof rec.ent.Kill === "function") {
+                rec.ent.Kill();
+            } else if (typeof rec.ent.Remove === "function") {
+                rec.ent.Remove();
+            }
+        }
+    } catch (err) {
+        // 忽略
+    }
+    rec.ent = null;
+}
+
+function ClearKatanaOfSlot(slot, why) {
+    // 队列里该玩家还没结算的命中一并作废（放在最前，rec 已不存在时也要清）
+    for (let i = katanaHitQueue.length - 1; i >= 0; i--) {
+        if (katanaHitQueue[i] && katanaHitQueue[i].slot === slot) {
+            katanaHitQueue.splice(i, 1);
+        }
+    }
+    const rec = katanaState.get(slot);
+    if (!rec) {
+        return;
+    }
+    RemoveKatanaEnt(rec);
+    katanaState.delete(slot);
+    katanaLogAt.delete(slot);
+}
+
+function ClearAllKatana(why) {
+    for (const rec of katanaState.values()) {
+        RemoveKatanaEnt(rec);
+    }
+    katanaState.clear();
+    katanaLogAt.clear();
+    katanaHitQueue.length = 0;
+}
 
 // ------------------------------------------------------------------ 僵尸金色：自爆小鸡（按 E 召唤）
 // 僵尸抽到 g_z_chick 后按 E 一次同时放出 2 只小鸡（冷却 80 秒，同一僵尸同时最多 2 只），
@@ -2317,14 +3102,16 @@ function ChickenTotalMaxNow() {
 function ChickenCooldownNow() {
     return chickenModeParam ? CHICKEN_COOLDOWN_MODE : CHICKEN_COOLDOWN;
 }
-const CHICKEN_HP = 150;               // 小鸡血量：人类需要开枪击毙（300 → 150）
+const CHICKEN_HP = 250;               // 小鸡血量：人类需要开枪击毙（150 → 250）
 const CHICKEN_SPEED = 190;            // 小鸡地速（水平速度）
+const CHICKEN_SPEED_MODE = 250;       // 小鸡VS血牛模式：小鸡地速 190 → 250
 const CHICKEN_TRIGGER_DIST = 32;      // 距人类多近时锁定（水平；72 → 32）
 const CHICKEN_HUG_DIST = 0;            // 锁定瞬间直接贴到目标脚下（0 = 与目标重合，无视人物碰撞；中间有障碍则不贴）
 const CHICKEN_TRIGGER_DZ = 110;       // 引爆的垂直容差
 const CHICKEN_BLAST_RADIUS = 175;     // 爆炸伤害半径（高爆手雷 350 的一半）
 const CHICKEN_BLAST_FULL_DIST = 40;   // 此距离内吃满伤害
 const CHICKEN_BLAST_DAMAGE = 40;      // 中心最大伤害（单只小鸡炸满 40 血）
+const CHICKEN_BLAST_DAMAGE_MODE = 70; // 小鸡VS血牛模式：中心最大伤害 40 → 70
 const CHICKEN_BLAST_MIN_DAMAGE = 12;  // 最外围（半径边缘）最低伤害
 const CHICKEN_KILLED_DAMAGE_MULT = 0.30;  // 被击毙自爆：伤害缩减 70%（只保留 30%）
 const CHICKEN_KILLED_BLAST_RADIUS = 110;  // 被击毙自爆：伤害半径缩小（175 → 110）
@@ -2390,6 +3177,22 @@ const chickenReadyAt = new Map();     // slot -> 下次可召唤时间
 const chickenLogAt = new Map();       // slot -> 召唤/上限日志限流
 const chickenCdText = new Map();      // slot -> 上一次写给右下角列表的倒计时文本
 let activeChickens = [];              // [{ ent, ownerSlot, ownerPawn, bornAt, side, dir, lastPos, lastMoveAt }]
+
+// ---- GC 抖动优化：复用小鸡热路径的临时对象（与 rogue_buff.js 同一套思路）----
+// 小鸡模式 24 只 × 20Hz，寻路每秒上千次射线；每次新建 {x,y,z}/参数对象/数组会堆出海量短命对象，
+// 模式切换后集中触发 major GC（服务帧 200ms+ 尖峰）。Tick 单线程同步，Trace 同步返回后立即读结果、
+// 不保留参数引用，下面的 scratch 对象可安全复用。
+const chickenSnap = [];
+function setVec3(o, x, y, z) { o.x = x; o.y = y; o.z = z; return o; }
+function setVec2(o, x, y) { o.x = x; o.y = y; return o; }
+const CHICKEN_STEER_ORDER_CW = [0, 30, 60, 90, 120, 150, 180, -30, -60, -90, -120, -150];
+const CHICKEN_STEER_ORDER_CCW = [0, -30, -60, -90, -120, -150, 180, 30, 60, 90, 120, 150];
+const CHICKEN_GROUND_FRACS = [0.3, 0.8];
+const CHICKEN_WALL_HALVES = [3, 1, 0.3];
+const chickenTraceLineArgs = { start: { x: 0, y: 0, z: 0 }, end: { x: 0, y: 0, z: 0 }, ignoreEntity: null, ignorePlayers: true };
+const chickenTraceBoxArgs = { mins: { x: 0, y: 0, z: 0 }, maxs: { x: 0, y: 0, z: 0 }, start: { x: 0, y: 0, z: 0 }, end: { x: 0, y: 0, z: 0 }, ignoreEntity: null, ignorePlayers: true };
+const chickenWallRet = { ok: true, frac: 1 };
+const chickenCanWalkEnd = { x: 0, y: 0, z: 0 };
 
 function IsHumanPawn(pawn) {
     if (!pawn || typeof pawn.IsValid !== "function" || !pawn.IsValid()) {
@@ -2618,12 +3421,11 @@ function ChickenGroundZ(rec, x, y, z) {
     const top = z + 18;
     const bottom = z - CHICKEN_MAX_DROP - 16;
     try {
-        const tr = Instance.TraceLine({
-            start: { x: x, y: y, z: top },
-            end: { x: x, y: y, z: bottom },
-            ignoreEntity: rec.ent,
-            ignorePlayers: true,
-        });
+        const args = chickenTraceLineArgs;
+        setVec3(args.start, x, y, top);
+        setVec3(args.end, x, y, bottom);
+        args.ignoreEntity = rec.ent;
+        const tr = Instance.TraceLine(args);
         if (!tr || !tr.didHit || tr.fraction >= 1) {
             return null;
         }
@@ -2636,22 +3438,23 @@ function ChickenGroundZ(rec, x, y, z) {
 
 // 方盒探测某个方向有没有墙挡路；返回 { ok, frac }
 function ChickenWallTrace(rec, pos, half, end) {
-    const start = { x: pos.x, y: pos.y, z: pos.z + 26 };
+    const args = chickenTraceBoxArgs;
+    setVec3(args.mins, -half, -half, -20);
+    setVec3(args.maxs, half, half, 20);
+    setVec3(args.start, pos.x, pos.y, pos.z + 26);
+    args.end = end;
+    args.ignoreEntity = rec.ent;
     try {
-        const tr = Instance.TraceBox({
-            mins: { x: -half, y: -half, z: -20 },
-            maxs: { x: half, y: half, z: 20 },
-            start: start,
-            end: end,
-            ignoreEntity: rec.ent,
-            ignorePlayers: true,
-        });
+        const tr = Instance.TraceBox(args);
         if (!tr || !tr.didHit) {
-            return { ok: true, frac: 1 };
+            chickenWallRet.ok = true; chickenWallRet.frac = 1;
+            return chickenWallRet;
         }
-        return { ok: tr.fraction >= CHICKEN_PROBE_HIT, frac: tr.fraction };
+        chickenWallRet.ok = tr.fraction >= CHICKEN_PROBE_HIT; chickenWallRet.frac = tr.fraction;
+        return chickenWallRet;
     } catch (err) {
-        return { ok: true, frac: 1 };           // 探测 API 不可用时不当挡路
+        chickenWallRet.ok = true; chickenWallRet.frac = 1;   // 探测 API 不可用时不当挡路
+        return chickenWallRet;
     }
 }
 
@@ -2674,18 +3477,15 @@ function ChickenGroundOk(rec, posZ, x, y) {
 function ChickenCanWalk(rec, pos, yaw) {
     const cs = Math.cos(yaw);
     const sn = Math.sin(yaw);
-    const end = {
-        x: pos.x + cs * CHICKEN_LOOKAHEAD,
-        y: pos.y + sn * CHICKEN_LOOKAHEAD,
-        z: pos.z + 26,
-    };
+    const end = chickenCanWalkEnd;
+    setVec3(end, pos.x + cs * CHICKEN_LOOKAHEAD, pos.y + sn * CHICKEN_LOOKAHEAD, pos.z + 26);
     let wall = ChickenWallTrace(rec, pos, 7, end);
     if (!wall.ok) {
         // 起步位置已经贴着墙（落在探测盒余量内）时，TraceBox 可能一出发就报 fraction≈0：
         // 缩小探测盒再确认，避免把“离墙走 / 平行沿墙走”也误判成被挡
         if (wall.frac <= 0.02) {
-            for (const half of [3, 1, 0.3]) {
-                wall = ChickenWallTrace(rec, pos, half, end);
+            for (let hi = 0; hi < CHICKEN_WALL_HALVES.length; hi++) {
+                wall = ChickenWallTrace(rec, pos, CHICKEN_WALL_HALVES[hi], end);
                 if (wall.ok || wall.frac > 0.02) {
                     break;
                 }
@@ -2696,7 +3496,8 @@ function ChickenCanWalk(rec, pos, yaw) {
         }
     }
     // 沿前进方向连探几个落点（近端防贴坑边一步踩空，远端提前发现断崖/高台）
-    for (const frac of [0.3, 0.8]) {
+    for (let fi = 0; fi < CHICKEN_GROUND_FRACS.length; fi++) {
+        const frac = CHICKEN_GROUND_FRACS[fi];
         const ax = pos.x + cs * CHICKEN_LOOKAHEAD * frac;
         const ay = pos.y + sn * CHICKEN_LOOKAHEAD * frac;
         if (!ChickenGroundOk(rec, pos.z, ax, ay)) {
@@ -2709,10 +3510,9 @@ function ChickenCanWalk(rec, pos, yaw) {
 // 绕障：按当前偏好一侧依次扫 0°→±150°→180°，先找能走的方向；
 // 贴墙时优先沿墙走，拐角/死胡同会逐步转到反向脱困
 function ChickenSteer(rec, pos, baseYaw) {
-    const order = rec.side >= 0
-        ? [0, 30, 60, 90, 120, 150, 180, -30, -60, -90, -120, -150]
-        : [0, -30, -60, -90, -120, -150, 180, 30, 60, 90, 120, 150];
-    for (const deg of order) {
+    const order = rec.side >= 0 ? CHICKEN_STEER_ORDER_CW : CHICKEN_STEER_ORDER_CCW;
+    for (let oi = 0; oi < order.length; oi++) {
+        const deg = order[oi];
         const a = baseYaw + deg * Math.PI / 180;
         if (ChickenCanWalk(rec, pos, a)) {
             if (deg > 0 && deg < 180) {
@@ -2974,8 +3774,9 @@ function ExplodeChicken(rec, why) {
                 factor = (blastRadius - d) / (blastRadius - blastFullDist);
             }
             factor = Math.max(0, Math.min(1, factor));
+            const blastMaxDmg = chickenModeParam ? CHICKEN_BLAST_DAMAGE_MODE : CHICKEN_BLAST_DAMAGE;
             const rawDmg = CHICKEN_BLAST_MIN_DAMAGE
-                + (CHICKEN_BLAST_DAMAGE - CHICKEN_BLAST_MIN_DAMAGE) * factor;
+                + (blastMaxDmg - CHICKEN_BLAST_MIN_DAMAGE) * factor;
             const dmg = Math.round(rawDmg * blastDamageMult);
             if (dmg <= 0) {
                 continue;
@@ -3021,12 +3822,11 @@ function ChickenHugPoint(rec, ent, pos, target) {
         if (!to) {
             return null;
         }
-        const tr = Instance.TraceLine({
-            start: { x: pos.x, y: pos.y, z: pos.z + 26 },
-            end: { x: to.x, y: to.y, z: to.z + 26 },
-            ignoreEntity: ent,
-            ignorePlayers: true,        // 只忽略人物碰撞，墙/掩体/障碍照常拦截
-        });
+        const args = chickenTraceLineArgs;
+        setVec3(args.start, pos.x, pos.y, pos.z + 26);
+        setVec3(args.end, to.x, to.y, to.z + 26);
+        args.ignoreEntity = ent;
+        const tr = Instance.TraceLine(args);
         if (tr && tr.didHit && tr.fraction < 0.98) {
             return null;
         }
@@ -3081,7 +3881,12 @@ function TickChickens(now) {
         return;                     // 限频：最多 20Hz 更新一次小鸡（rogue_buff 的 TickLoop 是 100Hz）
     }
     lastChickenTickAt = now;
-    for (const rec of activeChickens.slice()) {
+    // 复用快照数组：语义与 slice() 完全一致，但不每 tick 新建数组对象
+    chickenSnap.length = 0;
+    for (let ai = 0; ai < activeChickens.length; ai++) {
+        chickenSnap.push(activeChickens[ai]);
+    }
+    for (const rec of chickenSnap) {
         if (activeChickens.indexOf(rec) < 0) {
             continue;               // 本轮已被前面的逻辑清掉
         }
@@ -3170,12 +3975,11 @@ function TickChickens(now) {
                     const to = rec.targetPawn.GetAbsOrigin();
                     if (to) {
                         const curBase = rec.chargeBase || pos;
-                        const tr = Instance.TraceLine({
-                            start: { x: curBase.x, y: curBase.y, z: curBase.z + 26 },
-                            end: { x: to.x, y: to.y, z: to.z + 26 },
-                            ignoreEntity: ent,
-                            ignorePlayers: true,     // 只忽略人物碰撞，墙/掩体照拦
-                        });
+                        const args = chickenTraceLineArgs;
+                        setVec3(args.start, curBase.x, curBase.y, curBase.z + 26);
+                        setVec3(args.end, to.x, to.y, to.z + 26);
+                        args.ignoreEntity = ent;
+                        const tr = Instance.TraceLine(args);
                         const blocked = !!(tr && tr.didHit && tr.fraction < 0.9);
                         if (!blocked) {
                             rec.chargeBase = { x: to.x, y: to.y, z: to.z };
@@ -3374,7 +4178,7 @@ function TickChickens(now) {
         // 小鸡实体自身在这两帧之间被引擎/AI 推过一段（原来又把 190 当速度传进去，
         // 等于自己走 190 + 引擎再推 190 ≈ 380，比人类还快）。这里把多出来的位移从
         // 本帧步长里扣掉，并把水平速度清零，保证对地速度就是 CHICKEN_SPEED。
-        const wantStep = CHICKEN_SPEED * dt;
+        const wantStep = (chickenModeParam ? CHICKEN_SPEED_MODE : CHICKEN_SPEED) * dt;
         let step = wantStep;
         if (rec.aimPos) {
             const driftAlong = (pos.x - rec.aimPos.x) * Math.cos(dir)
@@ -3432,6 +4236,7 @@ function ResetAll() {
     ClearAllShadow("回合重置");
     tankLogAt.clear();
     buffs.clear();
+    ClearEffCache();
     draws.clear();
     lastTriggerSource.clear();
     drawModeLogAt.clear();
@@ -3458,7 +4263,10 @@ function ResetAll() {
     ammoLogAt.clear();
     nukePending.clear();
     immuneMirror.clear();
+    katanaHitAt.clear();
+    jetUsedAt.clear();
     ClearAllChickens("回合重置");
+    ClearAllKatana("回合重置");
     ClearAllBlastFx("回合重置");
     lastChickenTickAt = -99;
     if (layout) {
@@ -3490,8 +4298,11 @@ function ClearSlotBuffs(slot, why) {
     RestoreTankHp(slot, why);
     ClearShadowOfSlot(slot, why);
     immuneMirror.delete(slot);
+    katanaHitAt.delete(slot);
+    jetUsedAt.delete(slot);
     const had = buffs.has(slot) || pending.has(slot) || rolling.has(slot);
     buffs.delete(slot);
+    ClearEffCache(slot);
     lastTriggerSource.delete(slot);
     nextNade.delete(slot);
     nextRegen.delete(slot);
@@ -3507,6 +4318,7 @@ function ClearSlotBuffs(slot, why) {
     nukePending.delete(slot);
     chickenCdText.delete(slot);
     ClearChickensOfSlot(slot, why);
+    ClearKatanaOfSlot(slot, why);
     if (pending.has(slot)) {
         pending.delete(slot);
     }
@@ -3552,6 +4364,40 @@ Instance.OnPlayerKill((event) => {
     const attacker = event.attacker;
     if (!attacker || attacker === victim) {
         return;
+    }
+    // —— 喷气背包 × 赛博武士刀 组合：喷气背包后 5 秒内武士刀击杀僵尸 → 重置喷气背包冷却（OnPlayerKill 兜底） ——
+    try {
+        if (victim && typeof victim.GetTeamNumber === "function"
+            && victim.GetTeamNumber() === TEAM_ZOMBIE) {
+            const ac = typeof attacker.GetPlayerController === "function"
+                ? attacker.GetPlayerController() : null;
+            if (ac) {
+                const aslot = ac.GetPlayerSlot();
+                const hitAt = katanaHitAt.get(aslot);
+                const usedAt = jetUsedAt.get(aslot);
+                const nowK = Instance.GetGameTime();
+                const aEff = EffOfPawn(attacker);
+                if (hitAt !== undefined && nowK - hitAt <= KATANA_KILL_CREDIT_WINDOW
+                    && usedAt !== undefined && nowK - usedAt <= KATANA_JET_COMBO_WINDOW
+                    && aEff && aEff.katana > 0) {
+                    katanaHitAt.delete(aslot);
+                    jetUsedAt.delete(aslot);
+                    try {
+                        Entities.FireInput({
+                            name: "buffscript",
+                            input: "RunScriptInput",
+                            value: "rb_jet_reset",
+                            activator: attacker,
+                        });
+                    } catch (errSig) {
+                        // 通知失败不影响击杀结算
+                    }
+                    KatanaLog(aslot, "喷气×武士刀组合：喷气后 5 秒内武士刀击杀僵尸，喷气背包冷却已重置");
+                }
+            }
+        }
+    } catch (errCombo) {
+        Console.Log("[rogue_gold] 武士刀击杀重置喷气判定出错：" + errCombo);
     }
     const eff = EffOfPawn(attacker);
     if (!eff || (eff.healOnKill <= 0 && eff.healOnKillPct <= 0)) {
@@ -3642,6 +4488,7 @@ Instance.OnPlayerReset((event) => {
 Instance.OnPlayerDisconnect(({ playerSlot }) => {
     ClearSlotBuffs(playerSlot, "掉线");     // 词条 / 小鸡 / 地速 / 面板等一并清掉
     buffs.delete(playerSlot);
+    ClearEffCache(playerSlot);
     draws.delete(playerSlot);
     lastTriggerSource.delete(playerSlot);
     drawModeLogAt.delete(playerSlot);
@@ -3669,6 +4516,8 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     zhpActive.delete(playerSlot);
     zhpSentAt.delete(playerSlot);
     immuneMirror.delete(playerSlot);
+    katanaHitAt.delete(playerSlot);
+    jetUsedAt.delete(playerSlot);
     goldSpeedApplied.delete(playerSlot);
     chickenReadyAt.delete(playerSlot);
     chickenLogAt.delete(playerSlot);
@@ -3855,6 +4704,18 @@ Instance.OnScriptInput("rb_gold_immune_off", (input) => {
     }
 });
 
+// 喷气背包 × 赛博武士刀 组合：buff 脚本喷气背包触发时发 rb_gold_jet_used，记录 5 秒窗口起点
+Instance.OnScriptInput("rb_gold_jet_used", (input) => {
+    try {
+        const c = ControllerOf(input && input.activator);
+        if (c && typeof c.GetPlayerSlot === "function") {
+            jetUsedAt.set(c.GetPlayerSlot(), Instance.GetGameTime());
+        }
+    } catch (err) {
+        // 忽略
+    }
+});
+
 // 肉鸽模式总控（rogue_mode.js）经 RunScriptInput 通知的抽签档位
 Instance.OnScriptInput("rb_draw_off", () => SetDrawMode("off", "模式关闭（热身/普通/手雷）"));
 Instance.OnScriptInput("rb_draw_all", () => SetDrawMode("all", "词条模式"));
@@ -3866,7 +4727,8 @@ Instance.OnScriptInput("rb_chicken_mode_on", () => {
         return;
     }
     chickenModeParam = true;
-    Console.Log("[rogue_gold] 小鸡VS血牛参数：开（全场上限 " + CHICKEN_TOTAL_MAX_MODE + " 只 / 冷却 " + CHICKEN_COOLDOWN_MODE + "s）");
+    Console.Log("[rogue_gold] 小鸡VS血牛参数：开（全场上限 " + CHICKEN_TOTAL_MAX_MODE + " 只 / 冷却 " + CHICKEN_COOLDOWN_MODE
+        + "s / 地速 " + CHICKEN_SPEED_MODE + " / 伤害 " + CHICKEN_BLAST_DAMAGE_MODE + "）");
 });
 Instance.OnScriptInput("rb_chicken_mode_off", () => {
     if (!chickenModeParam) {
@@ -3924,6 +4786,46 @@ Instance.OnScriptInput("rb_gold_mode_grant", (input) => {
     Console.Log("[rogue_gold] 小鸡VS血牛模式：slot " + slot + " 获得「" + target.name + "」");
 });
 
+// 刀锋对决模式：人类 → 金色「赛博武士刀」；僵尸 → 金色「狂暴尸潮」（mode 脚本每秒补发，已持有跳过）
+Instance.OnScriptInput("rb_gold_shinjuku_grant", (input) => {
+    const c = ControllerOf(input && input.activator);
+    if (!c || !c.IsValid || !c.IsValid() || !c.IsConnected || !c.IsConnected()) {
+        return;
+    }
+    const slot = c.GetPlayerSlot();
+    let pawn = null;
+    try {
+        pawn = typeof c.GetPlayerPawn === "function" ? c.GetPlayerPawn() : null;
+    } catch (err) {
+        pawn = null;
+    }
+    if (!pawn || typeof pawn.IsValid !== "function" || !pawn.IsValid()) {
+        return;
+    }
+    if (typeof pawn.IsAlive === "function" && !pawn.IsAlive()) {
+        return;
+    }
+    const team = typeof pawn.GetTeamNumber === "function" ? pawn.GetTeamNumber() : 0;
+    const id = team === TEAM_ZOMBIE ? "g_z_frenzy" : (team === TEAM_HUMAN ? "g_katana" : null);
+    if (!id) {
+        return;
+    }
+    const target = BY_ID.get(id);
+    if (!target) {
+        return;
+    }
+    const rec = buffs.get(slot);
+    if (rec && rec.get(id)) {
+        return;                     // 已持有：不重复发
+    }
+    Grant(slot, target);
+    if (id === "g_katana") {
+        ClearKatanaOfSlot(slot, "刀锋对决发放");   // 清掉旧状态，刀实体由 KatanaFastTick 重新生成
+    }
+    PaintList(slot);
+    Console.Log("[rogue_gold] 刀锋对决模式：slot " + slot + " 获得「" + target.name + "」");
+});
+
 // 调试：把触发者（没有 activator 时就全服已连接玩家）当前金色词条整个替换成「自爆小鸡」。
 // 控制台：ent_fire rb_gold_script RunScriptInput rb_gold_test_chick
 Instance.OnScriptInput("rb_gold_test_chick", (input) => {
@@ -3948,9 +4850,11 @@ Instance.OnScriptInput("rb_gold_test_chick", (input) => {
         const rec = new Map();
         rec.set(b.id, 1);
         buffs.set(slot, rec);
+        ClearEffCache(slot);
         chickenReadyAt.delete(slot);
         chickenCdText.delete(slot);
         PaintList(slot);
+        BroadcastGold(slot, b);
         Console.Log("[rogue_gold] rb_gold_test_chick：slot " + slot + " 词条已替换为「" + b.name + "」");
     }
 });
@@ -3986,6 +4890,7 @@ Instance.OnScriptInput("rb_gold_test_nuke", (input) => {
         Grant(slot, b);
         nukePending.delete(slot);
         PaintList(slot);
+        BroadcastGold(slot, b);
         Console.Log("[rogue_gold] rb_gold_test_nuke：slot " + slot + " 已获得「" + b.name + "」，可投掷高爆手雷测试");
     }
 });
@@ -4029,6 +4934,7 @@ Instance.OnScriptInput("rb_gold_test_r8", (input) => {
         Grant(slot, b);
         r8ShotState.delete(slot);
         PaintList(slot);
+        BroadcastGold(slot, b);
         Console.Log("[rogue_gold] rb_gold_test_r8：slot " + slot + " 已获得「" + b.name + "」，可用 R8 左轮测试");
     }
 });
@@ -4066,6 +4972,7 @@ for (const b of POOL) {
             shadowReadyAt.delete(slot);
             shadowCdText.delete(slot);
             PaintList(slot);
+            BroadcastGold(slot, target);   // 控制台发放与正常抽到走同一套公共播报口径
             Console.Log("[rogue_gold] rb_gold_give_" + b.id + "：slot " + slot + " 已获得「" + target.name + "」");
         }
     });
@@ -4094,7 +5001,10 @@ Instance.OnScriptReload({
         zhpActive.clear();
         zhpSentAt.clear();
         immuneMirror.clear();
+        katanaHitAt.clear();
+        jetUsedAt.clear();
         ClearAllChickens("脚本重载");
+        ClearAllKatana("脚本重载");
         ClearAllBlastFx("脚本重载");
         Console.Log("[rogue_gold] 脚本热重载：重新启动 tick 循环");
         try {
@@ -4135,6 +5045,25 @@ Instance.OnActivate(() => {
         }
     } catch (err) {
         Console.Log("[rogue_gold]" + " 预载爆炸特效资源失败：" + err);
+    }
+    try {
+        if (typeof Instance.Precache === "function") {
+            katanaPrecache = Instance.Precache({
+                entities: ["prop_dynamic"],
+                resources: [KATANA_MODEL],
+            });
+            // 武士刀音效资源预载（挥砍三选一 + 命中反馈）
+            Instance.Precache({
+                resources: [
+                    "sounds/katana_slash1.vsnd",
+                    "sounds/katana_slash2.vsnd",
+                    "sounds/katana_slash3.vsnd",
+                    "sounds/katana_hit.vsnd",
+                ],
+            });
+        }
+    } catch (err) {
+        Console.Log("[rogue_gold] 预载赛博武士刀资源失败：" + err);
     }
     try {
         GetLayout();
