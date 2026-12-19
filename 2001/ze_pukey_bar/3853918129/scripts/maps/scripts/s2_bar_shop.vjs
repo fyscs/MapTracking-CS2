@@ -18,7 +18,7 @@ import {
 
 // ============================================================================
 //  PUKEY BAR · 梵·醺儿的酒诡海克斯（完全原创架构版）
-//  - 单面板 Per-Player Panorama HUD（无 64 槽冗余节点）
+//  - 商店、图鉴、管理员各用独立 HUD，按玩家槽位写入
 //  - 独立钱包账本引擎（人类每 15 次枪械命中 = 1 币，贪婪之杯 8 次 = 1 币）
 //  - 打开面板不锁 MoveType（不强制定身、不免疫击退）
 //  - 僵尸复活三段幂等同步（0.25s / 0.75s / 1.45s，抗 ZR 覆盖，保留海克斯与母体 ×10）
@@ -26,6 +26,9 @@ import {
 
 const TEAM_T = 2;
 const TEAM_CT = 3;
+
+// 每个动态 Label 使用独立 ID，统一绑定 {s:txt}，避免在同一 HUD 内累积不同的变量名。
+const HUD_TEXT_KEY = "txt";
 
 const CFG = {
 	// 经济与获币
@@ -83,6 +86,8 @@ const CFG = {
 	// 实体名与调度周期
 	HUD_PLAYER_ENT: "s2_bar_player_hud",
 	HUD_SHOP_ENT: "s2_bar_shop_hud",
+	HUD_CODEX_ENT: "s2_bar_codex_hud",
+	HUD_ADMIN_ENT: "s2_bar_admin_hud",
 	SPEEDMOD_ENT: "s2_bar_speedmod",
 	CMD_ENT: "cmd",
 	DASH_SFX_ENT: "s2_dash_sfx",
@@ -638,7 +643,7 @@ class PlayerSession {
 		this.lastDealtCards = [];
 		this.prevRoundAvoid = new Set();
 
-		// UI 状态与单面板缓存
+		// UI 状态与玩家 HUD 缓存
 		this.shopOpen = false;
 		this.codexOpen = false;
 		this.adminOpen = false;
@@ -1138,10 +1143,12 @@ const vault = new VaultStorage();
 const sessions = new SessionRegistry();
 
 // ============================================================================
-//  4. 实体缓存与单面板 Panorama HUD 渲染器
+//  4. 实体缓存与 Panorama HUD 渲染器
 // ============================================================================
 let cachedPlayerHud = null;
 let cachedShopHud = null;
+let cachedCodexHud = null;
+let cachedAdminHud = null;
 let cachedSpeedMod = null;
 let speedModSpawnTried = false;
 let cachedDashSfxEnt = null;
@@ -1234,14 +1241,46 @@ function getPlayerHud() {
 	return cachedPlayerHud;
 }
 
+function findMenuHud(name) {
+	const found = Entities.FindByName(name);
+	return found && found.length > 0 && found[0].IsValid() ? found[0] : null;
+}
+
 function getShopHud() {
-	if (cachedShopHud && cachedShopHud.IsValid()) return cachedShopHud;
-	cachedShopHud = null;
-	const found = Entities.FindByName(CFG.HUD_SHOP_ENT);
-	if (found && found.length > 0 && found[0].IsValid()) {
-		cachedShopHud = found[0];
-	}
+	if (!cachedShopHud?.IsValid()) cachedShopHud = findMenuHud(CFG.HUD_SHOP_ENT);
 	return cachedShopHud;
+}
+
+function getCodexHud() {
+	if (!cachedCodexHud?.IsValid()) cachedCodexHud = findMenuHud(CFG.HUD_CODEX_ENT);
+	return cachedCodexHud;
+}
+
+function getAdminHud() {
+	if (!cachedAdminHud?.IsValid()) cachedAdminHud = findMenuHud(CFG.HUD_ADMIN_ENT);
+	return cachedAdminHud;
+}
+
+// 每个实体单独持有输入。切换时先释放旧实体，不能仅隐藏旧面板。
+function hideMenu(hud, slot, panelId) {
+	if (!hud) return;
+	hud.SetInputCaptureEnabled(slot, false);
+	hud.SetHasClassForPlayer(slot, panelId, "Hidden", true);
+}
+
+function closeOtherMenus(slot, s, keep) {
+	if (s.shopOpen && keep !== "shop") {
+		hideMenu(getShopHud(), slot, "shop_panel");
+		s.shopOpen = false;
+	}
+	if (s.codexOpen && keep !== "codex") {
+		hideMenu(getCodexHud(), slot, "codex_panel");
+		s.codexOpen = false;
+	}
+	if (s.adminOpen && keep !== "admin") {
+		hideMenu(getAdminHud(), slot, "admin_panel");
+		s.adminOpen = false;
+	}
 }
 
 function getSpeedMod() {
@@ -1289,7 +1328,7 @@ function broadcastHudToast(text, styleCls = "ToastGold", durationSec = 4.0) {
 		if (!c || !c.IsValid() || !c.IsConnected()) continue;
 		if (typeof c.IsBot === "function" && c.IsBot()) continue;
 		const slot = c.GetPlayerSlot();
-		hud.SetDialogVariableStringForPlayer(slot, "bar_toast_text", "toast_msg", text);
+		hud.SetDialogVariableStringForPlayer(slot, "bar_toast_text", HUD_TEXT_KEY, text);
 		for (const cls of TOAST_CLASSES) {
 			hud.SetHasClassForPlayer(slot, "bar_toast", cls, cls === styleCls);
 		}
@@ -1444,14 +1483,14 @@ function renderCodexDonateBar(slot, s, hud) {
 	const isHuman = s.team === TEAM_CT;
 	const bal = s.wallet.balance;
 	const t = donatePool.tier;
-	hud.SetDialogVariableStringForPlayer(slot, "codex_donate_stat", "c_don_stat", buildDonateStatText());
+	hud.SetDialogVariableStringForPlayer(slot, "codex_donate_stat", HUD_TEXT_KEY, buildDonateStatText());
 	if (s.hudCache.codexDonTier !== t) {
 		s.hudCache.codexDonTier = t;
 		for (let i = 1; i <= 4; i++) {
 			hud.SetHasClassForPlayer(slot, `codex_don_seg_${i}`, "Active", t >= i);
 		}
 	}
-	hud.SetDialogVariableStringForPlayer(slot, "codex_don_all_lbl", "c_don_all", bal > 0 ? `全捐(${bal})` : "全捐");
+	hud.SetDialogVariableStringForPlayer(slot, "codex_don_all_lbl", HUD_TEXT_KEY, bal > 0 ? `全捐(${bal})` : "全捐");
 	hud.SetHasClassForPlayer(slot, "codex_donate_20", "Disabled", !isHuman || bal < 20);
 	hud.SetHasClassForPlayer(slot, "codex_donate_50", "Disabled", !isHuman || bal < 50);
 	hud.SetHasClassForPlayer(slot, "codex_donate_all", "Disabled", !isHuman || bal <= 0);
@@ -1464,14 +1503,14 @@ function renderShopDonateBar(slot, s, hud) {
 	if (!isHuman) return;
 	const bal = s.wallet.balance;
 	const t = donatePool.tier;
-	hud.SetDialogVariableStringForPlayer(slot, "shop_donate_stat", "s_don_stat", buildDonateStatText());
+	hud.SetDialogVariableStringForPlayer(slot, "shop_donate_stat", HUD_TEXT_KEY, buildDonateStatText());
 	if (s.hudCache.shopDonTier !== t) {
 		s.hudCache.shopDonTier = t;
 		for (let i = 1; i <= 4; i++) {
 			hud.SetHasClassForPlayer(slot, `shop_don_seg_${i}`, "Active", t >= i);
 		}
 	}
-	hud.SetDialogVariableStringForPlayer(slot, "shop_don_all_lbl", "s_don_all", bal > 0 ? `全捐(${bal})` : "全捐");
+	hud.SetDialogVariableStringForPlayer(slot, "shop_don_all_lbl", HUD_TEXT_KEY, bal > 0 ? `全捐(${bal})` : "全捐");
 	hud.SetHasClassForPlayer(slot, "shop_donate_20", "Disabled", bal < 20);
 	hud.SetHasClassForPlayer(slot, "shop_donate_50", "Disabled", bal < 50);
 	hud.SetHasClassForPlayer(slot, "shop_donate_all", "Disabled", bal <= 0);
@@ -1485,16 +1524,16 @@ function renderCodexBankBar(slot, s, hud) {
 	const vBal = vault.getBalanceByAcc(s.vaultAcc);
 	const depNeed = Math.min(CFG.VAULT_DEPOSIT_STEP, Math.max(0, CFG.VAULT_CAP - vBal));
 	const canDep = vBal < CFG.VAULT_CAP && s.wallet.balance >= depNeed;
-	hud.SetDialogVariableStringForPlayer(slot, "codex_wallet_label", "c_wallet", `身上硬币：${s.wallet.balance}`);
-	hud.SetDialogVariableStringForPlayer(slot, "codex_bank_label", "c_bank", `金库余额：${vBal} / ${CFG.VAULT_CAP}（存 100 / 次 · 跨图永久保留 · 全回合随时可存）`);
-	hud.SetDialogVariableStringForPlayer(slot, "codex_dep_lbl", "c_dep_lbl", vBal >= CFG.VAULT_CAP ? "金库已满" : `存入 ${depNeed} 币`);
+	hud.SetDialogVariableStringForPlayer(slot, "codex_wallet_label", HUD_TEXT_KEY, `身上硬币：${s.wallet.balance}`);
+	hud.SetDialogVariableStringForPlayer(slot, "codex_bank_label", HUD_TEXT_KEY, `金库余额：${vBal} / ${CFG.VAULT_CAP}（存 100 / 次 · 跨图永久保留 · 全回合随时可存）`);
+	hud.SetDialogVariableStringForPlayer(slot, "codex_dep_lbl", HUD_TEXT_KEY, vBal >= CFG.VAULT_CAP ? "金库已满" : `存入 ${depNeed} 币`);
 	hud.SetHasClassForPlayer(slot, "codex_bank_deposit", "Disabled", !canDep);
 }
 
 function renderCodexPanel(slot, tabIdx, pageIdx = 0, feedbackMsg = null) {
 	const s = sessions.getBySlot(slot);
 	if (!s) return;
-	const hud = getShopHud();
+	const hud = getCodexHud();
 	if (!hud) return;
 	const tIdx = Math.max(0, Math.min(CODEX_TABS.length - 1, tabIdx | 0));
 	const tab = CODEX_TABS[tIdx];
@@ -1503,7 +1542,7 @@ function renderCodexPanel(slot, tabIdx, pageIdx = 0, feedbackMsg = null) {
 	s.codexTab = tIdx;
 	s.codexPage = pIdx;
 
-	hud.SetDialogVariableStringForPlayer(slot, "codex_sub", "codex_sub", tab.sub);
+	hud.SetDialogVariableStringForPlayer(slot, "codex_sub", HUD_TEXT_KEY, tab.sub);
 	for (let i = 0; i < CODEX_TABS.length; i++) {
 		hud.SetHasClassForPlayer(slot, `codex_tab_${i}`, "Active", i === tIdx);
 	}
@@ -1515,12 +1554,12 @@ function renderCodexPanel(slot, tabIdx, pageIdx = 0, feedbackMsg = null) {
 		hud.SetHasClassForPlayer(slot, cardId, "Hidden", !item);
 		if (!item) continue;
 		setExclusiveClass(hud, slot, cardId, CODEX_ITEM_CLASSES, item.cls);
-		hud.SetDialogVariableStringForPlayer(slot, `codex_item_name_${i}`, "c_name", item.name);
-		hud.SetDialogVariableStringForPlayer(slot, `codex_item_badge_${i}`, "c_badge", item.badge);
-		hud.SetDialogVariableStringForPlayer(slot, `codex_item_desc_${i}`, "c_desc", item.desc);
+		hud.SetDialogVariableStringForPlayer(slot, `codex_item_name_${i}`, HUD_TEXT_KEY, item.name);
+		hud.SetDialogVariableStringForPlayer(slot, `codex_item_badge_${i}`, HUD_TEXT_KEY, item.badge);
+		hud.SetDialogVariableStringForPlayer(slot, `codex_item_desc_${i}`, HUD_TEXT_KEY, item.desc);
 	}
 
-	hud.SetDialogVariableStringForPlayer(slot, "codex_page_label", "c_page", `第 ${pIdx + 1} / ${totalPages} 页 · 本类共 ${tab.items.length} 项`);
+	hud.SetDialogVariableStringForPlayer(slot, "codex_page_label", HUD_TEXT_KEY, `第 ${pIdx + 1} / ${totalPages} 页 · 本类共 ${tab.items.length} 项`);
 	hud.SetHasClassForPlayer(slot, "codex_page_prev", "Disabled", pIdx <= 0);
 	hud.SetHasClassForPlayer(slot, "codex_page_next", "Disabled", pIdx >= totalPages - 1);
 
@@ -1529,7 +1568,7 @@ function renderCodexPanel(slot, tabIdx, pageIdx = 0, feedbackMsg = null) {
 	const fb = feedbackMsg !== null
 		? feedbackMsg
 		: "提示：输入 !hks 开关图鉴/存钱/捐币 · 聊天输入 !jk（或 !jk 数量 / !jk all）随时给女神酒池捐币！";
-	hud.SetDialogVariableStringForPlayer(slot, "codex_feedback", "c_fb", fb);
+	hud.SetDialogVariableStringForPlayer(slot, "codex_feedback", HUD_TEXT_KEY, fb);
 }
 
 function openCodexPanel(controller, slot, tabIdx = null) {
@@ -1538,17 +1577,10 @@ function openCodexPanel(controller, slot, tabIdx = null) {
 	const pawn = controller.GetPlayerPawn();
 	const s = sessions.ensure(pawn, controller, slot);
 	if (!s || s.isBot) return;
-	const hud = getShopHud();
+	const hud = getCodexHud();
 	if (!hud) return;
 	if (!s.isBot) s.vaultAcc = vault.resolveAccount(controller);
-	if (s.shopOpen) {
-		hud.SetHasClassForPlayer(slot, "shop_panel", "Hidden", true);
-		s.shopOpen = false;
-	}
-	if (s.adminOpen) {
-		hud.SetHasClassForPlayer(slot, "admin_panel", "Hidden", true);
-		s.adminOpen = false;
-	}
+	closeOtherMenus(slot, s, "codex");
 	if (tabIdx !== null) {
 		s.codexTab = tabIdx;
 		s.codexPage = 0;
@@ -1566,11 +1598,7 @@ function closeCodexPanel(controller, slot) {
 	if (slot === undefined && controller && controller.IsValid()) slot = controller.GetPlayerSlot();
 	if (slot === undefined) return;
 	const s = sessions.getBySlot(slot);
-	const hud = getShopHud();
-	if (hud) {
-		hud.SetHasClassForPlayer(slot, "codex_panel", "Hidden", true);
-		if (!s || (!s.shopOpen && !s.adminOpen)) hud.SetInputCaptureEnabled(slot, false);
-	}
+	hideMenu(getCodexHud(), slot, "codex_panel");
 	if (s) s.codexOpen = false;
 }
 
@@ -1591,7 +1619,7 @@ const ADMIN_EV_IDS = [
 function renderMikuButton(hud, slot) {
 	const on = roundState.mikuBannerOn;
 	hud.SetHasClassForPlayer(slot, "adm_miku_banner", "Active", on);
-	hud.SetDialogVariableStringForPlayer(slot, "adm_miku_label", "miku_label",
+	hud.SetDialogVariableStringForPlayer(slot, "adm_miku_label", HUD_TEXT_KEY,
 		on ? "米库邀约 · 关闭横幅" : "米库邀约 · 开启横幅 30s");
 }
 
@@ -1610,12 +1638,12 @@ function setMikuBanner(on, feedback = "") {
 		});
 	}
 	if (feedback) {
-		const shop = getShopHud();
-		if (!shop) return true;
+		const admin = getAdminHud();
+		if (!admin) return true;
 		for (const [slot, s] of sessions.bySlot) {
 			if (!s.adminOpen) continue;
-			renderMikuButton(shop, slot);
-			shop.SetDialogVariableStringForPlayer(slot, "admin_feedback", "adm_fb", feedback);
+			renderMikuButton(admin, slot);
+			admin.SetDialogVariableStringForPlayer(slot, "admin_feedback", HUD_TEXT_KEY, feedback);
 		}
 	}
 	return true;
@@ -1624,7 +1652,7 @@ function setMikuBanner(on, feedback = "") {
 function renderAdminPanel(slot, feedbackMsg = null) {
 	const s = sessions.getBySlot(slot);
 	if (!s) return;
-	const hud = getShopHud();
+	const hud = getAdminHud();
 	if (!hud) return;
 	const evTag = roundState.encounter ? roundState.encounter.tag : "普通回合";
 	const winSec = roundState.isHumanWindowOpen()
@@ -1633,7 +1661,7 @@ function renderAdminPanel(slot, feedbackMsg = null) {
 	hud.SetDialogVariableStringForPlayer(
 		slot,
 		"admin_status",
-		"adm_stat",
+		HUD_TEXT_KEY,
 		`当前奇遇：${evTag} · 酒池：${donatePool.total}(${donatePool.tier}档) · 人类商店：${winSec}`
 	);
 	const curEv = roundState.encounter?.id || "none";
@@ -1646,7 +1674,7 @@ function renderAdminPanel(slot, feedbackMsg = null) {
 	const fb = feedbackMsg !== null
 		? feedbackMsg
 		: "管理员控制台已就绪：点击任意按钮立即对全场生效（按右上角关闭退出）";
-	hud.SetDialogVariableStringForPlayer(slot, "admin_feedback", "adm_fb", fb);
+	hud.SetDialogVariableStringForPlayer(slot, "admin_feedback", HUD_TEXT_KEY, fb);
 }
 
 function openAdminPanel(controller, slot) {
@@ -1655,16 +1683,9 @@ function openAdminPanel(controller, slot) {
 	const pawn = controller.GetPlayerPawn();
 	const s = sessions.ensure(pawn, controller, slot);
 	if (!s || s.isBot) return;
-	const hud = getShopHud();
+	const hud = getAdminHud();
 	if (!hud) return;
-	if (s.shopOpen) {
-		hud.SetHasClassForPlayer(slot, "shop_panel", "Hidden", true);
-		s.shopOpen = false;
-	}
-	if (s.codexOpen) {
-		hud.SetHasClassForPlayer(slot, "codex_panel", "Hidden", true);
-		s.codexOpen = false;
-	}
+	closeOtherMenus(slot, s, "admin");
 	s.adminOpen = true;
 	renderAdminPanel(slot);
 	hud.SetHasClassForPlayer(slot, "admin_panel", "Hidden", false);
@@ -1675,15 +1696,11 @@ function closeAdminPanel(controller, slot) {
 	if (slot === undefined && controller && controller.IsValid()) slot = controller.GetPlayerSlot();
 	if (slot === undefined) return;
 	const s = sessions.getBySlot(slot);
-	const hud = getShopHud();
-	if (hud) {
-		hud.SetHasClassForPlayer(slot, "admin_panel", "Hidden", true);
-		if (!s || (!s.shopOpen && !s.codexOpen)) hud.SetInputCaptureEnabled(slot, false);
-	}
+	hideMenu(getAdminHud(), slot, "admin_panel");
 	if (s) s.adminOpen = false;
 }
 
-/** 单面板 Per-Player 渲染器（每个 slot 独立读写同一组面板 ID） */
+/** 玩家 HUD 渲染器（每个 slot 独立读写同一组面板 ID） */
 function renderPromptForSlot(hud, s, isAliveHuman, isAliveZombie) {
 	const humanOk = roundState.isHumanWindowOpen();
 	let show = false;
@@ -1701,7 +1718,7 @@ function renderPromptForSlot(hud, s, isAliveHuman, isAliveZombie) {
 	}
 	if (show && s.hudCache.promptText !== text) {
 		s.hudCache.promptText = text;
-		hud.SetDialogVariableStringForPlayer(s.slot, "hks_prompt_text", "hks_hint", text);
+		hud.SetDialogVariableStringForPlayer(s.slot, "hks_prompt_text", HUD_TEXT_KEY, text);
 	}
 }
 
@@ -1728,13 +1745,13 @@ function renderPlayerHud(controller, slot) {
 
 	if (s.hudCache.coins !== s.wallet.balance) {
 		s.hudCache.coins = s.wallet.balance;
-		hud.SetDialogVariableStringForPlayer(slot, "wallet_coins", "coins", String(s.wallet.balance));
+		hud.SetDialogVariableStringForPlayer(slot, "wallet_coins", HUD_TEXT_KEY, String(s.wallet.balance));
 	}
 
 	const augStr = s.ownedSummary();
 	if (s.hudCache.augments !== augStr) {
 		s.hudCache.augments = augStr;
-		hud.SetDialogVariableStringForPlayer(slot, "wallet_augments", "augments", augStr);
+		hud.SetDialogVariableStringForPlayer(slot, "wallet_augments", HUD_TEXT_KEY, augStr);
 		hud.SetHasClassForPlayer(slot, "wallet_augments", "Hidden", augStr === "");
 	}
 
@@ -1742,7 +1759,7 @@ function renderPlayerHud(controller, slot) {
 	const noteStr = payout && s.statusNote ? `${s.statusNote}\n${payout}` : payout || s.statusNote || "";
 	if (s.hudCache.note !== noteStr) {
 		s.hudCache.note = noteStr;
-		hud.SetDialogVariableStringForPlayer(slot, "wallet_note", "note", noteStr);
+		hud.SetDialogVariableStringForPlayer(slot, "wallet_note", HUD_TEXT_KEY, noteStr);
 		hud.SetHasClassForPlayer(slot, "wallet_note", "Hidden", noteStr === "");
 	}
 }
@@ -2053,13 +2070,13 @@ function handleDonateCoins(player, slot, amountSpec, source = "chat") {
 	const s = sessions.ensure(pawn, player, slot);
 	if (!s || s.isBot) return;
 	const showErr = (msg) => {
-		const hud = getShopHud();
+		const hud = source === "codex" ? getCodexHud() : getShopHud();
 		if (!hud) return;
 		if (source === "shop") {
 			s.lastFeedback = msg;
-			hud.SetDialogVariableStringForPlayer(slot, "feedback_text", "feedback", msg);
+			hud.SetDialogVariableStringForPlayer(slot, "feedback_text", HUD_TEXT_KEY, msg);
 		} else if (source === "codex") {
-			hud.SetDialogVariableStringForPlayer(slot, "codex_feedback", "c_fb", msg);
+			hud.SetDialogVariableStringForPlayer(slot, "codex_feedback", HUD_TEXT_KEY, msg);
 		}
 	};
 	const team = (pawn && pawn.IsValid()) ? pawn.GetTeamNumber() : player.GetTeamNumber();
@@ -2112,44 +2129,26 @@ function handleDonateCoins(player, slot, amountSpec, source = "chat") {
 	const nxt = donatePool.nextInfo();
 	const nextStr = nxt ? `距下档(${nxt.need})还差 ${Math.max(0, nxt.need - donatePool.total)} 币` : "已满级四档";
 	const okMsg = `梵·醺儿：「感谢投喂 ${amount} 硬币！酒池累计 ${donatePool.total} 币（${nextStr}）♪」`;
-	const hud = getShopHud();
-	if (source === "shop") {
-		if (newTier > oldTier) {
-			renderShopPanel(slot, okMsg);
-		} else {
+	if (source === "shop" || (source === "chat" && s.shopOpen)) {
+		if (newTier > oldTier) renderShopPanel(slot, okMsg);
+		else {
 			renderShopBalanceQuick(slot);
-			if (hud) {
-				s.lastFeedback = okMsg;
-				hud.SetDialogVariableStringForPlayer(slot, "feedback_text", "feedback", okMsg);
-			}
+			s.lastFeedback = okMsg;
+			getShopHud()?.SetDialogVariableStringForPlayer(slot, "feedback_text", HUD_TEXT_KEY, okMsg);
 		}
-	} else if (source === "codex") {
+	}
+	if (source === "codex" || (source === "chat" && s.codexOpen)) {
+		const hud = getCodexHud();
 		if (hud) {
 			renderCodexDonateBar(slot, s, hud);
 			renderCodexBankBar(slot, s, hud);
-			hud.SetDialogVariableStringForPlayer(slot, "codex_feedback", "c_fb", okMsg);
+			hud.SetDialogVariableStringForPlayer(slot, "codex_feedback", HUD_TEXT_KEY, okMsg);
 		}
-	} else {
-		if (s.shopOpen) {
-			if (newTier > oldTier) renderShopPanel(slot, okMsg);
-			else {
-				renderShopBalanceQuick(slot);
-				if (hud) {
-					s.lastFeedback = okMsg;
-					hud.SetDialogVariableStringForPlayer(slot, "feedback_text", "feedback", okMsg);
-				}
-			}
-		}
-		if (s.codexOpen && hud) {
-			renderCodexDonateBar(slot, s, hud);
-			renderCodexBankBar(slot, s, hud);
-			hud.SetDialogVariableStringForPlayer(slot, "codex_feedback", "c_fb", okMsg);
-		}
-		if (newTier === oldTier) {
-			s.statusNote = `已捐 ${amount} 币 · 酒池 ${donatePool.total}`;
-			sessions.markHudDirty(slot, s);
-			renderPlayerHud(player, slot);
-		}
+	}
+	if (source === "chat" && newTier === oldTier) {
+		s.statusNote = `已捐 ${amount} 币 · 酒池 ${donatePool.total}`;
+		sessions.markHudDirty(slot, s);
+		renderPlayerHud(player, slot);
 	}
 }
 
@@ -2404,7 +2403,7 @@ function renderShopPanel(slot, feedbackMsg) {
 	const isZm = s.team === TEAM_T;
 	const evTag = roundState.encounter ? ` · ★奇遇：${roundState.encounter.tag}` : "";
 	const donTag = (!isZm && donatePool.tier > 0) ? ` · 酒池${donatePool.tier}档` : "";
-	hud.SetDialogVariableStringForPlayer(slot, "balance_label", "coins", String(s.wallet.balance));
+	hud.SetDialogVariableStringForPlayer(slot, "balance_label", HUD_TEXT_KEY, String(s.wallet.balance));
 	// 只统计已完成的三选一。赠卡不占槽，僵尸首张免费卡占一槽。
 	const freeSlot = isZm && s.freeOfferUsed ? 1 : 0;
 	const pendingBuy = s.picking && (!isZm || s.freeOfferUsed) ? 1 : 0;
@@ -2418,7 +2417,7 @@ function renderShopPanel(slot, feedbackMsg) {
 	hud.SetDialogVariableStringForPlayer(
 		slot,
 		"slot_info",
-		"slot_info",
+		HUD_TEXT_KEY,
 		(isZm ? `僵尸海克斯 · 已选 ${usedSlots}/${zmCap} 个${zmCapHint}` : `人类海克斯 · 已选 ${usedSlots}/${ctMax} 个`) + donTag + evTag
 	);
 	hud.SetHasClassForPlayer(slot, "weapon_box", "Hidden", isZm);
@@ -2429,7 +2428,7 @@ function renderShopPanel(slot, feedbackMsg) {
 		hud.SetDialogVariableStringForPlayer(
 			slot,
 			"inf_pity_lbl",
-			"inf_pity_lbl",
+			HUD_TEXT_KEY,
 			hasFullInf ? "已拥有无限子弹" : `购买无限子弹（${price} 硬币）`
 		);
 		hud.SetHasClassForPlayer(
@@ -2444,7 +2443,7 @@ function renderShopPanel(slot, feedbackMsg) {
 	hud.SetDialogVariableStringForPlayer(
 		slot,
 		"wep_price_label",
-		"wep_price",
+		HUD_TEXT_KEY,
 		roundState.encounter?.id === "half_price" ? `${wepPrice} 硬币 / 把（半价）` : `${wepPrice} 硬币 / 把`
 	);
 
@@ -2466,8 +2465,8 @@ function renderShopPanel(slot, feedbackMsg) {
 			: (isZm
 				? "僵尸 5:3:2（银50% / 金30% / 彩20%）· 僵尸半价 · 每次刷新翻倍（无封顶）"
 				: `${donatePool.humanOdds().label} · 已选不重复 · 15币起每次翻倍（无封顶）`);
-		hud.SetDialogVariableStringForPlayer(slot, "reroll_hint", "rr_hint", hint);
-		hud.SetDialogVariableStringForPlayer(slot, "reroll_all_lbl", "rr_all", aLbl);
+		hud.SetDialogVariableStringForPlayer(slot, "reroll_hint", HUD_TEXT_KEY, hint);
+		hud.SetDialogVariableStringForPlayer(slot, "reroll_all_lbl", HUD_TEXT_KEY, aLbl);
 		hud.SetHasClassForPlayer(slot, "hex_reroll_all", "Disabled", !canAll);
 
 		for (let i = 0; i < 3; i++) {
@@ -2480,12 +2479,12 @@ function renderShopPanel(slot, feedbackMsg) {
 			setExclusiveClass(hud, slot, `card_tier_${i}`, BADGE_TIER_CLASSES, st.badgeCls);
 			setExclusiveClass(hud, slot, `card_emb_${i}`, EMB_TIER_CLASSES, st.embCls);
 			setExclusiveClass(hud, slot, `hex_pick_${i}`, PICK_TIER_CLASSES, st.pickCls);
-			hud.SetDialogVariableStringForPlayer(slot, `card_tier_${i}`, "tier", st.label);
-			hud.SetDialogVariableStringForPlayer(slot, `card_tag_${i}`, "tag", card.tag);
-			hud.SetDialogVariableStringForPlayer(slot, `card_icon_${i}`, "icon", card.icon);
-			hud.SetDialogVariableStringForPlayer(slot, `card_name_${i}`, "name", card.name);
-			hud.SetDialogVariableStringForPlayer(slot, `card_desc_${i}`, "desc", card.desc);
-			hud.SetDialogVariableStringForPlayer(slot, `card_reroll_lbl_${i}`, "rr", sLbl);
+			hud.SetDialogVariableStringForPlayer(slot, `card_tier_${i}`, HUD_TEXT_KEY, st.label);
+			hud.SetDialogVariableStringForPlayer(slot, `card_tag_${i}`, HUD_TEXT_KEY, card.tag);
+			hud.SetDialogVariableStringForPlayer(slot, `card_icon_${i}`, HUD_TEXT_KEY, card.icon);
+			hud.SetDialogVariableStringForPlayer(slot, `card_name_${i}`, HUD_TEXT_KEY, card.name);
+			hud.SetDialogVariableStringForPlayer(slot, `card_desc_${i}`, HUD_TEXT_KEY, card.desc);
+			hud.SetDialogVariableStringForPlayer(slot, `card_reroll_lbl_${i}`, HUD_TEXT_KEY, sLbl);
 			hud.SetHasClassForPlayer(slot, `hex_reroll_${i}`, "Disabled", !canSingle);
 		}
 	} else {
@@ -2494,13 +2493,13 @@ function renderShopPanel(slot, feedbackMsg) {
 		hud.SetDialogVariableStringForPlayer(
 			slot,
 			"picked_title",
-			"picked_title",
+			HUD_TEXT_KEY,
 			owned ? "本轮海克斯已激活！" : (isZm ? "本轮海克斯已选定！" : "人类海克斯购买区")
 		);
 		hud.SetDialogVariableStringForPlayer(
 			slot,
 			"picked_owned_text",
-			"owned",
+			HUD_TEXT_KEY,
 			owned
 				? `当前已激活：${owned}`
 				: (isZm
@@ -2514,13 +2513,13 @@ function renderShopPanel(slot, feedbackMsg) {
 		if (s.extraPurchases >= maxExtraBuys(s)) {
 			const lockedBeforeBoss = isZm && !roundState.bossStarted && s.extraPurchases < (CFG.ZM_BUY_COSTS.length + slotBonus);
 			const maxLbl = lockedBeforeBoss ? "Boss战后解锁后3张" : (isZm ? "本局加购已满" : "本局购买已满");
-			hud.SetDialogVariableStringForPlayer(slot, "extra_buy_lbl", "extra_lbl", maxLbl);
+			hud.SetDialogVariableStringForPlayer(slot, "extra_buy_lbl", HUD_TEXT_KEY, maxLbl);
 			hud.SetHasClassForPlayer(slot, "hex_buy_extra", "Disabled", true);
 		} else {
 			const buyLbl = cost === 0
 				? "免费开启海克斯"
 				: (!isZm && s.extraPurchases === 0 ? `购买海克斯 (${cost}币)` : `加买海克斯 (${cost}币)`);
-			hud.SetDialogVariableStringForPlayer(slot, "extra_buy_lbl", "extra_lbl", buyLbl);
+			hud.SetDialogVariableStringForPlayer(slot, "extra_buy_lbl", HUD_TEXT_KEY, buyLbl);
 			hud.SetHasClassForPlayer(slot, "hex_buy_extra", "Disabled", s.wallet.balance < cost);
 		}
 	}
@@ -2532,17 +2531,17 @@ function renderShopPanel(slot, feedbackMsg) {
 	const vBal = vault.getBalanceByAcc(s.vaultAcc);
 	const remainWd = Math.max(0, CFG.VAULT_WITHDRAW_ROUND_CAP - s.wallet.withdrawnThisRound);
 	const depNeed = Math.min(CFG.VAULT_DEPOSIT_STEP, Math.max(0, CFG.VAULT_CAP - vBal));
-	hud.SetDialogVariableStringForPlayer(slot, "bank_balance_label", "bank", String(vBal));
-	hud.SetDialogVariableStringForPlayer(slot, "bank_quota_label", "bank_hint", `存100/次 · 本回合可取：${remainWd}/${CFG.VAULT_WITHDRAW_ROUND_CAP}`);
-	hud.SetDialogVariableStringForPlayer(slot, "btn_lbl_deposit", "dep_lbl", vBal >= CFG.VAULT_CAP ? "已存满" : `存 ${depNeed}`);
-	hud.SetDialogVariableStringForPlayer(slot, "btn_lbl_withdraw", "wd_lbl", remainWd <= 0 ? "本局已取" : `取 ${Math.min(remainWd, vBal || remainWd)}`);
+	hud.SetDialogVariableStringForPlayer(slot, "bank_balance_label", HUD_TEXT_KEY, String(vBal));
+	hud.SetDialogVariableStringForPlayer(slot, "bank_quota_label", HUD_TEXT_KEY, `存100/次 · 本回合可取：${remainWd}/${CFG.VAULT_WITHDRAW_ROUND_CAP}`);
+	hud.SetDialogVariableStringForPlayer(slot, "btn_lbl_deposit", HUD_TEXT_KEY, vBal >= CFG.VAULT_CAP ? "已存满" : `存 ${depNeed}`);
+	hud.SetDialogVariableStringForPlayer(slot, "btn_lbl_withdraw", HUD_TEXT_KEY, remainWd <= 0 ? "本局已取" : `取 ${Math.min(remainWd, vBal || remainWd)}`);
 	hud.SetHasClassForPlayer(slot, "bank_deposit", "Disabled", !(vBal < CFG.VAULT_CAP && s.wallet.balance >= depNeed));
 	hud.SetHasClassForPlayer(slot, "bank_withdraw", "Disabled", !(remainWd > 0 && vBal > 0));
 	renderShopDonateBar(slot, s, hud);
 
 	if (feedbackMsg !== undefined) {
 		s.lastFeedback = feedbackMsg;
-		hud.SetDialogVariableStringForPlayer(slot, "feedback_text", "feedback", feedbackMsg);
+		hud.SetDialogVariableStringForPlayer(slot, "feedback_text", HUD_TEXT_KEY, feedbackMsg);
 	}
 }
 
@@ -2552,7 +2551,7 @@ function renderShopBalanceQuick(slot) {
 	const hud = getShopHud();
 	if (!hud) return;
 
-	hud.SetDialogVariableStringForPlayer(slot, "balance_label", "coins", String(s.wallet.balance));
+	hud.SetDialogVariableStringForPlayer(slot, "balance_label", HUD_TEXT_KEY, String(s.wallet.balance));
 	if (s.picking && s.offeredCards.length > 0) {
 		const sCost = singleRerollCost(s);
 		const aCost = allRerollCost(s);
@@ -2599,14 +2598,7 @@ function openShopPanel(pawn, controller, slot) {
 	}
 
 	// 注意：开面板不修改玩家移动类型，避免强制定身与僵尸免疫击退
-	if (s.codexOpen) {
-		hud.SetHasClassForPlayer(slot, "codex_panel", "Hidden", true);
-		s.codexOpen = false;
-	}
-	if (s.adminOpen) {
-		hud.SetHasClassForPlayer(slot, "admin_panel", "Hidden", true);
-		s.adminOpen = false;
-	}
+	closeOtherMenus(slot, s, "shop");
 	hud.SetHasClassForPlayer(slot, "shop_panel", "Hidden", false);
 	hud.SetInputCaptureEnabled(slot, true);
 	s.shopOpen = true;
@@ -2619,11 +2611,7 @@ function closeShopPanel(controller, slot) {
 	if (slot === undefined && controller && controller.IsValid()) slot = controller.GetPlayerSlot();
 	if (slot === undefined) return;
 	const s = sessions.getBySlot(slot);
-	const hud = getShopHud();
-	if (hud) {
-		hud.SetHasClassForPlayer(slot, "shop_panel", "Hidden", true);
-		if (!s || (!s.codexOpen && !s.adminOpen)) hud.SetInputCaptureEnabled(slot, false);
-	}
+	hideMenu(getShopHud(), slot, "shop_panel");
 	if (s) s.shopOpen = false;
 	if (controller && controller.IsValid()) renderPlayerHud(controller, slot);
 }
@@ -3719,7 +3707,7 @@ const scheduler = {
 				if (s && !s.isBot && s.controller && s.controller.IsValid() && s.controller.IsConnected()) {
 					renderPlayerHud(s.controller, slot);
 					if (s.shopOpen) renderShopBalanceQuick(slot);
-					if (s.codexOpen) renderCodexBankBar(slot, s, getShopHud());
+					if (s.codexOpen) renderCodexBankBar(slot, s, getCodexHud());
 					processed++;
 					if (processed >= CFG.HUD_BATCH_PER_TICK) break;
 				}
@@ -3825,6 +3813,8 @@ const scheduler = {
 				sessions.invalidateAllHudCaches();
 			}
 			if (cachedShopHud && !cachedShopHud.IsValid()) cachedShopHud = null;
+			if (cachedCodexHud && !cachedCodexHud.IsValid()) cachedCodexHud = null;
+			if (cachedAdminHud && !cachedAdminHud.IsValid()) cachedAdminHud = null;
 			if (cachedSpeedMod && !cachedSpeedMod.IsValid()) { cachedSpeedMod = null; speedModSpawnTried = false; }
 			for (const set of [
 				sessions.fullInfAmmo, sessions.partialInfAmmo, sessions.halfAmmo,
@@ -3934,7 +3924,7 @@ Instance.OnScriptInput("bar_boss_started", () => {
 		if (!c || !c.IsValid() || !c.IsConnected()) continue;
 		if (s.shopOpen) renderShopPanel(slot, "梵·醺儿：「Boss 战打响啦！僵尸最后 3 个海克斯槽位已解锁♪」");
 		if (hud) {
-			hud.SetDialogVariableStringForPlayer(slot, "bar_toast_text", "toast_msg", "【僵尸海克斯解锁】Boss 战已开始！现已解锁最后 3 个海克斯槽位！");
+			hud.SetDialogVariableStringForPlayer(slot, "bar_toast_text", HUD_TEXT_KEY, "【僵尸海克斯解锁】Boss 战已开始！现已解锁最后 3 个海克斯槽位！");
 			for (const cls of TOAST_CLASSES) hud.SetHasClassForPlayer(slot, "bar_toast", cls, cls === "ToastPrism");
 			hud.SetHasClassForPlayer(slot, "bar_toast", "Hidden", false);
 			zmNotified = true;
@@ -4021,7 +4011,7 @@ function adminGrantCoins(teamFilter, amount, adminName) {
 		sessions.markHudDirty(slot, s);
 		if (s.shopOpen) renderShopBalanceQuick(slot);
 		if (s.codexOpen) {
-			const hud = getShopHud();
+			const hud = getCodexHud();
 			if (hud) {
 				renderCodexDonateBar(slot, s, hud);
 				renderCodexBankBar(slot, s, hud);
@@ -4040,7 +4030,7 @@ function handleAdminAction(player, slot, s, id) {
 	if (id === "adm_miku_banner") {
 		const on = !roundState.mikuBannerOn;
 		if (!setMikuBanner(on, on ? "米库邀约已向全场显示，30 秒后自动收起。" : "米库邀约横幅已关闭。")) {
-			getShopHud()?.SetDialogVariableStringForPlayer(slot, "admin_feedback", "adm_fb", "找不到玩家 HUD，无法开启横幅。");
+			getAdminHud()?.SetDialogVariableStringForPlayer(slot, "admin_feedback", HUD_TEXT_KEY, "找不到玩家 HUD，无法开启横幅。");
 		}
 		return;
 	}
@@ -4227,32 +4217,7 @@ function handleAdminAction(player, slot, s, id) {
 // ============================================================================
 //  12. 商店面板点击事件（面板由 Shift+F 与地图商店按钮开关）
 // ============================================================================
-Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
-	if (!player || !player.IsValid()) return;
-	const shopHud = getShopHud();
-	if (!shopHud || layout !== shopHud) return;
-	const slot = player.GetPlayerSlot();
-	const s = sessions.getBySlot(slot);
-	if (!s) return;
-
-	const id = String(buttonId || "");
-	if (id === "close_shop") {
-		closeShopPanel(player, slot);
-		return;
-	}
-	if (id === "close_codex") {
-		closeCodexPanel(player, slot);
-		return;
-	}
-	if (id === "close_admin") {
-		closeAdminPanel(player, slot);
-		return;
-	}
-	if (id.startsWith("adm_")) {
-		if (!s.adminOpen) return;
-		handleAdminAction(player, slot, s, id);
-		return;
-	}
+function handleCodexAction(player, slot, s, id) {
 	if (id.startsWith("codex_tab_")) {
 		const tabIdx = parseInt(id.slice("codex_tab_".length), 10);
 		if (!isNaN(tabIdx)) renderCodexPanel(slot, tabIdx, 0);
@@ -4303,6 +4268,35 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 		renderPlayerHud(player, slot);
 		return;
 	}
+}
+
+Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
+	if (!player || !player.IsValid()) return;
+	if (!layout) return;
+	const slot = player.GetPlayerSlot();
+	const s = sessions.getBySlot(slot);
+	if (!s) return;
+	const id = String(buttonId || "");
+
+	// 只接收该玩家当前打开的实体发来的按钮事件，丢弃切换前的迟到点击。
+	if (id === "close_admin" || id.startsWith("adm_")) {
+		if (!s.adminOpen || layout !== getAdminHud()) return;
+		if (id === "close_admin") closeAdminPanel(player, slot);
+		else handleAdminAction(player, slot, s, id);
+		return;
+	}
+	if (id === "close_codex" || id.startsWith("codex_")) {
+		if (!s.codexOpen || layout !== getCodexHud()) return;
+		if (id === "close_codex") closeCodexPanel(player, slot);
+		else handleCodexAction(player, slot, s, id);
+		return;
+	}
+	if (!s.shopOpen || layout !== getShopHud()) return;
+	const shopHud = layout;
+	if (id === "close_shop") {
+		closeShopPanel(player, slot);
+		return;
+	}
 
 	const pawn = player.GetPlayerPawn();
 	const team = pawn && pawn.IsValid() ? pawn.GetTeamNumber() : -1;
@@ -4325,7 +4319,7 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 			const error = foresightError(s);
 			if (error) {
 				s.lastFeedback = error;
-				shopHud.SetDialogVariableStringForPlayer(slot, "feedback_text", "feedback", error);
+				shopHud.SetDialogVariableStringForPlayer(slot, "feedback_text", HUD_TEXT_KEY, error);
 				return;
 			}
 		}
@@ -4352,7 +4346,7 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 				shopHud.SetDialogVariableStringForPlayer(
 					slot,
 					"feedback_text",
-					"feedback",
+					HUD_TEXT_KEY,
 					`梵·醺儿：「防卡顿冷却中，请 ${(s.rerollCdUntil - now).toFixed(1)} 秒后再刷新哦～」`
 				);
 				return;
@@ -4390,7 +4384,7 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 				shopHud.SetDialogVariableStringForPlayer(
 					slot,
 					"feedback_text",
-					"feedback",
+					HUD_TEXT_KEY,
 					`梵·醺儿：「防卡顿冷却中，请 ${(s.rerollCdUntil - now).toFixed(1)} 秒后再刷新哦～」`
 				);
 				return;
@@ -4959,16 +4953,18 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
 			pHud.SetHasClassForPlayer(playerSlot, "hks_prompt", "Hidden", true);
 			pHud.SetHasClassForPlayer(playerSlot, "bar_toast", "Hidden", true);
 		}
-		const sHud = getShopHud();
-		if (sHud) {
-			sHud.SetHasClassForPlayer(playerSlot, "shop_panel", "Hidden", true);
-			sHud.SetHasClassForPlayer(playerSlot, "codex_panel", "Hidden", true);
-			sHud.SetHasClassForPlayer(playerSlot, "admin_panel", "Hidden", true);
-			sHud.SetInputCaptureEnabled(playerSlot, false);
-		}
 	} catch (e) {
 		cachedPlayerHud = null;
-		cachedShopHud = null;
+	}
+	// 槽位将被新玩家复用，逐个释放输入并清除该槽的菜单状态。
+	for (const [hud, panelId] of [[getShopHud(), "shop_panel"], [getCodexHud(), "codex_panel"], [getAdminHud(), "admin_panel"]]) {
+		if (!hud) continue;
+		try {
+			hideMenu(hud, playerSlot, panelId);
+			hud.ResetForPlayer?.(playerSlot);
+		} catch (e) {
+			Console.Log("[BarHks] 清理离线玩家面板失败 " + panelId + " / " + playerSlot);
+		}
 	}
 	if (vault.dirty) vault.flush(true);
 	scheduler.sleepIfIdle();
@@ -5000,6 +4996,8 @@ Instance.OnBeginRoundRestart(() => {
 	closeAllPanels();
 	cachedPlayerHud = null;
 	cachedShopHud = null;
+	cachedCodexHud = null;
+	cachedAdminHud = null;
 	cachedSpeedMod = null;
 	speedModSpawnTried = false;
 	cachedDashSfxEnt = null;
@@ -5030,6 +5028,8 @@ Instance.OnRoundStart(() => {
 	hideAllHudToasts();
 	cachedPlayerHud = null;
 	cachedShopHud = null;
+	cachedCodexHud = null;
+	cachedAdminHud = null;
 	cachedSpeedMod = null;
 	speedModSpawnTried = false;
 	cachedDashSfxEnt = null;
@@ -5584,4 +5584,4 @@ Instance.OnActivate(() => {
 
 roundState.humanDeadline = Instance.GetGameTime() + CFG.HUMAN_WINDOW_SEC;
 scheduler.wake();
-Console.Log(`[BarHks] 梵·醺儿的酒诡海克斯（原创架构 · 单面板HUD · ${CFG.SHOTS_PER_COIN_BASE}次命中1币 · 无定身 · 僵尸复活三段保留）已加载。`);
+Console.Log(`[BarHks] 梵·醺儿的酒诡海克斯（原创架构 · 分面板HUD · ${CFG.SHOTS_PER_COIN_BASE}次命中1币 · 无定身 · 僵尸复活三段保留）已加载。`);
