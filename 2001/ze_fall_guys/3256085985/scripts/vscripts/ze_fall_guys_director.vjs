@@ -17,8 +17,8 @@ import { Instance, Entities } from "cs_script/point_script";
  */
 
 const DEBUG = false;
-const VERSION = "1.5";
-const FIX_DATE = "18.12.2026";
+const VERSION = "1.6";
+const FIX_DATE = "19.12.2026";
 
 const TEAM_T = 2;
 const TEAM_CT = 3;
@@ -119,7 +119,12 @@ const CFG = {
     /* Levels 2 and 3 run two pass modes followed by zm+. */
     CASE_LVLS: "case_lvls",         // Send FireUser1 for each selection, including the first.
     LVL_PASS_EXCLUDE: [3, 7],       // Exclude Crazy Rock and KZ from levels 2 and 3.
-    LVL_PASS_QUOTA: 0.70,           // Keeping 70% per course leaves about half the team after two courses.
+    LVL_PASS_CAP: 0.75,             // First course and absolute quota ceiling.
+    LVL_PASS_TARGET: 0.67,          // Second course, relative to both teams combined.
+    LVL_PASS_GRACE: 0.60,           // Slow decay until enough CTs qualify.
+    LVL_PASS_EARLY_LEAK: 0.28,
+    LVL_PASS_LEAK: 0.65,            // Scale time-based decay only on levels 2 and 3.
+    LVL_PASS_FINISH_SHARE: 0.35,    // Pressure spent if the CT quota and all starting zombies finish.
     LVL_ZM_MODE: { 2: 11, 3: 10 },  // Final zm+ mode for each level (Zombie Rocket or Zombie Bullsquid)
 
     /* Course coins for pass modes only */
@@ -1073,6 +1078,7 @@ const S = {
     D: 1,
     hurtLast: -1,
     quota: 1,
+    passPlayers: 0,
     ctStart: 0,
     zStart: 0,
 
@@ -1735,6 +1741,7 @@ function BeginPressure(now) {
         S.quota = 0;
         S.D = 1;
     } else {
+        S.passPlayers = IsLevelPass() ? CountPassPlayers(teams) : 0;
         S.quota = ComputeQuota(teams.ct, S.slot);
         S.P0 = Math.max(1, CFG.P_CT * teams.ct + CFG.P_Z * teams.z);
         S.P = S.P0;
@@ -1806,16 +1813,36 @@ function PrepWait() {
     return CFG.PREP_TIME;
 }
 
+function IsLevelPass() {
+    return (S.level === 2 || S.level === 3) && S.type === "pass";
+}
+
+// Snapshot both teams once per course, including players waiting to respawn.
+function CountPassPlayers(teams) {
+    const slots = new Set();
+    for (const c of Instance.FindEntitiesByClass("cs_player_controller") || []) {
+        if (!EntValid(c) || c.IsConnected?.() === false) continue;
+        const team = TeamOf(c);
+        if (team !== TEAM_CT && team !== TEAM_T) continue;
+        const slot = c.GetPlayerSlot();
+        if (slot >= 0) slots.add(slot);
+    }
+    return Math.max(teams.ct + teams.z, slots.size);
+}
+
 function ComputeQuota(ct, slot) {
+    if (IsLevelPass()) {
+        const total = S.passPlayers;
+        const cap = Math.max(1, Math.floor(total * CFG.LVL_PASS_CAP));
+        const goal = S.lvlStep === 0 ? cap : Math.round(total * CFG.LVL_PASS_TARGET);
+        return Math.min(ct, cap, goal);
+    }
+
     // Use the round slot to determine the quota independently of the mode ID.
     const pos = (S.roundSlot > 0) ? S.roundSlot : slot;
     const idx = clamp(pos - 1, 0, CFG.SURVIVAL.length - 1);
 
-    // On levels 2 and 3, preserve roughly half the team across two pass modes.
-    // The per-mode survival ratio is sqrt(0.5), approximately 0.70.
-    // Finish closes the mode once enough players qualify.
-    // Infect remaining players without forcing a team balance.
-    const base = (S.level >= 2) ? CFG.LVL_PASS_QUOTA : CFG.SURVIVAL[idx];
+    const base = CFG.SURVIVAL[idx];
 
     // Allow a mode-specific survivor ratio.
     const rate = (S.def && typeof S.def.quota === "number" && S.def.quota > 0)
@@ -1998,8 +2025,14 @@ function NormD() {
     return clamp((S.D - CFG.D_MIN) / Math.max(0.001, CFG.D_MAX - CFG.D_MIN), 0, 1);
 }
 
-function FinishCost() {
-    return Math.max(CFG.FINISH_COST_MIN, Math.round(S.P0 * CFG.FINISH_COST_PCT));
+function FinishCost(zombie = false) {
+    if (IsLevelPass()) {
+        // Keep fractional costs so a large team cannot drain the bar in a few finishes.
+        const weight = Math.max(1, S.quota + S.zStart * CFG.Z_FINISH_MULT);
+        return S.P0 * CFG.LVL_PASS_FINISH_SHARE * (zombie ? CFG.Z_FINISH_MULT : 1) / weight;
+    }
+    const cost = Math.max(CFG.FINISH_COST_MIN, Math.round(S.P0 * CFG.FINISH_COST_PCT));
+    return zombie ? Math.round(cost * CFG.Z_FINISH_MULT) : cost;
 }
 
 function TickMode(now, dt) {
@@ -2045,9 +2078,11 @@ function TickMode(now, dt) {
 
     /* 3. Time-based decay guarantees that the mode ends. */
     const phase = clamp(t / Math.max(1, S.modeTime), 0, 1.2);
+    const earlyPass = IsLevelPass() && S.finished.size < S.passPlayers * CFG.LVL_PASS_GRACE;
     const leak = (S.P0 / Math.max(1, S.modeTime))
         * (CFG.LEAK_BASE + CFG.LEAK_Q * phase * phase)
-        * (1 + CFG.LEAK_DMUL * (S.D - 1));
+        * (1 + CFG.LEAK_DMUL * (S.D - 1))
+        * (earlyPass ? CFG.LVL_PASS_EARLY_LEAK : IsLevelPass() ? CFG.LVL_PASS_LEAK : 1);
     S.P = Math.max(0, S.P - leak * dt);
 
     /* 4. Surges */
@@ -2210,7 +2245,7 @@ function HandleLoss(pawn) {
 
         S.zLost.add(zSlot);
 
-        const zCost = Math.round(FinishCost() * CFG.Z_FINISH_MULT);
+        const zCost = FinishCost(true);
         S.P = Math.max(0, S.P - zCost);
 
         Log("зомби выбыл (зона): " + PlayerName(pawn) + " (слот " + zSlot + "), -" +
@@ -2267,7 +2302,7 @@ function HandleFinish(pawn) {
         if (S.zFinished.has(slot)) return;
 
         S.zFinished.add(slot);
-        const zCost = Math.round(FinishCost() * CFG.Z_FINISH_MULT);
+        const zCost = FinishCost(true);
         S.P = Math.max(0, S.P - zCost);
 
         if (S.excluded.has(slot)) return;
@@ -2338,7 +2373,7 @@ function HandleFinish(pawn) {
     rec.controller = pawn.GetPlayerController();
     S.order.push(rec);
 
-    Banner("#" + place + " " + rec.name + "  -" + cost + " " + Txt().pts);
+    Banner("#" + place + " " + rec.name + "  -" + Math.round(cost * 10) / 10 + " " + Txt().pts);
     Log("финиш #" + place + ": " + rec.name + " (слот " + slot + "), P=" + Math.round(S.P) +
         ", место в списке " + rec.place);
 
