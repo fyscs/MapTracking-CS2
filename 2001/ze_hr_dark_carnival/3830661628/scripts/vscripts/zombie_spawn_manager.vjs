@@ -20,6 +20,7 @@ let activatePtps = [];
 let isZombat = false;
 let isZombatInfinity = false;
 let zombatDelayTaskId = 0;
+let isTankMode = false;
 
 Instance.OnScriptInput("Activate", () => {
     allPtps = Entities.FindByName("m*_zombie_spawn*ptp_cs2_ze");
@@ -43,6 +44,21 @@ Instance.OnScriptInput("Spawn", (inputData) => {
 
 Instance.OnScriptInput("Zombat(10)", () => Zombat(10));
 Instance.OnScriptInput("Zombat(15)", () => Zombat(15));
+
+Instance.OnScriptInput("TankDefendOn", () => {
+    isTankMode = true;
+    Console.ServerCommand("zr_respawn_delay 999");
+});
+Instance.OnScriptInput("TankDefendOff", () => {
+    isTankMode = false;
+    for (const player of /** @type {CSPlayerPawn[]} */ (Entities.FindByClass("player"))) {
+        if (player.IsValid() && player.GetTeamNumber() === 2 && !player.IsAlive()) {
+            player.Reset();
+            player.Teleport({ position: { x: 0, y: 0, z: -3568 } });
+        }
+    }
+    Console.ServerCommand("zr_respawn_delay 5");
+});
 
 /**
  * 尸潮
@@ -125,6 +141,7 @@ function Main() {
  * 设置僵尸复活间隔
  */
 function ApplyRespawnDelay() {
+    if (isTankMode) return;
     if (isZombatInfinity || isZombat) {
         Console.ServerCommand("zr_respawn_delay " + CONFIG.ZOMBAT_RESPAWN_DELAY);
         return;

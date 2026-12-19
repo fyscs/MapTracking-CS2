@@ -1975,6 +1975,22 @@
         "param": "StartTeleport",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!self",
+        "input": "Disable",
+        "param": "",
+        "delay": 30,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]start_human_nuke",
+        "input": "Enable",
+        "param": "",
+        "delay": 30,
+        "limit": 1
       }
     ]
   },
@@ -5070,5 +5086,34 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "599"
+  },
+  {
+    "thinkalways": "0",
+    "damageforce": "0.000000 0.000000 0.000000",
+    "nodmgforce": "0",
+    "forgivedelay": "3.000000",
+    "damagemodel": "0",
+    "damagetype": "0",
+    "damagecap": "20",
+    "damage": "9999",
+    "master": "",
+    "filtername": "",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]start_human_nuke",
+    "classname": "trigger_hurt",
+    "origin": "0.000000 -0.000031 -3792.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "600",
+    "model": "maps/ze_hr_dark_carnival/entities/start_human_nuke_600.vmdl"
   }
 ]

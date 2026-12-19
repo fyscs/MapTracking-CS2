@@ -14,12 +14,14 @@ const infectedTypes = ["Spitter", "Boomer", "Smoker", "Hunter", "Jockey", "Charg
 const CONFIG = {
     INFECTED_INTERVAL_BASE: 25,
     INFECTED_INTERVAL_DECAY_PER_PLAYER: 0.1,
+    INFECTED_INTERVAL_DECAY_PER_HUMAN: 0.3,
+    MIN_INFECTED_INTERVAL: 5,
     MAX_INFECTED_BASE: 5,
     MAX_INFECTED_ADDTIONAL_PER_PLAYER: 0.1
 }
 
-let enableTank = false;
-let enableInfected = false;
+let enableTank = true;
+let enableInfected = true;
 let isMainRunning = false;
 let infectedLoopTaskId = 0;
 
@@ -250,6 +252,7 @@ Instance.OnScriptInput("Activate", () => {
             ShowChoosePanelIfEligible(player);
         }
     }
+    Console.ServerCommand('say **在聊天框中输入"!tank"有概率成为本关Tank**');
     InfectedLoop();
 });
 
@@ -267,6 +270,27 @@ Instance.OnScriptInput("PickTank", () => {
     TestPreInfected(/** @type {CSPlayerPawn} */(tankList[Math.floor(tankList.length * Math.random())]), "Tank");
 });
 
+Instance.OnScriptInput("ForceTank", () => {
+    const tankList = GetPreTank();
+    if (tankList.length === 0) {
+        Entities.FireInput({ name: "mode_manager_script", input: "RunScriptInput", value: "TankSpawnFail" });
+        Console.Log("警告：Tank强制生成失败，原因：未找到合适玩家");
+        return;
+    };
+    const tank = /** @type {CSPlayerPawn} */(tankList[Math.floor(tankList.length * Math.random())]);
+    TestForceTank(tank);
+});
+
+Instance.OnScriptInput("PickCharger", () => {
+    const players = Entities.FindByClass("player");
+    const playersCount = players.length;
+    const maxInfected = CONFIG.MAX_INFECTED_BASE + Math.floor(playersCount * CONFIG.MAX_INFECTED_ADDTIONAL_PER_PLAYER);
+    if (GetInfectedCount() >= maxInfected) return;
+    const infectedList = GetPreInfected();
+    if (infectedList.length === 0) return;
+    TestPreInfected(/** @type {CSPlayerPawn} */(infectedList[Math.floor(infectedList.length * Math.random())]), "Charger");
+});
+
 Instance.OnRoundStart(() => {
     CancelDelay(infectedLoopTaskId);
     infected.forEach((state, player) => {
@@ -279,8 +303,8 @@ Instance.OnRoundStart(() => {
             state.Reset();
         } else infected.delete(player);
     });
-    enableInfected = false;
-    enableTank = false;
+    // enableInfected = false;
+    // enableTank = false;
     ResetAllHud();
     if (isMainRunning) return;
     isMainRunning = true;
@@ -304,6 +328,8 @@ Instance.OnPlayerKill((event) => {
         const state = infected.get(player);
         state.isInfected = false;
         state.isPreInfected = false;
+        if (state.type === "Tank") Entities.FireInput({ name: "mode_manager_script", input: "RunScriptInput", value: "TankDead" });
+        state.type = "none";
         // 玩家死亡时关闭其所有 HUD 面板并释放鼠标
         const controller = player.GetPlayerController();
         if (controller && controller.IsValid()) HideAllPanelsForPlayer(controller.GetPlayerSlot());
@@ -380,20 +406,26 @@ function Main() {
     }
     infected.forEach((state, player) => {
         if (player.IsValid()) {
-            if (state.isDeadPreInfected && player.IsAlive()) {
-                state.isDeadPreInfected = false;
-                Delay(0.5, () => {
-                    if (!player.IsValid() || !player.IsAlive()) {
-                        state.isDeadPreInfected = true;
-                        return;
-                    }
-                    BecomePreInfected(player, state.type);
-                });
-            }
+            // if (state.isDeadPreInfected && player.IsAlive()) {
+            //     state.isDeadPreInfected = false;
+            //     Delay(0.5, () => {
+            //         if (!player.IsValid() || !player.IsAlive()) {
+            //             state.isDeadPreInfected = true;
+            //             return;
+            //         }
+            //         BecomePreInfected(player, state.type);
+            //     });
+            // }
             if (state.isPreInfected && player.IsInputPressed(CSInputs.ATTACK2) && CheckSpawn(player)) {
                 BecomeInfected(player);
             }
-        } else infected.delete(player);
+        } else {
+            if (state.type === "Tank") {
+                Entities.FireInput({ name: "mode_manager_script", input: "RunScriptInput", value: "TankDisconnect" });
+                Console.Log("警告：Tank防守提前结束，原因：Tank已退出游戏");
+            }
+            infected.delete(player);
+        }
     });
     Delay(1 / 8, Main);
 }
@@ -416,9 +448,13 @@ function GetInfectedCount() {
 function InfectedLoop() {
     const players = Entities.FindByClass("player");
     const playersCount = players.length;
+    let humanCount = 0;
+    for (const player of players) {
+        if (player.IsValid() && player.GetTeamNumber() === 3) humanCount++;
+    }
     const infectedInterval = Math.max(
-        CONFIG.INFECTED_INTERVAL_BASE - playersCount * CONFIG.INFECTED_INTERVAL_DECAY_PER_PLAYER,
-        1
+        CONFIG.INFECTED_INTERVAL_BASE - playersCount * CONFIG.INFECTED_INTERVAL_DECAY_PER_PLAYER - humanCount * CONFIG.INFECTED_INTERVAL_DECAY_PER_HUMAN,
+        CONFIG.MIN_INFECTED_INTERVAL
     );
     const maxInfected = CONFIG.MAX_INFECTED_BASE + Math.floor(playersCount * CONFIG.MAX_INFECTED_ADDTIONAL_PER_PLAYER);
     if (GetInfectedCount() < maxInfected) PickInfected();
@@ -432,11 +468,50 @@ function InfectedLoop() {
  * @param {string} type 
  */
 function TestPreInfected(player, type) {
-    if (player.IsAlive()) BecomePreInfected(player, type);
-    else {
+    if (!player.IsValid() || player.GetTeamNumber() !== 2) return;
+    if (player.IsAlive()) {
+        if (!infected.has(player)) infected.set(player, new Infected(player));
         const state = infected.get(player);
-        state.type = type;
+        state.isDeadPreInfected = false;
+        BecomePreInfected(player, type);
+    } else {
+        if (!infected.has(player)) infected.set(player, new Infected(player));
+        const state = infected.get(player);
         state.isDeadPreInfected = true;
+        player.Reset();
+        player.Teleport({ position: { x: 0, y: 0, z: -3568 } });
+        Delay(0.5, () => {
+            TestPreInfected(player, type);
+        });
+    }
+}
+
+/**
+ * 尝试强制变为Tank
+ * @param {CSPlayerPawn} player 
+ */
+function TestForceTank(player) {
+    if (!player.IsValid() || player.GetTeamNumber() !== 2) {
+        Entities.FireInput({ name: "mode_manager_script", input: "RunScriptInput", value: "TankSpawnFail" });
+        Console.Log("警告：Tank强制生成失败，原因：选中的玩家已离开游戏或变更阵营");
+        return;
+    }
+    if (player.IsAlive()) {
+        if (!infected.has(player)) infected.set(player, new Infected(player));
+        const state = infected.get(player);
+        state.isDeadPreInfected = false;
+        state.type = "Tank";
+        BecomeInfected(player);
+    } else {
+        if (!infected.has(player)) infected.set(player, new Infected(player));
+        const state = infected.get(player);
+        state.isDeadPreInfected = true;
+        state.type = "Tank";
+        player.Reset();
+        player.Teleport({ position: { x: 0, y: 0, z: -3568 } });
+        Delay(0.5, () => {
+            TestForceTank(player);
+        });
     }
 }
 
@@ -505,11 +580,11 @@ function CheckSpawn(player) {
 function BecomeInfected(player) {
     if (!infected.has(player)) return;
     const state = infected.get(player);
+    if (state.isPreInfected) Entities.FireInput({ name: "speed_manager_script", input: "RunScriptInput", value: "Speed(0.67, 0)", activator: player });
     state.isInfected = true;
     state.isPreInfected = false;
     player.Teleport({ velocity: { x: 0, y: 0, z: 0 } });
     player.GiveNamedItem("weapon_knife", true);
-    Entities.FireInput({ name: "speed_manager_script", input: "RunScriptInput", value: "Speed(0.67, 0)", activator: player });
     player.FireInput({ input: "KeyValue", value: "gravity 1" });
     player.FireInput({ input: "SetDamageFilter", value: "" });
     player.FireInput({ input: "RemoveContext", value: "player_pre_infected" });

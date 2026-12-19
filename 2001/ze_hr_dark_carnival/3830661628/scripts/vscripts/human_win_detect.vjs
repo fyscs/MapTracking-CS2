@@ -7,18 +7,26 @@ const CONFIG = {
     CHECKPOINT_OPEN_SPEED_BASE: 1,
     CHECKPOINT_OPEN_SPEED_PER_HUMAN: 0.2,
     CHECKPOINT_OPEN_MAX_SCHEDULE: 200,
-    CHECKPOINT_FORCE_GLOW_TIMES: 10
+    CHECKPOINT_FORCE_GLOW_TIMES: 10,
+    M5_ELECTRIC_BRAKE_FIX_SPEED_BASE: 1,
+    M5_ELECTRIC_BRAKE_FIX_SPEED_PER_HUMAN: 0.1,
+    M5_ELECTRIC_BRAKE_FIX_MAX_SCHEDULE: 100
 }
 
 let checkpointOpenSchedule = 0;
-let checkpointZoneHumans = new Set();
+let m5ElectricBrakeSchedule = 0;
+const checkpointZoneHumans = new Set();
+const m5ElectricBrakeZoneHumans = new Set();
 let isCheckpointOpenScheduleRunning = false;
+let isM5ElectricBrakeScheduleRunning = false;
 let detectWinTimes = 0;
 
 Instance.OnRoundStart(() => {
     checkpointOpenSchedule = 0;
     checkpointZoneHumans.clear();
+    m5ElectricBrakeZoneHumans.clear();
     isCheckpointOpenScheduleRunning = false;
+    isM5ElectricBrakeScheduleRunning = false;
     detectWinTimes = 0;
 });
 
@@ -129,36 +137,76 @@ Instance.OnScriptInput("EnterCheckpointZone", (inputData) => {
 
 Instance.OnScriptInput("LeaveCheckpointZone", (inputData) => {
     const player = inputData.activator;
-    if (!player || !player.IsValid()) return;
+    if (!player) return;
     checkpointZoneHumans.delete(player);
 });
 
+Instance.OnScriptInput("EnterM5ElectricBrakeZone", (inputData) => {
+    const player = inputData.activator;
+    if (!player || !player.IsValid()) return;
+    m5ElectricBrakeZoneHumans.add(player);
+});
+
+Instance.OnScriptInput("LeaveM5ElectricBrakeZone", (inputData) => {
+    const player = inputData.activator;
+    if (!player) return;
+    m5ElectricBrakeZoneHumans.delete(player);
+});
+
 Instance.OnScriptInput("StartCheckpointOpenSchedule", () => {
-    if (isCheckpointOpenScheduleRunning) throw "开门任务正在进行，请勿重复开启";
+    if (isCheckpointOpenScheduleRunning || isM5ElectricBrakeScheduleRunning) throw "循环任务正在进行，请勿重复开启";
+    checkpointOpenSchedule = 0;
     isCheckpointOpenScheduleRunning = true;
     Instance.SetNextThink(Instance.GetGameTime());
 });
 
+Instance.OnScriptInput("StartM5ElectricBrakeSchedule", () => {
+    if (isCheckpointOpenScheduleRunning || isM5ElectricBrakeScheduleRunning) throw "循环任务正在进行，请勿重复开启";
+    m5ElectricBrakeSchedule = 0;
+    isM5ElectricBrakeScheduleRunning = true;
+    Instance.SetNextThink(Instance.GetGameTime());
+});
+
 Instance.SetThink(() => {
-    if (!isCheckpointOpenScheduleRunning) return;
-    const checkpointZoneHumanCount = checkpointZoneHumans.size;
-    const checkpointOpenSpeed = checkpointZoneHumanCount !== 0 ? CONFIG.CHECKPOINT_OPEN_SPEED_BASE + checkpointZoneHumanCount * CONFIG.CHECKPOINT_OPEN_SPEED_PER_HUMAN : 0;
-    checkpointOpenSchedule += checkpointOpenSpeed;
-    const bar = GetProgressBar(checkpointOpenSchedule, CONFIG.CHECKPOINT_OPEN_MAX_SCHEDULE, 30, "|", "-");
-    Entities.FireInput({ name: "human_checkpoint_detect_hud", input: "SetMessage", value: `安全屋开启进度\n[${bar}]` });
-    for (const player of checkpointZoneHumans) {
-        if (!player.IsValid()) {
-            checkpointZoneHumans.delete(player);
-            continue;
+    if (isCheckpointOpenScheduleRunning) {
+        const checkpointZoneHumanCount = checkpointZoneHumans.size;
+        const checkpointOpenSpeed = checkpointZoneHumanCount !== 0 ? CONFIG.CHECKPOINT_OPEN_SPEED_BASE + checkpointZoneHumanCount * CONFIG.CHECKPOINT_OPEN_SPEED_PER_HUMAN : 0;
+        checkpointOpenSchedule += checkpointOpenSpeed;
+        const bar = GetProgressBar(checkpointOpenSchedule, CONFIG.CHECKPOINT_OPEN_MAX_SCHEDULE, 20, "|", "-");
+        Entities.FireInput({ name: "human_checkpoint_detect_hud", input: "SetMessage", value: `安全屋开启进度\n[${bar}]` });
+        for (const player of checkpointZoneHumans) {
+            if (!player.IsValid()) {
+                checkpointZoneHumans.delete(player);
+                continue;
+            }
+            Entities.FireInput({ name: "human_checkpoint_detect_hud", input: "ShowHudHint", activator: player });
         }
-        Entities.FireInput({ name: "human_checkpoint_detect_hud", input: "ShowHudHint", activator: player });
-    }
-    if (checkpointOpenSchedule >= CONFIG.CHECKPOINT_OPEN_MAX_SCHEDULE) {
-        Entities.FireInput({ name: "checkpoint_door_cs2", input: "Open" });
-        Console.ServerCommand("say **安全屋已开启**");
-        isCheckpointOpenScheduleRunning = false;
-        return;
-    }
+        if (checkpointOpenSchedule >= CONFIG.CHECKPOINT_OPEN_MAX_SCHEDULE) {
+            Entities.FireInput({ name: "checkpoint_door_cs2", input: "Open" });
+            Console.ServerCommand("say **安全屋已开启**");
+            isCheckpointOpenScheduleRunning = false;
+            return;
+        }
+    } else if (isM5ElectricBrakeScheduleRunning) {
+        const m5ElectricBrakeZoneHumanCount = m5ElectricBrakeZoneHumans.size;
+        const m5ElectricBrakeSpeed = m5ElectricBrakeZoneHumanCount !== 0 ? CONFIG.M5_ELECTRIC_BRAKE_FIX_SPEED_BASE + m5ElectricBrakeZoneHumanCount * CONFIG.M5_ELECTRIC_BRAKE_FIX_SPEED_PER_HUMAN : 0;
+        m5ElectricBrakeSchedule += m5ElectricBrakeSpeed;
+        const bar = GetProgressBar(m5ElectricBrakeSchedule, CONFIG.M5_ELECTRIC_BRAKE_FIX_MAX_SCHEDULE, 20, "|", "-");
+        Entities.FireInput({ name: "human_checkpoint_detect_hud", input: "SetMessage", value: `电力修复进度\n[${bar}]` });
+        for (const player of m5ElectricBrakeZoneHumans) {
+            if (!player.IsValid()) {
+                m5ElectricBrakeZoneHumans.delete(player);
+                continue;
+            }
+            Entities.FireInput({ name: "human_checkpoint_detect_hud", input: "ShowHudHint", activator: player });
+        }
+        if (m5ElectricBrakeSchedule >= CONFIG.M5_ELECTRIC_BRAKE_FIX_MAX_SCHEDULE) {
+            Entities.FireInput({ name: "m5_electric_brake_fixup_relay_cs2_ze", input: "Trigger" });
+            Console.ServerCommand("say **电力已修复**");
+            isM5ElectricBrakeScheduleRunning = false;
+            return;
+        }
+    } else return;
     Instance.SetNextThink(Instance.GetGameTime() + 1);
 });
 
@@ -198,10 +246,12 @@ function DetectM5Win(dirction) {
         return;
     }
     Entities.FireInput({ name: "start_human_tp", input: "Disable" });
+    Entities.FireInput({ name: "start_human_nuke", input: "Disable" });
     Entities.FireInput({ name: "escape_" + dirction + "_relay", input: "Trigger" });
     Entities.FireInput({ name: "stadium_exit_" + dirction + "_escape_trigger", input: "Disable" });
     Entities.FireInput({ name: "m5_win_relay_cs2_ze", input: "Trigger" });
     for (const player of humans) {
+        player.FireInput({ input: "SetDamageFilter", value: "god" });
         player.Teleport({ position: { x: 0, y: 0, z: -3848 } });
     }
 }
@@ -219,8 +269,8 @@ function IsPointInBox(point, a, b) {
     const minZ = Math.min(a.z, b.z), maxZ = Math.max(a.z, b.z);
 
     return point.x >= minX && point.x <= maxX &&
-           point.y >= minY && point.y <= maxY &&
-           point.z >= minZ && point.z <= maxZ;
+        point.y >= minY && point.y <= maxY &&
+        point.z >= minZ && point.z <= maxZ;
 }
 
 /**
@@ -265,14 +315,14 @@ function IsPointInOBB(point, a, b, angleDeg, epsilon = 1) {
     const dx = point.x - cx;
     const dy = point.y - cy;
     const dz = point.z - cz;
-    const lx =  dx * cos + dy * sin;
+    const lx = dx * cos + dy * sin;
     const ly = -dx * sin + dy * cos;
     // lz = dz（绕 Z 轴旋转，Z 分量不变）
 
     // 5. 本地空间 AABB 判定
     return Math.abs(lx) <= hx + epsilon &&
-           Math.abs(ly) <= hy + epsilon &&
-           Math.abs(dz) <= hz + epsilon;
+        Math.abs(ly) <= hy + epsilon &&
+        Math.abs(dz) <= hz + epsilon;
 }
 
 /**
