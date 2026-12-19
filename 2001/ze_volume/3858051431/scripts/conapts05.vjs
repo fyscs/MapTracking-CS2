@@ -15,7 +15,7 @@ const BANK_MAX=1000/U, ACC=10000/U, GROUND_DECAY=.8;
 /** @typedef {{x:number,y:number,z:number}} Vec */
 /** @typedef {{p:CSPlayerPawn,slot:number,m:ReturnType<typeof motion>,start:number|null,
  * controller:Controller|undefined,waitJump:boolean,waitDuck:boolean,useHeld:boolean,pickupPending:boolean,finish:number|null,ready:boolean,split:string,splitUntil:number,passed:Set<string>,
- * syncSpeech?:boolean,speechRetry?:number,recallAt?:number,caption?:string,result?:{ms:number,previous:number,best:number,until:number,medal:string},now:number,nextHud:number,hudSync?:number,hudRetry?:number,displayedSpeed?:number,speedMeter?:{start:number,next:number,path:number,mean:number,still:boolean,value:number},travel?:{at:Vec,t:number,xy:number,z:number,value:number,low:boolean,air:boolean},lap:ReturnType<typeof lapState>,fx:ReturnType<typeof feedback>}} Runner */
+ * syncSpeech?:boolean,speechRetry?:number,recallAt?:number,caption?:string,result?:{ms:number,previous:number,best:number,until:number,medal:string},now:number,nextHud:number,openingAt?:number,hudSync?:number,hudRetry?:number,displayedSpeed?:number,speedMeter?:{start:number,next:number,path:number,mean:number,still:boolean,value:number},travel?:{at:Vec,t:number,xy:number,z:number,value:number,low:boolean,air:boolean},lap:ReturnType<typeof lapState>,fx:ReturnType<typeof feedback>}} Runner */
 /** @type {Map<number,Runner>} */
 const runners = new Map();
 /** @type {Map<number,Map<string,number>>} */
@@ -577,7 +577,8 @@ function runner(p,slot,controller=p.GetPlayerController()) {
     }
     if (!s || s.p !== p) {
         if(s) drop(slot);
-        s = { p, slot, controller, useHeld:p.IsInputPressed(CSInputs.USE),pickupPending:false,waitJump:false,waitDuck:false, lap:lapState(),fx:feedback(), m:motion(), start:null, finish:null, ready:true, split:"", splitUntil:0,
+        const kit=claimStart(p,slot);
+        s = { p, slot, openingAt:kit?.at, controller, useHeld:p.IsInputPressed(CSInputs.USE),pickupPending:false,waitJump:false,waitDuck:false, lap:kit?.lap??lapState(),fx:kit?.fx??feedback(), m:kit?.m??motion(), start:null, finish:null, ready:true, split:"", splitUntil:0,
             passed:new Set(), now:Instance.GetGameTime(), nextHud:0 };
         runners.set(slot,s);
         attachKit(s);
@@ -622,6 +623,7 @@ function drop(slot) {
 // Shared pickup burst. Stop on timeout or round reset.
 const bursts = /** @type {Map<string,number>} */(new Map());
 function resetAll() {
+    startPool.clear();
     endViews();
     for (const name of bursts.keys()) Entities.FireInput({name,input:"DestroyImmediately"});
     bursts.clear();
@@ -697,6 +699,10 @@ function paintRunner(s,t,v,terrain) {
     const rawValue=last && t===last.t ? last.value : Math.min(99999,Math.round(measured*U+1e-7));
     s.travel={at:{...at},t,xy:length2(v),z:v.z,value:rawValue,low,air};
     const value=sampleSpeed(s,t,stepDistance);
+    if(s.openingAt!==undefined){
+        if(t<s.openingAt && !s.lap.locked && s.finish===null)return;
+        s.openingAt=undefined;
+    }
     if(!hud)return;
     // The entity can stay valid while the client rebuilds its Panorama tree.
     // Replay only current values. Keep old overrides so removed digits still clear.
@@ -5209,7 +5215,7 @@ Instance.OnScriptReload({
     after:memory=>{
         restoreControls(memory?.controls);
         roomStage=memory?.roomStage??-1;roomSince=memory?.roomSince??0;roomFade=memory?.roomFade??0;
-        roomAnchors.clear();roomRetryAt.clear();stableAt=-1;
+        roomAnchors.clear();startPool.clear();roomRetryAt.clear();stableAt=-1;
         arrival=memory?.arrival??3;arrivalUntil=memory?.arrivalUntil??0;
         readySince=memory?.readySince??-1;arrivalCheck=0;
         exitPhase=memory?.exitPhase??0;exitDeadline=memory?.exitDeadline??0;
@@ -5325,8 +5331,25 @@ function checkArrival(t,players){
 // VH57. The sealed spawn room is outside the course. Never run a sweep,
 // input timer or a recovery while occupying it, including late spawns.
 let roomStage=-1,roomSince=0,stableAt=-1,roomFade=0,roomProbe=0,roomRetry=0;
-/** @type {Map<number,{p:CSPlayerPawn,at:Vec}>} */
+/** @type {Map<number,{p:CSPlayerPawn,slot:number,at:Vec}>} */
 const roomAnchors=new Map();
+// Borrow anchors only during prepareRoom. Never hold a pawn in the scratch list between ticks.
+/** @type {{p:CSPlayerPawn,slot:number}[]} */
+const roomBatch=[];
+// No runner, input, camera or scoring in the loading room. Only allocate
+// fresh inert state here, with bounded work per Think and no retained timer.
+const startPool=/** @type {Map<number,ReturnType<typeof startKit>>} */(new Map());
+/** @param {CSPlayerPawn} p */
+function startKit(p){
+    return {p,m:motion(),fx:feedback(),at:-1,lap:lapState()};
+}
+/** @param {CSPlayerPawn} p @param {number} slot */
+function claimStart(p,slot){
+    const kit=startPool.get(slot);
+    if(!kit)return;
+    startPool.delete(slot);
+    if(kit.p===p && kit.at>=0 && Math.abs(Instance.GetGameTime()-kit.at)<.25)return kit;
+}
 /** @type {Map<number,number>} */
 const roomRetryAt=new Map();
 /** @param {Vec} v */
@@ -5346,7 +5369,7 @@ function roomShell(){
 function beginRoom(t){
     endViews();
     roomStage=1;roomSince=t;stableAt=-1;roomRetry=roomFade=clearAt=0;
-    roomAnchors.clear();roomRetryAt.clear();
+    roomAnchors.clear();startPool.clear();roomRetryAt.clear();
     arrival=3;activated.clear();
     curtain=undefined;curtainNext=0;
     showTransfer(2,t);
@@ -5354,22 +5377,26 @@ function beginRoom(t){
 /** @param {number} t */
 function resetRoom(t){
     if((roomStage===1 || roomFade) && !(exitPhase || clearAt))showTransfer(0,t);
-    roomStage=-1;roomFade=roomProbe=0;roomAnchors.clear();roomRetryAt.clear();
+    roomStage=-1;roomFade=roomProbe=0;roomAnchors.clear();startPool.clear();roomRetryAt.clear();
 }
 /** @param {CSPlayerPawn} p @param {number} slot */
-function holdInRoom(p,slot){
+function holdInRoom(p,slot,pos=bodyAt(p)){
     if(runners.has(slot))drop(slot);
-    const pos=bodyAt(p);
     let home=roomAnchors.get(slot);
     if(!home || home.p!==p){
-        home={p,at:{x:pos.x,y:pos.y,z:clamp(pos.z,-4095,-4089)}};
+        home={p,slot,at:{x:pos.x,y:pos.y,z:clamp(pos.z,-4095,-4089)}};
         roomAnchors.set(slot,home);
-        stableAt=-1;
+        // A late arrival cannot keep restarting the whole group's dwell.
+        if(roomStage===1 && stableAt>=0 && Instance.GetGameTime()-roomSince<.75)stableAt=-1;
     }
-    const a=home.at,velocity={x:0,y:0,z:0};
+    const a=home.at;
     if(Math.abs(pos.x-a.x)>.25 || Math.abs(pos.y-a.y)>.25 || pos.z>a.z+.25){
-        p.Teleport({position:a,velocity});relocated(p,a);
-    }else p.Move({velocity});
+        p.Teleport({position:a,velocity:{x:0,y:0,z:0}});relocated(p,a);
+    }else{
+        const v=p.GetAbsVelocity();
+        if(v.x!==0 || v.y!==0 || v.z!==0)p.Move({velocity:{x:0,y:0,z:0}});
+    }
+    return home;
 }
 // Shared starts ignore players. Personal returns additionally check the whole
 // descent for occupied and same-tick reserved positions. Ground is the first
@@ -5410,6 +5437,10 @@ function putAtStart(p,slot,spot){
     p.Teleport({position,angles,velocity:{x:0,y:0,z:0}});
     relocated(p,position);p.SetEyeAngles(angles);
     roomAnchors.delete(slot);roomRetryAt.delete(slot);
+    // Stagger presentation only, within the first opaque 99 ms of Reveal.
+    // The time base is this pawn's actual teleport, including the rear wave.
+    const kit=startPool.get(slot);
+    if(kit && kit.p===p && curtain?.IsValid())kit.at=Instance.GetGameTime()+.078*((slot*37)%64)/64;
 }
 /** @param {Controller[]} list @param {number} t @param {boolean} frozen */
 function roomTick(list,t,frozen){
@@ -5430,19 +5461,27 @@ function roomTick(list,t,frozen){
     // Timeouts must neither hard-cut the cover nor replay it at a later release.
     const hudReady=!timeout && showTransfer(2,t);
     if(timeout && curtainState===2){showTransfer(3,t);roomFade=t+1.30;}
-    let waiting=false;
-    const group=[];
+    // Bound the grace for a missing pawn, never the engine freeze,
+    // room dwell, physical spawn checks or per-player rear wave.
+    let waiting=false,prepare=list.length>8 ? 8 : 0;
+    const group=roomBatch;
     for(const c of list){
         if(!c.IsConnected())continue;
         const slot=c.GetPlayerSlot(),p=c.IsControllingBot()?c.GetControlledBotPawn():c.GetPlayerPawn();
         if(!p || !active(p)){
-            if(!c.IsBot() && !c.IsObserving?.())waiting=true;
-            roomAnchors.delete(slot);
+            if(t-roomSince<.75 && !c.IsBot() && !c.IsObserving?.())waiting=true;
+            roomAnchors.delete(slot);startPool.delete(slot);
             continue;
         }
-        if(!insideRoom(bodyAt(p)))continue;
-        holdInRoom(p,slot);
-        group.push({p,slot});
+        // No player index needed for the shared, no-collision spawn. A
+        // relocation still goes through relocated(), including reservations.
+        const pos=p.GetAbsOrigin();
+        if(!insideRoom(pos))continue;
+        const home=holdInRoom(p,slot,pos);
+        if(prepare && startPool.get(slot)?.p!==p){
+            startPool.set(slot,startKit(p));prepare--;
+        }
+        group.push(home);
     }
     if(frozen || !group.length || waiting || !hudReady)stableAt=-1;
     else if(stableAt<0)stableAt=t;
@@ -5473,7 +5512,7 @@ function prepareRoom(t,frozen){
     if(roomStage===2 || (roomStage===0 && t<roomProbe))return false;
     framePlayers=Instance.GetAllPlayerControllers();
     try{const held=roomTick(framePlayers,t,frozen);if(held)refreshCount(framePlayers,t);return held;}
-    finally{framePlayers=undefined;reservations.length=0;clearFrame();}
+    finally{roomBatch.length=0;framePlayers=undefined;reservations.length=0;clearFrame();}
 }
 
 const finishDoor=zones.find(z=>z.src===94 && z.kind==="finish");
@@ -5645,6 +5684,7 @@ Instance.OnPlayerChat?.(({player,text})=>{
 });
 /** @param {Runner} s @param {number} t */
 function raceView(s,t){
+    if(s.openingAt!==undefined && t<s.openingAt)return;
     const p=s.p, m=s.m, c=p.GetPlayerController(), tr=s.travel;
     if(!c || !parkour || !running || ended || viewLeaving() || curtainState===1 || curtainState===2 || roomStage===1 ||
        c.IsBot?.() || c.IsControllingBot() ||
