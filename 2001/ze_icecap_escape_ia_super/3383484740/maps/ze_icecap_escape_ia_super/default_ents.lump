@@ -248,9 +248,6 @@
     "hammerUniqueId": "623"
   },
   {
-    "bakedshadowindex": "1",
-    "light_map_uniqueid": "1794771681",
-    "light_path_uniqueid": "-1717372873",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "132.070801 265.058533 96.070160",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -518,9 +515,6 @@
     "hammerUniqueId": "626"
   },
   {
-    "bakedshadowindex": "3",
-    "light_map_uniqueid": "1794771681",
-    "light_path_uniqueid": "773926578",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "592.625244 685.600586 96.083572",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -8801,7 +8795,7 @@
     "spawnflags": "1",
     "filtername": "",
     "classname": "trigger_once",
-    "origin": "-253.500000 -1213.250000 324.000000",
+    "origin": "-253.500000 -1155.000000 324.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "1805",
@@ -9953,9 +9947,6 @@
     "model": "maps/ze_icecap_escape_ia_super/entities/unnamed_1959.vmdl"
   },
   {
-    "bakedshadowindex": "2",
-    "light_map_uniqueid": "1794771681",
-    "light_path_uniqueid": "-1617603258",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "799.523621 858.188599 157.494995",
     "precomputedobbangles5": "-2.000000 45.000000 -1.000000",
@@ -32907,8 +32898,8 @@
   {
     "lightprobetexture_sh2_l1": "",
     "lightprobetexture_sh2_dc": "",
-    "lightprobetexture_dlshd": "maps/ze_icecap_escape_ia_super/lightmaps/env_light_probe_volume_atlas_dlshd.vtex",
-    "lightprobetexture": "maps/ze_icecap_escape_ia_super/lightmaps/env_light_probe_volume_atlas.vtex",
+    "lightprobetexture_dlshd": "_bakeresourcecache/maps/ze_icecap_escape_ia_super_baked/env_light_probe_volume_dlshd_8678.vtex",
+    "lightprobetexture": "_bakeresourcecache/maps/ze_icecap_escape_ia_super_baked/env_light_probe_volume_8678.vtex",
     "clientSideEntity": "1",
     "cubemaptexture": "maps/ze_icecap_escape_ia_super/cubemaps/env_cubemap_array.vtex",
     "local.scales": "1.000000 1.000000 1.000000",
@@ -32941,10 +32932,7 @@
     "light_probe_size_x": "100",
     "light_probe_size_y": "44",
     "light_probe_size_z": "13",
-    "array_index": "0",
-    "light_probe_atlas_x": "1",
-    "light_probe_atlas_Y": "1",
-    "light_probe_atlas_Z": "1"
+    "array_index": "0"
   },
   {
     "Case32": "",
@@ -96166,9 +96154,6 @@
     ]
   },
   {
-    "bakedshadowindex": "0",
-    "light_map_uniqueid": "1794771681",
-    "light_path_uniqueid": "-1988161113",
     "brightness_legacy": "-nan(ind)",
     "brightness_lumens": "0",
     "indirectlight": "1",
@@ -96203,7 +96188,7 @@
     "skyintensity": "0.392157",
     "skycolor": "172 196 204",
     "bouncescale": "1.000000",
-    "directlight": "1",
+    "directlight": "2",
     "fademaxdist": "",
     "fademindist": "",
     "nearclipplane": "0.000000",
@@ -101304,7 +101289,7 @@
         "target": "!self",
         "input": "Kill",
         "param": "",
-        "delay": 3,
+        "delay": 1,
         "limit": -1
       },
       {
@@ -101313,7 +101298,7 @@
         "input": "SetScale",
         "param": "1",
         "delay": 0,
-        "limit": -1
+        "limit": 1
       }
     ]
   },
@@ -101362,33 +101347,5 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8664"
-  },
-  {
-    "fadetime": "1.000000",
-    "exposurespeeddown": "1.000000",
-    "exposurespeedup": "1.000000",
-    "enableexposure": "1",
-    "maxexposure": "1.000000",
-    "minexposure": "1.000000",
-    "master": "0",
-    "postprocessing": "postprocess/water.vpost",
-    "filtername": "",
-    "spawnflags": "4097",
-    "globalname": "",
-    "StartDisabled": "0",
-    "local.scales": "1.000000 1.000000 1.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "",
-    "targetname": "",
-    "vscripts": "",
-    "classname": "post_processing_volume",
-    "origin": "221.000000 1301.000000 -72.000000",
-    "angles": "0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "8680",
-    "model": "maps/ze_icecap_escape_ia_super/entities/unnamed_8680.vmdl"
   }
 ]
