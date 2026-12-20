@@ -47,7 +47,7 @@ Instance.OnScriptInput("TankDefendOn", (inputData) => {
     isTankDefend = true;
     currentBranch = branch;
     tankDefendTimeOutTaskId = Delay(CONFIG.TANK_DEFEND_TIME_OUT_DELAY, () => {
-        TankDefendOff();
+        TankDefendOff(TankDefendOffReason.TimeOut)
         Entities.FireInput({ name: "tank_phy*", input: "Break", delay: CONFIG.TANK_DEFEND_TANK_TIME_OUT_DIE_DELAY });
     });
     Console.ServerCommand("say **已开启Tank防守战**");
@@ -56,14 +56,24 @@ Instance.OnScriptInput("TankDefendOn", (inputData) => {
     Entities.FireInput({ name: "infected_manager_script", input: "RunScriptInput", value: "ForceTank" });
 });
 
-Instance.OnScriptInput("TankSpawnFail", TankDefendOff);
-Instance.OnScriptInput("TankDisconnect", TankDefendOff);
-Instance.OnScriptInput("TankDead", TankDefendOff);
+const TankDefendOffReason = {
+    TimeOut: 0,
+    TankDead: 1
+}
 
-function TankDefendOff() {
+Instance.OnScriptInput("TankSpawnFail", () => TankDefendOff(TankDefendOffReason.TankDead));
+Instance.OnScriptInput("TankDisconnect", () => TankDefendOff(TankDefendOffReason.TankDead));
+Instance.OnScriptInput("TankDead", () => TankDefendOff(TankDefendOffReason.TankDead));
+
+/**
+ * @param {number} reason 
+ * @returns 
+ */
+function TankDefendOff(reason) {
+    if (reason === TankDefendOffReason.TimeOut) Console.ServerCommand(`say **Tank将在${CONFIG.TANK_DEFEND_TANK_TIME_OUT_DIE_DELAY}秒后阵亡**`);
+    else if (reason === TankDefendOffReason.TankDead) Console.ServerCommand(`say **Tank已阵亡**`);
     CancelDelay(tankDefendTimeOutTaskId);
     isTankDefend = false;
-    Console.ServerCommand("say **Tank已被击败**");
     Entities.FireInput({ name: "zombie_spawn_manager_script", input: "RunScriptInput", value: "TankDefendOff" });
     if (!currentBranch || !currentBranch.IsValid()) return;
     currentBranch.FireInput({ input: "SetValueTest", value: 0 });

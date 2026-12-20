@@ -52,9 +52,17 @@ Instance.OnScriptInput("TankDefendOn", () => {
 Instance.OnScriptInput("TankDefendOff", () => {
     isTankMode = false;
     for (const player of /** @type {CSPlayerPawn[]} */ (Entities.FindByClass("player"))) {
-        if (player.IsValid() && player.GetTeamNumber() === 2 && !player.IsAlive()) {
-            player.Reset();
-            player.Teleport({ position: { x: 0, y: 0, z: -3568 } });
+        if (player.IsValid() && !player.IsAlive()) {
+            if (player.GetTeamNumber() === 2) {
+                player.Reset();
+                player.Teleport({ position: { x: 0, y: 0, z: -3568 } });
+            } else if (player.GetTeamNumber() === 3) {
+                player.Reset();
+                Delay(0.5, () => {
+                    if (!player.IsValid() || !player.IsAlive() || player.GetTeamNumber() !== 3) return;
+                    player.Kill();
+                });
+            }
         }
     }
     Console.ServerCommand("zr_respawn_delay 5");

@@ -59,8 +59,24 @@ Instance.OnScriptInput("Throw", (inputData) => {
         if (entity.GetEntityName().startsWith("tank_concrete_phy")) {
             entity.FireInput({ input: "SetParent", value: "tank_model_" + suffix });
             entity.FireInput({ input: "SetParentAttachment", value: "debris" });
+            Entities.FireInput({ name: "tank_script_" + suffix, input: "RunScriptInput", value: "CheckCrossWall", caller: entity, delay: 3.04 });
             break;
         }
+    }
+});
+
+Instance.OnScriptInput("CheckCrossWall", (inputData) => {
+    const concrete = inputData.caller;
+    if (!concrete || !concrete.IsValid()) return;
+    if (!tank || !tank.IsValid() || !tank.IsAlive()) return;
+    const result = Instance.TraceLine({
+        start: tank.GetEyePosition(),
+        end: concrete.GetAbsOrigin(),
+        ignoreEntity: concrete,
+        ignorePlayers: true
+    });
+    if (result.didHit) {
+        concrete.FireInput({ input: "Break" });
     }
 });
 
