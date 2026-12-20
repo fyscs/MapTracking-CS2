@@ -68,6 +68,10 @@ const CFG = {
 	NORMAL_ZM_HP_MULT: 5,           // 非母体小僵尸基础血量 ×5
 	MOTHER_WAVE_WINDOW: 0.5,
 	ZM_HP_HARD_CAP: 2000000000,     // 僵尸血量无玩法上限（仅保留 C++ int32 防溢出安全值 20 亿）
+	RADIATION_CHANCE: 0.30,
+	RADIATION_HP_CAP: 500,
+	HE_RAD_PAY: { human: 15, zombie: 20 },
+	HE_NUKE_PAY: { human: 20, zombie: 25 },
 	ZM_RESPAWN_SYNC_DELAYS: [0.25, 0.75, 1.45],
 
 	// 跨图金库（持久化命名空间 bar_bank，兼容已有存档）
@@ -173,7 +177,8 @@ const HUMAN_CARDS = [
 	{ id: "p_bundle",      tier: "prismatic", tag: "整活", icon: "三", name: "买一送二", desc: "立刻随机额外获得 1 张白银 + 2 张黄金海克斯" },
 	{ id: "p_roulette",    tier: "prismatic", tag: "赌狗", icon: "赌", name: "酒鬼女神轮盘", desc: "60% 概率中奖：无限子弹+1.25×速+20%伤｜40% 假酒返 120 币" },
 	{ id: "p_dash_launch", tier: "prismatic", tag: "飞跃", icon: "喷", name: "嘉豪大喷", desc: "按 E 键朝准星方向高速飞跃弹射（冷却 10 秒）｜切勿用于卡bug！" },
-	{ id: "p_nuke_nade",   tier: "prismatic", weight: 0.5, tag: "核爆", icon: "核", name: "核弹雷", desc: "每次丢出高爆雷有 10% 概率化作核弹，炸中的僵尸全部直接秒杀！" },
+	{ id: "p_rad_nade",    tier: "prismatic", tag: "辐射", icon: "辐", name: "辐射雷", desc: `高爆雷有 30% 概率变成辐射雷，中招的僵尸这条命最多 500 血！奖励全体人类 ${CFG.HE_RAD_PAY.human} 币，补偿中招的僵尸 ${CFG.HE_RAD_PAY.zombie} 币～` },
+	{ id: "p_nuke_nade",   tier: "prismatic", tag: "核爆", icon: "核", name: "核弹雷", desc: `每回合仅 1 颗！下一颗高爆雷 100% 秒杀炸中的僵尸。命中后奖励全体人类 ${CFG.HE_NUKE_PAY.human} 币，补偿中招的僵尸 ${CFG.HE_NUKE_PAY.zombie} 币～` },
 	{ id: "p_e_sprint",    tier: "prismatic", tag: "爆发", icon: "飙", name: "烈酒超频", desc: "按 E 键立刻爆发 2.0× 移速，持续 8 秒（冷却 20 秒）" },
 ];
 
@@ -639,6 +644,8 @@ class PlayerSession {
 		this.lifeToken = 0;
 		this.lastSyncScheduledAt = -1;
 		this.syncedZmMaxHp = 0;
+		this.radiationBaseHp = 0; // 仅本条命有效，独立于海克斯清除
+		this.pendingRadiationBaseHp = 0; // 死后仅用于复活时识别残留上限
 		this.roundPickedCards = new Set();
 		this.lastDealtCards = [];
 		this.prevRoundAvoid = new Set();
@@ -718,7 +725,8 @@ class PlayerSession {
 		this.heInterval = 999;
 		this.nextHeAt = 0;
 		this.heDmgBonus = 0;
-		this.nukeGrenade = false;
+		this.radiationGrenade = false;
+		this.nukeReady = false;
 		this.envDmgReduce = 0;
 		this.hasDmgMod = false;
 		this.gunDmgBonus = 0;
@@ -841,7 +849,10 @@ class PlayerSession {
 	}
 
 	ownedSummary() {
-		const names = this.ownedCards.map((id) => CARD_INDEX.get(id)?.name || id);
+		const names = this.ownedCards.map((id) => {
+			if (id === "p_nuke_nade") return this.nukeReady ? "核弹雷×1" : "核弹雷（已用）";
+			return CARD_INDEX.get(id)?.name || id;
+		});
 		if (this.infPityBought) names.push("直购无限弹");
 		return names.join(" · ");
 	}
@@ -953,7 +964,8 @@ const roundState = {
 	mikuBannerOn: false,
 	mikuBannerVersion: 0,
 	toastVersion: 0,
-	r8ToastCdUntil: 0,
+	grenadeToastCdUntil: 0,
+	nukeToastCdUntil: 0,
 
 	startingFreeRerolls(team = TEAM_CT) {
 		if (this.encounter?.id === "free_reroll") return 10;
@@ -1845,6 +1857,36 @@ function capHumanMaxHp(pawn, capHp) {
 	if (pawn.GetHealth() > capHp) pawn.SetHealth(capHp);
 }
 
+// 核辐射只在命中和已有血量事件中处理，不挂计时器。
+function enforceRadiationCap(pawn) {
+	const cap = CFG.RADIATION_HP_CAP;
+	if (pawn.GetMaxHealth() !== cap) pawn.SetMaxHealth(cap);
+	if (pawn.GetHealth() > cap) pawn.SetHealth(cap);
+	return cap;
+}
+
+function applyRadiation(pawn, s) {
+	if (!s.radiationBaseHp) {
+		// 只保存未乘倍率的职业基础值，重复命中不能把 500 记成基础血量。
+		const base = s.syncedZmMaxHp > 0 ? roundState.zmBaseHpMap.get(s.slot) : null;
+		s.radiationBaseHp = Math.max(1, base ? base.maxHp : pawn.GetMaxHealth());
+	}
+	enforceRadiationCap(pawn);
+}
+
+function resetRadiation(pawn, s) {
+	const base = s.pendingRadiationBaseHp || s.radiationBaseHp;
+	if (!base) return;
+	s.radiationBaseHp = 0;
+	s.pendingRadiationBaseHp = 0;
+	s.syncedZmMaxHp = 0;
+	// 若 ZR 已写入新职业血量，直接沿用。仅在残留 500 上限时兜底恢复。
+	if (!pawn || !pawn.IsValid() || pawn.GetMaxHealth() !== CFG.RADIATION_HP_CAP) return;
+	const maxHp = pawn.GetTeamNumber() === TEAM_T ? base : 100;
+	pawn.SetMaxHealth(maxHp);
+	if (pawn.IsAlive()) pawn.SetHealth(maxHp);
+}
+
 function totalZombieHpMult(slot, s) {
 	if (roundState.nukeStripped) return 1;
 	const baseFactor = roundState.motherSlots.has(slot) ? CFG.MOTHER_HP_MULT : CFG.NORMAL_ZM_HP_MULT;
@@ -1860,6 +1902,7 @@ function totalZombieHpMult(slot, s) {
  */
 function syncZombieHpIdempotent(pawn, slot, s, allowLowBase = false) {
 	if (!pawn || !pawn.IsValid() || !pawn.IsAlive() || pawn.GetTeamNumber() !== TEAM_T || !s) return;
+	if (s.radiationBaseHp) return enforceRadiationCap(pawn);
 	const mult = totalZombieHpMult(slot, s);
 	if (mult <= 1.001) return;
 
@@ -1885,6 +1928,7 @@ function syncZombieHpIdempotent(pawn, slot, s, allowLowBase = false) {
 /** 僵尸存活期间购买血量海克斯时立即按最新总倍率重算血量 */
 function refreshZombieHpAfterBuy(pawn, slot, s) {
 	if (!pawn || !pawn.IsValid() || !pawn.IsAlive() || pawn.GetTeamNumber() !== TEAM_T || !s) return;
+	if (s.radiationBaseHp) return enforceRadiationCap(pawn);
 	const curHp = Math.max(1, pawn.GetHealth());
 	const curMax = Math.max(curHp, pawn.GetMaxHealth());
 
@@ -2319,6 +2363,7 @@ function pickedForesightThisRound(s) {
 // 本回合选过即互斥，感染、复活或清空技能不会解除；上回合待返款不影响本回合选卡。
 function cardExclusions(s) {
 	const used = new Set(s.ownedCards);
+	if (s.roundPickedCards.has("p_nuke_nade")) used.add("p_nuke_nade");
 	if (pickedForesightThisRound(s)) {
 		for (const id of FORESIGHT_CARDS) used.add(id);
 	}
@@ -2772,7 +2817,7 @@ function healRegen(pawn, s) {
 	if (team === TEAM_CT) amount = s.regenPerSec;
 	else if (team === TEAM_T && !roundState.nukeStripped) amount = s.zmRegenPerSec;
 	if (amount <= 0) return;
-	const maxHp = pawn.GetMaxHealth();
+	const maxHp = team === TEAM_T && s.radiationBaseHp ? enforceRadiationCap(pawn) : pawn.GetMaxHealth();
 	const hp = pawn.GetHealth();
 	if (hp > 0 && hp < maxHp) pawn.SetHealth(Math.min(maxHp, hp + amount));
 }
@@ -2785,6 +2830,9 @@ function foresightError(s) {
 }
 
 function activateCard(cardId, slot, s, pawn) {
+	if (cardId === "p_nuke_nade" && s.roundPickedCards.has(cardId)) {
+		return "梵·醺儿：「今晚的核弹雷你已经领过啦～这杯可不续哦♪」";
+	}
 	if (FORESIGHT_CARDS.includes(cardId)) {
 		const error = foresightError(s);
 		if (error) return error;
@@ -3167,10 +3215,16 @@ function activateCard(cardId, slot, s, pawn) {
 			s.statusNote = `按E大喷 (CD ${Math.round(s.effectiveActiveCd(10.0))}s) 就绪`;
 			msg = `梵·醺儿：「棱彩 · 嘉豪大喷就绪！按 E 键朝准星方向高速飞跃弹射（冷却 ${Math.round(s.effectiveActiveCd(10.0))} 秒）｜切勿用于卡bug！♪」`;
 			break;
+		case "p_rad_nade":
+			s.radiationGrenade = true;
+			if (!s.nukeReady) s.statusNote = "辐射雷就绪 · 每颗高爆雷 30% 概率触发";
+			msg = "梵·醺儿：「棱彩 · 辐射雷！我给你的高爆雷加了点料～每颗有 30% 概率让尸群这条命最多 500 血♪」";
+			break;
 		case "p_nuke_nade":
-			s.nukeGrenade = true;
-			s.statusNote = "核弹雷就绪：丢雷 10% 秒杀僵尸";
-			msg = "梵·醺儿：「棱彩 · 核弹雷激活！每次丢出高爆雷都有 10% 概率化作核弹，秒杀炸中的僵尸♪」";
+			s.nukeReady = true;
+			giveHeIfMissing(pawn);
+			s.statusNote = "★ 下一颗高爆雷必定核爆！仅此 1 颗";
+			msg = "梵·醺儿：「棱彩 · 核弹雷！下一颗高爆雷炸到谁，谁就上天～只有一颗，扔空了可不补哦♪」";
 			break;
 		case "p_e_sprint":
 			s.eSprintEnabled = true;
@@ -3275,7 +3329,7 @@ function activateCard(cardId, slot, s, pawn) {
 	s.hasDmgMod = !!(
 		s.gunDmgBonus > 0 || s.hsDmgBonus > 0 || s.closeBonus > 0 ||
 		s.critChance > 0 || s.heDmgBonus > 0 || s.pierceArmor ||
-		s.specWeaponBonus.size > 0 || s.nukeGrenade
+		s.specWeaponBonus.size > 0 || s.radiationGrenade || s.ownedCards.includes("p_nuke_nade")
 	);
 	scheduler.wake();
 	return msg;
@@ -3873,6 +3927,10 @@ function stripZombieHpAfterNuke() {
 			s.lifeToken++;
 		}
 		roundState.motherSlots.delete(slot);
+		if (s && s.radiationBaseHp) {
+			enforceRadiationCap(p);
+			continue;
+		}
 		const base = roundState.zmBaseHpMap.get(slot);
 		if (base) {
 			const maxHp = Math.max(100, base.maxHp);
@@ -4585,24 +4643,96 @@ Instance.OnGunFire(({ weapon }) => {
 	}
 });
 
-const nukeGrenadeRolls = new WeakMap(); // projectile Entity -> boolean（每颗投掷高爆雷仅掷 1 次 10% 核弹判定）
+// 按投射物记录结果。核弹投出即消耗，炸空也不退还，整颗雷共用一个判定。
+const heEffects = new WeakMap();
+
+function bindHeEffect(projectile, s, nuclear) {
+	const radiation = !nuclear && s.radiationGrenade && Math.random() < CFG.RADIATION_CHANCE;
+	const effect = { nuclear, radiation, paidVictims: null, roundId: roundState.id };
+	heEffects.set(projectile, effect);
+	return effect;
+}
+
+// 每颗特殊高爆雷首次命中时按当前阵营发币。无累计上限，不乘奇遇倍率。
+function settleHeHit(effect, s, victimSession) {
+	if (roundState.ended) return;
+	const pay = effect.nuclear ? CFG.HE_NUKE_PAY : CFG.HE_RAD_PAY;
+	const firstHit = !effect.paidVictims;
+	if (firstHit) effect.paidVictims = new Set();
+	// 只补偿本颗雷实际命中的僵尸，每个槽位只结算一次。
+	if (victimSession && !victimSession.isBot && !effect.paidVictims.has(victimSession.slot)) {
+		effect.paidVictims.add(victimSession.slot);
+		victimSession.wallet.deposit(pay.zombie);
+		sessions.markHudDirty(victimSession.slot, victimSession);
+	}
+	if (!firstHit) return;
+	// 一颗雷只发一次全体人类奖励，横幅冷却不影响发币。
+	for (const c of Instance.GetAllPlayerControllers()) {
+		if (!c || !c.IsValid() || !c.IsConnected() || c.IsBot?.()) continue;
+		if (c.GetTeamNumber() !== TEAM_CT) continue;
+		const slot = c.GetPlayerSlot();
+		const recipient = sessions.getBySlot(slot) || sessions.ensure(c.GetPlayerPawn(), c, slot);
+		if (!recipient) continue;
+		recipient.wallet.deposit(pay.human);
+		sessions.markHudDirty(slot, recipient);
+	}
+	s.statusNote = effect.nuclear ? "★ 核弹雷已引爆 · 本回合已用尽" : "辐射雷命中 · 僵尸血量上限降至 500";
+	sessions.markHudDirty(s.slot, s);
+	scheduler.wake();
+	// 核爆可覆盖辐射提示，密集命中时沿用全服横幅冷却。
+	const now = Instance.GetGameTime();
+	if (now < (effect.nuclear ? roundState.nukeToastCdUntil : roundState.grenadeToastCdUntil)) return;
+	roundState.grenadeToastCdUntil = now + 2.5;
+	const payout = `奖励人类 ${pay.human} 币，补偿僵尸 ${pay.zombie} 币～`;
+	if (effect.nuclear) {
+		roundState.nukeToastCdUntil = now + 2.5;
+		broadcastHudToast(`【核弹雷】梵·醺儿：「轰隆——！${payout}♪」`, "ToastPrism", 3.5);
+	} else {
+		broadcastHudToast(`【辐射雷】梵·醺儿：「哎呀，核泄漏啦！${payout}♪」`, "ToastGold", 3.5);
+	}
+}
+
+function modifyHeHit(event, victim, s) {
+	const inf = event.inflictor;
+	if (!inf || !inf.IsValid()) return;
+	let effect = heEffects.get(inf);
+	if (!effect) {
+		// 只为漏报的高爆雷补判辐射。已在空中的普通雷不能消耗刚领到的核弹。
+		if (!s.radiationGrenade || inf.GetClassName() !== "hegrenade_projectile") return;
+		effect = bindHeEffect(inf, s, false);
+	}
+	if (effect.roundId !== roundState.id || (!effect.nuclear && !effect.radiation)) return;
+	const vS = sessions.getByPawn(victim) || sessions.ensure(victim);
+	if (effect.nuclear) {
+		settleHeHit(effect, s, vS);
+		return {
+			damage: Math.max(100000, victim.GetHealth() + 4096),
+			damageFlags: event.damageFlags | CSDamageFlags.IGNORE_ARMOR | CSDamageFlags.FORCE_DEATH,
+		};
+	}
+	if (!vS) return;
+	applyRadiation(victim, vS);
+	settleHeHit(effect, s, vS);
+	return { abort: true };
+}
 
 Instance.OnGrenadeThrow(({ weapon, projectile }) => {
-	if (!projectile || !projectile.IsValid()) return;
+	if (!projectile || !projectile.IsValid() || heEffects.has(projectile)) return;
 	const pClass = String(projectile.GetClassName() || "").toLowerCase();
 	const wClass = weapon && weapon.IsValid() ? String(weapon.GetClassName() || "").toLowerCase() : "";
 	if (pClass !== "hegrenade_projectile" && wClass !== "weapon_hegrenade") return;
 
-	const owner = weapon && weapon.IsValid() ? weapon.GetOwner() : null;
+	let owner = projectile.GetThrower?.();
+	if (!owner || !owner.IsValid()) owner = weapon && weapon.IsValid() ? weapon.GetOwner() : null;
 	if (!owner || !owner.IsValid() || owner.GetTeamNumber() !== TEAM_CT) return;
 	const s = sessions.getByController(owner.GetPlayerController());
-	if (!s || !s.active || !s.nukeGrenade) return;
+	if (!s || !s.active || (!s.nukeReady && !s.radiationGrenade)) return;
 
-	const isNuke = Math.random() < 0.10;
-	nukeGrenadeRolls.set(projectile, isNuke);
-	if (isNuke) {
-		s.statusNote = "★ 核弹雷已掷出！！";
-		sessions.hudDirty.add(s.slot);
+	const effect = bindHeEffect(projectile, s, s.nukeReady);
+	if (effect.nuclear) s.nukeReady = false;
+	if (effect.nuclear || effect.radiation) {
+		s.statusNote = effect.nuclear ? "★ 核弹雷已掷出 · 剩余 0 颗" : "★ 辐射雷已掷出！";
+		sessions.markHudDirty(s.slot, s);
 		scheduler.wake();
 	}
 });
@@ -4663,31 +4793,9 @@ Instance.OnModifyPlayerDamage((event) => {
 	const meta = weapon ? getWeaponMeta(weapon) : null;
 	const isGun = !!(meta && meta.isGun);
 
-	// 核弹雷：每颗高爆雷丢出时独立判定 1 次 10%，触发则本次爆炸命中的所有僵尸直接秒杀
-	if (aS && aS.active && isBlast && aS.nukeGrenade) {
-		const inf = event.inflictor;
-		let isNuke = false;
-		if (inf && inf.IsValid()) {
-			if (!nukeGrenadeRolls.has(inf)) {
-				nukeGrenadeRolls.set(inf, Math.random() < 0.10);
-			}
-			isNuke = !!nukeGrenadeRolls.get(inf);
-		}
-		if (isNuke) {
-			aS.statusNote = "核弹雷引爆：秒杀尸群！";
-			sessions.markHudDirty(aS.slot, aS);
-			scheduler.wake();
-			const now = Instance.GetGameTime();
-			if (now >= roundState.r8ToastCdUntil) {
-				roundState.r8ToastCdUntil = now + 2.5;
-				broadcastHudToast("【核弹雷】「轰隆——！！一颗微型核弹在尸群里炸开了♪」", "ToastGold", 3.5);
-			}
-			const lethal = Math.max(victim.GetHealth(), victim.GetMaxHealth(), 100000) * 10;
-			return {
-				damage: lethal,
-				damageFlags: event.damageFlags | CSDamageFlags.IGNORE_ARMOR | CSDamageFlags.FORCE_DEATH,
-			};
-		}
+	if (isBlast && aS && aS.active && event.damage > 0 && victim.IsAlive()) {
+		const result = modifyHeHit(event, victim, aS);
+		if (result) return result;
 	}
 
 	let bonus = 0;
@@ -4772,7 +4880,8 @@ Instance.OnPlayerDamage((event) => {
 		const vS = sessions.getByPawn(victim) || sessions.ensure(victim);
 		if (vS && event.damage > 0) {
 			const isOverkillInsta = (event.damageFlags & CSDamageFlags.FORCE_DEATH) !== 0;
-			const maxHpCap = vS.syncedZmMaxHp > 0 ? vS.syncedZmMaxHp : Math.max(1000, victim.GetMaxHealth());
+			const maxHpCap = vS.radiationBaseHp ? CFG.RADIATION_HP_CAP
+				: vS.syncedZmMaxHp > 0 ? vS.syncedZmMaxHp : Math.max(1000, victim.GetMaxHealth());
 			const effDmg = isOverkillInsta ? 0 : Math.min(event.damage, maxHpCap);
 			const unit = Math.max(3000, Math.round(CFG.ZM_TANK_DMG_UNIT * (1 - vS.zmTankReduce)));
 			const earned = vS.wallet.recordZombieTank(effDmg, unit, roundState.zmTankCoinMult());
@@ -4799,7 +4908,7 @@ Instance.OnPlayerDamage((event) => {
 
 		if (aS.active && attacker.IsAlive()) {
 			if (aS.zmGrabHealPct > 0) {
-				const maxHp = Math.max(1, attacker.GetMaxHealth());
+				const maxHp = aS.radiationBaseHp ? enforceRadiationCap(attacker) : Math.max(1, attacker.GetMaxHealth());
 				attacker.SetHealth(Math.min(maxHp, attacker.GetHealth() + Math.round(maxHp * aS.zmGrabHealPct)));
 			}
 			if (aS.zmGrabSprintBonus > 0 && aS.zmGrabSprintSec > 0) {
@@ -4818,6 +4927,12 @@ Instance.OnPlayerKill(({ player, attacker }) => {
 	// 任意玩家死亡时若仍开着面板，立刻自动关闭并释放鼠标捕获
 	if (player instanceof CSPlayerPawn) {
 		const vS = sessions.getByPawn(player);
+		if (vS && vS.radiationBaseHp) {
+			vS.pendingRadiationBaseHp = vS.radiationBaseHp;
+			vS.radiationBaseHp = 0;
+			vS.syncedZmMaxHp = 0;
+			sessions.zmSyncQueue.delete(vS.slot);
+		}
 		if (vS && vS.shopOpen) closeShopPanel(vS.controller, vS.slot);
 	}
 	if (!(player instanceof CSPlayerPawn) || !(attacker instanceof CSPlayerPawn) || attacker === player) return;
@@ -4861,6 +4976,7 @@ Instance.OnPlayerReset(({ player }) => {
 	const prevTeam = sessions.getBySlot(slot)?.team ?? -1;
 	const s = sessions.ensure(player, c, slot);
 	if (!s) return;
+	resetRadiation(player, s);
 
 	s.team = team;
 	s.active = (team === TEAM_CT || team === TEAM_T);
@@ -4918,6 +5034,7 @@ Instance.OnPlayerTeamChanged(({ player, oldTeam }) => {
 
 	const s = sessions.ensure(player, c, slot);
 	if (!s) return;
+	if (team !== TEAM_T) resetRadiation(player, s);
 	s.team = team;
 	s.active = (team === TEAM_CT || team === TEAM_T);
 
@@ -5048,6 +5165,7 @@ Instance.OnRoundStart(() => {
 		}
 		const p = validC ? c.GetPlayerPawn() : null;
 		const team = p && p.IsValid() ? p.GetTeamNumber() : (validC ? c.GetTeamNumber() : s.team);
+		resetRadiation(p, s);
 		s.archiveRoundHistory();
 		s.team = team;
 		s.roundId = roundState.id;
