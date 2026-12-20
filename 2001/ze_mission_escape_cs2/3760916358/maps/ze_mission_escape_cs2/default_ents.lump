@@ -3802,7 +3802,17 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "2861",
-    "model": "maps/ze_mission_escape_cs2/entities/unnamed_2861.vmdl"
+    "model": "maps/ze_mission_escape_cs2/entities/unnamed_2861.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]RemoveContext_relay",
+        "input": "Trigger",
+        "param": "",
+        "delay": 0.05000000074505806,
+        "limit": -1
+      }
+    ]
   },
   {
     "steamaudio_geometry_mode": "0",
@@ -78091,8 +78101,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics_multiplayer",
-    "origin": "4009.998291 4870.002930 89.359383",
-    "angles": "0.000000 34.000004 0.000000",
+    "origin": "4009.999756 4869.998047 89.359375",
+    "angles": "0.000000 34.000027 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "238"
   },
@@ -78320,8 +78330,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics_multiplayer",
-    "origin": "4031.989990 4831.995605 89.359344",
-    "angles": "0.000000 296.499908 0.000000",
+    "origin": "4031.991943 4832.003418 89.359344",
+    "angles": "0.000000 296.499878 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "237"
   },
@@ -119961,8 +119971,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics_multiplayer",
-    "origin": "4021.982666 4851.981934 129.090164",
-    "angles": "0.000000 300.008636 0.000000",
+    "origin": "4021.989746 4851.984863 129.090149",
+    "angles": "0.000000 300.004333 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "239"
   },
@@ -200458,7 +200468,7 @@
     "vscripts": "",
     "targetname": "[PR#]Item_Frenzy_dead_branch",
     "classname": "logic_branch",
-    "origin": "-3795.375000 -312.250000 1139.375000",
+    "origin": "-3795.375000 -300.000000 1139.375000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4236",
@@ -200521,18 +200531,18 @@
       },
       {
         "output": "OnTrue",
-        "target": "[PR#]Item_Frenzy_physbox",
-        "input": "Break",
+        "target": "[PR#]Item_Frenzy_model",
+        "input": "Kill",
         "param": "",
-        "delay": 0.05000000074505806,
+        "delay": 3,
         "limit": -1
       },
       {
         "output": "OnTrue",
         "target": "[PR#]Item_Frenzy_model",
-        "input": "Kill",
-        "param": "",
-        "delay": 3,
+        "input": "SetAnimationLooping",
+        "param": "[PR#]death",
+        "delay": 0.05000000074505806,
         "limit": -1
       }
     ]
@@ -201554,5 +201564,36 @@
     "angles": "0.000000 345.000061 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4263"
+  },
+  {
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
+    "vscripts": "",
+    "targetname": "[PR#]RemoveContext_relay",
+    "classname": "logic_relay",
+    "origin": "-7366.421875 120.000000 482.375000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "4267",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "RemoveContext",
+        "param": "ms_item_user",
+        "delay": 0.05000000074505806,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "RemoveContext",
+        "param": "Item_Frenzy_user",
+        "delay": 0.05000000074505806,
+        "limit": -1
+      }
+    ]
   }
 ]
