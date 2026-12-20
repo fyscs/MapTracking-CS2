@@ -10,8 +10,8 @@
 //   1) 放一个 point_script：
 //        targetname = test_room_script
 //        cs_script  = maps/scripts/test_room.js
-//   2) 放 8 个 func_button（一模一式），每个 OnPressed → test_room_script : RunScriptInput :
-//        tr_warmup / tr_normal / tr_buffs / tr_speed / tr_grenade / tr_crazy / tr_chicken / tr_shinjuku
+//   2) 放 9 个 func_button（一模一式），每个 OnPressed → test_room_script : RunScriptInput :
+//        tr_warmup / tr_normal / tr_buffs / tr_speed / tr_grenade / tr_crazy / tr_chicken / tr_shinjuku / tr_block
 //   3) 不用解锁按钮：选关只影响平局后的下一局，下下局自动恢复随机。
 //      （tr_unlock 保留作调试备用，正常玩不用放这个按钮）
 //
@@ -20,7 +20,7 @@
 //   进入选定模式（下一局）；再下一次 OnRoundStart 清掉选关、恢复按权重随机（下下局）。
 //   顺序很关键：必须先登记选关再平局，否则平局后的 OnRoundStart 会按随机抽签。
 //
-//   控制台（sv_cheats 1）：tr_buffs / tr_speed / ... / tr_unlock 同样可用。
+//   控制台（sv_cheats 1）：tr_buffs / tr_speed / ... / tr_block / tr_unlock 同样可用。
 // ============================================================
 
 import { Instance, Entities, Console, GameRules, CSRoundEndReason } from "cs_script/point_script";
@@ -38,6 +38,7 @@ const MODES = [
     ["crazy",    "疯狂模式"],
     ["chicken",  "小鸡VS血牛"],
     ["shinjuku", "刀锋对决"],
+    ["block",    "方块模式"],
 ];
 
 // 触发平局：TerminateRound(DRAW)。平局不算已玩回合，但会正常进入下一局。
@@ -99,7 +100,7 @@ function UnlockAndDraw() {
     Console.Log("[test_room] 已清除选关状态 → 下一局恢复按权重随机抽签");
 }
 
-// 8 个一模一式按钮输入
+// 9 个一模一式按钮输入
 for (const [mode, label] of MODES) {
     Instance.OnScriptInput("tr_" + mode, () => LockAndDraw(mode, label));
 }
@@ -118,6 +119,6 @@ try {
 }
 
 Instance.OnActivate(() => {
-    Console.Log("[test_room] 调关房脚本已激活：8 个按钮 tr_<mode>（平局后下一局生效，下下局恢复随机）；"
+    Console.Log("[test_room] 调关房脚本已激活：9 个按钮 tr_<mode>（平局后下一局生效，下下局恢复随机）；"
         + "目标模式脚本 targetname = " + MODE_SCRIPT);
 });

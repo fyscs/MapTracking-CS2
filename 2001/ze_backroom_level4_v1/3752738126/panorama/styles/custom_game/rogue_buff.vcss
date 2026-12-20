@@ -406,12 +406,13 @@
 .RbRowName {
     font-family: Stratum2, Noto Sans SC;
     font-size: 16px;
-    letter-spacing: 0px;
+    letter-spacing: 1px;
     color: #efefef;
+    vertical-align: center;
     text-shadow: 1px 1px 4px #000000f0;
 }
 .RbRow.RGold .RbRowName {
-    color: #f0d391;
+    color: #f2dcae;
 }
 .RbRow.common .RbRowName {
     color: #ffffff;
@@ -439,6 +440,9 @@
 }
 .RbRow.epic .RbRowCount {
     color: #d9b8ffc4;
+}
+.RbRow.RGold .RbRowCount {
+    color: #e8c46ab8;
 }
 .RbPick {
     width: 100%;

@@ -9,15 +9,15 @@
 // ============================================================
 //   热身    ：GameRules.IsWarmupPeriod() 为真时 HUD 显示「热身」，不启动任何模式（抽签关闭）
 //   普通模式：第 1 个正式回合（人类还没赢过），无法抽取词条（普通/金色全部关闭）
-//   词条模式：第 2 个正式回合起按权重抽取，权重 50：正常肉鸽词条（普通 + 金色全池）
-//   急速模式：权重 20：词条抽取开放，但人类 / 僵尸都只能抽到带「地速加成」的词条
-//   疯狂模式：权重 10：抽签全开，但普通词条（人类+僵尸、含感染补偿）只出紫色（史诗）词条；
+//   词条模式：第 2 个正式回合起按权重抽取，权重 70：正常肉鸽词条（普通 + 金色全池）
+//   急速模式：权重 7：词条抽取开放，但人类 / 僵尸都只能抽到带「地速加成」的词条
+//   疯狂模式：权重 20：抽签全开，但普通词条（人类+僵尸、含感染补偿）只出紫色（史诗）词条；
 //             金色词条必定成功（跳过金色原本 20% 抽空概率）
-//   小鸡VS血牛：权重 10：抽签关闭（普通+金色都抽不到）；开局 30 秒倒计时结束后生效：
+//   小鸡VS血牛：权重 7：抽签关闭（普通+金色都抽不到）；开局 30 秒倒计时结束后生效：
 //       人类获得金色「超级血牛」、僵尸获得金色「自爆小鸡」；该模式全场小鸡总上限 12→24、小鸡冷却 80→60 秒
-//   刀锋对决：权重 10：抽签关闭；每回合开始立即生效并每秒补发绑定词条：
-//             人类固定 = 金色「赛博武士刀」+ 紫色「喷气背包」；僵尸固定 = 金色「狂暴尸潮」+ 紫色「词条免疫」
-//   手雷模式：权重 20：词条模式关闭（抽签关闭），且：
+//   刀锋对决：权重 7：抽签关闭；每回合开始立即生效并每秒补发绑定词条：
+//             人类固定 = 金色「赛博武士刀」+ 紫色「喷气背包」；僵尸固定 = 金色「增幅狂暴」+ 紫色「词条免疫」
+//   手雷模式：权重 7：词条模式关闭（抽签关闭），且：
 //       - 所有玩家只能用手枪：清除并拦截步枪/狙击/霰弹/冲锋枪/机枪/电击枪，无法保留主武器
 //       - 人类每 5 秒随机获得 1 枚投掷物：高爆手雷 80% / 诱饵弹 20%（已持有同类也照常叠加新增；僵尸只吃 310 地速，不给钱不给雷）
 //       - 人类回合开始补足到 10000 金钱（用于购买手雷/诱饵弹）
@@ -25,6 +25,13 @@
 //
 //   每一回合开始时 HUD 在存活人数下方显示「正在选择当前模式」并把候选模式滚一遍，
 //   约 1.8 秒后落定，显示「当前模式 · XX模式」。
+//
+//   !intro 说明：
+//     - 屏幕底部 HUD 居中圆形队标正上方常驻一条提示 HUD「输入 !intro 查看模式与词条说明」（rgm_intro_tip，白色文字）。
+//     - 聊天栏输入 !intro（不区分大小写）为当前玩家打开说明面板（rgi_root）：
+//       模式一览 / 抽取规则 / 白色 / 蓝色 / 紫色 / 金色词条 共 6 页，表格展示、说明精简；
+//       打开时接管鼠标，点「上一页 / 下一页 / 关闭」操作，再输入一次 !intro 也可关闭。
+//       数据为下方 INTRO_PAGES 静态表（与词条表 2026-12-20 版同步）。
 //
 // ============================================================
 // 地图接线（2 个实体）
@@ -45,6 +52,7 @@ const LAYOUT_NAME = "rb_mode_hud";
 const LAYOUT_FILE = "panorama/layout/custom_game/rogue_mode.vxml";
 const BOX_ID = "rgm_box";
 const TOAST_ID = "rgm_toast";            // 无法抽取词条时的浮动提示（存活人数下方的模式条下面）
+const BUY_LIMIT_ID = "rgm_buylimit";     // 左下角金钱右侧的「模式限制购买」提示（手雷模式，抽签落定后显示）
 
 const BUFF_SCRIPT = "buffscript";
 const GOLD_SCRIPT = "rb_gold_script";
@@ -66,6 +74,8 @@ const CHICKEN_GRANT_RESEND = 1.0;       // 生效后给玩家补发绑定词条�
 const CHICKEN_TOTAL_MAX_MODE = 24;      // 小鸡VS血牛模式下全场小鸡总上限
 const CHICKEN_COOLDOWN_MODE = 60.0;     // 小鸡VS血牛模式下自爆小鸡冷却
 const SHINJUKU_GRANT_RESEND = 1.0;      // 刀锋对决：每秒补发一次绑定词条（缺了就补）
+const BLOCK_GRANT_DELAY = 30.0;         // 方块模式：开局后多少秒授予方块权限（与 rogue_buff.js 的 BLOCK_MODE_DELAY 一致）
+const BLOCK_ANNOUNCE_SECONDS = 8.0;     // 方块权限播报停留时间（秒）
 
 // 模式名称与 HUD 配色类
 const MODE_WARMUP = "warmup";
@@ -76,6 +86,7 @@ const MODE_GRENADE = "grenade";
 const MODE_CRAZY = "crazy";
 const MODE_CHICKEN = "chicken";
 const MODE_SHINJUKU = "shinjuku";
+const MODE_BLOCK = "block";
 
 const MODE_LABEL = {
     warmup: "热身",
@@ -86,6 +97,7 @@ const MODE_LABEL = {
     crazy: "疯狂模式",
     chicken: "小鸡VS血牛",
     shinjuku: "刀锋对决",
+    block: "方块模式",
 };
 // 每个模式的一句话玩梗介绍（≤10 字，显示在模式名下方；滚动时隐藏，落定后只显示 5 秒后清空）
 const MODE_DESC = {
@@ -97,6 +109,7 @@ const MODE_DESC = {
     crazy: "紫色管饱，金必不歪",
     chicken: "鸡你太美，牛刀小试",
     shinjuku: "人均嘉豪，刀刀见血",
+    block: "我的世界，方块为王",
 };
 const MODE_CLASS = {
     warmup: "RgmWarmup",
@@ -107,7 +120,16 @@ const MODE_CLASS = {
     crazy: "RgmCrazy",
     chicken: "RgmChicken",
     shinjuku: "RgmShinjuku",
+    block: "RgmBlock",
 };
+// 左下角金钱右侧提示：只有限制购买武器的模式显示，写清该模式仅限什么武器
+//   手雷模式：只能用手枪/刀/投掷物，其它武器购买/拾取会被拦截清除（R8 也禁）
+//   小鸡VS血牛：人类获得「超级血牛」，只能用手枪/冲锋枪/霰弹枪/刀/投掷物（步枪/狙击/机枪/电击枪会被拦截清除）
+const BUY_LIMIT_TEXT = {
+    grenade: "模式限制购买：仅限手枪 / 投掷物",
+    chicken: "模式限制购买：仅限手枪 / 冲锋枪 / 霰弹枪 / 投掷物",
+};
+const BUY_LIMIT_SHOW_SECONDS = 15.0;   // 左下角「模式限制购买」只在开局 15 秒内显示，之后隐藏
 // 普通模式 / 手雷模式（以及热身）触发抽签区时弹出的提示
 const DENY_TEXT = {
     warmup: "热身阶段无法抽取词条",
@@ -115,18 +137,20 @@ const DENY_TEXT = {
     grenade: "手雷模式无法抽取词条",
     chicken: "小鸡VS血牛模式无法抽取词条",
     shinjuku: "刀锋对决模式无法抽取词条",
+    block: "方块模式无法抽取词条",
 };
-const HUD_MODE_CLASSES = ["RgmWarmup", "RgmNormal", "RgmBuffs", "RgmSpeed", "RgmGrenade", "RgmCrazy", "RgmChicken", "RgmShinjuku"];
+const HUD_MODE_CLASSES = ["RgmWarmup", "RgmNormal", "RgmBuffs", "RgmSpeed", "RgmGrenade", "RgmCrazy", "RgmChicken", "RgmShinjuku", "RgmBlock"];
 const ROLL_LABELS = ["词条模式", "急速模式", "手雷模式", "疯狂模式", "小鸡VS血牛", "刀锋对决"];
 
 // 第 2 回合起的模式权重（普通模式仅首局，不参与随机）
 const MODE_WEIGHTS = [
-    { mode: MODE_BUFFS, weight: 50 },
-    { mode: MODE_SPEED, weight: 20 },
-    { mode: MODE_GRENADE, weight: 20 },
-    { mode: MODE_CRAZY, weight: 10 },
-    { mode: MODE_CHICKEN, weight: 10 },
-    { mode: MODE_SHINJUKU, weight: 10 },
+    { mode: MODE_BUFFS, weight: 70 },
+    { mode: MODE_SPEED, weight: 7 },
+    { mode: MODE_GRENADE, weight: 7 },
+    { mode: MODE_CRAZY, weight: 20 },
+    { mode: MODE_CHICKEN, weight: 7 },
+    { mode: MODE_SHINJUKU, weight: 7 },
+    { mode: MODE_BLOCK, weight: 7 },   // 方块模式（新增，与其他特殊模式同权重）
 ];
 
 // 抽签档位信号（发给 rogue_buff.js / rogue_gold.js）
@@ -139,8 +163,153 @@ const DRAW_SIGNAL = {
     crazy: "rb_draw_crazy",
     chicken: "rb_draw_off",
     shinjuku: "rb_draw_off",
+    block: "rb_draw_off",
 };
 
+// ------------------------------------------------------------------ !Intro：模式与词条说明面板
+// 在聊天栏输入 !intro 或 ！intro（全角感叹号，不区分大小写）为当前玩家打开/关闭本面板。
+// 面板用「主选项页签（模式说明 / 词条图鉴）＋子选项分类（模式一览 / 抽取规则、白 / 蓝 / 紫 / 金）」直接点选切换内容。
+// 数据来源：rogue_mode.js 模式规则 + rogue_buff.js / rogue_gold.js 词条表（2026-12-20 版，共 68 条，含方块模式限定金色 TNT）；
+// 说明文字按「简单扼要」做过精简（长描述改短句、武器专精去掉举例括号），数据改动时同步这里即可。
+const INTRO_CMD = "!intro";
+const INTRO_ID = "rgi_root";
+const INTRO_BOX_ID = "rgi_box";
+const INTRO_OUT_SECONDS = 0.20;        // 出场动画时长（与 rogue_mode.css 的 rgi_*_out 一致）
+const INTRO_ROW_COUNT = 20;            // 与 rogue_mode.vxml 里 rgi_r0..rgi_r19 的行数一致
+const INTRO_ROW_IDS = ["rgi_r0", "rgi_r1", "rgi_r2", "rgi_r3", "rgi_r4", "rgi_r5", "rgi_r6", "rgi_r7", "rgi_r8", "rgi_r9", "rgi_r10", "rgi_r11", "rgi_r12", "rgi_r13", "rgi_r14", "rgi_r15", "rgi_r16", "rgi_r17", "rgi_r18", "rgi_r19"];
+const INTRO_PAGE_CLASSES = ["RgiMode", "RgiRule", "RgiCommon", "RgiRare", "RgiEpic", "RgiGold"]; // 与 INTRO_PAGES 的 cls 一一对应
+const INTRO_MAIN_TAB_IDS = ["rgi_tab_mode", "rgi_tab_buff"];         // 主选项（顶部页签）按钮 id，顺序与 INTRO_MAIN_TABS 一致
+const INTRO_SUB_TAB_IDS = ["rgi_sub_0", "rgi_sub_1", "rgi_sub_2", "rgi_sub_3"]; // 子选项按钮 id（不同主选项复用这 4 个按钮）
+const INTRO_PAGES = [
+    {
+        group: "mode", tab: "模式一览", name: "模式一览 · 共 9 种", cls: "RgiMode", colTag: "权重",
+        rows: [
+            { t: "—", n: "热身", d: "不启动任何模式，抽签关闭" },
+            { t: "首局", n: "普通模式", d: "第 1 回合固定普通模式，无法抽取词条" },
+            { t: "权重 70", n: "词条模式", d: "抽签全开：普通池三选一 + 金色池" },
+            { t: "权重 7", n: "急速模式", d: "只出带「地速加成」的词条" },
+            { t: "权重 20", n: "疯狂模式", d: "普通词条只出紫色；金色必定成功" },
+            { t: "权重 7", n: "小鸡VS血牛", d: "抽签关闭；30 秒后生效：人类＝超级血牛，僵尸＝自爆小鸡（上限 24、冷却 60 秒）" },
+            { t: "权重 7", n: "刀锋对决", d: "抽签关闭，立即生效：人类＝赛博武士刀＋喷气背包，僵尸＝增幅狂暴＋词条免疫" },
+            { t: "权重 7", n: "手雷模式", d: "抽签关闭；只能用手枪；每 5 秒得 1 枚投掷物（高爆 80%/诱饵 20%），补足 10000 金；僵尸地速 310" },
+            { t: "权重 7", n: "方块模式", d: "抽签关闭；30 秒后随机 2 人类（蓝）得创造者：持刀左键放置 / E 消除（冷却 0.5 秒、上限 40、耐久 5、放置 80 秒未被打掉自动消失）；随机 2 僵尸（红）得金色 TNT：E 放置（冷却 15 秒）、4 秒后爆炸摧毁 3×3×3 方块并 800 击退范围内人类" },
+        ],
+    },
+    {
+        group: "mode", tab: "抽取规则", name: "抽取规则与操作", cls: "RgiRule", colTag: "类别",
+        rows: [
+            { t: "普通", n: "三选一 · 三槽位", d: "最多 3 条普通词条，每回合最多抽 6 次；满槽挤掉品质最差的一条" },
+            { t: "品质", n: "白 50 / 蓝 35 / 紫 15", d: "普通池品质权重 50 : 35 : 15，同品质内按词条权重抽取" },
+            { t: "金色", n: "单槽位 · 不重复", d: "只能持有 1 条金色，新金色替换旧金色，已持有的不会重复抽到" },
+            { t: "抽空", n: "20% 概率抽空", d: "抽空不发词条也不动已有金色，但消耗次数（疯狂模式必成功）" },
+            { t: "时限", n: "三选一与次数", d: "可刷新 1 次；15 秒不选作废不耗次数；每个按钮每回合限 1 次" },
+            { t: "叠加", n: "地速与跳跃", d: "地速只取最高值不叠加；二段跳与三段跳互斥；其余可叠加" },
+            { t: "轮换", n: "每回合随机模式", d: "第 1 回合普通；之后权重：词条 70 / 疯狂 20 / 其余 6 种各 7" },
+            { t: "提示", n: "随时查看 / 关闭", d: "聊天栏输入 !intro 或 ！intro 开关本界面；点击上方主选项与子选项直接切换分类" },
+        ],
+    },
+    {
+        group: "buff", tab: "白色 · 17", name: "白色词条 · 共 17 条", cls: "RgiCommon", colTag: "阵营",
+        rows: [
+            { t: "人类", n: "弹药回收", d: "射击 15% 概率不扣弹并 +1 发" },
+            { t: "人类", n: "疾行", d: "地速 x1.06" },
+            { t: "人类", n: "厚皮", d: "受到伤害 -25%（僵尸抓伤也算）" },
+            { t: "人类", n: "再生", d: "每 3 秒回复 3 点生命" },
+            { t: "人类", n: "破片强化", d: "投掷物伤害 x2.5（高爆手雷 / 燃烧瓶等）" },
+            { t: "人类", n: "校准枪管", d: "所有枪械子弹伤害 x1.15" },
+            { t: "人类", n: "步枪专精", d: "步枪类武器伤害 +20%" },
+            { t: "人类", n: "狙击专精", d: "狙击枪类武器伤害 +20%" },
+            { t: "人类", n: "冲锋枪专精", d: "冲锋枪类武器伤害 +20%" },
+            { t: "人类", n: "霰弹专精", d: "霰弹枪类武器伤害 +20%" },
+            { t: "人类", n: "手枪专精", d: "手枪类武器伤害 +20%" },
+            { t: "人类", n: "机枪专精", d: "机枪类武器伤害 +20%" },
+            { t: "僵尸", n: "腐皮", d: "受到伤害 -15%", z: true },
+            { t: "僵尸", n: "蹒跚", d: "地速 x1.18", z: true },
+            { t: "僵尸", n: "食腐", d: "每秒回 1.5% 最大生命；血量 <40% 时立刻回 20%（冷却 8 秒）", z: true },
+            { t: "僵尸", n: "骨甲", d: "每秒回复 1200 护甲", z: true },
+            { t: "僵尸", n: "血肉增生", d: "最大生命 +6000，获得时回满生命", z: true },
+        ],
+    },
+    {
+        group: "buff", tab: "蓝色 · 20", name: "蓝色词条 · 共 20 条", cls: "RgiRare", colTag: "阵营",
+        rows: [
+            { t: "人类", n: "弹匣余韵", d: "射击 28% 概率不扣弹并 +1 发" },
+            { t: "人类", n: "疾行·迅", d: "地速 x1.12" },
+            { t: "人类", n: "强化弹头", d: "所有枪械子弹伤害 x1.35" },
+            { t: "人类", n: "爆头强化", d: "爆头伤害 x1.8" },
+            { t: "人类", n: "铁骨", d: "受到伤害 -38%（僵尸抓伤也算）" },
+            { t: "人类", n: "再生·强", d: "每 2 秒回复 4 点生命" },
+            { t: "人类", n: "手雷补给", d: "每 6 秒补 1 颗高爆手雷（可叠加存雷）" },
+            { t: "人类", n: "电圈雷补给", d: "每 10 秒补 1 颗诱饵弹（EXG 电圈雷）" },
+            { t: "人类", n: "高爆强化", d: "投掷物伤害 x4.5（高爆手雷 / 燃烧瓶等）" },
+            { t: "人类", n: "步枪专精·强", d: "步枪类武器伤害 +45%" },
+            { t: "人类", n: "狙击专精·强", d: "狙击枪类武器伤害 +45%" },
+            { t: "人类", n: "冲锋枪专精·强", d: "冲锋枪类武器伤害 +45%" },
+            { t: "人类", n: "霰弹专精·强", d: "霰弹枪类武器伤害 +45%" },
+            { t: "人类", n: "手枪专精·强", d: "手枪类武器伤害 +45%" },
+            { t: "人类", n: "机枪专精·强", d: "机枪类武器伤害 +45%" },
+            { t: "僵尸", n: "疾行尸", d: "地速 x1.22", z: true },
+            { t: "僵尸", n: "血肉再生", d: "最大生命 +10000，获得时回满生命", z: true },
+            { t: "僵尸", n: "浴血重生", d: "每秒回 2.5% 最大生命；血量 <45% 时立刻回 35%（冷却 7 秒）", z: true },
+            { t: "僵尸", n: "钢骨", d: "每秒回复 2400 护甲", z: true },
+            { t: "僵尸", n: "厚皮", d: "受到伤害 -25%", z: true },
+        ],
+    },
+    {
+        group: "buff", tab: "紫色 · 15", name: "紫色词条 · 共 15 条", cls: "RgiEpic", colTag: "阵营",
+        rows: [
+            { t: "人类", n: "疾行·极", d: "地速 x1.24" },
+            { t: "人类", n: "暴击弹头", d: "每发 25% 概率 x2.8 伤害" },
+            { t: "人类", n: "裂变装药", d: "投掷物伤害 x8.5（高爆手雷 / 燃烧瓶等）" },
+            { t: "人类", n: "步枪专精·极", d: "步枪类武器伤害 +60%" },
+            { t: "人类", n: "狙击专精·极", d: "狙击枪类武器伤害 +60%" },
+            { t: "人类", n: "冲锋枪专精·极", d: "冲锋枪类武器伤害 +60%" },
+            { t: "人类", n: "霰弹专精·极", d: "霰弹枪类武器伤害 +60%" },
+            { t: "人类", n: "手枪专精·极", d: "手枪类武器伤害 +60%" },
+            { t: "人类", n: "机枪专精·极", d: "机枪类武器伤害 +60%" },
+            { t: "人类", n: "喷气背包", k: "R", d: "按 R 向前喷气飞跃（冷却 15 秒）；用后 5 秒内武士刀击杀可重置冷却" },
+            { t: "僵尸", n: "尸王狂奔", d: "地速 x1.26", z: true },
+            { t: "僵尸", n: "腐肉重生", d: "最大生命 +16000 并回满；每秒回 2% 生命；血量 <40% 立刻回 25%（冷却 8 秒）", z: true },
+            { t: "僵尸", n: "尸跃", d: "空中可再跳一次（二段跳）", z: true },
+            { t: "僵尸", n: "铁尸", d: "受到伤害 -30%，每秒回复 3600 护甲", z: true },
+            { t: "僵尸", n: "词条免疫", k: "R", d: "按 R 开启 5 秒内免疫人类词条的增伤与击退（冷却 30 秒）", z: true },
+        ],
+    },
+    {
+        group: "buff", tab: "金色 · 16", name: "金色词条 · 共 16 条", cls: "RgiGold", colTag: "阵营",
+        rows: [
+            { t: "人类", n: "无限子弹", d: "弹匣永远满，无需换弹；子弹伤害 +30%" },
+            { t: "人类", n: "致命暴击", d: "65% 概率打出 x4 伤害" },
+            { t: "人类", n: "手雷工厂", d: "每 2 秒补一颗高爆手雷（可叠加存雷）" },
+            { t: "人类", n: "疾风", d: "地速 x1.40（不与其他加速叠加）" },
+            { t: "人类", n: "玻璃大炮", d: "AWP 每枪 1 颗弹丸必造成 11451（25% 翻倍 22902）；每发随机扣 3~15 生命" },
+            { t: "人类", n: "67连射", d: "R8 每枪 2 颗弹丸必造成 6767（25% 翻倍 13534）；每发 3% 概率炸膛自毙" },
+            { t: "人类", n: "核弹手雷", d: "获得 3 枚核弹手雷：中心 25000 伤害、随距离衰减（最外围 2500）；扔完消失" },
+            { t: "人类", n: "超级血牛", d: "最大生命提升至 1000；无法购买手枪/冲锋枪/霰弹枪/手雷以外的武器" },
+            { t: "人类", n: "赛博武士刀", k: "E", d: "按 E 左右挥砍，每次 2500 伤害并击退（冷却 0.5 秒）；刀杀可重置喷气冷却" },
+            { t: "僵尸", n: "不灭尸王", d: "受到伤害 -60%；每 2 秒回 6000 护甲；血量 <5000 时立刻回满（冷却 10 秒）", z: true },
+            { t: "僵尸", n: "不朽尸躯", d: "最大生命 +30000，获得时回满生命", z: true },
+            { t: "僵尸", n: "增幅狂暴", k: "E", d: "永久 2 倍最大生命；按 E 开启 1.4 倍地速 8 秒（冷却 20 秒）", z: true },
+            { t: "僵尸", n: "尸跃·极", d: "空中可再跳两次（三段跳）", z: true },
+            { t: "僵尸", n: "自爆小鸡", k: "E", d: "按 E 放 2 只自爆小鸡追向最近人类，接触/被击毙都会自爆（被击毙伤害 -70%）", z: true },
+            { t: "僵尸", n: "暗影芭比", k: "E", d: "按 E 隐身 10 秒（半透明仍可见，冷却 30 秒）；地速固定 290，无视其他加速", z: true },
+            { t: "僵尸", n: "TNT", k: "E", d: "方块模式限定：随机 2 名僵尸获得；按 E 在整齐方块区域放置 TNT（冷却 15 秒），4 秒后爆炸摧毁 3×3×3 方块并 800 击退范围内人类", z: true },
+        ],
+    },
+];
+// 主选项（模式说明 / 词条图鉴）：每个主选项下列出属于它的页面下标（子选项）
+const INTRO_MAIN_TABS = [
+    { key: "mode", label: "模式说明" },
+    { key: "buff", label: "词条图鉴" },
+];
+for (const tab of INTRO_MAIN_TABS) {
+    tab.pages = [];
+    for (let i = 0; i < INTRO_PAGES.length; i++) {
+        if (INTRO_PAGES[i].group === tab.key) {
+            tab.pages.push(i);
+        }
+    }
+}
 // 手雷模式参数
 const BASE_SPEED = 250;
 const ZOMBIE_SPEED_GRENADE = 310;
@@ -227,13 +396,24 @@ let chickenModeUntil = -1;              // 倒计时结束时间（-1 = 未开�
 let chickenModeActive = false;          // 30 秒倒计时是否已结束、效果已生效
 let chickenParamOn = false;             // 是否已通知两份脚本切到该模式的小鸡参数（上限24/冷却60）
 let hudCd = "";                         // 模式条下方倒计时文本
+let hudBuyLimit = "";                   // 左下角金钱右侧「模式限制购买」文本（空 = 隐藏）
+let buyLimitUntil = -1;                 // 左下角「模式限制购买」的隐藏时间（开局 15 秒）
 const chickenGrantSentAt = new Map();   // slot -> 上次给该玩家发送绑定词条发放的时间
 const shinjukuGrantSentAt = new Map();  // slot -> 刀锋对决模式上次发送绑定词条发放的时间
+
+// 方块模式运行态（权限的实际授予由 rogue_buff.js 做，这里只负责倒计时/播报文本）
+let blockCountdownUntil = -1;           // 权限生效倒计时结束时间（-1 = 未开启）
+let blockCountdownDone = false;         // 倒计时是否已结束
+let blockAnnounceUntil = -1;            // 权限播报消失时间（-1 = 无播报）
 
 // 抽签档位信号重发
 let lastSignalToken = "";
 let lastSignalAt = -99;
 let lastSignalWarnAt = -99;
+
+// !Intro 说明面板运行态
+const introPage = new Map();        // slot -> 当前页码（不在 Map 里 = 未打开）
+const introSeq = new Map();         // slot -> 开关序号（关闭动画的延迟回调据此判断是否已被重新打开 / 再次关闭）
 
 let tickStarted = false;
 let lastModeTickErrAt = -99;
@@ -318,6 +498,8 @@ function PushHud(force, now) {
             layout.SetDialogVariableStringForPlayer(slot, BOX_ID, "Mode", hudModeText);
             layout.SetDialogVariableStringForPlayer(slot, BOX_ID, "Desc", hudDesc || "");
             layout.SetDialogVariableStringForPlayer(slot, BOX_ID, "Cd", hudCd || "");
+            layout.SetDialogVariableStringForPlayer(slot, BUY_LIMIT_ID, "BuyLimit", hudBuyLimit || "");
+            layout.SetHasClassForPlayer(slot, BUY_LIMIT_ID, "Show", hudBuyLimit !== "");
             for (const cls of HUD_MODE_CLASSES) {
                 layout.SetHasClassForPlayer(slot, BOX_ID, cls, cls === hudModeClass);
             }
@@ -401,7 +583,7 @@ function OnDrawDenied(input) {
     }
     const slot = c.GetPlayerSlot();
     let key = currentMode;
-    if (key !== MODE_NORMAL && key !== MODE_GRENADE && key !== MODE_WARMUP && key !== MODE_CHICKEN && key !== MODE_SHINJUKU) {
+    if (key !== MODE_NORMAL && key !== MODE_GRENADE && key !== MODE_WARMUP && key !== MODE_CHICKEN && key !== MODE_SHINJUKU && key !== MODE_BLOCK) {
         key = MODE_NORMAL;
     }
     denyUntil.set(slot, now + DENY_SHOW_SECONDS);
@@ -427,6 +609,199 @@ function SignalDrawMode(token) {
     if (token !== lastSignalToken) {
         FireDrawSignal(token);
     }
+}
+
+// ------------------------------------------------------------------ !Intro：模式与词条说明面板
+// 聊天栏输入 !intro 或 ！intro → 按玩家打开说明面板（全屏遮罩 + 居中表格），再输入一次即关闭。
+// 导航：顶部两个主选项页签「模式说明 / 词条图鉴」+ 下方子选项分类（模式一览 / 抽取规则；白 / 蓝 / 紫 / 金），
+// 点选直接切换内容，不再一页一页翻；底部保留「关闭」按钮。
+// 打开：挂 Show（进场动画由 CSS .RgiRoot.Show 触发）并接管鼠标；关闭：挂 Closing 播出场动画，
+// 等 INTRO_OUT_SECONDS 后再撤掉 Show / Closing（进场 / 出场时长与 rogue_mode.css 对齐）。
+function IntroTabOf(pageIdx) {
+    for (let m = 0; m < INTRO_MAIN_TABS.length; m++) {
+        const sub = INTRO_MAIN_TABS[m].pages.indexOf(pageIdx);
+        if (sub >= 0) {
+            return { main: m, sub: sub };
+        }
+    }
+    return { main: 0, sub: 0 };
+}
+
+function PushIntroPage(slot, pageIdx) {
+    const layout = GetLayout();
+    if (!layout) {
+        return;
+    }
+    const page = INTRO_PAGES[pageIdx];
+    if (!page) {
+        return;
+    }
+    try {
+        layout.SetDialogVariableStringForPlayer(slot, INTRO_BOX_ID, "PageName", page.name);
+        layout.SetDialogVariableStringForPlayer(slot, INTRO_BOX_ID, "ColTag", page.colTag);
+
+        // 主选项页签 + 子选项：当前页所在的组高亮；子选项文字按当前组重写，空余子选项按钮隐藏
+        const tabInfo = IntroTabOf(pageIdx);
+        for (let m = 0; m < INTRO_MAIN_TAB_IDS.length; m++) {
+            layout.SetHasClassForPlayer(slot, INTRO_MAIN_TAB_IDS[m], "Active", m === tabInfo.main);
+        }
+        const mainPages = INTRO_MAIN_TABS[tabInfo.main].pages;
+        for (let s = 0; s < INTRO_SUB_TAB_IDS.length; s++) {
+            const subPageIdx = mainPages[s];
+            const hasSub = subPageIdx !== undefined;
+            layout.SetDialogVariableStringForPlayer(slot, INTRO_BOX_ID, "Sub" + s, hasSub ? INTRO_PAGES[subPageIdx].tab : "");
+            layout.SetHasClassForPlayer(slot, INTRO_SUB_TAB_IDS[s], "Empty", !hasSub);
+            layout.SetHasClassForPlayer(slot, INTRO_SUB_TAB_IDS[s], "Active", hasSub && s === tabInfo.sub);
+        }
+
+        for (let i = 0; i < INTRO_ROW_COUNT; i++) {
+            const row = page.rows[i] || null;
+            const rowId = INTRO_ROW_IDS[i];
+            layout.SetDialogVariableStringForPlayer(slot, rowId, "T", row ? row.t : "");
+            layout.SetDialogVariableStringForPlayer(slot, rowId, "N",
+                row ? (row.n + (row.k ? " [" + row.k + "]" : "")) : "");
+            layout.SetDialogVariableStringForPlayer(slot, rowId, "D", row ? row.d : "");
+            layout.SetHasClassForPlayer(slot, rowId, "Empty", !row);
+            layout.SetHasClassForPlayer(slot, rowId, "Z", !!(row && row.z));
+        }
+        for (const cls of INTRO_PAGE_CLASSES) {
+            layout.SetHasClassForPlayer(slot, INTRO_ID, cls, cls === page.cls);
+        }
+    } catch (err) {
+        Console.Log("[rogue_mode] !intro 写入页面失败（slot " + slot + "）：" + err);
+    }
+}
+
+function OpenIntro(slot) {
+    const layout = GetLayout();
+    if (!layout) {
+        return;
+    }
+    // 取消尚未执行的关闭收尾回调，撤掉可能残留的 Closing 状态
+    introSeq.set(slot, (introSeq.get(slot) || 0) + 1);
+    introPage.set(slot, 0);
+    PushIntroPage(slot, 0);
+    try {
+        layout.SetHasClassForPlayer(slot, INTRO_ID, "Closing", false);
+        layout.SetHasClassForPlayer(slot, INTRO_ID, "Show", true);
+        layout.SetInputCaptureEnabled(slot, true);
+    } catch (err) {
+        Console.Log("[rogue_mode] !intro 打开失败（slot " + slot + "）：" + err);
+    }
+    Console.Log("[rogue_mode] !intro 打开说明面板（slot " + slot + "）");
+}
+
+function CloseIntro(slot) {
+    if (!introPage.has(slot)) {
+        return;
+    }
+    introPage.delete(slot);
+    const seq = (introSeq.get(slot) || 0) + 1;
+    introSeq.set(slot, seq);
+    const layout = GetLayout();
+    if (layout) {
+        try {
+            // 立刻还回操作权（关闭动画期间不再接管鼠标），再挂 Closing 播出场动画
+            layout.SetInputCaptureEnabled(slot, false);
+            layout.SetHasClassForPlayer(slot, INTRO_ID, "Closing", true);
+        } catch (err) {
+            // 忽略
+        }
+    }
+    Console.Log("[rogue_mode] !intro 关闭说明面板（slot " + slot + "）");
+    Instance.Delay(INTRO_OUT_SECONDS).then(() => {
+        if ((introSeq.get(slot) || 0) !== seq) {
+            return;             // 动画期间又打开了（或已有新的开关），交给新状态处理
+        }
+        const l2 = GetLayout();
+        if (!l2) {
+            return;
+        }
+        try {
+            l2.SetHasClassForPlayer(slot, INTRO_ID, "Show", false);
+            l2.SetHasClassForPlayer(slot, INTRO_ID, "Closing", false);
+        } catch (err) {
+            // 忽略
+        }
+    });
+}
+
+// 切换主选项 / 子选项（只对已打开面板的玩家生效）
+function SetIntroPage(slot, pageIdx) {
+    if (!introPage.has(slot)) {
+        return;
+    }
+    if (pageIdx < 0 || pageIdx >= INTRO_PAGES.length) {
+        return;
+    }
+    introPage.set(slot, pageIdx);
+    PushIntroPage(slot, pageIdx);
+    Console.Log("[rogue_mode] !intro 切换分类 → " + INTRO_PAGES[pageIdx].name + "（slot " + slot + "）");
+}
+
+// 聊天输入 !intro / ！intro：按玩家开关说明面板
+// （兼容中文全角感叹号「！」，忽略大小写与所有空白字符）
+if (typeof Instance.OnPlayerChat === "function") {
+    Instance.OnPlayerChat((event) => {
+        if (!event || !event.player) {
+            return;
+        }
+        const text = String(event.text || "").replace(/！/g, "!").replace(/\s+/g, "").toLowerCase();
+        if (text !== INTRO_CMD) {
+            return;
+        }
+        const player = event.player;
+        if (typeof player.IsValid === "function" && !player.IsValid()) {
+            return;
+        }
+        const slot = player.GetPlayerSlot();
+        if (introPage.has(slot)) {
+            CloseIntro(slot);
+        } else {
+            OpenIntro(slot);
+        }
+    });
+} else {
+    Console.Log("[rogue_mode] 当前游戏版本不支持 OnPlayerChat，聊天 !intro 无法触发");
+}
+
+// 说明面板按钮：主选项页签（rgi_tab_*）/ 子选项分类（rgi_sub_*）/ 关闭（rgi_close）
+// 只处理本面板的按钮 id，其余点击（三选一卡片、抽取按钮等）一律忽略
+if (typeof Instance.OnCustomHudClicked === "function") {
+    Instance.OnCustomHudClicked((event) => {
+        if (!event || !event.player) {
+            return;
+        }
+        const id = event.buttonId;
+        const isMain = INTRO_MAIN_TAB_IDS.indexOf(id) >= 0;
+        const isSub = INTRO_SUB_TAB_IDS.indexOf(id) >= 0;
+        if (!isMain && !isSub && id !== "rgi_close") {
+            return;
+        }
+        const slot = event.player.GetPlayerSlot();
+        if (!introPage.has(slot)) {
+            return;
+        }
+        if (id === "rgi_close") {
+            CloseIntro(slot);
+            return;
+        }
+        const cur = introPage.get(slot) || 0;
+        if (isMain) {
+            // 主选项：切到该分类下的第一个子选项（点当前主选项不重置已选子项）
+            const m = INTRO_MAIN_TAB_IDS.indexOf(id);
+            if (IntroTabOf(cur).main !== m && INTRO_MAIN_TABS[m].pages.length > 0) {
+                SetIntroPage(slot, INTRO_MAIN_TABS[m].pages[0]);
+            }
+            return;
+        }
+        // 子选项：切到当前主选项下的对应页
+        const s = INTRO_SUB_TAB_IDS.indexOf(id);
+        const mainPages = INTRO_MAIN_TABS[IntroTabOf(cur).main].pages;
+        if (s < mainPages.length && mainPages[s] !== cur) {
+            SetIntroPage(slot, mainPages[s]);
+        }
+    });
 }
 
 // ------------------------------------------------------------------ 回合与模式
@@ -516,6 +891,19 @@ function FireChickenParam(on, quiet) {
     }
 }
 
+// 方块模式开关：发给 buff 脚本（每 3 秒重发自愈）
+function FireBlockParam(on) {
+    try {
+        Entities.FireInput({
+            name: BUFF_SCRIPT,
+            input: "RunScriptInput",
+            value: on ? "rb_block_on" : "rb_block_off",
+        });
+    } catch (err) {
+        // 忽略，重发即可
+    }
+}
+
 // 生效后给每位存活玩家补发该模式绑定的金色词条（人类→超级血牛，僵尸→自爆小鸡；已持有则跳过）
 function GrantChickenVsBuffs(now, force) {
     for (const c of Instance.GetAllPlayerControllers()) {
@@ -553,7 +941,7 @@ function GrantChickenVsBuffs(now, force) {
 
 // 刀锋对决：给每位存活玩家补发固定词条
 //   人类：金色「赛博武士刀」(gold: g_katana) + 紫色「喷气背包」(buff: jetpack)
-//   僵尸：金色「狂暴尸潮」(gold: g_z_frenzy) + 紫色「词条免疫」(buff: z_immune)
+//   僵尸：金色「增幅狂暴」(gold: g_z_frenzy) + 紫色「词条免疫」(buff: z_immune)
 // 已持有则跳过；每秒重发一次兜底（死亡/复活/换边/脚本重载后自动补回）。
 function GrantShinjukuBuffs(now, force) {
     for (const c of Instance.GetAllPlayerControllers()) {
@@ -620,14 +1008,37 @@ function EnterMode(mode, withRoll, now) {
             FireChickenParam(false, false);
         }
     }
+    // 方块模式开关：进入时开，离开时关（滚动阶段也开，buff 侧自行等 30s 授予）
+    if (mode === MODE_BLOCK && currentMode !== MODE_BLOCK) {
+        FireBlockParam(true);
+    } else if (mode !== MODE_BLOCK && currentMode === MODE_BLOCK) {
+        FireBlockParam(false);
+    }
+    // 方块模式：进入时起 30 秒「生效倒计时」，离开时清掉对应文本
+    if (mode === MODE_BLOCK) {
+        blockCountdownUntil = now + BLOCK_GRANT_DELAY;
+        blockCountdownDone = false;
+        blockAnnounceUntil = -1;
+        hudCd = "生效倒计时 " + Math.ceil(BLOCK_GRANT_DELAY) + "s";
+        hudDirty = true;
+    } else if (blockCountdownUntil >= 0 || blockCountdownDone || blockAnnounceUntil >= 0) {
+        blockCountdownUntil = -1;
+        blockCountdownDone = false;
+        blockAnnounceUntil = -1;
+        if (mode !== MODE_CHICKEN) {
+            hudCd = "";
+        }
+        hudDirty = true;
+    }
     // 上一回合是手雷模式、本回合是新的一轮时，每回合的临时状态一律重置
     currentMode = mode;
+    buyLimitUntil = now + BUY_LIMIT_SHOW_SECONDS;   // 左下「模式限制购买」只显示开局 15 秒
     const token = DRAW_SIGNAL[mode] || DRAW_SIGNAL.normal;
     SignalDrawMode(token);
 
     if (withRoll) {
         BeginRoll(mode, now);
-        Console.Log("[rogue_mode] 第 " + roundCounter + " 回合：正在选择模式（候选 词条 50 / 急速 20 / 手雷 20 / 疯狂 10 / 小鸡VS血牛 10 / 刀锋对决 10）→ " + MODE_LABEL[mode]);
+        Console.Log("[rogue_mode] 第 " + roundCounter + " 回合：正在选择模式（候选 " + MODE_WEIGHTS.map((item) => (MODE_LABEL[item.mode] || item.mode).replace("模式", "") + " " + item.weight).join(" / ") + "）→ " + MODE_LABEL[mode]);
         return;
     }
     rollActive = false;
@@ -976,6 +1387,9 @@ function TickMain(now) {
         if (currentMode === MODE_CHICKEN) {
             FireChickenParam(true, true);      // 脚本重载后补回参数
         }
+        if (currentMode === MODE_BLOCK) {
+            FireBlockParam(true);              // 方块模式重载后补回开关
+        }
     }
 
     // 模式介绍：落定 / 直入模式后只展示 5 秒，最后 0.45s 挂 .DescOut 渐出，到点清空文本
@@ -1039,7 +1453,35 @@ function TickMain(now) {
         }
     }
 
-    // 刀锋对决：立即持续给玩家补发固定词条（人类：赛博武士刀+喷气背包；僵尸：狂暴尸潮+词条免疫）
+    // 方块模式：30 秒生效倒计时 → 结束后清空文本（实际授予由 rogue_buff.js 做，授完回传 rb_block_granted 再播报）
+    if (currentMode === MODE_BLOCK) {
+        if (!blockCountdownDone && blockCountdownUntil > 0) {
+            const left = blockCountdownUntil - now;
+            if (left <= 0) {
+                blockCountdownDone = true;
+                if (hudCd.indexOf("生效倒计时") === 0) {
+                    hudCd = "";
+                }
+                hudDirty = true;
+                Console.Log("[rogue_mode] 方块模式：倒计时结束");
+            } else {
+                const text = "生效倒计时 " + Math.min(Math.ceil(BLOCK_GRANT_DELAY), Math.ceil(left - 0.001)) + "s";
+                if (hudCd !== text) {
+                    hudCd = text;
+                    hudDirty = true;
+                }
+            }
+        }
+        if (blockAnnounceUntil >= 0 && now >= blockAnnounceUntil) {
+            blockAnnounceUntil = -1;
+            if (hudCd.indexOf("方块权限") >= 0) {
+                hudCd = "";
+                hudDirty = true;
+            }
+        }
+    }
+
+    // 刀锋对决：立即持续给玩家补发固定词条（人类：赛博武士刀+喷气背包；僵尸：增幅狂暴+词条免疫）
     if (currentMode === MODE_SHINJUKU) {
         GrantShinjukuBuffs(now, false);
     }
@@ -1072,6 +1514,15 @@ function TickMain(now) {
     } else if (zombieSpeed.size > 0) {
         // 非手雷模式残留的强制地速兜底清掉
         LeaveGrenadeMode();
+    }
+
+    // 左下角金钱右侧「◆ 模式限制购买」：开局抽取模式滚动期间不显示，落定后才显示；
+    // 仅购买受限的模式有字，且只在开局 15 秒内显示（buyLimitUntil 到点隐藏）
+    const wantBuyLimit = (!rollActive && now < buyLimitUntil && BUY_LIMIT_TEXT[currentMode])
+        ? BUY_LIMIT_TEXT[currentMode] : "";
+    if (wantBuyLimit !== hudBuyLimit) {
+        hudBuyLimit = wantBuyLimit;
+        hudDirty = true;
     }
 
     // 无法抽取提示（到时自动收起）
@@ -1130,6 +1581,21 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     denyLogAt.delete(playerSlot);
     chickenGrantSentAt.delete(playerSlot);
     shinjukuGrantSentAt.delete(playerSlot);
+    // !intro 说明面板：断线时收起并释放鼠标
+    if (introPage.has(playerSlot)) {
+        introPage.delete(playerSlot);
+        const layoutD = GetLayout();
+        if (layoutD) {
+            try {
+                layoutD.SetHasClassForPlayer(playerSlot, INTRO_ID, "Show", false);
+                layoutD.SetHasClassForPlayer(playerSlot, INTRO_ID, "Closing", false);
+                layoutD.SetInputCaptureEnabled(playerSlot, false);
+            } catch (err) {
+                // 忽略
+            }
+        }
+    }
+    introSeq.delete(playerSlot);
 });
 
 // 调试：强制某一方赢得当前回合（TerminateRound + AddTeamScore，用于测试第二局起的模式抽取）
@@ -1185,6 +1651,7 @@ for (const [inputName, forcedMode] of [
     ["rgm_force_crazy", MODE_CRAZY],
     ["rgm_force_chicken", MODE_CHICKEN],
     ["rgm_force_shinjuku", MODE_SHINJUKU],
+    ["rgm_force_block", MODE_BLOCK],
 ]) {
     Instance.OnScriptInput(inputName, () => {
         ClearPerRoundState();
@@ -1207,6 +1674,7 @@ for (const [inputName, locked] of [
     ["rgm_lock_crazy", MODE_CRAZY],
     ["rgm_lock_chicken", MODE_CHICKEN],
     ["rgm_lock_shinjuku", MODE_SHINJUKU],
+    ["rgm_lock_block", MODE_BLOCK],
 ]) {
     Instance.OnScriptInput(inputName, () => {
         // 只登记，不立刻 EnterMode：当前回合保持原模式，由 test_room.js 触发平局正常结束。
@@ -1227,6 +1695,19 @@ Instance.OnScriptInput("rgm_unlock", () => {
     Console.Log("[rogue_mode] 调关房：已清除选关状态，恢复随机抽签");
 });
 
+// 方块权限授予通知：buff 脚本随机选中 2 名人类 + 2 名僵尸后发来；
+// 逐人播报已由 rogue_gold.js 的金色公共播报通道完成，模式条下方不再显示说明文字（直接留空）。
+Instance.OnScriptInput("rb_block_granted", () => {
+    blockCountdownDone = true;
+    blockCountdownUntil = -1;
+    blockAnnounceUntil = -1;
+    if (hudCd !== "") {
+        hudCd = "";
+        hudDirty = true;
+    }
+    Console.Log("[rogue_mode] 方块模式：已收到创造者 / TNT 授予通知（不显示模式条说明文字）");
+});
+
 Instance.OnScriptInput("rgm_status", () => {
     Console.Log("[rogue_mode] 当前模式=" + currentMode + " round=" + roundCounter
         + " warmup=" + IsWarmup()
@@ -1242,6 +1723,25 @@ Instance.OnScriptReload({
         layoutEntity = null;
         hudDirty = true;
         Console.Log("[rogue_mode] 脚本热重载：重新启动 tick 循环");
+        // 热重载后清理可能残留的 !intro 面板（并释放鼠标）
+        introPage.clear();
+        introSeq.clear();
+        try {
+            const layoutR = GetLayout();
+            if (layoutR) {
+                for (const c of Instance.GetAllPlayerControllers()) {
+                    if (!c || !c.IsValid() || !c.IsConnected()) {
+                        continue;
+                    }
+                    const slotR = c.GetPlayerSlot();
+                    layoutR.SetHasClassForPlayer(slotR, INTRO_ID, "Show", false);
+                    layoutR.SetHasClassForPlayer(slotR, INTRO_ID, "Closing", false);
+                    layoutR.SetInputCaptureEnabled(slotR, false);
+                }
+            }
+        } catch (err) {
+            // 忽略
+        }
         Instance.SetNextThink(Instance.GetGameTime() + TICK_INTERVAL);
     },
 });
