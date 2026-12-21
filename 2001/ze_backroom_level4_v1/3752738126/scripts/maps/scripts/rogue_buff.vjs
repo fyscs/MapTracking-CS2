@@ -550,6 +550,8 @@ const blockKnifeState = new Map();  // slot -> 上次记录的持刀状态（仅
 const blockGhostMode = new Map();   // slot -> 参考方块生成方式（A:rendermode / B:plain+addoutput）
 const blockGhostLogAt = new Map();  // slot -> 参考方块异常日志限流
 const blockGhostLogged = new Set(); // 已打印过"参考方块已生成"日志的 slot（防每 tick 重建刷屏）
+let blockGhostStaleAt = 0;           // 上次清理遗留 ghost 的时间
+const blockZombieMeleeAt = new Map(); // slot -> 上次近战方块判定的时间（去抖）
 const placedBlocks = [];            // [{ ent, hp, matIdx, pos, owner, placedAt }] 场上方块（matIdx = BLOCK_MODELS 索引，pos = 吸附后的中心点，placedAt = 放置时间）
 // 方块模式 · 僵尸金色「TNT」状态
 const tntOwner = new Map();         // slot -> true：本回合被随机授予金色「TNT」的僵尸
@@ -4139,6 +4141,7 @@ function TickLoop(now) {
     ReconcileHud(now);
     TickNukePending(now);
     TickBlockExpire(now);       // 方块模式：放置超过 BLOCK_LIFE 秒未被打掉的方块自动消失
+    if (blockModeOn) { BlockKillStaleGhosts(now); }   // 每 2s 清理失主遗留的 ghost（只清 map 外的 slot）
 
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid() || !c.IsConnected()) {
@@ -4157,6 +4160,9 @@ function TickLoop(now) {
 
         const pawn = c.GetPlayerPawn();
         if (!pawn || !pawn.IsValid() || !pawn.IsAlive()) {
+            // 死亡/失联/无效也要收起参考方块，否则离场玩家的幽灵留在世界里形成残影
+            BlockRemoveGhost(slot);
+            TntRemoveGhost(slot);
             continue;
         }
         // 待抽取词条：按 E 呼出之前关闭的三选一面板（优先占用这次 E，避免同时喷气/召唤）
@@ -4184,6 +4190,8 @@ function TickLoop(now) {
         }
         // 阵营兜底：复活币（僵尸→人类）/ 换队事件漏接时，按当前队伍校验清空错阵营词条与方块权限
         ReconcileTeamBuffs(slot, pawn, now);
+        // 方块模式：僵尸左键爪击破坏方块（对所有僵尸生效，不限于是否有权限）
+        TickZombieBlockMelee(slot, pawn, now);
         // 方块模式：权限授予 / 参考方块 / 左键放置 / E 键消除
         // 必须在 buffs.has(slot) 的 continue 之前——方块模式禁抽签，玩家没有词条
         TickBlock(slot, pawn, now);
@@ -5806,7 +5814,8 @@ function BlockWorldNormal(pin, dir, pawn) {
 // 从单元中心沿 ±X/±Y/±Z 各探到距中心 18 - BLOCK_CELL_MARGIN：贴面放置时表面正好在 18 处，留 1 单位容差不会误判；
 // 若 17 以内就撞到东西，说明该格里嵌着墙/地板/道具 → 不能放
 function BlockCellBlocked(pos, pawn) {
-    const probe = BLOCK_SIZE / 2 - BLOCK_CELL_MARGIN;
+    // 放宽：原 17 单位六轴探针在后室这种墙/家具密集图里几乎处处命中，导致"很难盖方块"
+    const probe = BLOCK_SIZE / 2 - 8;   // 10 单位：只挡真正嵌进墙里的落点
     const dirs = [
         [1, 0, 0], [-1, 0, 0],
         [0, 1, 0], [0, -1, 0],
@@ -5825,6 +5834,12 @@ function BlockCellBlocked(pos, pawn) {
             tr = null;
         }
         if (tr && tr.didHit) {
+            // 半透明 ghost 不该挡住落点判定（残影也会因此导致无法放置）
+            const hn = tr.hitEntity && typeof tr.hitEntity.GetEntityName === "function"
+                ? String(tr.hitEntity.GetEntityName() || "") : "";
+            if (hn.indexOf(BLOCK_GHOST_NAME) === 0 || hn.indexOf(TNT_GHOST_NAME) === 0) {
+                continue;
+            }
             return true;
         }
     }
@@ -5908,6 +5923,16 @@ function BlockTargetPos(pawn) {
         if (!tr || !tr.didHit) {
             return null;
         }
+        // 准心命中自己的参考方块：ghost 所在位置就是当前合法落点，直接返回它，
+        // 否则会被当成普通实体走世界表面分支算出重叠落点 → null → RemoveGhost → 每帧重建（一闪而过）
+        const hitName = tr.hitEntity && typeof tr.hitEntity.GetEntityName === "function"
+            ? String(tr.hitEntity.GetEntityName() || "") : "";
+        if (hitName.indexOf(BLOCK_GHOST_NAME) === 0 || hitName.indexOf(TNT_GHOST_NAME) === 0) {
+            if (tr.hitEntity && typeof tr.hitEntity.GetAbsOrigin === "function") {
+                const o = tr.hitEntity.GetAbsOrigin();
+                if (o) { return { x: o.x, y: o.y, z: o.z }; }
+            }
+        }
         const f = typeof tr.fraction === "number" ? Math.max(0, Math.min(1, tr.fraction)) : 0;
         const hitDist = f * BLOCK_REACH;
         const px = eye.x + dir.x * hitDist;
@@ -5987,9 +6012,13 @@ function BlockTargetPos(pawn) {
 //       不能照搬 Source1/FGD 的 2=Texture；半透明必须用 1（kRenderTransAlpha）
 // 生成失败 / 移动上色异常不再静默吞掉：按 2 秒限流打日志
 const BLOCK_GHOST_RENDERMODE = 1;   // CS2: kRenderTransAlpha
+const BLOCK_GHOST_NAME = "rb_block_ghost_";   // 参考方块命名前缀：Kill 残留残影 + 射线忽略
+const TNT_GHOST_NAME = "rb_tnt_ghost_";       // TNT 参考模型命名前缀（同上）
+const GHOST_STALE_EVERY = 2.0;                // 每 2 秒扫一次遗留 ghost
 function BlockEnsureGhost(slot, pawn) {
     let ent = blockGhost.get(slot);
     if (ent && typeof ent.IsValid === "function" && !ent.IsValid()) {
+        // 失效就丢弃引用重建；不在这里 Kill——cs_script 里 IsValid 会短暂误判，Kill 会导致每帧重建
         ent = null;
     }
     // 参考方块落点 = 实放落点（MC 式对齐吸附，所见即所得）；没有合法落点（与已有方块重叠 / 会卡住自己）就收起参考方块
@@ -6018,6 +6047,7 @@ function BlockEnsureGhost(slot, pawn) {
                 ent = null;
             } else {
                 blockGhostMode.set(slot, "A:rendermode");
+                try { if (typeof ent.SetEntityName === "function") ent.SetEntityName(BLOCK_GHOST_NAME + slot); } catch (e) {}
             }
         } catch (err) {
             errA = String(err);
@@ -6038,6 +6068,7 @@ function BlockEnsureGhost(slot, pawn) {
                     ent = null;
                 } else {
                     blockGhostMode.set(slot, "B:plain+addoutput");
+                    try { if (typeof ent.SetEntityName === "function") ent.SetEntityName(BLOCK_GHOST_NAME + slot); } catch (e) {}
                     try { ent.FireInput({ input: "AddOutput", value: "rendermode " + BLOCK_GHOST_RENDERMODE }); } catch (e) {}
                     try { ent.FireInput({ input: "AddOutput", value: "renderamt " + BLOCK_GHOST_ALPHA }); } catch (e) {}
                     try { ent.FireInput({ input: "AddOutput", value: "solid 0" }); } catch (e) {}
@@ -6087,10 +6118,40 @@ function BlockEnsureGhost(slot, pawn) {
 function BlockRemoveGhost(slot) {
     const ent = blockGhost.get(slot);
     if (ent) {
-        try { if (typeof ent.IsValid === "function" && ent.IsValid() && typeof ent.Kill === "function") ent.Kill(); } catch (e) {}
+        // 无条件 Kill：IsValid() 为 false 时实体仍可能可见，不 Kill 就会留下残影
+        try { if (typeof ent.Kill === "function") ent.Kill(); } catch (e) {}
         blockGhost.delete(slot);
         blockGhostMode.delete(slot);
         blockGhostLogged.delete(slot);
+    }
+}
+
+// 定期清理遗留 ghost（脚本重载 / 异常路径下没被 BlockRemoveGhost 收掉的残影）
+function BlockKillStaleGhosts(now) {
+    if (now - (blockGhostStaleAt || 0) < GHOST_STALE_EVERY) {
+        return;
+    }
+    blockGhostStaleAt = now;
+    // 只按 slot 清理：该 slot 已不在对应 map 里（主人离场/失权/已清理）才 Kill 同名遗留实体
+    for (let i = 0; i < 64; i++) {
+        if (blockGhost.has(i)) { continue; }
+        try {
+            const found = Entities.FindByName(BLOCK_GHOST_NAME + i);
+            if (!found) { continue; }
+            for (const e of found) {
+                if (e && typeof e.Kill === "function") { e.Kill(); }
+            }
+        } catch (err) {}
+    }
+    for (let i = 0; i < 64; i++) {
+        if (tntGhost.has(i)) { continue; }
+        try {
+            const found = Entities.FindByName(TNT_GHOST_NAME + i);
+            if (!found) { continue; }
+            for (const e of found) {
+                if (e && typeof e.Kill === "function") { e.Kill(); }
+            }
+        } catch (err) {}
     }
 }
 
@@ -6621,8 +6682,9 @@ function TntTargetPos(pawn) {
     }
     let neighbors = 0;
     let anchored = false;
-    const lo = BLOCK_SIZE - 0.6;
-    const hi = BLOCK_SIZE + 0.6;
+    // 容差 0.6 太紧（浮点/吸附误差就会失败），放宽到 2.0，TNT 才能稳定贴在方块旁
+    const lo = BLOCK_SIZE - 2.0;
+    const hi = BLOCK_SIZE + 2.0;
     for (let i = 0; i < placedBlocks.length; i++) {
         const b = placedBlocks[i];
         const o = b && b.pos;
@@ -6655,11 +6717,7 @@ function TntTargetPos(pawn) {
 function TntRemoveGhost(slot) {
     const ent = tntGhost.get(slot);
     if (ent) {
-        try {
-            if (typeof ent.IsValid === "function" && ent.IsValid() && typeof ent.Kill === "function") {
-                ent.Kill();
-            }
-        } catch (e) {}
+        try { if (typeof ent.Kill === "function") ent.Kill(); } catch (e) {}
         tntGhost.delete(slot);
     }
 }
@@ -6668,6 +6726,7 @@ function TntRemoveGhost(slot) {
 function TntEnsureGhost(slot, pawn) {
     let ent = tntGhost.get(slot);
     if (ent && typeof ent.IsValid === "function" && !ent.IsValid()) {
+        // 同上：失效只丢引用，不 Kill（IsValid 短暂误判会导致反复重建）
         tntGhost.delete(slot);
         ent = null;
     }
@@ -6697,6 +6756,7 @@ function TntEnsureGhost(slot, pawn) {
                 }
                 return;
             }
+            try { if (typeof ent.SetEntityName === "function") ent.SetEntityName(TNT_GHOST_NAME + slot); } catch (e) {}
             try { if (typeof ent.SetModelScale === "function") ent.SetModelScale(TNT_MODEL_SCALE); } catch (e) {}
             try { ent.FireInput({ input: "DisableCollision" }); } catch (e) {}
             try { ent.FireInput({ input: "DisableShadow" }); } catch (e) {}
@@ -6843,10 +6903,10 @@ function PlayTntSnd(pos, evName) {
             tntSndPool = null;          // 实体失效：下次重新查找
             return;
         }
-        if (typeof ent.Teleport === "function") {
-            ent.Teleport({ position: pos });
-        } else if (typeof ent.Move === "function") {
+        if (typeof ent.Move === "function") {
             ent.Move({ position: pos });
+        } else if (typeof ent.Teleport === "function") {
+            ent.Teleport({ position: pos });
         }
         if (typeof ent.FireInput === "function") {
             ent.FireInput({ input: "StopSound" });
@@ -7053,6 +7113,9 @@ function TickBlock(slot, pawn, now) {
     const isCreator = blockOwner.has(slot);
     const isTnt = tntOwner.has(slot);
     if (!isCreator && !isTnt) {
+        // 失权兜底：权限已被收回但实体引用还在，及时清掉不残留
+        if (blockGhost.has(slot)) { BlockRemoveGhost(slot); }
+        if (tntGhost.has(slot)) { TntRemoveGhost(slot); }
         return;
     }
     // 方块模式染色：创造者（CT）蓝色 / TNT 持有者（T）红色；每 tick 重刷，避免被引擎换装/刷新模型重置
@@ -7177,6 +7240,7 @@ function BlockZombieMelee(pawn) {
     }
 }
 
+// ZE 僵尸用爪子，OnKnifeAttack 在服务器上不一定触发；改由 TickLoop 按左键驱动（见 TickZombieBlockMelee）。
 if (typeof Instance.OnKnifeAttack === "function") {
     Instance.OnKnifeAttack((event) => {
         if (!blockModeOn || !event || !event.weapon) {
@@ -7193,8 +7257,23 @@ if (typeof Instance.OnKnifeAttack === "function") {
         }
         BlockZombieMelee(owner);
     });
-} else {
-    Console.Log("[rogue_buff] 当前版本不支持 OnKnifeAttack，僵尸挥刀无法破坏方块");
+}
+
+// 每 tick：僵尸按左键（爪击）时判定近战方块，不依赖 knife 事件。
+function TickZombieBlockMelee(slot, pawn, now) {
+    if (!blockModeOn || !pawn || typeof pawn.WasInputJustPressed !== "function") {
+        return;
+    }
+    try {
+        if (typeof pawn.IsValid === "function" && !pawn.IsValid()) { return; }
+        if (typeof pawn.IsAlive === "function" && !pawn.IsAlive()) { return; }
+        if (typeof pawn.GetTeamNumber === "function" && pawn.GetTeamNumber() !== TEAM_ZOMBIE) { return; }
+        if (!pawn.WasInputJustPressed(CSInputs.ATTACK)) { return; }
+        // 每次点击只扣一次：用时间戳做 0.15s 去抖
+        if (now - (blockZombieMeleeAt.get(slot) || -99) < 0.15) { return; }
+        blockZombieMeleeAt.set(slot, now);
+        BlockZombieMelee(pawn);
+    } catch (err) {}
 }
 
 function TickShadow(slot, pawn, now) {

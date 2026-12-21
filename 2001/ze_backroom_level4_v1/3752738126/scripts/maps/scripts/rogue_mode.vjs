@@ -191,8 +191,8 @@ const INTRO_PAGES = [
             { t: "权重 20", n: "疯狂模式", d: "普通词条只出紫色；金色必定成功" },
             { t: "权重 7", n: "小鸡VS血牛", d: "抽签关闭；30 秒后生效：人类＝超级血牛，僵尸＝自爆小鸡（上限 24、冷却 60 秒）" },
             { t: "权重 7", n: "刀锋对决", d: "抽签关闭，立即生效：人类＝赛博武士刀＋喷气背包，僵尸＝增幅狂暴＋词条免疫" },
-            { t: "权重 7", n: "手雷模式", d: "抽签关闭；只能用手枪；每 5 秒得 1 枚投掷物（高爆 80%/诱饵 20%），补足 10000 金；僵尸地速 310" },
-            { t: "权重 7", n: "方块模式", d: "抽签关闭；30 秒后随机 2 人类（蓝）得创造者：持刀左键放置 / E 消除（冷却 0.5 秒、上限 40、耐久 5、放置 80 秒未被打掉自动消失）；随机 2 僵尸（红）得金色 TNT：E 放置（冷却 15 秒）、4 秒后爆炸摧毁 3×3×3 方块并 800 击退范围内人类" },
+            { t: "权重 7", n: "手雷模式", d: "抽签关闭；只能用手枪；按存活 CT 人数补投掷物（高爆 80%/诱饵 20%）：20 人 1 秒 1 枚、30 人 2 秒、40 人 5 秒、50 人 7 秒；补足 10000 金；僵尸地速 310" },
+            { t: "权重 7", n: "方块模式", d: "抽签关闭；30 秒后随机 2 人类（蓝）得创造者：持刀左键放置 / E 消除（冷却 0.5 秒、上限 40、耐久 5、80 秒未被打掉自动消失）；僵尸左键爪击可挠方块（5 次破坏）；随机 2 僵尸（红）得金色 TNT：E 放置（冷却 15 秒）、4 秒后爆炸摧毁 3×3×3 方块并 800 击退人类" },
         ],
     },
     {
@@ -267,7 +267,7 @@ const INTRO_PAGES = [
             { t: "人类", n: "霰弹专精·极", d: "霰弹枪类武器伤害 +60%" },
             { t: "人类", n: "手枪专精·极", d: "手枪类武器伤害 +60%" },
             { t: "人类", n: "机枪专精·极", d: "机枪类武器伤害 +60%" },
-            { t: "人类", n: "喷气背包", k: "R", d: "按 R 向前喷气飞跃（冷却 15 秒）；用后 5 秒内武士刀击杀可重置冷却" },
+            { t: "人类", n: "喷气背包", k: "R", d: "按 R 向前喷气飞跃（冷却 15 秒，腾空时效果更强）；用后 5 秒内武士刀击杀可重置冷却" },
             { t: "僵尸", n: "尸王狂奔", d: "地速 x1.26", z: true },
             { t: "僵尸", n: "腐肉重生", d: "最大生命 +16000 并回满；每秒回 2% 生命；血量 <40% 立刻回 25%（冷却 8 秒）", z: true },
             { t: "僵尸", n: "尸跃", d: "空中可再跳一次（二段跳）", z: true },
@@ -316,7 +316,45 @@ const ZOMBIE_SPEED_GRENADE = 310;
 const ZOMBIE_SPEED_GRENADE_MULT = ZOMBIE_SPEED_GRENADE / BASE_SPEED;   // 1.24
 const ZOMBIE_SPEED_DEFAULT_MULT = 290 / BASE_SPEED;                    // 1.16（服务器僵尸默认 290）
 const ZOMBIE_SPEED_RESEND = 0.4;        // 手雷模式下每 0.4 秒补发一次地速，压过其它写入
-const GIFT_INTERVAL = 5.0;              // 每 5 秒随机给 1 枚高爆手雷/诱饵弹（3 → 5）
+// 手雷补给间隔按存活 CT 人数动态调整：20 人→1s、30 人→2s、40 人→5s、50 人→7s，档位间线性插值，超出按端点钳制
+const GIFT_LADDER = [[20, 1.0], [30, 2.0], [40, 5.0], [50, 7.0]];
+const GIFT_INTERVAL = 5.0;              // 兜底默认值（存活人数取不到时用）
+let giftAliveHumans = 0;                // 当前存活 CT 人数（每 0.5s 统计一次）
+let giftAliveAt = -99;                  // 上次统计存活人数的时间
+function UpdateGiftAliveCount(now) {
+    if (now - giftAliveAt < 0.5) {
+        return;
+    }
+    giftAliveAt = now;
+    let n = 0;
+    try {
+        for (const c of Instance.GetAllPlayerControllers()) {
+            if (!c || !c.IsValid() || !c.IsConnected()) { continue; }
+            let p = null;
+            try { p = c.GetPlayerPawn(); } catch (err) { p = null; }
+            if (!p || typeof p.IsValid !== "function" || !p.IsValid()) { continue; }
+            if (typeof p.IsAlive === "function" && !p.IsAlive()) { continue; }
+            if (typeof p.GetTeamNumber === "function" && p.GetTeamNumber() === TEAM_HUMAN) {
+                n++;
+            }
+        }
+    } catch (err) { n = 0; }
+    giftAliveHumans = n;
+}
+function GiftInterval() {
+    const n = giftAliveHumans;
+    const L = GIFT_LADDER;
+    if (n <= L[0][0]) { return L[0][1]; }
+    if (n >= L[L.length - 1][0]) { return L[L.length - 1][1]; }
+    for (let i = 0; i < L.length - 1; i++) {
+        const a = L[i], b = L[i + 1];
+        if (n >= a[0] && n <= b[0]) {
+            const t = (n - a[0]) / (b[0] - a[0]);
+            return a[1] + (b[1] - a[1]) * t;
+        }
+    }
+    return GIFT_INTERVAL;
+}
 const GIFT_DECOY_CHANCE = 0.20;         // 手雷模式：诱饵弹概率 50% → 20%（其余 80% 为高爆手雷）
 const GRENADE_MONEY = 10000;            // 手雷模式初始金钱（补足到 10000）
 const STRIP_SWEEP_INTERVAL = 0.5;       // 背包扫描间隔（秒）
@@ -1321,13 +1359,14 @@ function TickGrenadeMode(c, slot, pawn, now) {
     }
     GrantGrenadeMoney(slot, c);
 
-    // 每 5 秒随机一颗高爆手雷 / 诱饵弹
+    // 按存活 CT 人数动态间隔随机给高爆手雷 / 诱饵弹（20→1s / 30→2s / 40→5s / 50→7s）
+    const interval = GiftInterval();
     let next = nextGiftAt.get(slot);
     if (!next) {
-        next = now + GIFT_INTERVAL;
+        next = now + interval;
         nextGiftAt.set(slot, next);
     } else if (now >= next) {
-        nextGiftAt.set(slot, now + GIFT_INTERVAL);
+        nextGiftAt.set(slot, now + interval);
         GrantGrenadeGift(slot, pawn, now);
     }
 }
@@ -1488,6 +1527,7 @@ function TickMain(now) {
 
     // 手雷模式逐玩家规则
     if (currentMode === MODE_GRENADE) {
+        UpdateGiftAliveCount(now);   // 补给间隔按存活 CT 人数动态计算
         for (const c of Instance.GetAllPlayerControllers()) {
             if (!c || !c.IsValid() || !c.IsConnected()) {
                 continue;
