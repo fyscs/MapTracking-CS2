@@ -214,6 +214,30 @@
     "_template_lump_ent_index": "2",
     "connections": [
       {
+        "output": "OnHurtPlayer",
+        "target": "!activator",
+        "input": "KeyValue",
+        "param": "speed 0.64",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnHurtPlayer",
+        "target": "!activator",
+        "input": "KeyValue",
+        "param": "speed 1.07",
+        "delay": 0.38999998569488525,
+        "limit": -1
+      },
+      {
+        "output": "OnEndTouch",
+        "target": "!activator",
+        "input": "KeyValue",
+        "param": "speed 1.07",
+        "delay": 0.38999998569488525,
+        "limit": -1
+      },
+      {
         "output": "OnUser1",
         "target": "!self",
         "input": "Kill",

@@ -214,19 +214,83 @@
     "_template_lump_ent_index": "2",
     "connections": [
       {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "IgniteLifetime",
+        "param": "6",
+        "delay": 0,
+        "limit": -1
+      },
+      {
         "output": "OnUser1",
         "target": "!self",
         "input": "Kill",
         "param": "",
         "delay": 6,
         "limit": -1
+      }
+    ]
+  },
+  {
+    "thinkalways": "0",
+    "damageforce": "0.000000 0.000000 0.000000",
+    "nodmgforce": "0",
+    "forgivedelay": "3.000000",
+    "damagemodel": "0",
+    "damagetype": "0",
+    "damagecap": "20",
+    "damage": "250",
+    "master": "",
+    "filtername": "[PR#]zombie",
+    "spawnflags": "1",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]item_fire2_trigger",
+    "classname": "trigger_hurt",
+    "origin": "0.000000 0.000000 1.000000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "20171",
+    "model": "maps/ze_ffxii_mt_bur_snow/entities/item_fire2_trigger_20171.vmdl",
+    "_template_lump_ent_index": "3",
+    "connections": [
+      {
+        "output": "OnHurtPlayer",
+        "target": "!activator",
+        "input": "KeyValue",
+        "param": "speed 0.59",
+        "delay": 0,
+        "limit": -1
       },
       {
-        "output": "OnStartTouch",
+        "output": "OnEndTouch",
         "target": "!activator",
-        "input": "IgniteLifetime",
-        "param": "6",
-        "delay": 0,
+        "input": "KeyValue",
+        "param": "speed 1.05",
+        "delay": 0.4000000059604645,
+        "limit": -1
+      },
+      {
+        "output": "OnHurtPlayer",
+        "target": "!activator",
+        "input": "KeyValue",
+        "param": "speed 1.05",
+        "delay": 0.4000000059604645,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 6,
         "limit": -1
       }
     ]
