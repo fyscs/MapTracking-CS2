@@ -300824,9 +300824,17 @@
       {
         "output": "OnUser1",
         "target": "[PR#]Store_Compare_Ghoster",
-        "input": "SetCompareValue",
-        "param": "200",
+        "input": "Kill",
+        "param": "",
         "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]Store_Compare_Ghoster_wjhy",
+        "input": "KeyValues",
+        "param": "targetname Store_Compare_Ghoster",
+        "delay": 0.10000000149011612,
         "limit": 1
       }
     ]
@@ -407453,9 +407461,17 @@
       {
         "output": "OnUser1",
         "target": "[PR#]Store_Compare_Watergun",
-        "input": "SetCompareValue",
-        "param": "300",
+        "input": "Kill",
+        "param": "",
         "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]Store_Compare_Watergun_wjhy",
+        "input": "KeyValues",
+        "param": "targetname Store_Compare_Watergun",
+        "delay": 0.10000000149011612,
         "limit": 1
       }
     ]
@@ -429344,6 +429360,198 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      }
+    ]
+  },
+  {
+    "CompareValue": "300.000000",
+    "InitialValue": "100.000000",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Store_Compare_Watergun_wjhy",
+    "classname": "logic_compare",
+    "origin": "-14.000000 -2348.610352 -992.582336",
+    "angles": "0.000000 180.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27062",
+    "connections": [
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]Store_Watergun_Maker",
+        "input": "ForceSpawn",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]Store_BuySound",
+        "input": "PlaySound",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]Lobby_Metarial_Counter",
+        "input": "Subtract",
+        "param": "300",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]Console",
+        "input": "Command",
+        "param": "say \u003E\u003E A human traded Water Gun,Metarials -300 \u003C\u003C",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnGreaterThan",
+        "target": "[PR#]Store_Watergun_Maker",
+        "input": "ForceSpawn",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnGreaterThan",
+        "target": "[PR#]Store_BuySound",
+        "input": "PlaySound",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnGreaterThan",
+        "target": "[PR#]Lobby_Metarial_Counter",
+        "input": "Subtract",
+        "param": "300",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnGreaterThan",
+        "target": "[PR#]Console",
+        "input": "Command",
+        "param": "say \u003E\u003E A human traded Water Gun,Metarials -300 \u003C\u003C",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnLessThan",
+        "target": "[PR#]Store_Hud_Fail",
+        "input": "ShowHudHint",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnLessThan",
+        "target": "[PR#]Store_Fade_Fail",
+        "input": "Fade",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "CompareValue": "200.000000",
+    "InitialValue": "100.000000",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Store_Compare_Ghoster_wjhy",
+    "classname": "logic_compare",
+    "origin": "-99.000000 -2348.610352 -992.582336",
+    "angles": "0.000000 180.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27064",
+    "connections": [
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]Store_Ghoster_Maker",
+        "input": "ForceSpawn",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]Store_BuySound",
+        "input": "PlaySound",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]Lobby_Metarial_Counter",
+        "input": "Subtract",
+        "param": "200",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]Console",
+        "input": "Command",
+        "param": "say \u003E\u003E A human traded Spirit Detecter,Metarials -200 \u003C\u003C",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnGreaterThan",
+        "target": "[PR#]Store_Ghoster_Maker",
+        "input": "ForceSpawn",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnGreaterThan",
+        "target": "[PR#]Store_BuySound",
+        "input": "PlaySound",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnGreaterThan",
+        "target": "[PR#]Lobby_Metarial_Counter",
+        "input": "Subtract",
+        "param": "200",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnGreaterThan",
+        "target": "[PR#]Console",
+        "input": "Command",
+        "param": "say \u003E\u003E A human traded Spirit Detecter,Metarials -200 \u003C\u003C",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnLessThan",
+        "target": "[PR#]Store_Hud_Fail",
+        "input": "ShowHudHint",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnLessThan",
+        "target": "[PR#]Store_Fade_Fail",
+        "input": "Fade",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   }
