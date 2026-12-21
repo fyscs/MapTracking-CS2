@@ -829,6 +829,14 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]ZombieItem_Bacteria_r_Fog_wjhy2",
+        "input": "CancelPending",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -1684,7 +1692,7 @@
         "output": "OnStartTouch",
         "target": "!activator",
         "input": "Keyvalue",
-        "param": "speed 1.2",
+        "param": "speed 1.9",
         "delay": 0,
         "limit": -1
       },
@@ -1710,6 +1718,30 @@
         "input": "Color",
         "param": "255 255 255",
         "delay": 2,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 0.5,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 1,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 1.5,
         "limit": -1
       }
     ]

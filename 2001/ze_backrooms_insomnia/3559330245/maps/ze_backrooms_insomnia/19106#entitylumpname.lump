@@ -2017,6 +2017,22 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Smiler_Reset_FIX",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Smiler_Reset_FIX",
+        "input": "Disable",
+        "param": "",
+        "delay": 1,
+        "limit": -1
       }
     ]
   },
@@ -2153,6 +2169,22 @@
         "input": "Trigger",
         "param": "",
         "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]ZombieItem_Smiler_Reset_FIX",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEqualTo",
+        "target": "[PR#]ZombieItem_Smiler_Reset_FIX",
+        "input": "Disable",
+        "param": "",
+        "delay": 1,
         "limit": -1
       }
     ]
@@ -3016,6 +3048,57 @@
         "input": "Keyvalue",
         "param": "speed 1",
         "delay": 19.5,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "[PR#]Filter_Zombies",
+    "spawnflags": "268439553",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]ZombieItem_Smiler_Knife",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]ZombieItem_Smiler_Reset_FIX",
+    "classname": "trigger_multiple",
+    "origin": "-3.637695 3.071411 47.228638",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27051",
+    "model": "maps/ze_backrooms_insomnia/entities/zombieitem_smiler_reset_fix_27051.vmdl",
+    "_template_lump_ent_index": "29",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "SetDamageFilter",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "SetDamageFilter",
+        "param": "",
+        "delay": 1,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "SetDamageFilter",
+        "param": "",
+        "delay": 0.5,
         "limit": -1
       }
     ]

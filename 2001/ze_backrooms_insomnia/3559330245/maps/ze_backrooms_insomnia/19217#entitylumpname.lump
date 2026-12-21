@@ -1914,7 +1914,7 @@
         "target": "[PR#]ZombieItem_Moth_Com_Egg",
         "input": "SetCompareValue",
         "param": "0",
-        "delay": 20,
+        "delay": 15,
         "limit": -1
       },
       {
@@ -1922,7 +1922,7 @@
         "target": "[PR#]ZombieItem_Moth_Hint",
         "input": "ShowHudHint",
         "param": "",
-        "delay": 20,
+        "delay": 15,
         "limit": -1
       },
       {
@@ -1995,6 +1995,14 @@
         "input": "Disable",
         "param": "",
         "delay": 1,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Moth_wjhy_r",
+        "input": "Trigger",
+        "param": "",
+        "delay": 0,
         "limit": -1
       }
     ]
