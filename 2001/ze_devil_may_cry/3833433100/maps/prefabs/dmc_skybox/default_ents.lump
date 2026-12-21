@@ -18634,5 +18634,94 @@
         "limit": 1
       }
     ]
+  },
+  {
+    "filterattribute": "76561198355477192",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]B14",
+    "classname": "filter_activator_attribute_int",
+    "origin": "708.000000 -574.000000 378.881134",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "647",
+    "connections": [
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "AddContext",
+        "param": "sper2:1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]supporter_script",
+        "input": "RunScriptInput",
+        "param": "supporter_b14",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_me",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]Global_Filter_Counter",
+        "input": "Add",
+        "param": "1",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "AddContext",
+        "param": "SperNero:1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "AddContext",
+        "param": "SperDante:1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "!activator",
+        "input": "AddContext",
+        "param": "SperVergil:1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_me",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]souls_script",
+        "input": "RunScriptInput",
+        "param": "rs_add_me",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
   }
 ]
