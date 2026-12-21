@@ -103,7 +103,13 @@
     "_template_lump_ent_index": "0"
   },
   {
-    "SourceEntityName": "",
+    "entityIndexSelection": "0",
+    "sourceEntityAttachment": "",
+    "saveAndRestore": "0",
+    "toLocalPlayer": "0",
+    "stopOnNew": "1",
+    "startOnSpawn": "0",
+    "sourceEntityName": "",
     "spawnflags": "49",
     "radius": "1250",
     "cspinup": "0",
@@ -120,7 +126,7 @@
     "volstart": "0",
     "preset": "0",
     "health": "10",
-    "message": "se_iceshot",
+    "soundName": "se_iceshot",
     "useLocalOffset": "0",
     "local.scales": "0.000000 0.000000 0.000000",
     "local.angles": "0.000000 0.000000 0.000000",
@@ -132,7 +138,7 @@
     "ResponseContext": "",
     "vscripts": "",
     "targetname": "[PR#]se_ice\u00260000",
-    "classname": "ambient_generic",
+    "classname": "point_soundevent",
     "origin": "-2076.041992 926.466797 -546.000000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
@@ -170,7 +176,7 @@
       {
         "output": "OnSpawn",
         "target": "[PR#]se_ice\u00260000",
-        "input": "PlaySound",
+        "input": "StartSound",
         "param": "",
         "delay": 0.009999999776482582,
         "limit": -1
