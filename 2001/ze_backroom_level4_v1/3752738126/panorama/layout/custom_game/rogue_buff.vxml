@@ -30,7 +30,7 @@
                     <Panel class="RbPickTopLine" hittest="false" />
                 </Panel>
                 <Label class="RbPickTitle" text="选择一项词条" />
-                <Label class="RbPickSub" text="点击卡牌自选 · 每次触发可刷新 1 次" />
+                <Label class="RbPickSub" text="点击卡牌自选 · 每次触发只能刷新 1 次" />
                 <Panel class="RbPickCards" hittest="false">
                     <Button id="rb_pick_1" class="RbPickCard P1">
                         <Panel class="RbPickBand" hittest="false" />
@@ -183,12 +183,14 @@
                         </Panel>
                     </Button>
                 </Panel>
-                <Button id="rb_refresh_btn" class="RbRefreshBtn">
-                    <Label class="RbRefreshLabel" text="{s:RefreshLabel}" />
-                </Button>
-                <Button id="rb_close_btn" class="RbCloseBtn">
-                    <Label class="RbCloseLabel" text="暂不抽取 · 关闭（稍后按 E 可再次打开）" />
-                </Button>
+                <Panel class="RbPickActions" hittest="false">
+                    <Button id="rb_refresh_btn" class="RbRefreshBtn">
+                        <Label class="RbRefreshLabel" text="{s:RefreshLabel}" />
+                    </Button>
+                    <Button id="rb_close_btn" class="RbCloseBtn">
+                        <Label class="RbCloseLabel" text="收起（按 E 可再次打开）" />
+                    </Button>
+                </Panel>
             </Panel>
         </Panel>
         <Panel id="rb_list" class="RbList" hittest="false">

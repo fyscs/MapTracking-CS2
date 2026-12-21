@@ -354,7 +354,7 @@
     width: 520px;
     horizontal-align: right;
     vertical-align: bottom;
-    margin-right: 8px;
+    margin-right: -47px;
     margin-bottom: 24px;
     flow-children: right;
     visibility: collapse;
@@ -1125,10 +1125,14 @@
 .RbPickCard.common:hover .RbPickNo,.RbPickCard.rare:hover .RbPickNo,.RbPickCard.epic:hover .RbPickNo {
     opacity: 0.92;
 }
-.RbRefreshBtn {
+.RbPickActions {
     horizontal-align: center;
+    flow-children: right;
     margin-top: 22px;
+}
+.RbRefreshBtn {
     padding: 6px 28px 6px 28px;
+    margin-right: 12px;
     background-color: #ffffff10;
     border: 1px solid #ffffff38;
     border-radius: 18px;
@@ -1163,8 +1167,6 @@
     color: #ffffff80;
 }
 .RbCloseBtn {
-    horizontal-align: center;
-    margin-top: 10px;
     padding: 5px 24px 5px 24px;
     background-color: #ffffff08;
     border: 1px solid #ffffff2c;
@@ -1190,7 +1192,7 @@
     width: 180px;
     horizontal-align: right;
     vertical-align: bottom;
-    margin-right: 536px;
+    margin-right: 481px;
     margin-bottom: 24px;
     flow-children: down;
     visibility: collapse;

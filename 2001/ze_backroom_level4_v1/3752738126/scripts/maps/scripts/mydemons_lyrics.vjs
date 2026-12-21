@@ -192,6 +192,13 @@ Instance.OnScriptInput("md_restart", () => { Play(); });
 Instance.OnScriptInput("md_stop", () => { Stop(); });
 Instance.OnScriptInput("md_toggle", () => { playing ? Stop() : Play(); });
 
+// Round end: stop the timeline and hide the lyrics HUD, so the next round starts clean.
+Instance.OnRoundEnd(() => {
+    if (playing || activeLine >= 0) {
+        Stop();
+    }
+});
+
 Instance.OnActivate(() => {
     GetLayout();   // pre-spawn so the first IO trigger has no delay
 });

@@ -374,6 +374,9 @@ const zhpActive = new Set();      // slot -> 已通知 buffscript 持有 g_z_hp�
 // 僵尸紫色「词条免疫」（buffs 脚本的 z_immune）镜像：buffs 脚本开启/结束时发 rb_gold_immune_on/off，
 // 金色脚本这边的 OnModifyPlayerDamage / OnPlayerDamage 也据此跳过金色增伤与击退
 const immuneMirror = new Set();   // slot -> 词条免疫生效中
+// 后发优势（buff 脚本选择后经 rb_late_lock 通知）：本局锁定，禁止一切金色词条获取 / 抽取；
+// 回合开始 ResetAll 清除；死亡/换队（ClearSlotBuffs）保留锁定；下回合一紫一金补偿中的金色经 rb_late_grant_gold 发放
+const lateLocked = new Set();
 const zhpSentAt = new Map();      // slot -> 上次通知 on 的时间（每秒重发作自愈）
 const shadowReadyAt = new Map();  // slot -> 下次可隐身时间
 const shadowActive = new Map();   // slot -> { pawn, until }：正在进行中的隐身
@@ -655,6 +658,10 @@ function WeightedPick(slot) {
 }
 
 function Grant(slot, b) {
+    if (lateLocked.has(slot)) {
+        Console.Log("[rogue_gold] 后发优势：本局锁定，忽略金色词条「" + (b ? b.name : "?") + "」（slot " + slot + "）");
+        return;
+    }
     let rec = buffs.get(slot);
     if (!rec) {
         rec = new Map();
@@ -1513,6 +1520,84 @@ function LogDrawClosed(slot, where) {
         + "（slot " + slot + "）");
 }
 
+// 后发优势：通知模式脚本在模式标题下方提示「后发优势 无法抽取词条」
+function NotifyLateDenied(slot) {
+    try {
+        let c = null;
+        if (typeof Instance.GetPlayerController === "function") {
+            c = Instance.GetPlayerController(slot);
+        }
+        if (!c) {
+            for (const x of Instance.GetAllPlayerControllers()) {
+                if (x && x.IsValid && x.IsValid() && x.IsConnected && x.IsConnected()
+                    && x.GetPlayerSlot() === slot) {
+                    c = x;
+                    break;
+                }
+            }
+        }
+        if (!c || !c.IsValid || !c.IsValid()) {
+            return;
+        }
+        Entities.FireInput({
+            name: "rb_mode_script",
+            input: "RunScriptInput",
+            value: "rgm_late_denied",
+            activator: c,
+        });
+    } catch (err) {
+        // 提示发不出去不影响主流程
+    }
+}
+
+function DenyLateDraw(slot, where) {
+    if (!lateLocked.has(slot)) {
+        return false;
+    }
+    NotifyLateDenied(slot);
+    const now = Instance.GetGameTime();
+    const last = drawModeLogAt.get(slot);
+    if (typeof last !== "number" || now - last >= MODE_LOCKED_LOG_INTERVAL) {
+        drawModeLogAt.set(slot, now);
+        Console.Log("[rogue_gold] 后发优势：本局已放弃抽卡，无法抽取金色词条（" + where + "，slot " + slot + "）");
+    }
+    return true;
+}
+
+// 后发优势补偿：按阵营随机一条金色（无视当前模式抽签档位，急速/疯狂下也保证有金可补）
+function WeightedPickLate(slot) {
+    const z = IsZombieSlot(slot);
+    const pool = POOL.filter((b) => !!b.zombie === z);
+    if (pool.length === 0) {
+        return null;
+    }
+    const total = pool.reduce((s, b) => s + b.w, 0);
+    let r = Math.random() * total;
+    for (const b of pool) {
+        r -= b.w;
+        if (r <= 0) {
+            return b;
+        }
+    }
+    return pool[pool.length - 1];
+}
+
+function GrantLateGold(slot) {
+    if (lateLocked.has(slot)) {
+        return false;
+    }
+    const b = WeightedPickLate(slot);
+    if (!b) {
+        return false;
+    }
+    Grant(slot, b);
+    PaintList(slot);
+    FlashRow(slot, b.id);
+    Console.Log("[rogue_gold] 后发优势补偿：slot " + slot + " 随机获得金色「" + b.name + "」（" + b.id + "）");
+    return true;
+}
+
+
 function CanDraw(slot) {
     if (MAX_DRAWS === 0) {
         return true;
@@ -1521,6 +1606,9 @@ function CanDraw(slot) {
 }
 
 function GrantOne(slot) {
+    if (lateLocked.has(slot)) {
+        return null;
+    }
     const b = WeightedPick(slot);
     if (!b) {
         return null;
@@ -1764,6 +1852,9 @@ function ShowRevealFor(slot) {
 }
 
 function StartFor(slot) {
+    if (DenyLateDraw(slot, "金色抽奖机")) {
+        return false;
+    }
     if (drawMode === "off") {
         LogDrawClosed(slot, "金色抽取");
         return false;
@@ -5000,6 +5091,7 @@ function ResetAll() {
     buffs.clear();
     ClearAllGoldMirrorSignals("回合重置");
     ClearEffCache();
+    lateLocked.clear();
     draws.clear();
     lastTriggerSource.clear();
     usedTriggerKeys.clear();
@@ -5389,6 +5481,7 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     zhpActive.delete(playerSlot);
     zhpSentAt.delete(playerSlot);
     immuneMirror.delete(playerSlot);
+    lateLocked.delete(playerSlot);
     katanaHitAt.delete(playerSlot);
     jetUsedAt.delete(playerSlot);
     goldSpeedApplied.delete(playerSlot);
@@ -5513,6 +5606,9 @@ function TriggerRearmOk(slot, key, input, c) {
 }
 
 function TryGoldFromTrigger(slot, input, c) {
+    if (DenyLateDraw(slot, "金色抽奖机")) {
+        return;
+    }
     if (drawMode === "off") {
         LogDrawClosed(slot, "金色抽取");
         return;
@@ -5579,6 +5675,47 @@ for (const name of ["rb_gold_open_self", "rb_open_gold_self", "rb_open_self", "r
 for (const name of ["rb_gold_open_all", "rb_open_gold_all", "rb_open"]) {
     Instance.OnScriptInput(name, OnGoldOpenAll);
 }
+
+// 后发优势：buff 脚本（rouge_buff.js）选择该词条后通知：清空全部金色词条并锁定本局
+Instance.OnScriptInput("rb_late_lock", (input) => {
+    const c = ControllerOf(input && input.activator);
+    if (!c || !c.IsValid || !c.IsValid()) {
+        return;
+    }
+    const slot = c.GetPlayerSlot();
+    lateLocked.add(slot);
+    ClearSlotBuffs(slot, "后发优势清空");
+    buffs.delete(slot);
+    ClearEffCache(slot);
+    rolling.delete(slot);
+    pending.delete(slot);
+    Console.Log("[rogue_gold] 后发优势：slot " + slot + " 已清空全部金色词条并锁定本局金色获取/抽取");
+});
+
+// 后发优势下回合补偿：buff 脚本结算到「一金一紫」时通知发一条随机金色
+Instance.OnScriptInput("rb_late_grant_gold", (input) => {
+    const c = ControllerOf(input && input.activator);
+    if (!c || !c.IsValid || !c.IsValid() || !c.IsConnected || !c.IsConnected()) {
+        return;
+    }
+    const slot = c.GetPlayerSlot();
+    let pawn = null;
+    try {
+        pawn = typeof c.GetPlayerPawn === "function" ? c.GetPlayerPawn() : null;
+    } catch (err) {
+        pawn = null;
+    }
+    if (!pawn || typeof pawn.IsValid !== "function" || !pawn.IsValid()
+        || (typeof pawn.IsAlive === "function" && !pawn.IsAlive())) {
+        return;
+    }
+    GrantLateGold(slot);
+});
+
+// 后发优势锁定重置（buff 脚本 rb_reset / 热重载时清空）
+Instance.OnScriptInput("rb_late_reset", () => {
+    lateLocked.clear();
+});
 
 // 僵尸「词条免疫」状态镜像（buffs 脚本 → 本脚本）
 Instance.OnScriptInput("rb_gold_immune_on", (input) => {
@@ -5660,6 +5797,9 @@ Instance.OnScriptInput("rb_gold_mode_grant", (input) => {
     if (!target) {
         return;
     }
+    if (lateLocked.has(slot)) {
+        return;                     // 后发优势锁定本局：无法获得任何词条
+    }
     const rec = buffs.get(slot);
     if (rec && rec.get(id)) {
         return;                     // 已经持有：不重复发（死亡/复活/换边补发由 mode 脚本每秒轮询兜底）
@@ -5703,6 +5843,9 @@ Instance.OnScriptInput("rb_gold_shinjuku_grant", (input) => {
     const target = BY_ID.get(id);
     if (!target) {
         return;
+    }
+    if (lateLocked.has(slot)) {
+        return;                     // 后发优势锁定本局：无法获得任何词条
     }
     const rec = buffs.get(slot);
     if (rec && rec.get(id)) {
@@ -5896,6 +6039,7 @@ Instance.OnScriptReload({
         zhpActive.clear();
         zhpSentAt.clear();
         immuneMirror.clear();
+        lateLocked.clear();
         katanaHitAt.clear();
         jetUsedAt.clear();
         ClearAllChickens("脚本重载");

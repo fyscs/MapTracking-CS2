@@ -202,7 +202,8 @@ const INTRO_PAGES = [
             { t: "品质", n: "白 50 / 蓝 35 / 紫 15", d: "普通池品质权重 50 : 35 : 15，同品质内按词条权重抽取" },
             { t: "金色", n: "单槽位 · 不重复", d: "只能持有 1 条金色，新金色替换旧金色，已持有的不会重复抽到" },
             { t: "抽空", n: "20% 概率抽空", d: "抽空不发词条也不动已有金色，但消耗次数（疯狂模式必成功）" },
-            { t: "时限", n: "三选一与次数", d: "可刷新 1 次；15 秒不选作废不耗次数；每个按钮每回合限 1 次" },
+            { t: "时限", n: "三选一与次数", d: "同一台机子每回合只能刷新 1 次；15 秒不选自动收起并转待抽取，按 E 呼出同一组；每个按钮每回合限 1 次" },
+            { t: "后发", n: "后发优势", d: "选择后清空已有词条并放弃本局抽卡与抽奖机；下回合可抽卡模式补 1 金 1 紫，其他特殊模式在模式固定词条外补满 3 条随机紫" },
             { t: "叠加", n: "地速与跳跃", d: "地速只取最高值不叠加；二段跳与三段跳互斥；其余可叠加" },
             { t: "轮换", n: "每回合随机模式", d: "第 1 回合普通；之后权重：词条 70 / 疯狂 20 / 其余 6 种各 7" },
             { t: "提示", n: "随时查看 / 关闭", d: "聊天栏输入 !intro 或 ！intro 开关本界面；点击上方主选项与子选项直接切换分类" },
@@ -256,7 +257,7 @@ const INTRO_PAGES = [
         ],
     },
     {
-        group: "buff", tab: "紫色 · 15", name: "紫色词条 · 共 15 条", cls: "RgiEpic", colTag: "阵营",
+        group: "buff", tab: "紫色 · 17", name: "紫色词条 · 共 17 条", cls: "RgiEpic", colTag: "阵营",
         rows: [
             { t: "人类", n: "疾行·极", d: "地速 x1.24" },
             { t: "人类", n: "暴击弹头", d: "每发 25% 概率 x2.8 伤害" },
@@ -273,6 +274,8 @@ const INTRO_PAGES = [
             { t: "僵尸", n: "尸跃", d: "空中可再跳一次（二段跳）", z: true },
             { t: "僵尸", n: "铁尸", d: "受到伤害 -30%，每秒回复 3600 护甲", z: true },
             { t: "僵尸", n: "词条免疫", k: "R", d: "按 R 开启 5 秒内免疫人类词条的增伤与击退（冷却 30 秒）", z: true },
+            { t: "人类", n: "后发优势", d: "选后清空已有词条并放弃本局抽卡；下回合可抽卡模式补 1 金 1 紫，其他模式补满 3 条随机紫（不顶模式固定词条）" },
+            { t: "僵尸", n: "后发优势", d: "选后清空已有词条并放弃本局抽卡；下回合可抽卡模式补 1 金 1 紫，其他模式补满 3 条随机紫（不顶模式固定词条）", z: true },
         ],
     },
     {
@@ -613,20 +616,11 @@ function PushDenyHud(now) {
 
 // rogue_buff.js / rogue_gold.js 在抽签区被触发但当前模式关闭时发来：
 //   rb_mode_script : RunScriptInput : rgm_draw_denied，activator = 触发玩家
-function OnDrawDenied(input) {
-    const now = Instance.GetGameTime();
-    const c = ControllerOf(input && input.activator);
-    if (!c || typeof c.IsValid !== "function" || !c.IsValid() || !c.IsConnected()) {
-        return;
-    }
+function ShowDenyToast(c, text, clsKey, now, logPrefix) {
     const slot = c.GetPlayerSlot();
-    let key = currentMode;
-    if (key !== MODE_NORMAL && key !== MODE_GRENADE && key !== MODE_WARMUP && key !== MODE_CHICKEN && key !== MODE_SHINJUKU && key !== MODE_BLOCK) {
-        key = MODE_NORMAL;
-    }
     denyUntil.set(slot, now + DENY_SHOW_SECONDS);
-    denyText.set(slot, DENY_TEXT[key]);
-    denyCls.set(slot, MODE_CLASS[key] || "RgmNormal");
+    denyText.set(slot, text);
+    denyCls.set(slot, MODE_CLASS[clsKey] || "RgmNormal");
     // 重新触发时强制下一 tick 重播一次动画
     denyShown.delete(slot);
     try {
@@ -638,10 +632,38 @@ function OnDrawDenied(input) {
         // 忽略
     }
     LogThrottled(denyLogAt, slot, now, 1.2,
-        "[rogue_mode] 提示无法抽取：" + DENY_TEXT[key] + "（slot " + slot + "）");
+        logPrefix + text + "（slot " + slot + "）");
+}
+
+function OnDrawDenied(input) {
+    const now = Instance.GetGameTime();
+    const c = ControllerOf(input && input.activator);
+    if (!c || typeof c.IsValid !== "function" || !c.IsValid() || !c.IsConnected()) {
+        return;
+    }
+    let key = currentMode;
+    if (key !== MODE_NORMAL && key !== MODE_GRENADE && key !== MODE_WARMUP && key !== MODE_CHICKEN && key !== MODE_SHINJUKU && key !== MODE_BLOCK) {
+        key = MODE_NORMAL;
+    }
+    ShowDenyToast(c, DENY_TEXT[key], key, now, "[rogue_mode] 提示无法抽取：");
 }
 
 Instance.OnScriptInput("rgm_draw_denied", OnDrawDenied);
+
+// 后发优势锁定：本局选择了「后发优势」的玩家按 E 触发抽奖机 / 抽卡点时，
+// 在模式标题下方同样弹提示（文本固定）
+const LATE_DENY_TEXT = "后发优势 无法抽取词条";
+function OnLateDenied(input) {
+    const now = Instance.GetGameTime();
+    const c = ControllerOf(input && input.activator);
+    if (!c || typeof c.IsValid !== "function" || !c.IsValid() || !c.IsConnected()) {
+        return;
+    }
+    const key = MODE_CLASS[currentMode] ? currentMode : MODE_NORMAL;
+    ShowDenyToast(c, LATE_DENY_TEXT, key, now, "[rogue_mode] 提示后发优势无法抽取：");
+}
+
+Instance.OnScriptInput("rgm_late_denied", OnLateDenied);
 
 function SignalDrawMode(token) {
     if (token !== lastSignalToken) {

@@ -221,6 +221,20 @@ const IMMUNE_COOLDOWN = 30.0;     // 词条免疫冷却（秒）
 const IMMUNE_ID = "z_immune";
 const IMMUNE_COLOR = { r: 165, g: 70, b: 255 };   // 免疫期间角色整体变紫（SetColor；第一人称看不到自己的身体）
 
+// ---------- 紫色词条「后发优势」（人类 / 僵尸共用，双方各一条同效果词条） ----------
+// 选择后：清空已有词条（普通 + 金色），本局放弃全部抽卡 / 补偿 / 模式补发机会，
+// 本局无法再获得任何词条、无法触发抽奖机（按 E 触发时在模式标题下方弹
+// 「后发优势 无法抽取词条」）；死亡 / 换队仍保持锁定，到下回合开局解除并结算：
+//   下回合为可抽取词条的模式（词条 / 急速 / 疯狂）→ 开局补 1 条随机金色 + 1 条随机紫色，之后正常抽取（新金色可顶掉补发的金色）
+//   下回合为其它模式 → 在模式固定词条之外，把普通词条槽补满为 3 条随机紫色（不顶掉模式固定词条）
+const LATE_ADV_ID = "late_adv";
+const LATE_ADV_ZOMBIE_ID = "z_late_adv";
+const LATE_ADV_APPLY_DELAY = 0.6;       // 下回合开局后等模式抽签档位信号 / 模式固定词条落位再结算
+const LATE_ADV_DENY_LOG_INTERVAL = 1.2; // 抽奖机拒绝日志限流（秒）
+function IsLateAdvBuff(b) {
+    return !!(b && (b.lateAdv || b.id === LATE_ADV_ID || b.id === LATE_ADV_ZOMBIE_ID));
+}
+
 // ---------- 方块模式 ----------
 // 开局 30s 后随机选 2 名人类给方块权限；持刀时左键放置 / E 键消除准心指向的方块（换枪时操作不生效，参考方块仍显示）。
 // 方块用自制草方块模型（models/grassblock_<群系>.vmdl，原生 32³ 立方体，缩放到 36³）：8 套群系材质，
@@ -390,6 +404,8 @@ const NORMAL = [
     { id: "wt_mg3", name: "机枪专精·极", desc: "机枪类武器伤害 +60%（M249 / 内格夫）", rarity: "epic", group: "weapon", w: 9, weaponType: "mg", weaponTypeMult: 1.60 },
     // 主动位移（紫色）：按 R 向前喷气飞跃一段距离，15 秒冷却；离开地面时触发效果更强（隐藏效果）
     { id: "jetpack", name: "喷气背包", desc: "按 R 向前喷气飞跃一段距离（冷却 15 秒；跳跃/腾空时使用效果更强）；与赛博武士刀组合：使用后 5 秒内用赛博武士刀击杀僵尸可重置喷气冷却", rarity: "epic", group: null, w: 8, jetpack: 1 },
+    // 后发优势（紫色，人类 / 僵尸共用）：作者的小巧思，效果你自己猜
+    { id: "late_adv", name: "后发优势", desc: "作者的小巧思，效果你自己猜", rarity: "epic", group: null, w: 8, lateAdv: 1 },
 
     // ---------------- 僵尸词条（仅 T 阵营触发时抽取） ----------------
     // zombie:true 的条目只会出现在 T 的候选池里；CT 只抽人类词条。
@@ -423,6 +439,8 @@ const NORMAL = [
     { id: "z_iron", name: "铁尸", desc: "受到伤害 -30%，每秒回复 3600 护甲", rarity: "epic", zombie: true, w: 9, drTaken: 0.70, armorRegen: 3600, armorRegenEvery: 1 },
     // 主动防御：按 R 开启 5 秒「词条免疫」，期间无视人类方所有词条增伤（暴击/爆头/专精/处决/玻璃大炮/固定伤害/投掷增伤/核弹）与击退
     { id: "z_immune", name: "词条免疫", desc: "按 R 开启词条免疫 5 秒：期间无视人类词条的增伤与击退，冷却 30 秒", rarity: "epic", zombie: true, group: null, w: 8, immune: 1 },
+    // 后发优势（紫色，人类 / 僵尸共用；僵尸侧独立 id 以免被阵营兜底判成人类残留）
+    { id: "z_late_adv", name: "后发优势", desc: "作者的小巧思，效果你自己猜", rarity: "epic", zombie: true, group: null, w: 8, lateAdv: 1 },
 ];
 
 // ------------------------------------------------------------------ 词条池：金色（更强）
@@ -475,6 +493,8 @@ const waitShown = new Set();        // slot -> 右下角待抽取提示当前是
 const zoneDraws = new Map();
 // slot -> Set(zone) 本回合已触发过抽取的按钮 key（同一按钮每回合无论结果如何只算触发 1 次）
 const usedZoneKeys = new Map();
+// slot -> Set(zone) 本回合已刷新过的抽取机（同一台机子每回合只能刷新 1 次，关掉/超时/换人都不重置）
+const zoneRefreshed = new Map();
 // slot -> { zone, pos } 上一次生效的按钮触发（同按钮需走开再踩）
 const lastZoneTrigger = new Map();
 const drawModeLogAt = new Map();   // slot -> 上次写"未开放抽取"日志的时间（限流）
@@ -571,6 +591,12 @@ const AIR_JUMP_SPEED = 300;        // 空中跳给的回弹向上速度
 const zombieHitMark = new Map();    // slot -> 最近一次被僵尸打伤的时间（区分感染换边与自杀换边）
 const zombieCompChance = new Set(); // 被感染成僵尸后的补偿机会：按 E 弹蓝/紫僵尸词条三选一，选完清空
 const reviveCompChance = new Set(); // 复活币（僵尸抓人变回人类）后的补偿机会：按 E 弹蓝/紫人类词条三选一，选完清空
+// 后发优势：lateAdvLocked 本局锁定（整局有效，死亡/换队不清，回合开始清）；lateAdvNext 预约下回合开局的补偿
+const lateAdvLocked = new Set();
+const lateAdvNext = new Map();      // slot -> 目标回合序号（选择时 lateAdvRoundNo + 1，下回合开局结算）
+let lateAdvRoundNo = 0;             // OnRoundStart 递增的回合序号
+let lateAdvRoundAt = -99;           // 最近一次 OnRoundStart 的时刻
+const lateAdvDenyLogAt = new Map(); // slot -> 抽奖机拒绝日志限流
 
 let layoutEntity = null;
 let lastWarnAt = -99;
@@ -1450,9 +1476,282 @@ function AddHEGrenades(pawn, count, slot, why) {
     }
 }
 
+// ------------------------------------------------------------------ 后发优势
+// 找到 slot 对应的已连接 controller（用于向金色脚本 / 模式脚本发带 activator 的输入）
+function LateControllerOfSlot(slot) {
+    try {
+        if (typeof Instance.GetPlayerController === "function") {
+            const c0 = Instance.GetPlayerController(slot);
+            if (c0 && typeof c0.IsValid === "function" && c0.IsValid()
+                && typeof c0.IsConnected === "function" && c0.IsConnected()) {
+                return c0;
+            }
+        }
+    } catch (err) {
+        // 继续扫全部控制器
+    }
+    try {
+        for (const x of Instance.GetAllPlayerControllers()) {
+            if (x && x.IsValid && x.IsValid() && x.IsConnected && x.IsConnected()
+                && x.GetPlayerSlot() === slot) {
+                return x;
+            }
+        }
+    } catch (err2) {
+        // 忽略
+    }
+    return null;
+}
+
+function NotifyGoldLate(slot, value) {
+    const c = LateControllerOfSlot(slot);
+    if (!c) {
+        return false;
+    }
+    try {
+        Entities.FireInput({
+            name: "rb_gold_script",
+            input: "RunScriptInput",
+            value: value,
+            activator: c,
+        });
+        return true;
+    } catch (err) {
+        return false;
+    }
+}
+
+function NotifyGoldLateReset() {
+    try {
+        Entities.FireInput({
+            name: "rb_gold_script",
+            input: "RunScriptInput",
+            value: "rb_late_reset",
+        });
+    } catch (err) {
+        // 忽略
+    }
+}
+
+// 当前抽签档位是否属于「可抽取词条的模式」（词条 / 急速 / 疯狂）
+function IsLateAdvDrawMode() {
+    return drawMode === "all" || drawMode === "speed" || drawMode === "crazy";
+}
+
+// 锁定期间在抽奖机 / 抽卡入口统一弹「后发优势 无法抽取词条」并写限流日志
+function DenyLateDraw(slot, where) {
+    if (!lateAdvLocked.has(slot)) {
+        return false;
+    }
+    NotifyLateDenied(slot);
+    const now = Instance.GetGameTime();
+    const last = lateAdvDenyLogAt.get(slot);
+    if (typeof last !== "number" || now - last >= LATE_ADV_DENY_LOG_INTERVAL) {
+        lateAdvDenyLogAt.set(slot, now);
+        Console.Log("[rogue_buff] 后发优势：本局已放弃抽卡，无法抽取词条（" + where + "，slot " + slot + "）");
+    }
+    return true;
+}
+
+function NotifyLateDenied(slot) {
+    try {
+        const c = LateControllerOfSlot(slot);
+        if (!c) {
+            return;
+        }
+        Entities.FireInput({
+            name: "rb_mode_script",
+            input: "RunScriptInput",
+            value: "rgm_late_denied",
+            activator: c,
+        });
+    } catch (err) {
+        // 提示发不出去不影响主流程
+    }
+}
+
+// 清空该 slot 的全部普通/金色词条运行态（不碰抽取面板与 lateAdvLocked，供选卡流程内直接调用）
+function ClearBuffStateForLate(slot, why) {
+    ResetSpeed(slot, why);
+    RestoreTankHp(slot, why);
+    ClearShadowOfSlot(slot, why);
+    ClearFrenzyOfSlot(slot, why);
+    ClearImmunityOfSlot(slot, why);
+    BlockOnSlotReset(slot);
+    rolling.delete(slot);
+    rollZone.delete(slot);
+    pending.delete(slot);
+    pendingZone.delete(slot);
+    ClearDeferredPick(slot);
+    buffs.delete(slot);
+    ClearEffCache(slot);
+    goldHpMirror.delete(slot);
+    goldHpMultMirror.delete(slot);
+    goldSpeedMirror.delete(slot);
+    goldAirJumpMirror.delete(slot);
+    nukePending.delete(slot);
+    nukeThrowsLeft.delete(slot);
+    nukeAmmoLogAt.delete(slot);
+    RestoreMaxHp(slot, why);
+    rowOrder.delete(slot);
+    nextNade.delete(slot);
+    nextDecoy.delete(slot);
+    nextRegen.delete(slot);
+    nextArmor.delete(slot);
+    nextLowHp.delete(slot);
+    nextLowHpFull.delete(slot);
+    lowHpLogAt.delete(slot);
+    armorErrAt.delete(slot);
+    maxHpLogAt.delete(slot);
+    airJumpUsed.delete(slot);
+    airJumpAt.delete(slot);
+    airJumpLogAt.delete(slot);
+    knockbackLogAt.delete(slot);
+    ammoTrack.delete(slot);
+    chickenCdText.delete(slot);
+    reviveCompChance.delete(slot);
+    zombieCompChance.delete(slot);
+    ClearChickensOfSlot(slot, why);
+    ClearJetOfSlot(slot, why);
+}
+
+// 选择「后发优势」：清空已有词条（普通+金色），只保留本条并锁定本局，预约下回合开局补偿
+function AcquireLateAdvantage(slot, b) {
+    const rec0 = buffs.get(slot);
+    const cleared = [];
+    if (rec0) {
+        for (const id of rec0.keys()) {
+            const ob = BuffById(id);
+            cleared.push(ob ? ob.name : id);
+        }
+    }
+    ClearBuffStateForLate(slot, "后发优势清空");
+    const rec = new Map();
+    rec.set(b.id, 1);
+    buffs.set(slot, rec);
+    rowOrder.set(slot, [b.id]);
+    lateAdvLocked.add(slot);
+    lateAdvNext.set(slot, lateAdvRoundNo + 1);   // 下回合开局结算
+    ClearEffCache(slot);
+    SyncMaxHp(slot, false);
+    PaintList(slot);
+    NotifyGoldLate(slot, "rb_late_lock");
+    Console.Log("[rogue_buff] 后发优势：slot " + slot + " 选择后清空全部已有词条"
+        + (cleared.length ? "（" + cleared.join("、") + "）" : "")
+        + "，本局放弃抽卡并锁定；已预约下回合开局补偿");
+    return { evicted: "", count: 1 };
+}
+
+// 随机一条「紫色」词条（按当前阵营过滤，排除后发优势本身；无视模式抽签档位限制）
+function PickLateEpic(slot) {
+    const z = IsZombieSlot(slot);
+    const rec = buffs.get(slot);
+    const cands = NORMAL.filter((b) => {
+        if (b.rarity !== "epic" || !!b.zombie !== z || IsLateAdvBuff(b)) {
+            return false;
+        }
+        return CanPick(slot, b);
+    });
+    if (cands.length === 0) {
+        return null;
+    }
+    const unowned = cands.filter((b) => !rec || !rec.get(b.id));
+    return PickWeighted(unowned.length > 0 ? unowned : cands);
+}
+
+function GrantLateEpic(slot, why) {
+    const b = PickLateEpic(slot);
+    if (!b) {
+        return null;
+    }
+    const res = GrantChoice(slot, b);
+    Console.Log("[rogue_buff] 后发优势补偿（" + why + "）：slot " + slot + " 随机获得紫色「" + b.name + "」（" + b.id + "）"
+        + (res && res.evicted ? "，挤掉 " + res.evicted : ""));
+    return b;
+}
+
+function NormalSlotCount(slot) {
+    const rec = buffs.get(slot);
+    if (!rec) {
+        return 0;
+    }
+    let n = 0;
+    for (const id of rec.keys()) {
+        const b = BuffById(id);
+        if (!b || !b.gold) {
+            n += 1;
+        }
+    }
+    return n;
+}
+
+// 非抽卡模式的下回合补偿：不顶掉模式固定词条，把普通词条槽补满到 3 条随机紫色
+function FillLateAdvPurples(slot) {
+    let added = 0;
+    for (let i = 0; i < MAX_SLOTS + 2; i++) {
+        if (NormalSlotCount(slot) >= MAX_SLOTS) {
+            break;
+        }
+        const b = PickLateEpic(slot);
+        if (!b) {
+            break;
+        }
+        const res = GrantChoice(slot, b);
+        if (!res || !res.count) {
+            break;
+        }
+        added += 1;
+        Console.Log("[rogue_buff] 后发优势补偿（补满紫色）：slot " + slot + " 随机获得紫色「" + b.name + "」（" + b.id + "）");
+    }
+    return added;
+}
+
+// 下回合开局结算：画可抽模式 → 1 金 + 1 紫；其它模式 → 紫色补满 3 槽
+function TickLateAdvReward(now) {
+    if (lateAdvNext.size === 0 || now - lateAdvRoundAt < LATE_ADV_APPLY_DELAY) {
+        return;
+    }
+    for (const slot of Array.from(lateAdvNext.keys())) {
+        if ((lateAdvNext.get(slot) || 0) > lateAdvRoundNo) {
+            continue;               // 还没到下一回合
+        }
+        const c = LateControllerOfSlot(slot);
+        if (!c) {
+            continue;
+        }
+        let pawn = null;
+        try {
+            pawn = typeof c.GetPlayerPawn === "function" ? c.GetPlayerPawn() : null;
+        } catch (err) {
+            pawn = null;
+        }
+        if (!pawn || typeof pawn.IsValid !== "function" || !pawn.IsValid()
+            || (typeof pawn.IsAlive === "function" && !pawn.IsAlive())) {
+            continue;                   // 等该玩家下回合复活出生后再结算
+        }
+        lateAdvNext.delete(slot);
+        if (IsLateAdvDrawMode()) {
+            NotifyGoldLate(slot, "rb_late_grant_gold");
+            GrantLateEpic(slot, "下回合抽卡模式：一金一紫");
+            Console.Log("[rogue_buff] 后发优势结算（下回合可抽卡模式，档位 " + drawMode
+                + "）：slot " + slot + " 开局补发 1 金 + 1 紫，之后正常抽取");
+        } else {
+            const n = FillLateAdvPurples(slot);
+            Console.Log("[rogue_buff] 后发优势结算（下回合非抽卡模式，档位 " + drawMode
+                + "）：slot " + slot + " 在模式固定词条外补入 " + n + " 条紫色词条");
+        }
+        ClearEffCache(slot);
+        PaintList(slot);
+    }
+}
+
 // 金色词条发放：金色总槽位只有 1 个，新金色替换旧金色；
 // 同时遵守地速 / 空中跳全局互斥（会顺手移除普通词条里的同组词条）。
 function GrantGold(slot, b) {
+    if (lateAdvLocked.has(slot)) {
+        Console.Log("[rogue_buff] 后发优势：本局锁定，忽略词条「" + (b ? b.name : "?") + "」（GrantGold，slot " + slot + "）");
+        return { evicted: "", count: 0 };
+    }
     let rec = buffs.get(slot);
     if (!rec) {
         rec = new Map();
@@ -1526,6 +1825,10 @@ function GrantGold(slot, b) {
 
 // 金色路径仍用原来的纯随机加权抽取（RollAndGrant 调用）
 function Grant(slot, b) {
+    if (lateAdvLocked.has(slot)) {
+        Console.Log("[rogue_buff] 后发优势：本局锁定，忽略词条「" + (b ? b.name : "?") + "」（Grant，slot " + slot + "）");
+        return;
+    }
     let rec = buffs.get(slot);
     if (!rec) {
         rec = new Map();
@@ -1572,6 +1875,16 @@ function Grant(slot, b) {
 // 普通池自选后的发放：总槽位上限 MAX_SLOTS，满槽自动挤掉品质最差的一条。
 // 返回 { evicted: 被挤掉名字串, count: 当前层数 }。
 function GrantChoice(slot, b) {
+    if (IsLateAdvBuff(b)) {
+        if (lateAdvLocked.has(slot)) {
+            return { evicted: "", count: 1 };
+        }
+        return AcquireLateAdvantage(slot, b);
+    }
+    if (lateAdvLocked.has(slot)) {
+        Console.Log("[rogue_buff] 后发优势：本局锁定，无法获得词条「" + (b ? b.name : "?") + "」（GrantChoice，slot " + slot + "）");
+        return { evicted: "", count: 0 };
+    }
     let rec = buffs.get(slot);
     if (!rec) {
         rec = new Map();
@@ -2197,6 +2510,9 @@ function LogDrawClosed(slot, where) {
 
 function StartFor(slot, kind, zone) {
     const area = zone || "_";
+    if (DenyLateDraw(slot, "抽奖机")) {
+        return false;
+    }
     if (drawMode === "off") {
         LogDrawClosed(slot, "抽取");
         return false;
@@ -2240,6 +2556,9 @@ function StartFor(slot, kind, zone) {
 }
 
 function RollAndGrant(slot, kind, zone) {
+    if (lateAdvLocked.has(slot)) {
+        return null;
+    }
     const b = WeightedPick(slot, kind === "gold" ? GOLD : NORMAL);
     if (!b) {
         return null;
@@ -2385,21 +2704,19 @@ function ClosePickDeferred(slot) {
     if (!choice) {
         return;
     }
-    if (choice.comp) {
-        // 感染补偿：机会本来就保留，关掉面板后按 E 还能再开
-        HidePick(slot);
-        Console.Log("[rogue_buff] 关闭感染补偿面板（机会保留，按 E 可再次打开，slot " + slot + "）");
-        return;
-    }
+    const label = choice.compKind === "revive" ? "复活补偿"
+        : (choice.compKind === "zombie" ? "感染补偿" : "感染补偿");
     deferredPick.set(slot, {
         zone: choice.zone || "_",
         options: choice.options,
         refreshed: !!choice.refreshed,
+        comp: !!choice.comp,
+        compKind: choice.compKind || "zombie",
     });
     HidePick(slot);                 // 收起面板、释放光标、清 choosing
     SyncWaitBadge(slot, true);
-    Console.Log("[rogue_buff] 关闭三选一，暂存为待抽取（slot " + slot + "，区域 " + (choice.zone || "_")
-        + "，按 E 呼出，本回合内有效，回合结束/死亡清空重置）");
+    Console.Log("[rogue_buff] 关闭" + (choice.comp ? label : "三选一")
+        + "，暂存为待抽取（slot " + slot + "，按 E 呼出同一组；机会不消耗，本回合内有效）");
 }
 
 // 按 E 重新呼出待抽取的三选一面板（沿用关闭时的那组选项与刷新状态）
@@ -2423,6 +2740,8 @@ function ReopenDeferredPick(slot) {
         options: rec.options,
         refreshed: !!rec.refreshed,
         deferredOrigin: true,
+        comp: !!rec.comp,
+        compKind: rec.compKind || "zombie",
     };
     choosing.set(slot, choice);
     pickShown.delete(slot);
@@ -2431,7 +2750,7 @@ function ReopenDeferredPick(slot) {
     PaintPick(slot, choice.options);
     layout.SetDialogVariableStringForPlayer(slot, REFRESH_BUTTON_ID, "RefreshLabel",
         choice.refreshed ? "已刷新" : "刷 新（1/1）");
-    layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", choice.refreshed);
+    layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", !!choice.refreshed);
     layout.SetHasClassForPlayer(slot, PICK_ID, "Refresh", false);
     layout.SetHasClassForPlayer(slot, PICK_ID, "Show", false);
 
@@ -2445,26 +2764,26 @@ function ReopenDeferredPick(slot) {
             l2.SetInputCaptureEnabled(slot, true);
             pickShown.add(slot);
             pickAt.set(slot, Instance.GetGameTime());
-            Console.Log("[rogue_buff] 待抽取三选一面板已按 E 呼出（slot " + slot + "）");
+            Console.Log("[rogue_buff] 待抽取三选一面板已按 E 呼出（slot " + slot
+                + (choice.comp ? "，沿用" + (choice.compKind === "revive" ? "复活补偿" : "感染补偿") + "同一组" : "") + "）");
         }
     });
 
-    // 呼出后超时没选：重新回到待抽取（选项保留，不消耗次数）
+    // 呼出后超时没选：重新回到待抽取（同一组选项保留，不消耗次数）
     Instance.Delay(PICK_TIMEOUT).then(() => {
         if (choosing.get(slot) !== choice) {
             return;
         }
-        const cur = choosing.get(slot);
-        if (cur && cur.deferredOrigin) {
-            deferredPick.set(slot, {
-                zone: cur.zone || "_",
-                options: cur.options,
-                refreshed: !!cur.refreshed,
-            });
-        }
+        deferredPick.set(slot, {
+            zone: choice.zone || "_",
+            options: choice.options,
+            refreshed: !!choice.refreshed,
+            comp: !!choice.comp,
+            compKind: choice.compKind || "zombie",
+        });
         HidePick(slot);
         SyncWaitBadge(slot, deferredPick.has(slot));
-        Console.Log("[rogue_buff] 待抽取面板超时未选，保留待抽取状态（slot " + slot + "，按 E 可再次呼出）");
+        Console.Log("[rogue_buff] 待抽取面板超时未选，保留同一组（slot " + slot + "，按 E 可再次呼出）");
     });
     return true;
 }
@@ -2475,6 +2794,21 @@ function ClearDeferredPick(slot) {
         Console.Log("[rogue_buff] 待抽取已清除（slot " + slot + "）");
     }
     SyncWaitBadge(slot, false);
+}
+
+function HasZoneRefreshed(slot, zone) {
+    const set = zoneRefreshed.get(slot);
+    return !!(set && set.has(zone || "_"));
+}
+
+function MarkZoneRefreshed(slot, zone) {
+    const key = zone || "_";
+    let set = zoneRefreshed.get(slot);
+    if (!set) {
+        set = new Set();
+        zoneRefreshed.set(slot, set);
+    }
+    set.add(key);
 }
 
 function OpenPick(slot, zone) {
@@ -2490,15 +2824,18 @@ function OpenPick(slot, zone) {
         Console.Log("[rogue_buff] 三选一面板打不开：HUD 布局不可用");
         return;
     }
-    const choice = { kind: "normal", zone: zone || "_", options, refreshed: false };
+    const zoneKey = zone || "_";
+    const alreadyRefreshed = HasZoneRefreshed(slot, zoneKey);
+    const choice = { kind: "normal", zone: zoneKey, options, refreshed: alreadyRefreshed };
     choosing.set(slot, choice);
     pickShown.delete(slot);
     pickAt.set(slot, Instance.GetGameTime());
 
     // 先写好内容再切 Show，保证每次弹出都重播卡片入场动画
     PaintPick(slot, options);
-    layout.SetDialogVariableStringForPlayer(slot, REFRESH_BUTTON_ID, "RefreshLabel", "刷 新（1/1）");
-    layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", false);
+    layout.SetDialogVariableStringForPlayer(slot, REFRESH_BUTTON_ID, "RefreshLabel",
+        alreadyRefreshed ? "已刷新" : "刷 新（1/1）");
+    layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", alreadyRefreshed);
     layout.SetHasClassForPlayer(slot, PICK_ID, "Refresh", false);
     layout.SetHasClassForPlayer(slot, PICK_ID, "Show", false);
 
@@ -2516,18 +2853,24 @@ function OpenPick(slot, zone) {
         }
     });
 
-    // 超时没选：收起面板并释放光标，不消耗本区域抽取次数
+    // 超时没选：自动收起并转入右下角待抽取（同一组选项保留），不消耗本区域抽取次数
     Instance.Delay(PICK_TIMEOUT).then(() => {
         if (choosing.get(slot) !== choice) {
             return;
         }
+        deferredPick.set(slot, {
+            zone: choice.zone || "_",
+            options: choice.options,
+            refreshed: !!choice.refreshed,
+        });
         HidePick(slot);
-        Console.Log("[rogue_buff] 三选一超时（slot " + slot + "）");
+        SyncWaitBadge(slot, true);
+        Console.Log("[rogue_buff] 三选一超时（15 秒），已自动收起并转入待抽取（slot " + slot + "）");
     });
 }
 
 // 感染补偿候选：只从普通池的蓝(rare)/紫(epic)僵尸词条里随机抽 3 条互不重复
-function RollZombieCompChoices(slot) {
+function RollZombieCompChoices(slot, avoid) {
     const rec = buffs.get(slot);
     const cur = GetEff(slot);
     if (drawMode === "off") {
@@ -2541,41 +2884,32 @@ function RollZombieCompChoices(slot) {
             return false;
         }
         if (drawMode === "crazy" && b.rarity !== "epic") {
-            return false;               // 疯狂模式：感染补偿也只出紫色
+            return false;
         }
         if (!DrawModeAllows(b)) {
-            return false;               // 当前模式不允许这条（急速模式只出地速词条）
+            return false;
         }
-        if (b.speed && cur.speed >= b.speed - 0.001) {
-            return false;               // 已有同档或更快的地速，不再出更低档
+        if (b.speed && (goldSpeedMirror.has(slot) || cur.speed >= b.speed - 0.001)) {
+            return false;
         }
-        if (rec && rec.get(b.id)) {
-            return false;               // 优先出未持有的
+        if (b.airJumps && (goldAirJumpMirror.has(slot) || HasAirJumpBuff(slot))) {
+            return false;
         }
         return true;
     });
-    const pool = usable.slice();
-    if (pool.length < PICK_COUNT) {
-        // 蓝/紫僵尸词条持有太多时允许重复补位，保证补偿一定给得出来（仍受当前模式限制）
-        for (const b of NORMAL) {
-            if (!b.zombie || (b.rarity !== "rare" && b.rarity !== "epic")) {
-                continue;
-            }
-            if (drawMode === "crazy" && b.rarity !== "epic") {
-                continue;
-            }
-            if (!DrawModeAllows(b)) {
-                continue;
-            }
-            if (pool.indexOf(b) < 0) {
-                pool.push(b);
-            }
-        }
+    let pool = usable.slice();
+    if (pool.length === 0) {
+        pool = NORMAL.filter((b) => b.zombie && DrawModeAllows(b));
     }
     const picked = [];
     let rest = pool;
+    const avoidIds = new Set(avoid || []);
     while (picked.length < PICK_COUNT && rest.length > 0) {
-        const b = PickWeighted(rest);
+        let cand = rest.filter((b) => !avoidIds.has(b.id));
+        if (cand.length === 0) {
+            cand = rest;
+        }
+        const b = PickWeighted(cand);
         if (!b) {
             break;
         }
@@ -2586,34 +2920,62 @@ function RollZombieCompChoices(slot) {
 }
 
 // 感染补偿面板：按 E 打开一次，选完才会清空这次机会（超时/被收起机会仍保留）
-function OpenZombieCompPick(slot) {
+// 感染 / 复活补偿面板共用入口。
+// 与普通三选一完全一致：每次触发可刷新 1 次；「暂不抽取」/超时都进待抽取，
+// 按 E 再打开的是同一组选项（不重掷），选完才消耗这次补偿机会。
+function OpenCompPick(slot, compKind) {
+    if (lateAdvLocked.has(slot)) {
+        return;
+    }
+    const isRevive = compKind === "revive";
+    const label = isRevive ? "复活补偿" : "感染补偿";
     if (drawMode === "off") {
-        LogDrawClosed(slot, "感染补偿");
+        LogDrawClosed(slot, label);
         return;
     }
     if (choosing.has(slot) || pending.has(slot) || rolling.has(slot)) {
         return;
     }
-    if (!zombieCompChance.has(slot)) {
+    const chanceSet = isRevive ? reviveCompChance : zombieCompChance;
+    if (!chanceSet.has(slot)) {
         return;
     }
-    const options = RollZombieCompChoices(slot);
-    if (!options || options.length === 0) {
-        Console.Log("[rogue_buff] 感染补偿没有可用的蓝/紫僵尸词条（slot " + slot + "）");
-        return;
+    // 有待抽取：沿用同一组，不再重掷
+    const rec = deferredPick.get(slot);
+    let options = rec && rec.options ? rec.options : null;
+    let refreshed = rec ? !!rec.refreshed : HasZoneRefreshed(slot, "_");
+    if (!options) {
+        options = isRevive ? RollHumanCompChoices(slot) : RollZombieCompChoices(slot);
+        if (!options || options.length === 0) {
+            Console.Log("[rogue_buff] " + label + "没有可用的蓝/紫词条（slot " + slot + "）");
+            return;
+        }
+    }
+    if (rec) {
+        deferredPick.delete(slot);
+        SyncWaitBadge(slot, false);
     }
     const layout = GetLayout();
     if (!layout) {
+        if (rec) {
+            deferredPick.set(slot, rec);
+            SyncWaitBadge(slot, true);
+        }
         return;
     }
-    const choice = { kind: "normal", zone: "_", options, refreshed: true, comp: true };
+    const choice = {
+        kind: "normal", zone: "_", options, refreshed,
+        comp: true, compKind, deferredOrigin: !!rec,
+    };
     choosing.set(slot, choice);
     pickShown.delete(slot);
     pickAt.set(slot, Instance.GetGameTime());
 
     PaintPick(slot, options);
-    layout.SetDialogVariableStringForPlayer(slot, REFRESH_BUTTON_ID, "RefreshLabel", "感染补偿（一次性）");
-    layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", true);
+    // 刷新按钮就是普通三选一的刷新按钮，不再被补偿文案占用
+    layout.SetDialogVariableStringForPlayer(slot, REFRESH_BUTTON_ID, "RefreshLabel",
+        refreshed ? "已刷新" : "刷 新（1/1）");
+    layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", refreshed);
     layout.SetHasClassForPlayer(slot, PICK_ID, "Refresh", false);
     layout.SetHasClassForPlayer(slot, PICK_ID, "Show", false);
 
@@ -2627,22 +2989,36 @@ function OpenZombieCompPick(slot) {
             l2.SetInputCaptureEnabled(slot, true);
             pickShown.add(slot);
             pickAt.set(slot, Instance.GetGameTime());
-            Console.Log("[rogue_buff] 感染补偿三选一已弹出（slot " + slot + "）");
+            Console.Log("[rogue_buff] " + label + "三选一已弹出（slot " + slot + (rec ? "，沿用待抽取同一组" : "") + "）");
         }
     });
 
+    // 超时：保留机会并暂存同一组，按 E 可再次呼出
     Instance.Delay(PICK_TIMEOUT).then(() => {
         if (choosing.get(slot) !== choice) {
             return;
         }
+        deferredPick.set(slot, {
+            zone: "_", options: choice.options, refreshed: !!choice.refreshed,
+            comp: true, compKind,
+        });
         HidePick(slot);
-        Console.Log("[rogue_buff] 感染补偿超时未选，机会保留（slot " + slot + "，按 E 可再次打开）");
+        SyncWaitBadge(slot, true);
+        Console.Log("[rogue_buff] " + label + "超时未选，已暂存为待抽取（同一组，按 E 可再次呼出，slot " + slot + "）");
     });
+}
+
+function OpenZombieCompPick(slot) {
+    OpenCompPick(slot, "zombie");
+}
+
+function OpenReviveCompPick(slot) {
+    OpenCompPick(slot, "revive");
 }
 
 // 复活补偿候选：只从普通池的蓝(rare)/紫(epic)人类词条里随机抽 3 条互不重复
 // （与感染补偿对称：感染给僵尸词条，复活币变回人类给人类词条）
-function RollHumanCompChoices(slot) {
+function RollHumanCompChoices(slot, avoid) {
     const cur = GetEff(slot);
     if (drawMode === "off") {
         return [];
@@ -2655,13 +3031,13 @@ function RollHumanCompChoices(slot) {
             return false;
         }
         if (drawMode === "crazy" && b.rarity !== "epic") {
-            return false;               // 疯狂模式：复活补偿也只出紫色
+            return false;
         }
         if (!DrawModeAllows(b)) {
-            return false;               // 急速模式只出地速词条等
+            return false;
         }
         if (b.speed && (goldSpeedMirror.has(slot) || cur.speed >= b.speed - 0.001)) {
-            return false;               // 已有同档或更快的地速，不再出更低档
+            return false;
         }
         if (b.airJumps && (goldAirJumpMirror.has(slot) || HasAirJumpBuff(slot))) {
             return false;
@@ -2670,13 +3046,17 @@ function RollHumanCompChoices(slot) {
     });
     let pool = usable.slice();
     if (pool.length === 0) {
-        // 疯狂 / 急速等限制下没有蓝紫人类词条时，放宽到当前模式下可抽的全部人类词条
         pool = NORMAL.filter((b) => !b.zombie && DrawModeAllows(b));
     }
     const picked = [];
     let rest = pool;
+    const avoidIds = new Set(avoid || []);
     while (picked.length < PICK_COUNT && rest.length > 0) {
-        const b = PickWeighted(rest);
+        let cand = rest.filter((b) => !avoidIds.has(b.id));
+        if (cand.length === 0) {
+            cand = rest;
+        }
+        const b = PickWeighted(cand);
         if (!b) {
             break;
         }
@@ -2687,60 +3067,6 @@ function RollHumanCompChoices(slot) {
 }
 
 // 复活补偿面板：按 E 打开一次，选完才会清空这次机会（超时/被收起机会仍保留）
-function OpenReviveCompPick(slot) {
-    if (drawMode === "off") {
-        LogDrawClosed(slot, "复活补偿");
-        return;
-    }
-    if (choosing.has(slot) || pending.has(slot) || rolling.has(slot)) {
-        return;
-    }
-    if (!reviveCompChance.has(slot)) {
-        return;
-    }
-    const options = RollHumanCompChoices(slot);
-    if (!options || options.length === 0) {
-        Console.Log("[rogue_buff] 复活补偿没有可用的人类词条（slot " + slot + "）");
-        return;
-    }
-    const layout = GetLayout();
-    if (!layout) {
-        return;
-    }
-    const choice = { kind: "normal", zone: "_", options, refreshed: true, comp: true, compKind: "revive" };
-    choosing.set(slot, choice);
-    pickShown.delete(slot);
-    pickAt.set(slot, Instance.GetGameTime());
-
-    PaintPick(slot, options);
-    layout.SetDialogVariableStringForPlayer(slot, REFRESH_BUTTON_ID, "RefreshLabel", "复活补偿（一次性）");
-    layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", true);
-    layout.SetHasClassForPlayer(slot, PICK_ID, "Refresh", false);
-    layout.SetHasClassForPlayer(slot, PICK_ID, "Show", false);
-
-    Instance.Delay(POPUP_IN_DELAY).then(() => {
-        if (choosing.get(slot) !== choice) {
-            return;
-        }
-        const l2 = GetLayout();
-        if (l2) {
-            l2.SetHasClassForPlayer(slot, PICK_ID, "Show", true);
-            l2.SetInputCaptureEnabled(slot, true);
-            pickShown.add(slot);
-            pickAt.set(slot, Instance.GetGameTime());
-            Console.Log("[rogue_buff] 复活补偿三选一已弹出（slot " + slot + "）");
-        }
-    });
-
-    Instance.Delay(PICK_TIMEOUT).then(() => {
-        if (choosing.get(slot) !== choice) {
-            return;
-        }
-        HidePick(slot);
-        Console.Log("[rogue_buff] 复活补偿超时未选，机会保留（slot " + slot + "，按 E 可再次打开）");
-    });
-}
-
 function HidePick(slot) {
     choosing.delete(slot);
     pickShown.delete(slot);
@@ -2766,12 +3092,16 @@ function RefreshPick(slot) {
     if (!choice || choice.refreshed) {
         return;
     }
-    const options = RollChoices(slot, choice.options.map((b) => b.id));
+    const avoid = choice.options.map((b) => b.id);
+    const options = choice.comp
+        ? (choice.compKind === "revive" ? RollHumanCompChoices(slot, avoid) : RollZombieCompChoices(slot, avoid))
+        : RollChoices(slot, avoid);
     if (!options || options.length === 0) {
         return;
     }
     choice.refreshed = true;
     choice.options = options;
+    MarkZoneRefreshed(slot, choice.zone || "_");
 
     const layout = GetLayout();
     if (!layout) {
@@ -2802,7 +3132,7 @@ function RefreshPick(slot) {
             l2.SetHasClassForPlayer(slot, PICK_ID, "Refresh", false);
         }
     });
-    Console.Log("[rogue_buff] 刷新三选一候选（slot " + slot + "）");
+    Console.Log("[rogue_buff] 刷新三选一候选（slot " + slot + (choice.comp ? "，" + (choice.compKind === "revive" ? "复活补偿" : "感染补偿") : "") + "）");
 }
 
 // 玩家点选了第 idx 张卡（0/1/2）
@@ -2966,6 +3296,9 @@ function ReconcileHud(now) {
 
 // 手动模式：玩家点了按钮
 function DrawFor(slot) {
+    if (DenyLateDraw(slot, "手动抽取")) {
+        return;
+    }
     const kind = pending.get(slot);
     if (!kind) {
         return;
@@ -3068,8 +3401,8 @@ function HandleReviveToHuman(slot, why) {
     lastZoneTrigger.delete(slot);
     usedZoneKeys.delete(slot);
     ClearBuffsOfSlot(slot, why);        // 内含 BlockOnSlotReset（清 tntOwner / blockOwner / 参考模型 / 染色）
-    // 复活补偿：抽取开放时给一次按 E 选择蓝/紫人类词条的机会
-    if (drawMode !== "off") {
+    // 复活补偿：抽取开放时给一次按 E 选择蓝/紫人类词条的机会（后发优势锁定本局时不给）
+    if (drawMode !== "off" && !lateAdvLocked.has(slot)) {
         if (!reviveCompChance.has(slot)) {
             reviveCompChance.add(slot);
             Console.Log("[rogue_buff] slot " + slot + " 复活变回人类：已清空僵尸词条，并获得一次复活补偿（按 E 选择人类词条）");
@@ -3804,7 +4137,7 @@ Instance.OnPlayerKill((event) => {
             const kslot = kvc.GetPlayerSlot();
             zombieHitMark.set(kslot, Instance.GetGameTime());
             // 被僵尸击杀 = 即将感染变僵尸：当场预授感染补偿（不依赖 OnPlayerKill / OnPlayerTeamChanged 的先后顺序）
-            if (drawMode !== "off" && !zombieCompChance.has(kslot)) {
+            if (drawMode !== "off" && !lateAdvLocked.has(kslot) && !zombieCompChance.has(kslot)) {
                 zombieCompChance.add(kslot);
                 Console.Log("[rogue_buff] slot " + kslot + " 被僵尸击杀（感染）：已预授一次感染补偿（按 E 使用）");
             }
@@ -3960,7 +4293,7 @@ Instance.OnPlayerTeamChanged((event) => {
         const wasInfected = newTeam === TEAM_ZOMBIE && event.oldTeam !== TEAM_ZOMBIE
             && typeof hitAt === "number" && nowT - hitAt <= 8.0;
         zombieHitMark.delete(slot);
-        if (wasInfected && drawMode !== "off") {
+        if (wasInfected && drawMode !== "off" && !lateAdvLocked.has(slot)) {
             if (!zombieCompChance.has(slot)) {
                 Console.Log("[rogue_buff] slot " + slot + " 被感染成僵尸：已清空人类词条，补偿一次蓝/紫僵尸词条选择机会（按 E 使用）");
             }
@@ -4140,6 +4473,7 @@ function TickLoop(now) {
     const key = DRAW_KEYS[KEY_DRAW] || 0;
     ReconcileHud(now);
     TickNukePending(now);
+    TickLateAdvReward(now);     // 后发优势：下回合开局补偿（一金一紫 / 紫色补满三槽）
     TickBlockExpire(now);       // 方块模式：放置超过 BLOCK_LIFE 秒未被打掉的方块自动消失
     if (blockModeOn) { BlockKillStaleGhosts(now); }   // 每 2s 清理失主遗留的 ghost（只清 map 外的 slot）
 
@@ -8493,6 +8827,9 @@ function OpenSelfFromInput(input, kind) {
         return;
     }
     const slot = c.GetPlayerSlot();
+    if (DenyLateDraw(slot, "抽奖机")) {
+        return;
+    }
     const zone = ZoneOf(input, c);
     if (zone !== "_") {
         const usedZones = usedZoneKeys.get(slot);
@@ -8582,6 +8919,11 @@ Instance.OnScriptInput("rb_hide", () => {
 });
 
 Instance.OnScriptInput("rb_reset", () => {
+    lateAdvLocked.clear();
+    lateAdvNext.clear();
+    lateAdvRoundAt = -99;
+    lateAdvDenyLogAt.clear();
+    NotifyGoldLateReset();
     RestoreAllTankHp("rb_reset");
     ClearAllShadow("rb_reset");
     ClearAllFrenzy("rb_reset");
@@ -8597,6 +8939,7 @@ Instance.OnScriptInput("rb_reset", () => {
     goldAirJumpMirror.clear();
     zoneDraws.clear();
     usedZoneKeys.clear();
+    zoneRefreshed.clear();
     lastZoneTrigger.clear();
     nukeThrowsLeft.clear();
     nukeAmmoLogAt.clear();
@@ -8892,6 +9235,9 @@ Instance.OnScriptInput("rb_mode_shinjuku_grant", (input) => {
             return;
         }
         const slot = c0.GetPlayerSlot();
+        if (lateAdvLocked.has(slot)) {
+            return;
+        }
         const pawn = typeof c0.GetPlayerPawn === "function" ? c0.GetPlayerPawn() : null;
         if (!pawn || typeof pawn.IsValid !== "function" || !pawn.IsValid()) {
             return;
@@ -9098,6 +9444,10 @@ for (const b of NORMAL) {
 
 // ------------------------------------------------------------------ 生命周期
 Instance.OnRoundStart(() => {
+    lateAdvRoundNo += 1;
+    lateAdvRoundAt = Instance.GetGameTime();   // 新回合：等下回合结算延时用（0.6s 后等模式档位/固定词条落位）
+    lateAdvLocked.clear();          // 新回合解除上一局的后发优势锁定
+    lateAdvDenyLogAt.clear();
     RestoreAllTankHp("回合重置");
     ClearAllShadow("回合重置");
     ClearAllFrenzy("回合重置");
@@ -9113,6 +9463,7 @@ Instance.OnRoundStart(() => {
     goldAirJumpMirror.clear();
     zoneDraws.clear();
     usedZoneKeys.clear();
+    zoneRefreshed.clear();
     lastZoneTrigger.clear();
     nukeThrowsLeft.clear();
     nukeAmmoLogAt.clear();
@@ -9178,6 +9529,7 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     rowOrder.delete(playerSlot);
     zoneDraws.delete(playerSlot);
     usedZoneKeys.delete(playerSlot);
+    zoneRefreshed.delete(playerSlot);
     lastZoneTrigger.delete(playerSlot);
     goldSpeedMirror.delete(playerSlot);
     goldAirJumpMirror.delete(playerSlot);
@@ -9227,6 +9579,9 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     zombieCompChance.delete(playerSlot);
     zombieHitMark.delete(playerSlot);
     reviveCompChance.delete(playerSlot);
+    lateAdvLocked.delete(playerSlot);
+    lateAdvNext.delete(playerSlot);
+    lateAdvDenyLogAt.delete(playerSlot);
     speedApplied.delete(playerSlot);
     glassShotAt.delete(playerSlot);
     r8ShotState.delete(playerSlot);
@@ -9264,6 +9619,11 @@ Instance.OnScriptReload({
         zombieCompChance.clear();
         zombieHitMark.clear();
         reviveCompChance.clear();
+        lateAdvLocked.clear();
+        lateAdvNext.clear();
+        lateAdvRoundAt = -99;
+        lateAdvDenyLogAt.clear();
+        NotifyGoldLateReset();
         Console.Log("[rogue_buff] 脚本热重载：重新启动 tick 循环");
         // 热重载会清空模块内状态（choosing / pending / buffs），但 HUD 上的类名和
         // 鼠标捕获还留在实体上：不收干净的话，三选一面板会变成"看得见但点不动"
