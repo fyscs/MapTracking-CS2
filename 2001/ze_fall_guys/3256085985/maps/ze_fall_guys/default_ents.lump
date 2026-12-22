@@ -33040,33 +33040,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8646",
-    "model": "maps/ze_fall_guys/entities/tp_base_mg11_8646.vmdl",
-    "connections": [
-      {
-        "output": "OnStartTouch",
-        "target": "!self",
-        "input": "Disable",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!self",
-        "input": "Enable",
-        "param": "",
-        "delay": 0.5,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "SetDamageFilter",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      }
-    ]
+    "model": "maps/ze_fall_guys/entities/tp_base_mg11_8646.vmdl"
   },
   {
     "teleport_use_current_angle": "0",
@@ -53160,14 +53134,6 @@
       },
       {
         "output": "OnFullyClosed",
-        "target": "[PR#]timer_zm_mult",
-        "input": "Enable",
-        "param": "",
-        "delay": 0.5,
-        "limit": -1
-      },
-      {
-        "output": "OnFullyClosed",
         "target": "[PR#]tp_base_mg11",
         "input": "Enable",
         "param": "",
@@ -53323,6 +53289,124 @@
         "output": "OnEndTouchAll",
         "target": "[PR#]house_door",
         "input": "Close",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "vscripts": "",
+    "targetname": "[PR#]cmd",
+    "classname": "point_servercommand",
+    "origin": "4967.180176 3330.597168 246.230820",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "9788"
+  },
+  {
+    "globalstate": "",
+    "spawnflags": "1",
+    "vscripts": "",
+    "targetname": "",
+    "classname": "logic_auto",
+    "origin": "4937.680176 3324.000000 237.535995",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "9789",
+    "connections": [
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]rotate",
+        "input": "Stop",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]cmd",
+        "input": "Command",
+        "param": "say **Map By R1cko27**",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]cmd",
+        "input": "Command",
+        "param": "mp_roundtime 45",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]cmd",
+        "input": "Command",
+        "param": "sv_disable_radar 1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]cmd",
+        "input": "Command",
+        "param": "sv_falldamage_scale 0",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]cmd",
+        "input": "Command",
+        "param": "mp_freezetime 3",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]KILL_ALL_ITEMS",
+        "input": "Trigger",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]main_script",
+        "input": "RunScriptInput",
+        "param": "DisableSpawners",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]main_script",
+        "input": "RunScriptInput",
+        "param": "DisableLaunchers",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]main_script",
+        "input": "RunScriptInput",
+        "param": "DisableTurrets",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]sky_1",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]sky_space",
+        "input": "Disable",
         "param": "",
         "delay": 0,
         "limit": -1

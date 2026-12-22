@@ -47,6 +47,8 @@ const GRAVITY_DAMAGE = 10;
 const GRAVITY_PULL_RATE = 8;
 const languages = new Map();
 const reentry = new Map();
+const pendingCT = new Map();
+const CT_BOARD_WINDOW = 5, CT_MODEL_TIMEOUT = 15, CT_BATCH = 6;
 const pickups = new Map();
 const triggerCooldown = new Map();
 const zoneCharges = new Map();
@@ -419,7 +421,19 @@ function hull(pos, end, ignored, ignorePlayers = false) {
     return Instance.TraceBox({         start: pos, end, mins: { x: -CFG.HULL_X, y: -CFG.HULL_Y, z: -CFG.HULL_Z },
         maxs: { x: CFG.HULL_X, y: CFG.HULL_Y, z: CFG.HULL_Z }, ignoreEntity: ignored, ignorePlayers     });
 }
-function boardingPosition(entry, pawn, yaw) {
+// Reserve distinct hulls even when the whole team arrives at one teleport.
+const ctOffsets = [];
+for (let z = 0; z < 3; z++) {
+    for (let x = -2; x <= 2; x++) {
+        for (let y = -2; y <= 2; y++) {
+            if (x || y || z) ctOffsets.push({
+                x: x * (2 * CFG.HULL_X + 12), y: y * (2 * CFG.HULL_Y + 12), z: z * (2 * CFG.HULL_Z + 12)
+            });
+        }
+    }
+}
+ctOffsets.sort((a,b) => Math.hypot(a.x,a.y,a.z) - Math.hypot(b.x,b.y,b.z));
+function boardingPosition(entry, pawn, yaw, massCT) {
     const origin = add(entry, { x: 0, y: 0, z: CFG.HULL_Z + 6 });
     const occupied = [...ships.values()].filter(ship => valid(ship.phys));
     const ignored = [pawn, ...occupied.flatMap(ship => [ship.pawn, ship.phys, ship.model].filter(valid))];
@@ -438,7 +452,7 @@ function boardingPosition(entry, pawn, yaw) {
             offsets.push(mul(forward(0, yaw + angle), radius));
         }
     }
-    for (const offset of offsets) {
+    for (const offset of massCT ? ctOffsets.concat(offsets.slice(2)) : offsets) {
         const position = add(origin, offset);
         if (!isFree(position)) continue;
         // Sweep a pilot-sized volume out of the initial spot; the full ship
@@ -520,16 +534,45 @@ function currentTeamPlayers(team) {
     function add(pawn) {
         if (!valid(pawn) || !pawn.IsAlive() || pawn.GetTeamNumber() !== team) return;
         const c = pawn.GetPlayerController();
-        if (!c || c.IsConnected?.() === false || (c.GetPlayerPawn && c.GetPlayerPawn() !== pawn)) return;
+        if (!c || c.IsValid?.() === false || c.IsConnected?.() === false || (c.GetPlayerPawn && c.GetPlayerPawn() !== pawn)) return;
         live.set(c.GetPlayerSlot(), pawn);
     }
     for (const p of Instance.FindEntitiesByClass("player") || []) add(p);
     for (const c of Entities.FindByClass("cs_player_controller")) {
-        if (c.IsConnected?.() !== false) add(c.GetPlayerPawn());
+        if (c.IsValid?.() !== false && c.IsConnected?.() !== false) add(c.GetPlayerPawn());
     }
     return live.values();
 }
+function processCTBoarding(now) {
+    let budget = CT_BATCH;
+    for (const [slot, request] of pendingCT) {
+        if (budget <= 0) break;
+        if (request.next > now) continue;
+        const p = request.pawn;
+        let result;
+        try {
+            if (roundEnding || !currentPilot(p, slot) || !p.IsAlive() || p.GetTeamNumber() !== 3 || ships.has(slot)) {
+                pendingCT.delete(slot);
+                continue;
+            }
+            budget--;
+            result = start(p, undefined, true);
+        } catch (err) { result = "setup error: " + err; }
+        if (pendingCT.get(slot) !== request) continue;
+        if (result === "started") {
+            pendingCT.delete(slot);
+        } else if (now < request.deadline && ["spawn position blocked", "camera busy", "gravity capture",
+            "round transition", "reentry cooldown"].includes(result)) {
+            request.next = now + 0.3;
+        } else {
+            pendingCT.delete(slot);
+            Instance.Msg("[SHIP] get_ct_star_ship: slot=" + slot + ", skipped=" + result);
+        }
+    }
+}
 function boardTeam(team) {
+    if (roundEnding) return;
+    const now = Instance.GetGameTime();
     const command = team === 3 ? "get_ct_star_ship" : "get_t_star_ship";
     const skipped = {};
     let found = 0, started = 0, aboard = 0;
@@ -543,6 +586,10 @@ function boardTeam(team) {
             reentry.delete(slot);
         }
         try {
+            if (team === 3) {
+                pendingCT.set(slot, { pawn, next: now, deadline: now + CT_BOARD_WINDOW });
+                continue;
+            }
             const result = start(pawn);
             if (result === "started") started++;
             else skipped[result || "setup failed"] = (skipped[result || "setup failed"] || 0) + 1;
@@ -550,10 +597,12 @@ function boardTeam(team) {
             skipped["error: " + err] = (skipped["error: " + err] || 0) + 1;
         }
     }
+    if (team === 3) { processCTBoarding(now); return; }
     if (DEBUG) Instance.Msg("[SHIP] " + command + ": alive=" + found + ", boarding=" + started +
         ", already aboard=" + aboard + ", skipped=" + JSON.stringify(skipped));
 }
 function leaveTeam(team) {
+    if (team === 3) pendingCT.clear();
     const exitName = team === 3 ? "fg_ship_exit_ct" : "fg_ship_exit_t";
     const exit = find(exitName);
     if (!valid(exit)) { Instance.Msg("[SHIP] Missing team ship exit: " + exitName); return; }
@@ -713,7 +762,7 @@ function stop(s, reason = "exit") {
         destroy(s.parts.filter(part => !trailingEffects.has(part)));
     }
 }
-function start(p, caller) {
+function start(p, caller, massCT = false) {
     const now = Instance.GetGameTime();
     if (roundEnding || now < boardingOpensAt) return "round transition";
     if (!valid(p) || p.GetClassName() !== "player" || !p.IsAlive()) return "not a live player";
@@ -730,7 +779,7 @@ function start(p, caller) {
     if (!valid(tpl) || !tpl.ForceSpawn) { Instance.Msg("[SHIP] Missing point_template " + CFG.TEMPLATE); return "missing ship template"; }
     const entry = p.GetAbsOrigin();
     const yaw = p.GetEyeAngles().yaw;
-    const pos = boardingPosition(entry, p, yaw);
+    const pos = boardingPosition(entry, p, yaw, massCT);
     if (!pos) return "spawn position blocked";
     const color = p.GetColor();
     const parts = tpl.ForceSpawn(pos, { pitch: 0, yaw, roll: 0 }) || [];
@@ -749,7 +798,7 @@ function start(p, caller) {
         yaw, pitch: 0, roll: 0, thrustTilt: 0, velocity: { ...ZERO }, charge: CFG.CHARGE_MAX,
         pushVelocity: { ...ZERO }, pushCooldowns: new Map(), damageCooldowns: new Map(),
         boost: false, nextShot: now, nextHud: 0, hitUntil: 0, bar: -1, stripped: false,
-        boarding: { readyAt: now + CFG.BOARDING_REPLICATION_DELAY, deadline: now + CFG.BOARDING_TIMEOUT }     };
+        boarding: { massCT, readyAt: now + CFG.BOARDING_REPLICATION_DELAY, deadline: now + (massCT ? CT_MODEL_TIMEOUT : CFG.BOARDING_TIMEOUT) }     };
     ships.set(slot, s);  // Register before any operation that can fail: rollback restores the pilot.
     s.hullHealth = s.maxHealth;
     watchTrack("ship", model);
@@ -786,7 +835,13 @@ function stripPilotGuns(s, now) {
     s.nextWeaponCheck = now + 1;
 }
 function finishBoarding(s, now) {
-    if (s.pawn.GetCustomCamera()?.GetMode() !== 0 || valid(gravityCaptures.get(s.pawn)?.center)) { stop(s, "reset"); return; }
+    if (s.boarding.massCT && s.pawn.GetTeamNumber() !== 3) { stop(s, "reset"); return; }
+    if (s.pawn.GetCustomCamera()?.GetMode() !== 0 || valid(gravityCaptures.get(s.pawn)?.center)) {
+        if (s.boarding.massCT && now < s.boarding.deadline) return;
+        if (s.boarding.massCT) Instance.Msg("[SHIP] get_ct_star_ship: slot=" + s.slot + ", camera or gravity busy");
+        stop(s, "reset");
+        return;
+    }
     if (now < s.boarding.readyAt) return;
     if (shipModelPrecache && !shipModelPrecache.IsClientLoaded(s.slot)) {
         if (now >= s.boarding.deadline) {
@@ -1333,6 +1388,7 @@ function moveShipParts(s) {
     s.pawn.Teleport({ position: s.pos, velocity: ZERO });
 }
 function reset() {
+    pendingCT.clear();
     zombieHullLocked = false;
     cancelBossAreaCheck();
     gravityCaptures.clear();
@@ -1432,10 +1488,11 @@ Instance.OnScriptInput("DanteBallDamage", ev => {
 });
 Instance.OnScriptInput("Get_damage_v2", captureGravity);
 Instance.OnScriptInput("ShipStop", ev => {
+    for (const [slot, request] of pendingCT) if (request.pawn === ev.activator) pendingCT.delete(slot);
     const s = [...ships.values()].find(s => s.pawn === ev.activator);
     if (s && !valid(gravityCaptures.get(s.pawn)?.center)) stop(s);
 });
-Instance.OnScriptInput("ShipStopAll", () => { for (const s of [...ships.values()]) stop(s); });
+Instance.OnScriptInput("ShipStopAll", () => { pendingCT.clear(); for (const s of [...ships.values()]) stop(s); });
 Instance.OnScriptInput("start_cahrge", startChargeRoute);
 Instance.OnScriptInput("start_charge", startChargeRoute);
 Instance.OnScriptInput("start_charge_v2", startRingChargeRoute);
@@ -1452,6 +1509,7 @@ for (const language of Object.keys(TEXT)) Instance.OnScriptInput("HudLanguage_" 
 });
 Instance.OnModifyPlayerDamage(ev => { if ([...ships.values()].some(s => !s.boarding && s.pawn === ev.player)) return { abort: true }; });
 function handlePlayerReset(player) {
+    for (const [slot, request] of pendingCT) if (request.pawn === player) pendingCT.delete(slot);
     gravityCaptures.delete(player);
     const s = [...ships.values()].find(ship => ship.pawn === player);
     if (s) stop(s, "reset");
@@ -1463,6 +1521,7 @@ function handlePlayerReset(player) {
 Instance.OnPlayerKill(ev => handlePlayerReset(ev.player));
 Instance.OnPlayerReset(ev => handlePlayerReset(ev.player));
 Instance.OnPlayerDisconnect(({ playerSlot }) => {
+    pendingCT.delete(playerSlot);
     const s = ships.get(playerSlot);
     if (s) gravityCaptures.delete(s.pawn);
     if (s) stop(s, "disconnect");
@@ -1491,6 +1550,7 @@ Instance.SetThink(() => {
     // Reschedule first. An invalid route or expired trigger must not freeze all pilots.
     Instance.SetNextThink(now + CFG.TICK);
     try {
+        if (pendingCT.size) processCTBoarding(now);
         finishBossAreaCheck(now);
         scanPushTriggers(now);
         updateChargeRoute(now);

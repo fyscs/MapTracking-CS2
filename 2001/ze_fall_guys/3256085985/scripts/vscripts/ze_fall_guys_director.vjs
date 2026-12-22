@@ -17,8 +17,8 @@ import { Instance, Entities } from "cs_script/point_script";
  */
 
 const DEBUG = false;
-const VERSION = "1.7";
-const FIX_DATE = "19.12.2026";
+const VERSION = "1.8";
+const FIX_DATE = "22.12.2026";
 
 const TEAM_T = 2;
 const TEAM_CT = 3;
@@ -119,8 +119,10 @@ const CFG = {
     /* Levels 2 and 3 run two pass modes followed by zm+. */
     CASE_LVLS: "case_lvls",         // Send FireUser1 for each selection, including the first.
     LVL_PASS_EXCLUDE: [3, 7],       // Exclude Crazy Rock and KZ from levels 2 and 3.
-    LVL_PASS_CAP: 0.75,             // First course and absolute quota ceiling.
-    LVL_PASS_TARGET: 0.67,          // Second course, relative to both teams combined.
+    LVL_PASS_MIN: 0.40,             // Never infect below this share at the end of a course.
+    LVL_PASS_CAP: 0.75,             // Upper limit for the qualification quota.
+    LVL_PASS_FIRST: 0.70,           // Average target for the first course.
+    LVL_PASS_TARGET: 0.62,          // Second course, relative to both teams combined.
     LVL_PASS_GRACE: 0.60,           // Slow decay until enough CTs qualify.
     LVL_PASS_EARLY_LEAK: 0.28,
     LVL_PASS_LEAK: 0.65,            // Scale time-based decay only on levels 2 and 3.
@@ -1251,7 +1253,8 @@ function PlayerName(p) {
     } catch (err) { return "?"; }
 }
 
-function Teams() {
+function Teams(finishers = null) {
+    let unfinishedCT = false;
     let ct = 0;
     let z = 0;
     const list = AllPlayers();
@@ -1259,10 +1262,12 @@ function Teams() {
         const p = list[i];
         if (!IsAlive(p)) continue;
         const t = TeamOf(p);
-        if (t === TEAM_CT) ct++;
-        else if (t === TEAM_T) z++;
+        if (t === TEAM_CT) {
+            ct++;
+            if (finishers && !unfinishedCT && !finishers.has(PlayerSlot(p))) unfinishedCT = true;
+        } else if (t === TEAM_T) z++;
     }
-    return { ct: ct, z: z };
+    return { ct, z, allCTFinished: !!finishers && ct > 0 && !unfinishedCT };
 }
 
 /* 5. Courses */
@@ -1773,7 +1778,7 @@ function BeginPressure(now) {
         " CT=" + teams.ct + " Z=" + teams.z +
         (S.type === "zm" ? "" : (" P0=" + Math.round(S.P0) + " квота=" + S.quota)) +
         " время=" + S.modeTime + "с (предел " +
-        Math.round(S.modeTime * CFG.MAX_TIME_MULT) + "с)");
+        Math.round(ModeTimeLimit()) + "с)");
 }
 
 function FireModeStartCommand(command, now) {
@@ -1830,11 +1835,32 @@ function CountPassPlayers(teams) {
     return Math.max(teams.ct + teams.z, slots.size);
 }
 
+function ModeTimeLimit() {
+    return IsLevelPass() ? S.modeTime : S.modeTime * CFG.MAX_TIME_MULT;
+}
+
+// Keep independent feedback for each course position on each weapon level.
+const passCorrections = new Map();
+function PassKey() {
+    return S.level + ":" + S.lvlStep;
+}
+function PassTarget() {
+    return S.lvlStep === 0 ? CFG.LVL_PASS_FIRST : CFG.LVL_PASS_TARGET;
+}
+function RecordPassShare(total, survivors) {
+    if (total < 1 || survivors < Math.ceil(total * CFG.LVL_PASS_MIN)) return;
+    const key = PassKey();
+    const error = PassTarget() - survivors / total;
+    passCorrections.set(key, clamp((passCorrections.get(key) || 0) + error, -0.05, 0.05));
+}
+
 function ComputeQuota(ct, slot) {
     if (IsLevelPass()) {
         const total = S.passPlayers;
         const cap = Math.max(1, Math.floor(total * CFG.LVL_PASS_CAP));
-        const goal = S.lvlStep === 0 ? cap : Math.round(total * CFG.LVL_PASS_TARGET);
+        const target = PassTarget() + (passCorrections.get(PassKey()) || 0);
+        // Avoid rounding 45 * 0.70 down because of floating-point error.
+        const goal = Math.max(Math.ceil(total * CFG.LVL_PASS_MIN), Math.round(total * target + 1e-9));
         return Math.min(ct, cap, goal);
     }
 
@@ -1880,8 +1906,13 @@ function EndMode(reason) {
     // players who are still human.
     let infected = 0;
     if (CFG.INFECT_ON_END) {
-        if (S.type === "pass") infected = InfectUnfinished();    // Players who missed the finish
-        else if (S.type === "survive") infected = InfectLost();  // Eliminated players still on the human team
+        if (S.type === "pass") {
+            const total = IsLevelPass() ? CountPassPlayers(before) : 0;
+            infected = InfectUnfinished(total);
+            if (total && ["quota", "pressure", "timeout", "all_ct_finished"].includes(reason)) {
+                RecordPassShare(total, before.ct - infected);
+            }
+        } else if (S.type === "survive") infected = InfectLost();  // Eliminated players still on the human team
     }
 
     const after = Teams();
@@ -2036,7 +2067,10 @@ function FinishCost(zombie = false) {
 }
 
 function TickMode(now, dt) {
-    const teams = Teams();
+    const checkFinishers = IsLevelPass() && S.finished.size > 0;
+    const teams = Teams(checkFinishers ? S.finished : null);
+    // A death, infection or disconnect can leave the original quota unreachable.
+    if (teams.allCTFinished) { EndMode("all_ct_finished"); return; }
     const t = now - S.modeStart;
 
     // For zm+, wait for the map to end the mode without a timer or pressure.
@@ -2115,7 +2149,7 @@ function TickMode(now, dt) {
     // In pass modes, depleted pressure can also end the mode
     // once P_END_MIN seconds have elapsed after teleportation.
     if (S.P <= 0 && t >= CFG.P_END_MIN) { EndMode("pressure"); return; }
-    if (t >= S.modeTime * CFG.MAX_TIME_MULT) { EndMode("timeout"); return; }
+    if (t >= ModeTimeLimit()) { EndMode("timeout"); return; }
 }
 
 function CurrentHurtMult() {
@@ -2463,23 +2497,52 @@ function InfectLost() {
     return n;
 }
 
-// In pass modes, infect everyone who failed to finish.
-function InfectUnfinished() {
+// Rank once, using the nearest finish trigger. Missing positions sort last.
+function KeepNearestUnfinished(victims, keep) {
+    const targets = [];
+    for (const ent of S.finishEnts) {
+        try {
+            const pos = ent.GetAbsOrigin();
+            if (pos) targets.push(pos);
+        } catch {}
+    }
+    const ranked = victims.map(pawn => {
+        let distance = Infinity;
+        try {
+            const pos = pawn.GetAbsOrigin();
+            for (const target of targets) distance = Math.min(distance, DistSq(pos, target));
+        } catch {}
+        return { pawn, distance };
+    });
+    ranked.sort((a, b) => a.distance - b.distance);
+    return ranked.slice(keep).map(entry => entry.pawn);
+}
+
+function InfectUnfinished(total) {
     const list = AllPlayers();
-    const victims = [];
+    let victims = [];
+    let liveFinishers = 0;
 
     for (let i = 0; i < list.length; i++) {
         const p = list[i];
         if (!IsAlive(p)) continue;
         if (TeamOf(p) !== TEAM_CT) continue;
         const slot = PlayerSlot(p);
-        if (slot !== null && S.finished.has(slot)) continue;
+        if (slot !== null && S.finished.has(slot)) {
+            liveFinishers++;
+            continue;
+        }
         victims.push(p);
     }
 
     if (victims.length === 0) return 0;
 
-    if (S.finished.size === 0) {
+    if (IsLevelPass()) {
+        // Protection does not grant a finish or a reward, or convert zombies back.
+        const keep = Math.ceil(total * CFG.LVL_PASS_MIN) - liveFinishers;
+        if (keep >= victims.length) return 0;
+        if (keep > 0) victims = KeepNearestUnfinished(victims, keep);
+    } else if (S.finished.size === 0) {
         // Protect the team from a complete wipe when nobody finishes.
         if (CFG.WIPE_GUARD === "skip") {
             Log("ВНИМАНИЕ: не финишировал никто — заражение пропущено (WIPE_GUARD=skip)");
@@ -2938,9 +3001,9 @@ function HudRefresh() {
     // In overtime, show time left to the hard limit after the minimum duration.
     const elapsed = now - S.modeStart;
     const leftMin = S.modeTime - elapsed;
-    const overtime = leftMin < 0;
+    const overtime = !IsLevelPass() && leftMin < 0;
     const shownLeft = overtime
-        ? Math.max(0, S.modeTime * CFG.MAX_TIME_MULT - elapsed)
+        ? Math.max(0, ModeTimeLimit() - elapsed)
         : leftMin;
 
     // The map controls zm+ without a local timer.
@@ -3032,9 +3095,9 @@ function BuildHudText() {
 
     const teams = Teams();
     const t = now - S.modeStart;
-    const overtime = t > S.modeTime;
+    const overtime = !IsLevelPass() && t > S.modeTime;
     const left = overtime
-        ? (S.modeTime * CFG.MAX_TIME_MULT - t)
+        ? (ModeTimeLimit() - t)
         : (S.modeTime - t);
     const leftText = (overtime ? "+" : "") + FmtTime(Math.max(0, left));
     // Match the Panorama bar by filling it as pressure falls.
