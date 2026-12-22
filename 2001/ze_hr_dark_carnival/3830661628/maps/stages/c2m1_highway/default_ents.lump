@@ -64266,7 +64266,15 @@
     ]
   },
   {
-    "wait": "1.000000",
+    "thinkalways": "0",
+    "damageforce": "0.000000 0.000000 0.000000",
+    "nodmgforce": "0",
+    "forgivedelay": "3.000000",
+    "damagemodel": "0",
+    "damagetype": "0",
+    "damagecap": "20",
+    "damage": "0",
+    "master": "",
     "filtername": "[PR#]human",
     "spawnflags": "4097",
     "globalname": "",
@@ -64279,7 +64287,7 @@
     "parentname": "",
     "targetname": "[PR#]m1_river_speed_cut_trigger_cs2_ze",
     "vscripts": "",
-    "classname": "trigger_multiple",
+    "classname": "trigger_hurt",
     "origin": "223.999908 1432.000000 -1796.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
@@ -64287,18 +64295,10 @@
     "model": "maps/stages/c2m1_highway/entities/m1_river_speed_cut_trigger_cs2_ze_9277.vmdl",
     "connections": [
       {
-        "output": "OnStartTouch",
+        "output": "OnHurtPlayer",
         "target": "[PR#]speed_manager_script",
         "input": "RunScriptInput",
-        "param": "Speed(0.5, 0)",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnEndTouch",
-        "target": "[PR#]speed_manager_script",
-        "input": "RunScriptInput",
-        "param": "Speed(2.0, 0)",
+        "param": "Speed(0.5, 1)",
         "delay": 0,
         "limit": -1
       }

@@ -444,6 +444,7 @@ function SaveHuman(dragged, attacker) {
     const draggedController = dragged.GetPlayerController();
     if (!draggedController || !draggedController.IsValid()) return
     attackerController.AddMoneySpendableNow(5000);
+    attacker.GiveNamedItem("weapon_healthshot");
     Console.ServerCommand(`say **>> ${Sanitize(attackerController.GetPlayerName())} <<解救了>> ${Sanitize(draggedController.GetPlayerName())} <<**`);
 }
 

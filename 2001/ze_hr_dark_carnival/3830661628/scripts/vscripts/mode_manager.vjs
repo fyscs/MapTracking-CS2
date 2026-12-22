@@ -11,7 +11,8 @@ import { Console, Instance, Entities, Entity } from "cs_script/point_script";
 const Mode = {
     NORMAL: 0,
     UNINFECTED: 1,
-    TANK: 2
+    TANK: 2,
+    SKILL: 3
 }
 
 const CONFIG = {
@@ -39,6 +40,18 @@ Instance.OnScriptInput("Activate", () => {
         const branch = branchs[Math.floor(branchs.length * Math.random())];
         if (branch?.IsValid()) branch.FireInput({ input: "SetValue", value: 1 });
     }
+});
+
+Instance.OnScriptInput("NormalMode", () => {
+    currentMode = Mode.NORMAL;
+});
+
+Instance.OnScriptInput("TankMode", () => {
+    currentMode = Mode.TANK;
+});
+
+Instance.OnScriptInput("SkillMode", () => {
+    currentMode = Mode.SKILL;
 });
 
 Instance.OnScriptInput("TankDefendOn", (inputData) => {
@@ -70,6 +83,7 @@ Instance.OnScriptInput("TankDead", () => TankDefendOff(TankDefendOffReason.TankD
  * @returns 
  */
 function TankDefendOff(reason) {
+    if (!isTankDefend) return;
     if (reason === TankDefendOffReason.TimeOut) Console.ServerCommand(`say **Tank将在${CONFIG.TANK_DEFEND_TANK_TIME_OUT_DIE_DELAY}秒后阵亡**`);
     else if (reason === TankDefendOffReason.TankDead) Console.ServerCommand(`say **Tank已阵亡**`);
     CancelDelay(tankDefendTimeOutTaskId);
