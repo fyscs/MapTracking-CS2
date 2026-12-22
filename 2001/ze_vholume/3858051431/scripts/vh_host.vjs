@@ -123,9 +123,24 @@ function zePushSync(t){
     if(miss && !pushMiss)hostLog("missing start push on "+HOST_NAMES[liveIndex]+" mask="+miss+"; checking bounds in script");
     pushMask=mask;pushMiss=miss;pushCheck=t+1;
 }
+// Single active pawn during hosted.update only. Never reuse by slot,
+// across events or in damage, finish, spawn or quorum eligibility checks.
+let movementPawn,movementSide;
+function zeMovementTeam(p){
+    return p===movementPawn ? movementSide : p.GetTeamNumber();
+}
+function zeStepActive(p){
+    movementPawn=undefined;
+    if(!p?.IsValid() || !p.IsAlive())return false;
+    movementSide=p.GetTeamNumber();
+    movementPawn=p;
+    return movementSide>=2 && p.GetMoveType()===CSMoveType.WALK;
+}
 function zeRestricted(p,t){
-    const team=p.GetTeamNumber();
-    return (team===3 || team===2) && zeTime(t)<ZE_FARM+(team===2?15:0);
+    const age=zeTime(t);
+    if(age>=ZE_FARM+15)return false;
+    const team=zeMovementTeam(p);
+    return team===2 || team===3 && age<ZE_FARM;
 }
 
 
@@ -159,7 +174,9 @@ const pushSpots=[];
 function zeTime(t){return ze && ze.at>=0?t-ze.at+1e-6:-1;}
 function zeAllowed(p,t){
     if(!zeCourse(liveIndex))return liveIndex===0;
-    return !!ze && !zeEnded && !zeTransit && !zeEnding && (!zeGates.size || !zeSheltered(p,t)) && zeTime(t)>=ZE_FARM+(p.GetTeamNumber()===3?0:15);
+    if(!ze || zeEnded || zeTransit || zeEnding || zeGates.size && zeSheltered(p,t))return false;
+    const age=zeTime(t);
+    return age>=ZE_FARM+15 || age>=ZE_FARM && zeMovementTeam(p)===3;
 }
 // Only a committed intra-chapter transfer has a second wave. No timers
 // survive a stage change. A player's slot is never a front-row credential.
@@ -518,12 +535,16 @@ function zeTick(t){
     if(t<ze.inspect && (!ze.deadline || t+1e-6<ze.deadline))return false;
     ze.inspect=t+.15;
     const live=[];
+    let hasCT=false;
     for(const c of Instance.GetAllPlayerControllers()){
         if(!c.IsConnected())continue;
         const p=zeBody(c);
-        if(p?.IsValid() && p.IsAlive() && p.GetTeamNumber()>=2)live.push(p);
+        if(!p?.IsValid() || !p.IsAlive())continue;
+        const team=p.GetTeamNumber();
+        if(team>=2)live.push(p);
+        if(team===3)hasCT=true;
     }
-    if(live.some(p=>p.GetTeamNumber()===3))ze.hadCT=true;
+    if(hasCT)ze.hadCT=true;
     else if(ze.hadCT && live.length){zeEnd(false);return true;}
     else if(!live.length || !ze.hadCT)return false;
     if(!ze.deadline && ze.finish.length)zeQuorum(t,live);
@@ -554,58 +575,6 @@ function zeSlots(i,standingSpawn){
 }
 function hostLog(note){Console.Log("[VH host] "+note);}
 function hostOwns(i){return hostMode==="live" && liveIndex===i;}
-// Fixed test-only console I/O. ent_fire may supply no caller, the world,
-// or the listen player's controller / pawn. Never accept remote clients or
-// a dedicated server, and do not expose a player command or parse a map name.
-let pendingSelection;
-function localTester(data){
-    try{
-        if(Instance.IsDedicatedServer()!==false)return;
-        const c=Instance.GetPlayerController(0);
-        if(!c?.IsConnected() || c.IsBot()!==false)return;
-        for(const other of Instance.GetAllPlayerControllers()){
-            if(other!==c && other.IsConnected() && other.IsBot()!==true)return;
-        }
-        for(const e of [data?.caller,data?.activator]){
-            if(e==null || e===c || e===c.GetPlayerPawn() || e===c.GetObserverPawn?.() ||
-               (c.IsControllingBot() && e===c.GetControlledBotPawn()) || e.IsWorld?.())continue;
-            return;
-        }
-        return c;
-    }catch{return;}
-}
-function selectionBlocked(to){
-    if(flight || hostMode!=="live" || !hosted || hosted.inRoom() || hosted.phase() ||
-       requestedIndex>=0 || awayAt>=0 || zeTransit || zeEnded || zeEnding)return "busy";
-    if(to===liveIndex)return "already active";
-    if(!named("vh_loader_"+to))return "loader missing";
-    return "";
-}
-function askSelection(to,data){
-    const owner=localTester(data);
-    if(!owner){hostLog("select denied: local solo session only");return;}
-    const reason=pendingSelection?"pending":selectionBlocked(to);
-    if(reason){hostLog("select "+to+" ignored: "+reason);return;}
-    // No unloading inside an entity input or a course callback.
-    pendingSelection={to,owner};
-}
-function commitSelection(t){
-    const {to,owner}=pendingSelection;
-    pendingSelection=undefined;
-    if(localTester()!==owner || selectionBlocked(to)){
-        hostLog("select "+to+" cancelled");return;
-    }
-    hostLog("select "+to+" "+HOST_NAMES[to]);
-    if(ze && ze.beat>=0){
-        for(let i=1;i<=5;i++)Entities.FireInput({name:"vh_ze_count_"+i,input:"StopSound"});
-    }
-    zeArmed=0;zeSpawn=null;zeOutcome=-1;
-    ze=zeTransit=undefined;zeEnded=zeEnding=false;
-    // transition() disposes the previous course, clears the HUD and runs
-    // the same room, unload, readiness and recovery checks as a normal exit.
-    transition(to,t);
-}
-
 function hostRequest(i){
     if(!hostOwns(i)||i+1>=HOST_NAMES.length||hosted.phase()!==5)throw Error("inactive exit");
     requestedIndex=i+1; // Commit after the old update returns.
@@ -790,7 +759,6 @@ function transition(to,t,prior,resume=false,paused=false){
     restoringView=resume;
     zePushClear();
     zeClearGates();
-    pendingSelection=undefined;
     // Round cleanup can have invalidated the old HUD, emitters or precache.
     // A stale handle must not prevent committing the next chapter.
     if(hosted){
@@ -898,6 +866,7 @@ function pollHost(t){
     hostLog("active "+HOST_NAMES[i]+" probes="+geometry);
 }
 function hostEvent(key,data){
+    movementPawn=undefined;
     if(key==="OnPlayerDisconnect")hostViewOff.delete(data.playerSlot);
     if(key==="OnModifyPlayerDamage" && (zeIsHurt(data.inflictor) || zeIsHurt(data.attacker))){
         // Only this brush bypasses the course's damage handler, and only for T.
@@ -909,7 +878,7 @@ function hostEvent(key,data){
         zePushClear();zeClearGates();hosted?.endViews();
         if(zePulse && !zeClear())zeArmed=0;
         zeSafe();zePulse=undefined;
-        pendingSelection=undefined;zeEnded=true;zeTransit=undefined;
+        zeEnded=true;zeTransit=undefined;
         if(hostMode!=="live"){savedRun=undefined;maskLoading(false);}
     }
     if(key==="OnRoundStart"){
@@ -999,7 +968,6 @@ function hostFrame(){
         zeNukeTick(t);
         if(zeEnded || zeEnding)return;
     }
-    if(pendingSelection)commitSelection(t);
     if(hostMode==="cold")transition(0,t);
     if(hostMode==="waiting" || hostMode==="blocked"){pollHost(t);return;}
     if(!hosted)return;
@@ -1010,7 +978,8 @@ function hostFrame(){
     if(awayAt>=0 && !hosted.phase())return;
     zePushSync(t);
     if(!zeMaintain(t) || zeTick(t))return;
-    hosted.update();if(zeTransit)hosted.hideMotion();
+    try{hosted.update();}finally{movementPawn=undefined;}
+    if(zeTransit)hosted.hideMotion();
     if(!trip.done)released(t);
     if(requestedIndex>=0)transition(requestedIndex,t);
 }
@@ -1029,21 +998,13 @@ Instance.OnBeginRoundRestart?.(data=>hostEvent("OnBeginRoundRestart",data));
 Instance.OnRoundStart?.(data=>hostEvent("OnRoundStart",data));
 Instance.OnPlayerChat?.(data=>hostEvent("OnPlayerChat",data));
 for(let i=0;i<HOST_NAMES.length;i++){
-    Instance.OnScriptInput("VH_Select_"+i,data=>askSelection(i,data));
     Instance.OnScriptInput("VH_Loaded_"+i,()=>groupOutput(i,true));
     Instance.OnScriptInput("VH_Unloaded_"+i,()=>groupOutput(i,false));
 }
-for(const name of ["VH_ParkourOn","VH_ParkourOff","VH_Start","VH_Reset","VH_Split","VH_Finish","VH_Boot","Report"]){
-    Instance.OnScriptInput(name,data=>{
-        if(name==="Report")hostLog(tripInfo(Instance.GetGameTime())+" "+pendingInfo(Instance.GetGameTime())+" "+hostMode+" live="+liveIndex+" wanted="+wantedIndex+" last="+lastGood+" chapterStart="+zeFirst(wantedIndex)+" next="+zeOutcome+" nuke="+(zePulse?.on?"on":zePulse?"pending":zeArmed?"armed":"off")+" push="+pushMask+" missing="+pushMiss+" gates="+zeGates.size+" wait="+waitReason+" hud="+!!named("vh_run_hud")+" beat="+(ze?.beat??-1)+" "+(hosted?.status()??"")+" probes="+HOST_NAMES.map((_,i)=>hostGeometry(i)).join(","));
-        if(name==="VH_Boot"){
-            if(hostMode==="blocked" && !zeEnded)inspectAt=0;
-            return;
-        }
-        if(ze && ["VH_Start","VH_Split","VH_Finish"].includes(name))return;
-        hosted?.inputs[name]?.(data);
-    });
-}
+// Stage boot relays only wake a blocked loader. No course input forwarding.
+Instance.OnScriptInput("VH_Boot",()=>{
+    if(hostMode==="blocked" && !zeEnded)inspectAt=0;
+});
 Instance.OnActivate(()=>{if(hostMode==="cold"){zeSafe();transition(0,Instance.GetGameTime());}Instance.SetNextThink(Instance.GetGameTime());});
 Instance.OnScriptReload({
     before:()=>{
@@ -1124,7 +1085,7 @@ OnRoundStart:f=>{vhEvents.OnRoundStart=f;},
 OnActivate:f=>{vhEvents.OnActivate=f;},
 OnScriptReload:f=>{vhEvents.OnScriptReload=f;},
 OnPlayerChat:f=>{vhEvents.OnPlayerChat=f;}};
-let U,RUN,WALK,SLIDE,WALL,JUMP,MAX,GRAVITY,BANK_MAX,ACC,GROUND_DECAY,runners,best,courseKits,goals,medals,pickups,scores,unlocked,secretOpen,serial,bodies,buckets,poses,framePlayers,indexed,boardPending,reservations,verifiedWorld,nextCount,lastCount,countedSlots,floating,floatEpoch,nextFloat,bindFloat,found,publicFeed,pickupReaders,dirtyFeed,feedAt,gateRetry,gatePass,displays,hud,lookupAt,ended,gravity,norm,lowerBound,upperBound,length2,dot,along,unit,offset,clamp,retryTemplate,frameTemplate,GRACE,SIDE_MEMORY,SIDE_TAP,bursts,signs,SPEED_PERIOD,SPEED_TAU,DUCK_STEP,DESCENT_LIMIT,SLIDE_DROP_LIMIT,zones,nearZones,zoneGrid,emptyAreas,checkpoints,litCheckpoints,lowerStoreys,deathBoxes,upperDeath,deathTop,nextFog,defaultFog,fogBank,legacyFog,fogLevel,flow,detailWaves,waves,cache,running,bootTimeout,parkour,changedSettings,curtain,curtainState,curtainNext,exitPhase,exitDeadline,sendAt,clearAt,roomStage,roomSince,stableAt,roomFade,roomProbe,roomRetry,roomAnchors,roomBatch,startPool,roomRetryAt,viewOff,views,viewFaultLogged,audioXYZ,audioFaces,metalProps,sandProps,audioGrid,scenes,hazards,sceneBounds,voidFloor,boardSlots,sceneFlags,collected,notice,noticeDirty,finders,arrival,arrivalUntil,readySince,arrivalCheck,activated,finishDoor,npcZones,dialogue,npcBounds,conversations,neckSpecs,necks,restStops,targets,seamGates,skyline,skylineAt,skylineLevel,skylinePoll,ventAxes,rotor,rotorEpoch,rotorRetry,rotorBasis,manorBox,inManor,mills,rotors,plate,target138,padBox,sewerFog,sewerLoop,splashUntil,plateContact,sewerPads;
+let U,RUN,WALK,SLIDE,WALL,JUMP,MAX,GRAVITY,BANK_MAX,ACC,GROUND_DECAY,runners,best,courseKits,goals,medals,pickups,scores,unlocked,secretOpen,serial,bodies,buckets,poses,framePlayers,indexed,boardPending,reservations,verifiedWorld,nextCount,lastCount,countedSlots,floating,floatEpoch,nextFloat,bindFloat,found,publicFeed,pickupReaders,dirtyFeed,feedAt,gateRetry,gatePass,displays,hud,lookupAt,ended,gravity,norm,lowerBound,upperBound,length2,dot,along,unit,offset,clamp,retryTemplate,frameTemplate,GRACE,SIDE_MEMORY,SIDE_TAP,bursts,HUD_HZ,signs,SPEED_PERIOD,SPEED_TAU,DUCK_STEP,DESCENT_LIMIT,SLIDE_DROP_LIMIT,zones,nearZones,zoneGrid,emptyAreas,checkpoints,litCheckpoints,lowerStoreys,deathBoxes,upperDeath,deathTop,nextFog,defaultFog,fogBank,legacyFog,fogLevel,flow,detailWaves,waves,cache,running,bootTimeout,parkour,changedSettings,curtain,curtainState,curtainNext,exitPhase,exitDeadline,sendAt,clearAt,roomStage,roomSince,stableAt,roomFade,roomProbe,roomRetry,roomAnchors,roomBatch,startPool,roomRetryAt,viewOff,views,viewFaultLogged,audioXYZ,audioFaces,metalProps,sandProps,audioGrid,scenes,hazards,sceneBounds,voidFloor,boardSlots,sceneFlags,collected,notice,noticeDirty,finders,arrival,arrivalUntil,readySince,arrivalCheck,activated,finishDoor,npcZones,dialogue,npcBounds,conversations,neckSpecs,necks,restStops,targets,seamGates,skyline,skylineAt,skylineLevel,skylinePoll,ventAxes,rotor,rotorEpoch,rotorRetry,rotorBasis,manorBox,inManor,mills,rotors,plate,target138,padBox,sewerFog,sewerLoop,splashUntil,plateContact,sewerPads;
 const canPick = courseIndex===0 ? vh_canPick_0 : courseIndex===1||courseIndex===2||courseIndex===3||courseIndex===4||courseIndex===5||courseIndex===6||courseIndex===7||courseIndex===8||courseIndex===9 ? vh_canPick_1 : undefined;
 const keepRun = courseIndex===0 ? vh_keepRun_0 : courseIndex===1 ? vh_keepRun_1 : courseIndex===2||courseIndex===3||courseIndex===5||courseIndex===6 ? vh_keepRun_2 : courseIndex===4 ? vh_keepRun_4 : courseIndex===7||courseIndex===8||courseIndex===9 ? vh_keepRun_7 : undefined;
 const attachKit = courseIndex===0 ? vh_attachKit_0 : courseIndex===1 ? vh_attachKit_1 : courseIndex===2||courseIndex===3||courseIndex===5||courseIndex===6 ? vh_attachKit_2 : courseIndex===4 ? vh_attachKit_4 : courseIndex===7||courseIndex===8||courseIndex===9 ? vh_attachKit_7 : undefined;
@@ -1164,7 +1125,6 @@ const recover = courseIndex===0 ? vh_recover_0 : courseIndex===1||courseIndex===
 const checkpointEntry = courseIndex===0 ? vh_checkpointEntry_0 : courseIndex===1 ? vh_checkpointEntry_1 : courseIndex===2||courseIndex===3||courseIndex===4||courseIndex===5||courseIndex===6 ? vh_checkpointEntry_2 : courseIndex===7||courseIndex===8||courseIndex===9 ? vh_checkpointEntry_7 : undefined;
 const race = courseIndex===0 ? vh_race_0 : courseIndex===1 ? vh_race_1 : courseIndex===2||courseIndex===3 ? vh_race_2 : courseIndex===4 ? vh_race_4 : courseIndex===5 ? vh_race_5 : courseIndex===6 ? vh_race_6 : courseIndex===7 ? vh_race_7 : courseIndex===8 ? vh_race_8 : courseIndex===9 ? vh_race_9 : undefined;
 const retireMotion = courseIndex===0||courseIndex===1||courseIndex===2||courseIndex===3||courseIndex===4||courseIndex===5||courseIndex===6||courseIndex===8||courseIndex===9 ? vh_retireMotion_0 : courseIndex===7 ? vh_retireMotion_7 : undefined;
-const changeParkour = courseIndex===0 ? vh_changeParkour_0 : courseIndex===1 ? vh_changeParkour_1 : courseIndex===2||courseIndex===3||courseIndex===4||courseIndex===5||courseIndex===6||courseIndex===7||courseIndex===8||courseIndex===9 ? vh_changeParkour_2 : undefined;
 const nativeStep = courseIndex===0 ? vh_nativeStep_0 : courseIndex===1||courseIndex===2||courseIndex===3||courseIndex===4||courseIndex===5||courseIndex===6||courseIndex===7||courseIndex===8||courseIndex===9 ? vh_nativeStep_1 : undefined;
 const stop = courseIndex===0 ? vh_stop_0 : courseIndex===1 ? vh_stop_1 : courseIndex===2 ? vh_stop_2 : courseIndex===3 ? vh_stop_3 : courseIndex===4 ? vh_stop_4 : courseIndex===5 ? vh_stop_5 : courseIndex===6 ? vh_stop_6 : courseIndex===7 ? vh_stop_7 : courseIndex===8 ? vh_stop_8 : courseIndex===9 ? vh_stop_9 : undefined;
 const start = courseIndex===0 ? vh_start_0 : courseIndex===1 ? vh_start_1 : courseIndex===2 ? vh_start_2 : courseIndex===3 ? vh_start_3 : courseIndex===4 ? vh_start_4 : courseIndex===5 ? vh_start_5 : courseIndex===6 ? vh_start_6 : courseIndex===7 ? vh_start_7 : courseIndex===8 ? vh_start_8 : courseIndex===9 ? vh_start_9 : undefined;
@@ -1256,6 +1216,7 @@ GRACE = (Object.freeze({coyote:.100,preJump:.120,slideAir:.120,floor:.080,
 SIDE_MEMORY = (.200);
 SIDE_TAP = (.220);
 bursts = ((new Map()));
+HUD_HZ = (12);
 signs = ({":":"colon", ".":"dot", "-":"minus", "+":"plus"});
 SPEED_PERIOD = (1/32);
 SPEED_TAU = (.040);
@@ -1289,30 +1250,6 @@ vhBinding.OnPlayerLand(({player})=>{
         if(!s.m.wall?.climb)landing(s.m,now);
     }
 });
-for (const name of ["VH_Start","VH_Reset","VH_Split","VH_Finish"]) {
-    vhBinding.OnScriptInput(name,({activator,caller})=>{
-        const s=forPawn(activator);
-        if (!s) return;
-        const t=Instance.GetGameTime();
-        s.nextHud=0;
-        if (name==="VH_Start" || name==="VH_Reset") {
-            const keepGravity=parkour && lowGravity(s);
-            s.lap=lapState(s.score.items);s.result=null;s.toastUntil=0;
-            gravityMode(s,keepGravity);
-            s.ready=name==="VH_Reset";
-            s.start=s.ready ? null : t;
-            s.finish=null;
-            s.split="";
-            s.splitUntil=0;
-            s.passed.clear();
-            silence(s);s.m=motion();
-            return;
-        }
-        if(name!=="VH_Split")return;
-        const key=caller?.GetEntityName();
-        if(key && key!=="finish" && !key.startsWith("CP_"))record(s,t,key);
-    });
-}
 vhBinding.OnModifyPlayerDamage(({player,damageTypes,attacker,inflictor})=>{
     if ((damageTypes & CSDamageTypes.FALL) && active(player)){
         const s=forPawn(player);
@@ -1446,8 +1383,6 @@ running = (false);
 bootTimeout = (Infinity);
 parkour = (true);
 changedSettings = ([]);
-vhBinding.OnScriptInput("VH_ParkourOn",()=>changeParkour(true));
-vhBinding.OnScriptInput("VH_ParkourOff",()=>changeParkour(false));
 vhBinding.OnScriptInput("VH_Boot",()=>{if(!ended)start();});
 curtainState = (-1);
 curtainNext = (0);
@@ -1511,20 +1446,15 @@ views = ((new Map()));
 viewFaultLogged = (false);
 vhBinding.OnPlayerChat(({player,text})=>{
     if(!player)return;
-    const match=/^!?vhcam(?: (on|off|status))?$/i.exec(text.trim());
+    const match=/^!?vhcam(?: (on|off))?$/i.exec(text.trim());
     if(!match)return;
     const slot=player.GetPlayerSlot(),s=runners.get(slot),key=match[1]?.toLowerCase();
     const off=viewOff.get(slot)===player;
     const own=s && s.p.GetPlayerController()===player?s:undefined;
     const f=own?views.get(own):undefined;
-    if(key==="status"){
-        Console.Log("[VH cam2.1] slot "+slot+(off?" off":f?.blocked?" unavailable":f?.owned?" following (position only)":" waiting"));
-        return;
-    }
     const disable=key==="off" || (!key && !off);
     if(disable)viewOff.set(slot,player);else viewOff.delete(slot);
     if(own && (disable || f?.blocked))endView(own);
-    Console.Log("[VH cam2.1] slot "+slot+(disable?" off":" on"));
 });
 audioXYZ = vhFootsteps.audioXYZ ?? (vhFootsteps.audioXYZ = ([
 -13280,-6271,3755,-13373,-6357,3733,-13373,-6271,3733,-13280,-6357,3755,-13242,-6232,3764,-13158,-6136,3784,-13158,-6232,3784,-13242,-6136,3764,-13149,-6394,3783,-13046,-6442,3808,-13074,-6471,3801,-13121,-6366,3790,-13324,-6157,3742,-13278,-6262,3753,-13352,-6185,3736,-13250,-6233,3760,-13352,-6442,3736,-13250,-6394,3760,-13324,-6471,3742,-13277,-6366,3753,-13074,-6157,3801,-13121,-6262,3790,-13149,-6233,3784,-13046,-6185,3808,
@@ -2593,6 +2523,7 @@ GRACE = (Object.freeze({coyote:.100,preJump:.120,slideAir:.120,floor:.080,
 SIDE_MEMORY = (.200);
 SIDE_TAP = (.220);
 bursts = ((new Map()));
+HUD_HZ = (12);
 signs = ({":":"colon", ".":"dot", "-":"minus", "+":"plus"});
 SPEED_PERIOD = (1/32);
 SPEED_TAU = (.040);
@@ -2625,30 +2556,6 @@ vhBinding.OnPlayerLand(({player})=>{
         if(!s.m.wall?.climb)landing(s.m,now);
     }
 });
-for (const name of ["VH_Start","VH_Reset","VH_Split","VH_Finish"]) {
-    vhBinding.OnScriptInput(name,({activator,caller})=>{
-        const s=forPawn(activator);
-        if (!s) return;
-        const t=Instance.GetGameTime();
-        s.nextHud=0;
-        if(s.lap.completed)return;
-        if (name==="VH_Start" || name==="VH_Reset") {
-            s.lap=lapState();
-            s.ready=name==="VH_Reset";
-            s.start=s.ready ? null : t;
-            s.finish=null;
-            s.split="";
-            s.splitUntil=0;
-            s.passed.clear();
-            silence(s);s.m=motion();
-            return;
-        }
-        const key=name==="VH_Finish" ? "finish" : caller?.GetEntityName();
-        // Splits may be named by Hammer. Route completion comes only from
-        // the actual finish volume. Only visited gates have splits.
-        if(key && key!=="finish" && !checkpoints.some(z=>z.cp===key))record(s,t,key);
-    });
-}
 vhBinding.OnModifyPlayerDamage(({player,damageTypes})=>{
     if ((damageTypes & CSDamageTypes.FALL) && active(player)) return {abort:true};
 });
@@ -2782,8 +2689,6 @@ running = (false);
 bootTimeout = (Infinity);
 parkour = (true);
 changedSettings = ([]);
-vhBinding.OnScriptInput("VH_ParkourOn",()=>changeParkour(true));
-vhBinding.OnScriptInput("VH_ParkourOff",()=>changeParkour(false));
 vhBinding.OnScriptInput("VH_Boot",()=>{if(!exitPhase && !ended)start();});
 vhBinding.OnActivate(()=>{beginArrival();bootTimeout=Instance.GetGameTime()+.5;Instance.SetNextThink(Instance.GetGameTime());});
 vhBinding.OnScriptReload({
@@ -2883,37 +2788,15 @@ views = ((new Map()));
 viewFaultLogged = (false);
 vhBinding.OnPlayerChat(({player,text})=>{
     if(!player)return;
-    const match=/^!?vhcam(?: (on|off|status))?$/i.exec(text.trim());
+    const match=/^!?vhcam(?: (on|off))?$/i.exec(text.trim());
     if(!match)return;
     const slot=player.GetPlayerSlot(),s=runners.get(slot),key=match[1]?.toLowerCase();
     const off=viewOff.get(slot)===player;
     const own=s && s.p.GetPlayerController()===player?s:undefined;
     const f=own?views.get(own):undefined;
-    if(key==="status"){
-        Console.Log("[VH cam2.1] slot "+slot+(off?" off":f?.blocked?" unavailable":f?.owned?" following (position only)":" waiting"));
-        return;
-    }
     const disable=key==="off" || (!key && !off);
     if(disable)viewOff.set(slot,player);else viewOff.delete(slot);
     if(own && (disable || f?.blocked))endView(own);
-    Console.Log("[VH cam2.1] slot "+slot+(disable?" off":" on"));
-});
-vhBinding.OnScriptInput("Report",()=>{
- /** @param {string} x */
- const log=x=>Console.Log("[CON00] "+x);
- log("map="+HOST_NAMES[courseIndex]+" runners="+runners.size+" hud="+!!hud+" template="+Entities.FindByName("con00_runner_sound_template").length);
- for(const r of runners.values())log("slot="+r.slot+" pos="+JSON.stringify(r.p.GetAbsOrigin())+" gate="+r.lap.gate+" music="+!!r.music?.IsValid());
- let valid=0,total=0;
- for(const cp of checkpoints){
-  let ok=0;
-  for(const [x,y,z] of cp.points){
-   const q=Instance.TraceBox({start:{x,y,z},end:{x,y,z:z-12},mins:{x:-16,y:-16,z:0},maxs:{x:16,y:16,z:72},ignorePlayers:true});
-   if(!q.startedInSolid&&q.didHit&&q.normal.z>=.7)ok++;
-  }
-  total+=ok;
-  if(ok)valid++;else log("blocked "+cp.cp);
- }
- log("respawn="+valid+"/"+checkpoints.length+" validSlots="+total);
 });
 break; }
 case 2: { // conapts04
@@ -2969,6 +2852,7 @@ GRACE = (Object.freeze({coyote:.100,preJump:.120,slideAir:.120,floor:.080,
 SIDE_MEMORY = (.200);
 SIDE_TAP = (.220);
 bursts = ((new Map()));
+HUD_HZ = (12);
 signs = ({":":"colon", ".":"dot", "-":"minus", "+":"plus"});
 SPEED_PERIOD = (1/32);
 SPEED_TAU = (.040);
@@ -3001,30 +2885,6 @@ vhBinding.OnPlayerLand(({player})=>{
         if(!s.m.wall?.climb)landing(s.m,now);
     }
 });
-for (const name of ["VH_Start","VH_Reset","VH_Split","VH_Finish"]) {
-    vhBinding.OnScriptInput(name,({activator,caller})=>{
-        const s=forPawn(activator);
-        if (!s) return;
-        const t=Instance.GetGameTime();
-        s.nextHud=0;
-        if(s.lap.completed)return;
-        if (name==="VH_Start" || name==="VH_Reset") {
-            s.lap=lapState();s.result=undefined;
-            s.ready=name==="VH_Reset";
-            s.start=s.ready ? null : t;
-            s.finish=null;
-            s.split="";
-            s.splitUntil=0;
-            s.passed.clear();
-            silence(s);s.m=motion();
-            return;
-        }
-        const key=name==="VH_Finish" ? "finish" : caller?.GetEntityName();
-        // Splits may be named by Hammer. Route completion comes only from
-        // the actual finish volume. Only visited gates have splits.
-        if(key && key!=="finish" && !checkpoints.some(z=>z.cp===key))record(s,t,key);
-    });
-}
 vhBinding.OnModifyPlayerDamage(({player,damageTypes})=>{
     if ((damageTypes & CSDamageTypes.FALL) && active(player)) return {abort:true};
 });
@@ -3131,8 +2991,6 @@ running = (false);
 bootTimeout = (Infinity);
 parkour = (true);
 changedSettings = ([]);
-vhBinding.OnScriptInput("VH_ParkourOn",()=>changeParkour(true));
-vhBinding.OnScriptInput("VH_ParkourOff",()=>changeParkour(false));
 vhBinding.OnScriptInput("VH_Boot",()=>{if(!exitPhase && !ended)start();});
 vhBinding.OnActivate(()=>{beginArrival();bootTimeout=Instance.GetGameTime()+.5;Instance.SetNextThink(Instance.GetGameTime());});
 vhBinding.OnScriptReload({
@@ -3236,39 +3094,15 @@ views = ((new Map()));
 viewFaultLogged = (false);
 vhBinding.OnPlayerChat(({player,text})=>{
     if(!player)return;
-    const match=/^!?vhcam(?: (on|off|status))?$/i.exec(text.trim());
+    const match=/^!?vhcam(?: (on|off))?$/i.exec(text.trim());
     if(!match)return;
     const slot=player.GetPlayerSlot(),s=runners.get(slot),key=match[1]?.toLowerCase();
     const off=viewOff.get(slot)===player;
     const own=s && s.p.GetPlayerController()===player?s:undefined;
     const f=own?views.get(own):undefined;
-    if(key==="status"){
-        Console.Log("[VH cam2.1] slot "+slot+(off?" off":f?.blocked?" unavailable":f?.owned?" following (position only)":" waiting"));
-        return;
-    }
     const disable=key==="off" || (!key && !off);
     if(disable)viewOff.set(slot,player);else viewOff.delete(slot);
     if(own && (disable || f?.blocked))endView(own);
-    Console.Log("[VH cam2.1] slot "+slot+(disable?" off":" on"));
-});
-vhBinding.OnScriptInput("Report",()=>{
- /** @param {string} x */
- const log=x=>Console.Log("[CON04] "+x);
- log("map="+HOST_NAMES[courseIndex]+" runners="+runners.size+" hud="+!!hud+" template="+Entities.FindByName("con04_runner_sound_template").length);
- for(const r of runners.values())log("slot="+r.slot+" pos="+JSON.stringify(r.p.GetAbsOrigin())+" gate="+r.lap.gate+
-    " Live="+(displays.get(r.slot)?.get("VhRun")==="Live")+" glyphs="+(displays.get(r.slot)?.size??0)+
-    " nextSync="+(r.hudSync??-1)+" retry="+(r.hudRetry??0));
- let valid=0,total=0;
- for(const cp of checkpoints){
-  let ok=0;
-  for(const [x,y,z] of cp.points){
-   const q=Instance.TraceBox({start:{x,y,z},end:{x,y,z:z-12},mins:{x:-16,y:-16,z:0},maxs:{x:16,y:16,z:72},ignorePlayers:true});
-   if(!q.startedInSolid&&q.didHit&&q.normal.z>=.7)ok++;
-  }
-  total+=ok;
-  if(ok)valid++;else log("blocked "+cp.cp);
- }
- log("respawn="+valid+"/"+checkpoints.length+" validSlots="+total);
 });
 break; }
 case 3: { // conapts05
@@ -3324,6 +3158,7 @@ GRACE = (Object.freeze({coyote:.100,preJump:.120,slideAir:.120,floor:.080,
 SIDE_MEMORY = (.200);
 SIDE_TAP = (.220);
 bursts = ((new Map()));
+HUD_HZ = (12);
 signs = ({":":"colon", ".":"dot", "-":"minus", "+":"plus"});
 SPEED_PERIOD = (1/32);
 SPEED_TAU = (.040);
@@ -3356,30 +3191,6 @@ vhBinding.OnPlayerLand(({player})=>{
         if(!s.m.wall?.climb)landing(s.m,now);
     }
 });
-for (const name of ["VH_Start","VH_Reset","VH_Split","VH_Finish"]) {
-    vhBinding.OnScriptInput(name,({activator,caller})=>{
-        const s=forPawn(activator);
-        if (!s) return;
-        const t=Instance.GetGameTime();
-        s.nextHud=0;
-        if(s.lap.completed)return;
-        if (name==="VH_Start" || name==="VH_Reset") {
-            s.lap=lapState();s.result=undefined;
-            s.ready=name==="VH_Reset";
-            s.start=s.ready ? null : t;
-            s.finish=null;
-            s.split="";
-            s.splitUntil=0;
-            s.passed.clear();
-            silence(s);s.m=motion();
-            return;
-        }
-        const key=name==="VH_Finish" ? "finish" : caller?.GetEntityName();
-        // Splits may be named by Hammer. Route completion comes only from
-        // the actual finish volume. Only visited gates have splits.
-        if(key && key!=="finish" && !checkpoints.some(z=>z.cp===key))record(s,t,key);
-    });
-}
 vhBinding.OnModifyPlayerDamage(({player,damageTypes})=>{
     if ((damageTypes & CSDamageTypes.FALL) && active(player)) return {abort:true};
 });
@@ -3481,8 +3292,6 @@ running = (false);
 bootTimeout = (Infinity);
 parkour = (true);
 changedSettings = ([]);
-vhBinding.OnScriptInput("VH_ParkourOn",()=>changeParkour(true));
-vhBinding.OnScriptInput("VH_ParkourOff",()=>changeParkour(false));
 vhBinding.OnScriptInput("VH_Boot",()=>{if(!exitPhase && !ended)start();});
 vhBinding.OnActivate(()=>{beginArrival();bootTimeout=Instance.GetGameTime()+.5;Instance.SetNextThink(Instance.GetGameTime());});
 vhBinding.OnScriptReload({
@@ -3586,39 +3395,15 @@ views = ((new Map()));
 viewFaultLogged = (false);
 vhBinding.OnPlayerChat(({player,text})=>{
     if(!player)return;
-    const match=/^!?vhcam(?: (on|off|status))?$/i.exec(text.trim());
+    const match=/^!?vhcam(?: (on|off))?$/i.exec(text.trim());
     if(!match)return;
     const slot=player.GetPlayerSlot(),s=runners.get(slot),key=match[1]?.toLowerCase();
     const off=viewOff.get(slot)===player;
     const own=s && s.p.GetPlayerController()===player?s:undefined;
     const f=own?views.get(own):undefined;
-    if(key==="status"){
-        Console.Log("[VH cam2.1] slot "+slot+(off?" off":f?.blocked?" unavailable":f?.owned?" following (position only)":" waiting"));
-        return;
-    }
     const disable=key==="off" || (!key && !off);
     if(disable)viewOff.set(slot,player);else viewOff.delete(slot);
     if(own && (disable || f?.blocked))endView(own);
-    Console.Log("[VH cam2.1] slot "+slot+(disable?" off":" on"));
-});
-vhBinding.OnScriptInput("Report",()=>{
- /** @param {string} x */
- const log=x=>Console.Log("[CON05] "+x);
- log("map="+HOST_NAMES[courseIndex]+" runners="+runners.size+" hud="+!!hud+" template="+Entities.FindByName("con05_runner_sound_template").length);
- for(const r of runners.values())log("slot="+r.slot+" pos="+JSON.stringify(r.p.GetAbsOrigin())+" gate="+r.lap.gate+
-    " Live="+(displays.get(r.slot)?.get("VhRun")==="Live")+" glyphs="+(displays.get(r.slot)?.size??0)+
-    " nextSync="+(r.hudSync??-1)+" retry="+(r.hudRetry??0));
- let valid=0,total=0;
- for(const cp of checkpoints){
-  let ok=0;
-  for(const [x,y,z] of cp.points){
-   const q=Instance.TraceBox({start:{x,y,z},end:{x,y,z:z-12},mins:{x:-16,y:-16,z:0},maxs:{x:16,y:16,z:72},ignorePlayers:true});
-   if(!q.startedInSolid&&q.didHit&&q.normal.z>=.7)ok++;
-  }
-  total+=ok;
-  if(ok)valid++;else log("blocked "+cp.cp);
- }
- log("respawn="+valid+"/"+checkpoints.length+" validSlots="+total);
 });
 break; }
 case 4: { // conapts06
@@ -3672,6 +3457,7 @@ retryTemplate = (0);
 SIDE_MEMORY = (.200);
 SIDE_TAP = (.220);
 bursts = ((new Map()));
+HUD_HZ = (12);
 signs = ({":":"colon", ".":"dot", "-":"minus", "+":"plus"});
 SPEED_PERIOD = (1/32);
 SPEED_TAU = (.040);
@@ -3704,30 +3490,6 @@ vhBinding.OnPlayerLand(({player})=>{
         if(!s.m.wall?.climb)landing(s.m,now);
     }
 });
-for (const name of ["VH_Start","VH_Reset","VH_Split","VH_Finish"]) {
-    vhBinding.OnScriptInput(name,({activator,caller})=>{
-        const s=forPawn(activator);
-        if (!s) return;
-        const t=Instance.GetGameTime();
-        s.nextHud=0;
-        if(s.lap.completed)return;
-        if (name==="VH_Start" || name==="VH_Reset") {
-            s.lap=lapState();s.result=undefined;
-            s.ready=name==="VH_Reset";
-            s.start=s.ready ? null : t;
-            s.finish=null;
-            s.split="";
-            s.splitUntil=0;
-            s.passed.clear();
-            silence(s);s.m=motion();
-            return;
-        }
-        const key=name==="VH_Finish" ? "finish" : caller?.GetEntityName();
-        // Splits may be named by Hammer. Route completion comes only from
-        // the actual finish volume. Only visited gates have splits.
-        if(key && key!=="finish" && !checkpoints.some(z=>z.cp===key))record(s,t,key);
-    });
-}
 vhBinding.OnModifyPlayerDamage(({player,damageTypes})=>{
     if ((damageTypes & CSDamageTypes.FALL) && active(player)) return {abort:true};
 });
@@ -3864,8 +3626,6 @@ running = (false);
 bootTimeout = (Infinity);
 parkour = (true);
 changedSettings = ([]);
-vhBinding.OnScriptInput("VH_ParkourOn",()=>changeParkour(true));
-vhBinding.OnScriptInput("VH_ParkourOff",()=>changeParkour(false));
 skyline = ([]);
 skylineAt = (-1);
 skylineLevel = (-1);
@@ -3974,39 +3734,15 @@ views = ((new Map()));
 viewFaultLogged = (false);
 vhBinding.OnPlayerChat(({player,text})=>{
     if(!player)return;
-    const match=/^!?vhcam(?: (on|off|status))?$/i.exec(text.trim());
+    const match=/^!?vhcam(?: (on|off))?$/i.exec(text.trim());
     if(!match)return;
     const slot=player.GetPlayerSlot(),s=runners.get(slot),key=match[1]?.toLowerCase();
     const off=viewOff.get(slot)===player;
     const own=s && s.p.GetPlayerController()===player?s:undefined;
     const f=own?views.get(own):undefined;
-    if(key==="status"){
-        Console.Log("[VH cam2.1] slot "+slot+(off?" off":f?.blocked?" unavailable":f?.owned?" following (position only)":" waiting"));
-        return;
-    }
     const disable=key==="off" || (!key && !off);
     if(disable)viewOff.set(slot,player);else viewOff.delete(slot);
     if(own && (disable || f?.blocked))endView(own);
-    Console.Log("[VH cam2.1] slot "+slot+(disable?" off":" on"));
-});
-vhBinding.OnScriptInput("Report",()=>{
- /** @param {string} x */
- const log=x=>Console.Log("[CON06] "+x);
- log("map="+HOST_NAMES[courseIndex]+" runners="+runners.size+" hud="+!!hud+" template="+Entities.FindByName("con06_runner_sound_template").length);
- for(const r of runners.values())log("slot="+r.slot+" pos="+JSON.stringify(r.p.GetAbsOrigin())+" gate="+r.lap.gate+
-    " Live="+(displays.get(r.slot)?.get("VhRun")==="Live")+" glyphs="+(displays.get(r.slot)?.size??0)+
-    " nextSync="+(r.hudSync??-1)+" retry="+(r.hudRetry??0));
- let valid=0,total=0;
- for(const cp of checkpoints){
-  let ok=0;
-  for(const [x,y,z] of cp.points){
-   const q=Instance.TraceBox({start:{x,y,z},end:{x,y,z:z-12},mins:{x:-16,y:-16,z:0},maxs:{x:16,y:16,z:72},ignorePlayers:true});
-   if(!q.startedInSolid&&q.didHit&&q.normal.z>=.7)ok++;
-  }
-  total+=ok;
-  if(ok)valid++;else log("blocked "+cp.cp);
- }
- log("respawn="+valid+"/"+checkpoints.length+" validSlots="+total);
 });
 break; }
 case 5: { // conapts08
@@ -4060,6 +3796,7 @@ retryTemplate = (0);
 SIDE_MEMORY = (.200);
 SIDE_TAP = (.220);
 bursts = ((new Map()));
+HUD_HZ = (12);
 signs = ({":":"colon", ".":"dot", "-":"minus", "+":"plus"});
 SPEED_PERIOD = (1/32);
 SPEED_TAU = (.040);
@@ -4092,30 +3829,6 @@ vhBinding.OnPlayerLand(({player})=>{
         if(!s.m.wall?.climb)landing(s.m,now);
     }
 });
-for (const name of ["VH_Start","VH_Reset","VH_Split","VH_Finish"]) {
-    vhBinding.OnScriptInput(name,({activator,caller})=>{
-        const s=forPawn(activator);
-        if (!s) return;
-        const t=Instance.GetGameTime();
-        s.nextHud=0;
-        if(s.lap.completed)return;
-        if (name==="VH_Start" || name==="VH_Reset") {
-            s.lap=lapState();s.result=undefined;
-            s.ready=name==="VH_Reset";
-            s.start=s.ready ? null : t;
-            s.finish=null;
-            s.split="";
-            s.splitUntil=0;
-            s.passed.clear();
-            silence(s);s.m=motion();
-            return;
-        }
-        const key=name==="VH_Finish" ? "finish" : caller?.GetEntityName();
-        // Splits may be named by Hammer. Route completion comes only from
-        // the actual finish volume. Only visited gates have splits.
-        if(key && key!=="finish" && !checkpoints.some(z=>z.cp===key))record(s,t,key);
-    });
-}
 vhBinding.OnModifyPlayerDamage(({player,damageTypes})=>{
     if ((damageTypes & CSDamageTypes.FALL) && active(player)) return {abort:true};
 });
@@ -4249,8 +3962,6 @@ running = (false);
 bootTimeout = (Infinity);
 parkour = (true);
 changedSettings = ([]);
-vhBinding.OnScriptInput("VH_ParkourOn",()=>changeParkour(true));
-vhBinding.OnScriptInput("VH_ParkourOff",()=>changeParkour(false));
 vhBinding.OnScriptInput("VH_Boot",()=>{if(!exitPhase && !ended)start();});
 vhBinding.OnActivate(()=>{beginArrival();bootTimeout=Instance.GetGameTime()+.5;Instance.SetNextThink(Instance.GetGameTime());});
 vhBinding.OnScriptReload({
@@ -4355,39 +4066,15 @@ views = ((new Map()));
 viewFaultLogged = (false);
 vhBinding.OnPlayerChat(({player,text})=>{
     if(!player)return;
-    const match=/^!?vhcam(?: (on|off|status))?$/i.exec(text.trim());
+    const match=/^!?vhcam(?: (on|off))?$/i.exec(text.trim());
     if(!match)return;
     const slot=player.GetPlayerSlot(),s=runners.get(slot),key=match[1]?.toLowerCase();
     const off=viewOff.get(slot)===player;
     const own=s && s.p.GetPlayerController()===player?s:undefined;
     const f=own?views.get(own):undefined;
-    if(key==="status"){
-        Console.Log("[VH cam2.1] slot "+slot+(off?" off":f?.blocked?" unavailable":f?.owned?" following (position only)":" waiting"));
-        return;
-    }
     const disable=key==="off" || (!key && !off);
     if(disable)viewOff.set(slot,player);else viewOff.delete(slot);
     if(own && (disable || f?.blocked))endView(own);
-    Console.Log("[VH cam2.1] slot "+slot+(disable?" off":" on"));
-});
-vhBinding.OnScriptInput("Report",()=>{
- /** @param {string} x */
- const log=x=>Console.Log("[CON08] "+x);
- log("map="+HOST_NAMES[courseIndex]+" runners="+runners.size+" hud="+!!hud+" template="+Entities.FindByName("con08_runner_sound_template").length);
- for(const r of runners.values())log("slot="+r.slot+" pos="+JSON.stringify(r.p.GetAbsOrigin())+" gate="+r.lap.gate+
-    " Live="+(displays.get(r.slot)?.get("VhRun")==="Live")+" glyphs="+(displays.get(r.slot)?.size??0)+
-    " nextSync="+(r.hudSync??-1)+" retry="+(r.hudRetry??0));
- let valid=0,total=0;
- for(const cp of checkpoints){
-  let ok=0;
-  for(const [x,y,z] of cp.points){
-   const q=Instance.TraceBox({start:{x,y,z},end:{x,y,z:z-12},mins:{x:-16,y:-16,z:0},maxs:{x:16,y:16,z:72},ignorePlayers:true});
-   if(!q.startedInSolid&&q.didHit&&q.normal.z>=.7)ok++;
-  }
-  total+=ok;
-  if(ok)valid++;else log("blocked "+cp.cp);
- }
- log("respawn="+valid+"/"+checkpoints.length+" validSlots="+total);
 });
 break; }
 case 6: { // conapts09
@@ -4441,6 +4128,7 @@ retryTemplate = (0);
 SIDE_MEMORY = (.200);
 SIDE_TAP = (.220);
 bursts = ((new Map()));
+HUD_HZ = (12);
 signs = ({":":"colon", ".":"dot", "-":"minus", "+":"plus"});
 SPEED_PERIOD = (1/32);
 SPEED_TAU = (.040);
@@ -4473,30 +4161,6 @@ vhBinding.OnPlayerLand(({player})=>{
         if(!s.m.wall?.climb)landing(s.m,now);
     }
 });
-for (const name of ["VH_Start","VH_Reset","VH_Split","VH_Finish"]) {
-    vhBinding.OnScriptInput(name,({activator,caller})=>{
-        const s=forPawn(activator);
-        if (!s) return;
-        const t=Instance.GetGameTime();
-        s.nextHud=0;
-        if(s.lap.completed)return;
-        if (name==="VH_Start" || name==="VH_Reset") {
-            s.lap=lapState();s.result=undefined;
-            s.ready=name==="VH_Reset";
-            s.start=s.ready ? null : t;
-            s.finish=null;
-            s.split="";
-            s.splitUntil=0;
-            s.passed.clear();
-            silence(s);s.m=motion();
-            return;
-        }
-        const key=name==="VH_Finish" ? "finish" : caller?.GetEntityName();
-        // Splits may be named by Hammer. Route completion comes only from
-        // the actual finish volume. Only visited gates have splits.
-        if(key && key!=="finish" && !checkpoints.some(z=>z.cp===key))record(s,t,key);
-    });
-}
 vhBinding.OnModifyPlayerDamage(({player,damageTypes})=>{
     if ((damageTypes & CSDamageTypes.FALL) && active(player)) return {abort:true};
 });
@@ -4618,8 +4282,6 @@ running = (false);
 bootTimeout = (Infinity);
 parkour = (true);
 changedSettings = ([]);
-vhBinding.OnScriptInput("VH_ParkourOn",()=>changeParkour(true));
-vhBinding.OnScriptInput("VH_ParkourOff",()=>changeParkour(false));
 vhBinding.OnScriptInput("VH_Boot",()=>{if(!exitPhase && !ended)start();});
 vhBinding.OnActivate(()=>{beginArrival();bootTimeout=Instance.GetGameTime()+.5;Instance.SetNextThink(Instance.GetGameTime());});
 vhBinding.OnScriptReload({
@@ -4724,39 +4386,15 @@ views = ((new Map()));
 viewFaultLogged = (false);
 vhBinding.OnPlayerChat(({player,text})=>{
     if(!player)return;
-    const match=/^!?vhcam(?: (on|off|status))?$/i.exec(text.trim());
+    const match=/^!?vhcam(?: (on|off))?$/i.exec(text.trim());
     if(!match)return;
     const slot=player.GetPlayerSlot(),s=runners.get(slot),key=match[1]?.toLowerCase();
     const off=viewOff.get(slot)===player;
     const own=s && s.p.GetPlayerController()===player?s:undefined;
     const f=own?views.get(own):undefined;
-    if(key==="status"){
-        Console.Log("[VH cam2.1] slot "+slot+(off?" off":f?.blocked?" unavailable":f?.owned?" following (position only)":" waiting"));
-        return;
-    }
     const disable=key==="off" || (!key && !off);
     if(disable)viewOff.set(slot,player);else viewOff.delete(slot);
     if(own && (disable || f?.blocked))endView(own);
-    Console.Log("[VH cam2.1] slot "+slot+(disable?" off":" on"));
-});
-vhBinding.OnScriptInput("Report",()=>{
- /** @param {string} x */
- const log=x=>Console.Log("[CON09] "+x);
- log("map="+HOST_NAMES[courseIndex]+" runners="+runners.size+" hud="+!!hud+" template="+Entities.FindByName("con09_runner_sound_template").length);
- for(const r of runners.values())log("slot="+r.slot+" pos="+JSON.stringify(r.p.GetAbsOrigin())+" gate="+r.lap.gate+
-    " Live="+(displays.get(r.slot)?.get("VhRun")==="Live")+" glyphs="+(displays.get(r.slot)?.size??0)+
-    " nextSync="+(r.hudSync??-1)+" retry="+(r.hudRetry??0));
- let valid=0,total=0;
- for(const cp of checkpoints){
-  let ok=0;
-  for(const [x,y,z] of cp.points){
-   const q=Instance.TraceBox({start:{x,y,z},end:{x,y,z:z-12},mins:{x:-16,y:-16,z:0},maxs:{x:16,y:16,z:72},ignorePlayers:true});
-   if(!q.startedInSolid&&q.didHit&&q.normal.z>=.7)ok++;
-  }
-  total+=ok;
-  if(ok)valid++;else log("blocked "+cp.cp);
- }
- log("respawn="+valid+"/"+checkpoints.length+" validSlots="+total);
 });
 break; }
 case 7: { // conaptsend
@@ -4810,6 +4448,7 @@ retryTemplate = (0);
 SIDE_MEMORY = (.200);
 SIDE_TAP = (.220);
 bursts = ((new Map()));
+HUD_HZ = (12);
 signs = ({":":"colon", ".":"dot", "-":"minus", "+":"plus"});
 SPEED_PERIOD = (1/32);
 SPEED_TAU = (.040);
@@ -4842,30 +4481,6 @@ vhBinding.OnPlayerLand(({player})=>{
         if(!s.m.wall?.climb)landing(s.m,now);
     }
 });
-for (const name of ["VH_Start","VH_Reset","VH_Split","VH_Finish"]) {
-    vhBinding.OnScriptInput(name,({activator,caller})=>{
-        const s=forPawn(activator);
-        if (!s) return;
-        const t=Instance.GetGameTime();
-        s.nextHud=0;
-        if(s.lap.completed)return;
-        if (name==="VH_Start" || name==="VH_Reset") {
-            s.lap=lapState();s.result=undefined;
-            s.ready=name==="VH_Reset";
-            s.start=s.ready ? null : t;
-            s.finish=null;
-            s.split="";
-            s.splitUntil=0;
-            s.passed.clear();
-            silence(s);s.m=motion();
-            return;
-        }
-        const key=name==="VH_Finish" ? "finish" : caller?.GetEntityName();
-        // Splits may be named by Hammer. Route completion comes only from
-        // the actual finish volume. Only visited gates have splits.
-        if(key && key!=="finish" && !checkpoints.some(z=>z.cp===key))record(s,t,key);
-    });
-}
 vhBinding.OnModifyPlayerDamage(({player,damageTypes})=>{
     if ((damageTypes & CSDamageTypes.FALL) && active(player)) return {abort:true};
 });
@@ -5027,8 +4642,6 @@ running = (false);
 bootTimeout = (Infinity);
 parkour = (true);
 changedSettings = ([]);
-vhBinding.OnScriptInput("VH_ParkourOn",()=>changeParkour(true));
-vhBinding.OnScriptInput("VH_ParkourOff",()=>changeParkour(false));
 vhBinding.OnScriptInput("VH_Boot",()=>{if(!exitPhase && !ended)start();});
 vhBinding.OnActivate(()=>{beginArrival();bootTimeout=Instance.GetGameTime()+.5;Instance.SetNextThink(Instance.GetGameTime());});
 vhBinding.OnScriptReload({
@@ -5133,39 +4746,15 @@ views = ((new Map()));
 viewFaultLogged = (false);
 vhBinding.OnPlayerChat(({player,text})=>{
     if(!player)return;
-    const match=/^!?vhcam(?: (on|off|status))?$/i.exec(text.trim());
+    const match=/^!?vhcam(?: (on|off))?$/i.exec(text.trim());
     if(!match)return;
     const slot=player.GetPlayerSlot(),s=runners.get(slot),key=match[1]?.toLowerCase();
     const off=viewOff.get(slot)===player;
     const own=s && s.p.GetPlayerController()===player?s:undefined;
     const f=own?views.get(own):undefined;
-    if(key==="status"){
-        Console.Log("[VH cam2.1] slot "+slot+(off?" off":f?.blocked?" unavailable":f?.owned?" following (position only)":" waiting"));
-        return;
-    }
     const disable=key==="off" || (!key && !off);
     if(disable)viewOff.set(slot,player);else viewOff.delete(slot);
     if(own && (disable || f?.blocked))endView(own);
-    Console.Log("[VH cam2.1] slot "+slot+(disable?" off":" on"));
-});
-vhBinding.OnScriptInput("Report",()=>{
- /** @param {string} x */
- const log=x=>Console.Log("[CONEND] "+x);
- log("map="+HOST_NAMES[courseIndex]+" runners="+runners.size+" hud="+!!hud+" template="+Entities.FindByName("conend_runner_sound_template").length);
- for(const r of runners.values())log("slot="+r.slot+" pos="+JSON.stringify(r.p.GetAbsOrigin())+" gate="+r.lap.gate+
-    " Live="+(displays.get(r.slot)?.get("VhRun")==="Live")+" glyphs="+(displays.get(r.slot)?.size??0)+
-    " nextSync="+(r.hudSync??-1)+" retry="+(r.hudRetry??0));
- let valid=0,total=0;
- for(const cp of checkpoints){
-  let ok=0;
-  for(const [x,y,z] of cp.points){
-   const q=Instance.TraceBox({start:{x,y,z},end:{x,y,z:z-12},mins:{x:-16,y:-16,z:0},maxs:{x:16,y:16,z:72},ignorePlayers:true});
-   if(!q.startedInSolid&&q.didHit&&q.normal.z>=.7)ok++;
-  }
-  total+=ok;
-  if(ok)valid++;else log("blocked "+cp.cp);
- }
- log("respawn="+valid+"/"+checkpoints.length+" validSlots="+total);
 });
 break; }
 case 8: { // sewers00
@@ -5219,6 +4808,7 @@ retryTemplate = (0);
 SIDE_MEMORY = (.200);
 SIDE_TAP = (.220);
 bursts = ((new Map()));
+HUD_HZ = (12);
 signs = ({":":"colon", ".":"dot", "-":"minus", "+":"plus"});
 SPEED_PERIOD = (1/32);
 SPEED_TAU = (.040);
@@ -5251,30 +4841,6 @@ vhBinding.OnPlayerLand(({player})=>{
         if(!s.m.wall?.climb)landing(s.m,now);
     }
 });
-for (const name of ["VH_Start","VH_Reset","VH_Split","VH_Finish"]) {
-    vhBinding.OnScriptInput(name,({activator,caller})=>{
-        const s=forPawn(activator);
-        if (!s) return;
-        const t=Instance.GetGameTime();
-        s.nextHud=0;
-        if(s.lap.completed)return;
-        if (name==="VH_Start" || name==="VH_Reset") {
-            s.lap=lapState();s.result=undefined;
-            s.ready=name==="VH_Reset";
-            s.start=s.ready ? null : t;
-            s.finish=null;
-            s.split="";
-            s.splitUntil=0;
-            s.passed.clear();
-            silence(s);s.m=motion();
-            return;
-        }
-        const key=name==="VH_Finish" ? "finish" : caller?.GetEntityName();
-        // Splits may be named by Hammer. Route completion comes only from
-        // the actual finish volume. Only visited gates have splits.
-        if(key && key!=="finish" && !checkpoints.some(z=>z.cp===key))record(s,t,key);
-    });
-}
 vhBinding.OnModifyPlayerDamage(({player,damageTypes})=>{
     if ((damageTypes & CSDamageTypes.FALL) && active(player)) return {abort:true};
 });
@@ -5447,8 +5013,6 @@ running = (false);
 bootTimeout = (Infinity);
 parkour = (true);
 changedSettings = ([]);
-vhBinding.OnScriptInput("VH_ParkourOn",()=>changeParkour(true));
-vhBinding.OnScriptInput("VH_ParkourOff",()=>changeParkour(false));
 vhBinding.OnScriptInput("VH_Boot",()=>{if(!exitPhase && !ended)start();});
 vhBinding.OnActivate(()=>{beginArrival();bootTimeout=Instance.GetGameTime()+.5;Instance.SetNextThink(Instance.GetGameTime());});
 vhBinding.OnScriptReload({
@@ -5553,39 +5117,15 @@ views = ((new Map()));
 viewFaultLogged = (false);
 vhBinding.OnPlayerChat(({player,text})=>{
     if(!player)return;
-    const match=/^!?vhcam(?: (on|off|status))?$/i.exec(text.trim());
+    const match=/^!?vhcam(?: (on|off))?$/i.exec(text.trim());
     if(!match)return;
     const slot=player.GetPlayerSlot(),s=runners.get(slot),key=match[1]?.toLowerCase();
     const off=viewOff.get(slot)===player;
     const own=s && s.p.GetPlayerController()===player?s:undefined;
     const f=own?views.get(own):undefined;
-    if(key==="status"){
-        Console.Log("[VH cam2.1] slot "+slot+(off?" off":f?.blocked?" unavailable":f?.owned?" following (position only)":" waiting"));
-        return;
-    }
     const disable=key==="off" || (!key && !off);
     if(disable)viewOff.set(slot,player);else viewOff.delete(slot);
     if(own && (disable || f?.blocked))endView(own);
-    Console.Log("[VH cam2.1] slot "+slot+(disable?" off":" on"));
-});
-vhBinding.OnScriptInput("Report",()=>{
- /** @param {string} x */
- const log=x=>Console.Log("[SEWERS00] "+x);
- log("map="+HOST_NAMES[courseIndex]+" runners="+runners.size+" hud="+!!hud+" template="+Entities.FindByName("sewers00_runner_sound_template").length);
- for(const r of runners.values())log("slot="+r.slot+" pos="+JSON.stringify(r.p.GetAbsOrigin())+" gate="+r.lap.gate+
-    " Live="+(displays.get(r.slot)?.get("VhRun")==="Live")+" glyphs="+(displays.get(r.slot)?.size??0)+
-    " nextSync="+(r.hudSync??-1)+" retry="+(r.hudRetry??0));
- let valid=0,total=0;
- for(const cp of checkpoints){
-  let ok=0;
-  for(const [x,y,z] of cp.points){
-   const q=Instance.TraceBox({start:{x,y,z},end:{x,y,z:z-12},mins:{x:-16,y:-16,z:0},maxs:{x:16,y:16,z:72},ignorePlayers:true});
-   if(!q.startedInSolid&&q.didHit&&q.normal.z>=.7)ok++;
-  }
-  total+=ok;
-  if(ok)valid++;else log("blocked "+cp.cp);
- }
- log("respawn="+valid+"/"+checkpoints.length+" validSlots="+total);
 });
 break; }
 case 9: { // sewers01
@@ -5639,6 +5179,7 @@ retryTemplate = (0);
 SIDE_MEMORY = (.200);
 SIDE_TAP = (.220);
 bursts = ((new Map()));
+HUD_HZ = (12);
 signs = ({":":"colon", ".":"dot", "-":"minus", "+":"plus"});
 SPEED_PERIOD = (1/32);
 SPEED_TAU = (.040);
@@ -5671,30 +5212,6 @@ vhBinding.OnPlayerLand(({player})=>{
         if(!s.m.wall?.climb)landing(s.m,now);
     }
 });
-for (const name of ["VH_Start","VH_Reset","VH_Split","VH_Finish"]) {
-    vhBinding.OnScriptInput(name,({activator,caller})=>{
-        const s=forPawn(activator);
-        if (!s) return;
-        const t=Instance.GetGameTime();
-        s.nextHud=0;
-        if(s.lap.completed)return;
-        if (name==="VH_Start" || name==="VH_Reset") {
-            s.lap=lapState();s.result=undefined;
-            s.ready=name==="VH_Reset";
-            s.start=s.ready ? null : t;
-            s.finish=null;
-            s.split="";
-            s.splitUntil=0;
-            s.passed.clear();
-            silence(s);s.m=motion();
-            return;
-        }
-        const key=name==="VH_Finish" ? "finish" : caller?.GetEntityName();
-        // Splits may be named by Hammer. Route completion comes only from
-        // the actual finish volume. Only visited gates have splits.
-        if(key && key!=="finish" && !checkpoints.some(z=>z.cp===key))record(s,t,key);
-    });
-}
 vhBinding.OnModifyPlayerDamage(({player,damageTypes})=>{
     if ((damageTypes & CSDamageTypes.FALL) && active(player)) return {abort:true};
 });
@@ -5865,8 +5382,6 @@ running = (false);
 bootTimeout = (Infinity);
 parkour = (true);
 changedSettings = ([]);
-vhBinding.OnScriptInput("VH_ParkourOn",()=>changeParkour(true));
-vhBinding.OnScriptInput("VH_ParkourOff",()=>changeParkour(false));
 vhBinding.OnScriptInput("VH_Boot",()=>{if(!ended)start();});
 vhBinding.OnRoundEnd(()=>stop());
 vhBinding.OnBeginRoundRestart(()=>stop());
@@ -5934,39 +5449,15 @@ views = ((new Map()));
 viewFaultLogged = (false);
 vhBinding.OnPlayerChat(({player,text})=>{
     if(!player)return;
-    const match=/^!?vhcam(?: (on|off|status))?$/i.exec(text.trim());
+    const match=/^!?vhcam(?: (on|off))?$/i.exec(text.trim());
     if(!match)return;
     const slot=player.GetPlayerSlot(),s=runners.get(slot),key=match[1]?.toLowerCase();
     const off=viewOff.get(slot)===player;
     const own=s && s.p.GetPlayerController()===player?s:undefined;
     const f=own?views.get(own):undefined;
-    if(key==="status"){
-        Console.Log("[VH cam2.1] slot "+slot+(off?" off":f?.blocked?" unavailable":f?.owned?" following (position only)":" waiting"));
-        return;
-    }
     const disable=key==="off" || (!key && !off);
     if(disable)viewOff.set(slot,player);else viewOff.delete(slot);
     if(own && (disable || f?.blocked))endView(own);
-    Console.Log("[VH cam2.1] slot "+slot+(disable?" off":" on"));
-});
-vhBinding.OnScriptInput("Report",()=>{
- /** @param {string} x */
- const log=x=>Console.Log("[SEWERS01] "+x);
- log("map="+HOST_NAMES[courseIndex]+" runners="+runners.size+" hud="+!!hud+" template="+Entities.FindByName("sewers01_runner_sound_template").length);
- for(const r of runners.values())log("slot="+r.slot+" pos="+JSON.stringify(r.p.GetAbsOrigin())+" gate="+r.lap.gate+
-    " Live="+(displays.get(r.slot)?.get("VhRun")==="Live")+" glyphs="+(displays.get(r.slot)?.size??0)+
-    " nextSync="+(r.hudSync??-1)+" retry="+(r.hudRetry??0));
- let valid=0,total=0;
- for(const cp of checkpoints){
-  let ok=0;
-  for(const [x,y,z] of cp.points){
-   const q=Instance.TraceBox({start:{x,y,z},end:{x,y,z:z-12},mins:{x:-16,y:-16,z:0},maxs:{x:16,y:16,z:72},ignorePlayers:true});
-   if(!q.startedInSolid&&q.didHit&&q.normal.z>=.7)ok++;
-  }
-  total+=ok;
-  if(ok)valid++;else log("blocked "+cp.cp);
- }
- log("respawn="+valid+"/"+checkpoints.length+" validSlots="+total);
 });
 break; }
 }
@@ -7722,7 +7213,7 @@ function vh_motion_0() {
         sideLand:false,wallLost:/** @type {WallContact|null} */(null),lostAt:-100,
         edgeJump:-100,stood:false,preJump:-100,seamAt:-100,releaseAt:-100,wallAt:-1,cornerAt:-1,frontFloor:false,frontBands:-100,
         floorGrip:/** @type {{pos:Vec,n:Vec}|null} */(null),
-        kick:-100,kickSide:0,regrab:0,slideDir:{x:0,y:0,z:0},slideSpeed:0,jetAdd:0,jetLimit:0,slideAt:-100,slideLift:-100,slideEnd:-100,slideTarget:0,slideExtra:0,slidePeak:0,edgeUntil:-100,lipSpeed:0,lipCheck:false,dropUntil:-100,airCredit:0,paidFloor:false,coast:/** @type {Vec|null} */(null),
+        kick:-100,regrab:0,slideDir:{x:0,y:0,z:0},slideSpeed:0,jetAdd:0,jetLimit:0,slideAt:-100,slideLift:-100,slideEnd:-100,slideTarget:0,slideExtra:0,slidePeak:0,edgeUntil:-100,lipSpeed:0,lipCheck:false,dropUntil:-100,airCredit:0,paidFloor:false,coast:/** @type {Vec|null} */(null),
         entry:/** @type {{at:number,pos:Vec,dir:Vec,speed:number}|null} */(null),
         yaw:NaN,straightW:false,landRun:false,paidRun:-1,rawRun:-1,cruise:0,turning:false,reverse:false,axis:0,axisAt:-100,brakeDir:{x:0,y:0,z:0},keys:{x:0,y:0,z:0},
         bank:0,protect:-100,slowSince:-1,landUntil:-100,keepUntil:-100,wallUntil:-100,wallStored:0,
@@ -7741,7 +7232,7 @@ function vh_motion_1() {
         sideLand:false,wallLost:/** @type {WallContact|null} */(null),lostAt:-100,
         edgeJump:-100,stood:false,preJump:-100,seamAt:-100,releaseAt:-100,wallAt:-1,cornerAt:-1,frontFloor:false,frontBands:-100,
         floorGrip:/** @type {{pos:Vec,n:Vec}|null} */(null),
-        kick:-100,kickSide:0,regrab:0,slideDir:{x:0,y:0,z:0},slideSpeed:0,slideAt:-100,slideLift:-100,slideEnd:-100,slideTarget:0,slideExtra:0,slidePeak:0,edgeUntil:-100,lipSpeed:0,lipCheck:false,dropUntil:-100,airCredit:0,paidFloor:false,coast:/** @type {Vec|null} */(null),
+        kick:-100,regrab:0,slideDir:{x:0,y:0,z:0},slideSpeed:0,slideAt:-100,slideLift:-100,slideEnd:-100,slideTarget:0,slideExtra:0,slidePeak:0,edgeUntil:-100,lipSpeed:0,lipCheck:false,dropUntil:-100,airCredit:0,paidFloor:false,coast:/** @type {Vec|null} */(null),
         entry:/** @type {{at:number,pos:Vec,dir:Vec,speed:number}|null} */(null),
         yaw:NaN,straightW:false,landRun:false,paidRun:-1,rawRun:-1,cruise:0,turning:false,reverse:false,axis:0,axisAt:-100,brakeDir:{x:0,y:0,z:0},keys:{x:0,y:0,z:0},
         bank:0,protect:-100,slowSince:-1,landUntil:-100,keepUntil:-100,wallUntil:-100,wallStored:0,
@@ -7759,7 +7250,7 @@ function vh_motion_4() {
         stored:/** @type {WallContact|null} */(null),storedAt:-100,wallAt:-1,cornerAt:-1,frontFloor:false,frontBands:-100,
         sideLand:false,wallLost:/** @type {WallContact|null} */(null),lostAt:-100,
         floorGrip:/** @type {{pos:Vec,n:Vec}|null} */(null),
-        kick:-100,kickSide:0,regrab:0,slideDir:{x:0,y:0,z:0},slideSpeed:0,paidFrom:/** @type {Vec|null} */(null),jetAdd:0,jetLimit:0,jetUntil:-100,jetOff:-1,jetLead:-1,slideAt:-100,slideLift:-100,slideEnd:-100,slideTarget:0,slideExtra:0,slidePeak:0,edgeUntil:-100,lipSpeed:0,lipCheck:false,dropUntil:-100,airCredit:0,paidFloor:false,coast:/** @type {Vec|null} */(null),
+        kick:-100,regrab:0,slideDir:{x:0,y:0,z:0},slideSpeed:0,paidFrom:/** @type {Vec|null} */(null),jetAdd:0,jetLimit:0,jetUntil:-100,jetOff:-1,jetLead:-1,slideAt:-100,slideLift:-100,slideEnd:-100,slideTarget:0,slideExtra:0,slidePeak:0,edgeUntil:-100,lipSpeed:0,lipCheck:false,dropUntil:-100,airCredit:0,paidFloor:false,coast:/** @type {Vec|null} */(null),
         entry:/** @type {{at:number,pos:Vec,dir:Vec,speed:number}|null} */(null),
         yaw:NaN,straightW:false,landRun:false,paidRun:-1,rawRun:-1,cruise:0,turning:false,reverse:false,axis:0,axisAt:-100,brakeDir:{x:0,y:0,z:0},keys:{x:0,y:0,z:0},
         bank:0,protect:-100,slowSince:-1,landUntil:-100,keepUntil:-100,wallUntil:-100,wallStored:0,
@@ -7777,7 +7268,7 @@ function vh_motion_5() {
         stored:/** @type {WallContact|null} */(null),storedAt:-100,wallAt:-1,cornerAt:-1,frontFloor:false,frontBands:-100,
         sideLand:false,wallLost:/** @type {WallContact|null} */(null),lostAt:-100,
         floorGrip:/** @type {{pos:Vec,n:Vec}|null} */(null),
-        kick:-100,kickSide:0,regrab:0,slideDir:{x:0,y:0,z:0},slideSpeed:0,paidFrom:/** @type {Vec|null} */(null),jetAdd:0,jetLimit:0,slideAt:-100,slideLift:-100,slideEnd:-100,slideTarget:0,slideExtra:0,slidePeak:0,edgeUntil:-100,lipSpeed:0,lipCheck:false,dropUntil:-100,airCredit:0,paidFloor:false,coast:/** @type {Vec|null} */(null),
+        kick:-100,regrab:0,slideDir:{x:0,y:0,z:0},slideSpeed:0,paidFrom:/** @type {Vec|null} */(null),jetAdd:0,jetLimit:0,slideAt:-100,slideLift:-100,slideEnd:-100,slideTarget:0,slideExtra:0,slidePeak:0,edgeUntil:-100,lipSpeed:0,lipCheck:false,dropUntil:-100,airCredit:0,paidFloor:false,coast:/** @type {Vec|null} */(null),
         entry:/** @type {{at:number,pos:Vec,dir:Vec,speed:number}|null} */(null),
         yaw:NaN,straightW:false,landRun:false,paidRun:-1,rawRun:-1,cruise:0,turning:false,reverse:false,axis:0,axisAt:-100,brakeDir:{x:0,y:0,z:0},keys:{x:0,y:0,z:0},
         bank:0,protect:-100,slowSince:-1,landUntil:-100,keepUntil:-100,wallUntil:-100,wallStored:0,
@@ -8092,7 +7583,7 @@ function vh_renderEarly_0(s,t,v,terrain=false) {
     }
     if(!hud)return;
     const replay=s.hudSync===undefined || t>=s.hudSync;
-    if(!replay && t<s.nextHud && s.displayedSpeed===value)return;
+    if(!replay && t+1e-7<s.nextHud)return;
     const slot=s.slot;
     const layout=hud;
     const old=displays.get(slot) ?? new Map();
@@ -8115,18 +7606,17 @@ function vh_renderEarly_0(s,t,v,terrain=false) {
             set(id+(n-1-i),ch ? "G"+(signs[ch] || ch) : undefined);
         }
     }
-    // Both speed counters share one 32 Hz display sample. Keep the
-    // existing cadence for clock and status, and only change dirty glyphs.
+    // Keep the 32 Hz meter and per-tick travel above independent of UI publication.
     if(replay || value!==s.displayedSpeed || !old.has("Speed5") || !old.has("Aim5")){
         const digits=value+"u";
         readout("Speed",6,digits);
         readout("Aim",6,digits);
         s.displayedSpeed=value;
     }
-    if(!replay && t<s.nextHud)return;
-    // Spread the second timer refresh after synchronized spawns. Do not
-    // delay the first render, any forced state change or 32 Hz speed samples.
-    s.nextHud=t+(s.nextHud===0 ? .05*(1+(slot*37%64))/64 : .05);
+    // Phase by slot, never queue missed frames. nextHud=0 and layout
+    // resync still publish immediately, including a team permission change.
+    const phase=(slot*37%64)/64;
+    s.nextHud=(Math.floor((t+1e-7)*HUD_HZ-phase)+1+phase)/HUD_HZ;
     const result=s.result;
     const show=!!result && t<result.until && !s.lap.locked;
     set("Summary",show ? "Open" : undefined);
@@ -8148,7 +7638,10 @@ function vh_renderEarly_0(s,t,v,terrain=false) {
     set("VoidLap",s.lap.lowG ? "Gravity" : s.lap.invalid ? "Invalid" : undefined);
     set("Notice",t<s.toastUntil && !s.lap.locked ? s.toast : undefined);
     readout("Clock",10,clock(s.start===null ? 0 : s.finish===null ? t-s.start : elapsedMs(s.finish-s.start)/1000));
-    readout("Split",10,s.split);
+    if(replay || s.drawnSplit!==s.split || (s.split && !old.has("Split9"))){
+        readout("Split",10,s.split);
+        s.drawnSplit=s.split;
+    }
     set("Stance",s.m.sliding || s.m.duck || crouched(s.p) || s.p.IsDucking() ? "Low" : undefined);
     set("Aim",t<s.m.feedback ? (s.m.perfect ? "Perfect" : "Hop") : undefined);
     set("Split",s.split[0]==="-" ? "Ahead" : undefined);
@@ -8191,7 +7684,7 @@ function vh_renderEarly_1(s,t,v,terrain=false) {
     }
     if(!hud)return;
     const replay=s.hudSync===undefined || t>=s.hudSync;
-    if(!replay && t<s.nextHud && s.displayedSpeed===value)return;
+    if(!replay && t+1e-7<s.nextHud)return;
     const slot=s.slot;
     const layout=hud;
     const old=displays.get(slot) ?? new Map();
@@ -8214,20 +7707,22 @@ function vh_renderEarly_1(s,t,v,terrain=false) {
             set(id+(n-1-i),ch ? "G"+(signs[ch] || ch) : undefined);
         }
     }
-    // Both speed counters share one 32 Hz display sample. Keep the
-    // existing cadence for clock and status, and only change dirty glyphs.
+    // Keep the 32 Hz meter and per-tick travel above independent of UI publication.
     if(replay || (parkour && s.zeActive?value!==s.displayedSpeed || !old.has("Speed5") || !old.has("Aim5"):old.has("Speed5") || old.has("Aim5"))){
         const digits=parkour && s.zeActive?value+"u":"";
         readout("Speed",6,digits);
         readout("Aim",6,digits);
         s.displayedSpeed=value;
     }
-    if(!replay && t<s.nextHud)return;
-    // Spread the second timer refresh after synchronized spawns. Do not
-    // delay the first render, any forced state change or 32 Hz speed samples.
-    s.nextHud=t+(s.nextHud===0 ? .05*(1+(slot*37%64))/64 : .05);
+    // Phase by slot, never queue missed frames. nextHud=0 and layout
+    // resync still publish immediately, including a team permission change.
+    const phase=(slot*37%64)/64;
+    s.nextHud=(Math.floor((t+1e-7)*HUD_HZ-phase)+1+phase)/HUD_HZ;
     readout("Clock",10,clock(s.start===null ? 0 : (s.finish ?? t)-s.start));
-    readout("Split",10,s.split);
+    if(replay || s.drawnSplit!==s.split || (s.split && !old.has("Split9"))){
+        readout("Split",10,s.split);
+        s.drawnSplit=s.split;
+    }
     set("Stance",s.m.sliding || s.m.duck || crouched(s.p) || s.p.IsDucking() ? "Low" : undefined);
     set("Aim",t<s.m.feedback ? (s.m.perfect ? "Perfect" : "Hop") : undefined);
     set("Split",s.split[0]==="-" ? "Ahead" : undefined);
@@ -8688,7 +8183,6 @@ function vh_kickWall_0(s,w,dir,t,projected=false,tracking=false) {
     leaveWall(m,n,t);
     m.buffer=-100;m.stored=null;
     m.edgeJump=m.preJump=-100;m.lastJump=m.kick=t;
-    m.kickSide=dot({x:Math.sin(yaw),y:-Math.cos(yaw)},n);
     sound(s,"jump");
     const lift=repeat ? Math.min(0,s.p.GetAbsVelocity().z) : 750/U;
     return along(out,w.climb ? 1400/U : Math.max(w.speed,WALL+m.bank),lift);
@@ -8717,7 +8211,6 @@ function vh_kickWall_4(s,w,dir,t,projected=false,tracking=false) {
     leaveWall(m,n,t);
     m.buffer=-100;m.stored=null;
     m.lastJump=m.kick=t;
-    m.kickSide=dot({x:Math.sin(yaw),y:-Math.cos(yaw)},n);
     sound(s,"jump");
     const lift=repeat ? Math.min(0,s.p.GetAbsVelocity().z) : 750/U;
     return along(out,w.climb ? 1400/U : Math.max(w.speed,WALL+m.bank),lift);
@@ -19105,9 +18598,8 @@ function applySettings(){
         }
     }
 }
-function controlsSnapshot(){return {enabled:parkour,changes:changedSettings.slice()};}
+function controlsSnapshot(){return {changes:changedSettings.slice()};}
 function restoreControls(saved){
-    parkour=saved?.enabled??true;
     changedSettings=saved?.changes??[];
 }
 function vh_retireMotion_0(s,t){
@@ -19152,71 +18644,6 @@ function vh_retireMotion_7(s,t){
     l.flight=null;l.windUntil=-1;l.boost=l.conserve=l.launch=0;
     s.m=motion();s.nextHud=0;s.speedMeter=undefined;
 }
-function vh_changeParkour_0(enable){
-    if(parkour===enable)return;
-    parkour=enable;
-    if(!running)return;
-    if(enable)applySettings();
-    else releaseSettings();
-    const t=Instance.GetGameTime();
-    for(const s of runners.values()){
-        if(!enable){
-            retireMotion(s,t);
-            s.lap.lowG=false;
-        }else if(active(s.p)){
-            s.m=motion();s.nextHud=0;s.speedMeter=undefined;
-            s.waitJump=s.p.IsInputPressed(CSInputs.JUMP);
-            s.waitDuck=s.p.IsInputPressed(CSInputs.DUCK);
-            // A pad occupied during the change needs a fresh entrance.
-            const pos=bodyAt(s.p),h=crouched(s.p)?27:36;
-            for(const z of zones)if((z.kind==="boost" || z.kind==="pad") && crosses(z,pos,pos,h))s.lap.inside.add(z.src);
-        }
-    }
-    if(!enable){
-        for(const name of bursts.keys())if(name.startsWith("vh_jump_pad_")){
-            Entities.FireInput({name,input:"Stop"});bursts.delete(name);
-        }
-    }
-}
-function vh_changeParkour_1(enable){
-    if(parkour===enable)return;
-    parkour=enable;
-    if(!running)return;
-    if(enable && ze?.all)applySettings();
-    else releaseSettings();
-    const t=Instance.GetGameTime();
-    for(const s of runners.values()){
-        if(!enable){
-            retireMotion(s,t);
-        }else if(active(s.p)){
-            s.m=motion();s.nextHud=0;s.speedMeter=undefined;
-            s.waitJump=s.p.IsInputPressed(CSInputs.JUMP);
-            s.waitDuck=s.p.IsInputPressed(CSInputs.DUCK);
-        }
-    }
-    if(!enable){
-        for(const name of bursts.keys())if(name.startsWith("vh_jump_pad_")){
-            Entities.FireInput({name,input:"Stop"});bursts.delete(name);
-        }
-    }
-}
-function vh_changeParkour_2(enable){
-    if(parkour===enable)return;
-    parkour=enable;
-    if(!running)return;
-    if(enable && ze?.all)applySettings();
-    else releaseSettings();
-    const t=Instance.GetGameTime();
-    for(const s of runners.values()){
-        if(!enable){
-            retireMotion(s,t);
-        }else if(active(s.p)){
-            s.m=motion();s.nextHud=0;s.speedMeter=undefined;
-            s.waitJump=s.p.IsInputPressed(CSInputs.JUMP);
-            s.waitDuck=s.p.IsInputPressed(CSInputs.DUCK);
-        }
-    }
-}
 function vh_nativeStep_0(s,t){
     const p=s.p;
     if(s.ready && (length2(wish(p))>0 || p.WasInputJustPressed(CSInputs.JUMP) || p.WasInputJustPressed(CSInputs.DUCK))){
@@ -19239,7 +18666,6 @@ function vh_stop_0(transfer=false){
     if(!transfer)resetRoom(Instance.GetGameTime());
     if(!transfer){
         releaseSettings();
-        if(running)parkour=true;
     }
     if (!running) return;
     if(!transfer)stopFog();
@@ -19253,7 +18679,6 @@ function vh_stop_1(transfer=false){
     if(!transfer)resetRoom(Instance.GetGameTime());
     if(!transfer){
         releaseSettings();
-        if(running)parkour=true;
     }
     if (!running) return;
     running=false;ended=true;clearNotice();paintNotice();resetCollectibles();resetAll();
@@ -19265,7 +18690,6 @@ function vh_stop_2(transfer=false){
     if(!transfer)resetRoom(Instance.GetGameTime());
     if(!transfer){
         releaseSettings();
-        if(running)parkour=true;
     }
     if (!running) return;
     running=false;ended=true;clearNotice();paintNotice();resetCollectibles();resetAll();
@@ -19280,7 +18704,6 @@ function vh_stop_3(transfer=false){
     if(!transfer)resetRoom(Instance.GetGameTime());
     if(!transfer){
         releaseSettings();
-        if(running)parkour=true;
     }
     if (!running) return;
     running=false;ended=true;clearNotice();paintNotice();resetCollectibles();resetAll();
@@ -19296,7 +18719,6 @@ function vh_stop_4(transfer=false){
     if(!transfer)resetRoom(Instance.GetGameTime());
     if(!transfer){
         releaseSettings();
-        if(running)parkour=true;
     }
     if (!running) return;
     running=false;ended=true;clearNotice();paintNotice();resetCollectibles();resetAll();
@@ -19311,7 +18733,6 @@ function vh_stop_5(transfer=false){
     if(!transfer)resetRoom(Instance.GetGameTime());
     if(!transfer){
         releaseSettings();
-        if(running)parkour=true;
     }
     if (!running) return;
     running=false;ended=true;clearNotice();paintNotice();resetCollectibles();resetAll();
@@ -19326,7 +18747,6 @@ function vh_stop_6(transfer=false){
     if(!transfer)resetRoom(Instance.GetGameTime());
     if(!transfer){
         releaseSettings();
-        if(running)parkour=true;
     }
     if (!running) return;
     running=false;ended=true;clearNotice();paintNotice();resetCollectibles();resetAll();
@@ -19341,7 +18761,6 @@ function vh_stop_7(transfer=false){
     if(!transfer)resetRoom(Instance.GetGameTime());
     if(!transfer){
         releaseSettings();
-        if(running)parkour=true;
     }
     if (!running) return;
     running=false;ended=true;clearNotice();paintNotice();resetCollectibles();resetAll();
@@ -19356,7 +18775,6 @@ function vh_stop_8(transfer=false){
     if(!transfer)resetRoom(Instance.GetGameTime());
     if(!transfer){
         releaseSettings();
-        if(running)parkour=true;
     }
     if (!running) return;
     running=false;ended=true;clearNotice();paintNotice();resetCollectibles();resetAll();
@@ -19371,7 +18789,6 @@ function vh_stop_9(transfer=false){
     if(!transfer)resetRoom(Instance.GetGameTime());
     if(!transfer){
         releaseSettings();
-        if(running)parkour=true;
     }
     if (!running) return;
     running=false;ended=true;clearNotice();paintNotice();resetCollectibles();resetAll();
@@ -20027,16 +19444,10 @@ function prepareRoom(t,frozen){
 }
 function vh_viewLeaving_0(){return !!exitPhase;}
 function vh_viewLeaving_9(){return false;}
-function viewState(s,t){
-    return {glide:false,vy:0,vz:0,
-        m:s.m, t, due:t, phase:0, fall:0, impact:0, impactAt:-10, quiet:0, warpUntil:-1,
-        x:0,y:0,z:0, sentX:0,sentY:0,sentZ:0, blocked:false,
-        owned:/** @type {import("cs_script/point_script").CustomPlayerCamera|undefined} */(undefined)};
-}
 function viewFault(e){
     if(!viewFaultLogged){
         viewFaultLogged=true;
-        Console.Log("[VH] Player camera V2.1 unavailable: "+String(e));
+        Console.Log("[VH] Viewmodel hiding unavailable: "+String(e));
     }
 }
 function releaseView(f){
@@ -20059,122 +19470,35 @@ function endViews(){
 }
 function raceView(s,t){
     if(s.openingAt!==undefined && t<s.openingAt)return;
-    const p=s.p, m=s.m, c=p.GetPlayerController(), tr=s.travel;
+    const p=s.p,c=p.GetPlayerController();
     if(!c || !parkour || !running || ended || zeTransit || zeEnded || zeEnding || !zeAllowed(p,t) || viewLeaving() || curtainState===1 || curtainState===2 || roomStage===1 ||
        c.IsBot?.() || c.IsControllingBot() ||
        viewOff.get(s.slot)===c || typeof CustomCameraMode==="undefined" || !p.GetCustomCamera){
         endView(s);return;
     }
     let f=views.get(s);
-    if(!f){f=viewState(s,t);views.set(s,f);}
-    if(f.blocked)return;
+    if(!f){f={blocked:false,warpUntil:-1,due:t};views.set(s,f);}
+    if(f.blocked || t<f.due)return;
     try{
-        // Reset motion filters across a hitch without dropping a live camera.
-        const reset=f.m!==m || t<f.t || t-f.t>.15;
-        const h=reset?0:t-f.t;
-        if(reset){f.m=m;f.due=t;f.quiet=0;}
-        f.t=t;
-        if(p.IsInputPressed(CSInputs.ATTACK) || p.IsInputPressed(CSInputs.ATTACK2) || p.IsScoped())
-            f.quiet=t+.20;
-        // Center immediately for aim. Keep FOLLOW_POSITION even at zero offset.
-        const center=reset || t<f.quiet || s.lap.locked || t<s.lap.until || !tr || tr.t!==t;
-        if(center){
-            f.x=f.y=f.z=f.fall=f.impact=f.phase=0;
-            f.impactAt=-10;f.glide=false;f.vy=f.vz=0;
-        }
-        let x=0,y=0,z=0;
-        const pace=clamp((tr?.value ?? 0)/1300,0,1);
-        if(!center && h>0){
-            if(m.air && !m.wall && !m.mantle){
-                f.fall=Math.max(0,-(tr?.z ?? 0));
-            }else{
-                if(f.fall>155 && !m.wall && !m.mantle && !m.sliding && t-m.lastJump>.10){
-                    f.impact=clamp((f.fall-155)/390,0,1);f.impactAt=t;
-                }
-                f.fall=0;
-            }
-            if(m.mantle){
-                const a=clamp((t-m.mantle.start)/Math.max(.08,m.mantle.duration),0,1);
-                const arc=Math.sin(Math.PI*a);
-                x=.85*arc;z=.95*arc-.38*Math.sin(2*Math.PI*a);
-            }else if(m.wall){
-                if(m.wall.climb){x=.55;z=.85;}
-                else{
-                    // Local wall side comes from physical travel, not free look.
-                    const n=m.wall.n,d=m.wall.track;
-                    const side=Math.sign(d ? d.y*n.x-d.x*n.y : Math.sin(m.yaw)*n.x-Math.cos(m.yaw)*n.y);
-                    y=1.85*side;
-                    z=-.85;
-                }
-            }else if(m.sliding){
-                x=.70*pace;z=-1.5*pace;
-            }else if(t-m.kick>=0 && t-m.kick<.21){
-                const pulse=Math.sin(Math.PI*(t-m.kick)/.21);
-                x=-.65*pulse;y=-1.35*m.kickSide*pulse;z=.72*pulse;
-            }else if(!m.air && !m.duck && pace>.18){
-                const side=Number(p.IsInputPressed(CSInputs.LEFT))-Number(p.IsInputPressed(CSInputs.RIGHT));
-                y=.72*side*pace;
-                const run=clamp((pace-.48)/.52,0,1);
-                f.phase=(f.phase+h*run*2.45)%1;
-                z=.30*run*Math.sin(f.phase*2*Math.PI);
-            }
-            const a=(t-f.impactAt)/.26;
-            if(a>=0 && a<1 && !m.wall && !m.mantle && !m.sliding && !m.air)
-                z-=1.8*f.impact*Math.sin(Math.PI*2*a)*(1-a);
-            if(!Number.isFinite(x+y+z)){endView(s);return;}
-            // Integrate every valid tick. Publish bounded deltas only, at most 32 Hz.
-            const k=1-Math.exp(-h*(m.mantle?32:21));
-            f.x+=(x-f.x)*k;
-            // Exact critical damping in eye space, with no overshoot on a
-            // wall swap. Give active kick/vault/landing cues their own curves.
-            const riding=m.wall && !m.wall.climb && !m.mantle;
-            if(riding || (f.glide && !x && !y && !z && !m.sliding && t-m.kick>=.21)){
-                const rate=28,decay=Math.exp(-rate*h);
-                const dy=f.y-y,dz=f.z-z;
-                const by=rate*dy+clamp(f.vy,Math.min(0,-rate*dy),Math.max(0,-rate*dy));
-                const bz=rate*dz+clamp(f.vz,Math.min(0,-rate*dz),Math.max(0,-rate*dz));
-                f.y=y+(dy+by*h)*decay;
-                f.z=z+(dz+bz*h)*decay;
-                f.vy=(by-rate*(dy+by*h))*decay;
-                f.vz=(bz-rate*(dz+bz*h))*decay;
-                f.glide=true;
-            }else{
-                f.glide=false;f.vy=f.vz=0;
-                f.y+=(y-f.y)*k;f.z+=(z-f.z)*k;
-            }
-        }
-        const centered=Math.abs(f.x)+Math.abs(f.y)+Math.abs(f.z)<.035;
-        if(centered){f.x=f.y=f.z=f.vy=f.vz=0;f.glide=false;}
-        const sentCentered=f.sentX===0 && f.sentY===0 && f.sentZ===0;
-        if(t+1e-6<f.due && !(center && !sentCentered))return;
-        // Spread the first follow-up only. Preserve every integration tick,
-        // the 32 Hz steady interval and immediate aim/warp handling.
-        if((!f.owned || reset || center && !sentCentered) && framePlayers && framePlayers.length>1){
-            const phase=(s.slot&3)*.25;
-            f.due=(Math.floor(t*32-phase+.000032)+1+phase)/32;
-        }else f.due=t+1/32;
-        // The engine can replace or disable our camera on a scripted teleport.
-        // Reacquire only a disabled handle, once, within that relocation window.
+        // A scripted recall can disable or replace our own handle. Only in
+        // its short recovery window may we rebind a disabled camera.
         const warp=!!f.owned && t<=f.warpUntil;
+        f.due=t+(warp?1/32:1/8);
         const cam=warp?p.GetCustomCamera():f.owned || p.GetCustomCamera();
         if(!cam || !cam.IsValid() || cam.GetPlayer()!==p){
-            if(warp)return;
-            endView(s);return;
+            if(!warp)endView(s);
+            return;
         }
         const mode=cam.GetMode();
-        if(warp && mode===CustomCameraMode.DISABLED){
-            f.owned=undefined;f.warpUntil=-1;
-        }else if(cam!==f.owned && mode!==CustomCameraMode.DISABLED ||
-            mode!==(f.owned?CustomCameraMode.FOLLOW_POSITION:CustomCameraMode.DISABLED)){
-            // Yield to a different camera owner until the next spawn or manual opt-in.
+        if(cam===f.owned && mode===CustomCameraMode.FOLLOW_POSITION)return;
+        if(mode!==CustomCameraMode.DISABLED || (f.owned && !warp)){
+            // Another system took control. Wait for respawn or manual opt-in.
             f.owned=undefined;f.blocked=true;return;
         }
-        if(f.owned && (centered?sentCentered:
-            Math.abs(f.x-f.sentX)+Math.abs(f.y-f.sentY)+Math.abs(f.z-f.sentZ)<.025))return;
-        cam.SetFollowConfig({followEntity:p,followEyes:true,cameraOffset:{x:f.x,y:f.y,z:f.z},
-            clipCameraOffset:true,cameraOffsetReturnStrength:.45});
-        if(!f.owned){f.owned=cam;cam.SetMode(CustomCameraMode.FOLLOW_POSITION);}
-        f.sentX=f.x;f.sentY=f.y;f.sentZ=f.z;
+        f.warpUntil=-1;
+        cam.SetFollowConfig({followEntity:p,followEyes:true,cameraOffset:{x:0,y:0,z:0}});
+        f.owned=cam;
+        cam.SetMode(CustomCameraMode.FOLLOW_POSITION);
     }catch(e){releaseView(f);f.blocked=true;viewFault(e);}
 }
 function vh_update_0() {
@@ -20603,7 +19927,7 @@ function vh_stepPlayers_1(list,t){
         if (!c.IsConnected()) continue;
         const slot=c.GetPlayerSlot();
         const p=c.IsControllingBot() ? c.GetControlledBotPawn() : c.GetPlayerPawn();
-        if (!p || !active(p) || p.GetPlayerController()!==c) {
+        if (!p || !zeStepActive(p) || p.GetPlayerController()!==c) {
             if (runners.has(slot)) drop(slot);
             continue;
         }
@@ -20653,7 +19977,7 @@ function vh_stepPlayers_2(list,t){
         if (!c.IsConnected()) continue;
         const slot=c.GetPlayerSlot();
         const p=c.IsControllingBot() ? c.GetControlledBotPawn() : c.GetPlayerPawn();
-        if (!p || !active(p) || p.GetPlayerController()!==c) {
+        if (!p || !zeStepActive(p) || p.GetPlayerController()!==c) {
             if (runners.has(slot)) drop(slot);
             continue;
         }
@@ -20699,7 +20023,7 @@ function vh_stepPlayers_6(list,t){
         if (!c.IsConnected()) continue;
         const slot=c.GetPlayerSlot();
         const p=c.IsControllingBot() ? c.GetControlledBotPawn() : c.GetPlayerPawn();
-        if (!p || !active(p) || p.GetPlayerController()!==c) {
+        if (!p || !zeStepActive(p) || p.GetPlayerController()!==c) {
             if (runners.has(slot)) drop(slot);
             continue;
         }
@@ -20746,7 +20070,7 @@ function vh_stepPlayers_7(list,t){
         if (!c.IsConnected()) continue;
         const slot=c.GetPlayerSlot();
         const p=c.IsControllingBot() ? c.GetControlledBotPawn() : c.GetPlayerPawn();
-        if (!p || !active(p) || p.GetPlayerController()!==c) {
+        if (!p || !zeStepActive(p) || p.GetPlayerController()!==c) {
             if (runners.has(slot)) drop(slot);
             continue;
         }
@@ -20792,7 +20116,7 @@ function vh_stepPlayers_9(list,t){
         if (!c.IsConnected()) continue;
         const slot=c.GetPlayerSlot();
         const p=c.IsControllingBot() ? c.GetControlledBotPawn() : c.GetPlayerPawn();
-        if (!p || !active(p) || p.GetPlayerController()!==c) {
+        if (!p || !zeStepActive(p) || p.GetPlayerController()!==c) {
             if (runners.has(slot)) drop(slot);
             continue;
         }
@@ -21435,7 +20759,7 @@ function paintRunner(s,t,v,terrain) {
     // The entity can stay valid while the client rebuilds its Panorama tree.
     // Replay only current values. Keep old overrides so removed digits still clear.
     const replay=s.hudSync===undefined || t>=s.hudSync;
-    if(!replay && t<s.nextHud && s.displayedSpeed===value)return;
+    if(!replay && t+1e-7<s.nextHud)return;
     const slot=s.slot;
     const layout=hud;
     const old=displays.get(slot) ?? new Map();
@@ -21461,8 +20785,7 @@ function paintRunner(s,t,v,terrain) {
             set(id+(n-1-i),ch ? "G"+(signs[ch] || ch) : undefined);
         }
     }
-    // Both speed counters share one 32 Hz display sample. Keep the
-    // existing cadence for clock and status, and only change dirty glyphs.
+    // Keep the 32 Hz meter and per-tick travel above independent of UI publication.
     set("VhRun","Live");
     if(replay || (parkour && s.zeActive?value!==s.displayedSpeed || !old.has("Speed5") || !old.has("Aim5"):old.has("Speed5") || old.has("Aim5"))){
         const digits=parkour && s.zeActive?value+"u":"";
@@ -21470,10 +20793,10 @@ function paintRunner(s,t,v,terrain) {
         readout("Aim",6,digits);
         s.displayedSpeed=value;
     }
-    if(!replay && t<s.nextHud)return;
-    // Spread the second timer refresh after synchronized spawns. Do not
-    // delay the first render, any forced state change or 32 Hz speed samples.
-    s.nextHud=t+(s.nextHud===0 ? .05*(1+(slot*37%64))/64 : .05);
+    // Phase by slot, never queue missed frames. nextHud=0 and layout
+    // resync still publish immediately, including a team permission change.
+    const phase=(slot*37%64)/64;
+    s.nextHud=(Math.floor((t+1e-7)*HUD_HZ-phase)+1+phase)/HUD_HZ;
     if(replay)s.syncSpeech=true;
     const result=s.result;
     const show=!!result && t<result.until && !s.lap.locked;
@@ -21495,7 +20818,10 @@ function paintRunner(s,t,v,terrain) {
     if(result && t>=result.until)s.result=undefined;
     set("Notice",show && result?.medal ? result.medal : undefined);
     readout("Clock",10,clock(s.start===null ? 0 : s.finish===null ? t-s.start : elapsedMs(s.finish-s.start)/1000));
-    readout("Split",10,s.split);
+    if(replay || s.drawnSplit!==s.split || (s.split && !old.has("Split9"))){
+        readout("Split",10,s.split);
+        s.drawnSplit=s.split;
+    }
     set("Stance",s.m.sliding || s.m.duck || crouched(s.p) || s.p.IsDucking() ? "Low" : undefined);
     set("Aim",t<s.m.feedback ? (s.m.perfect ? "Perfect" : "Hop") : undefined);
     set("Split",s.split[0]==="-" ? "Ahead" : undefined);
@@ -22322,6 +21648,5 @@ function sewerJump(z,s,t,pos,prev){
     return true;
 }
 return {events:vhEvents,inputs:vhInputs,update,readySlot,beginRoom,showTransfer,revealRoom(t){showTransfer(3,t);roomFade=t+1.30;},inRoom:()=>roomStage===1,phase:()=>exitPhase||0,
-status(){return "room="+roomStage+" running="+running+" runners="+runners.size+" display="+!!hud?.IsValid()+" livePanels="+[...displays.values()].filter(v=>v.has("VhRun")).length;},
 endViews,hideMotion(){endViews();for(const slot of [...displays.keys()])clearDisplay(slot);},enableSettings(){if(parkour && running)applySettings();},dispose(){try{stop();}finally{cache?.Release();cache=undefined;}}};
 }

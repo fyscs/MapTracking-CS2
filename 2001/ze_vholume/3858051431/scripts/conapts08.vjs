@@ -15,7 +15,7 @@ const BANK_MAX=1000/U, ACC=10000/U, GROUND_DECAY=.8;
 /** @typedef {{x:number,y:number,z:number}} Vec */
 /** @typedef {{p:CSPlayerPawn,slot:number,m:ReturnType<typeof motion>,start:number|null,
  * controller:Controller|undefined,waitJump:boolean,waitDuck:boolean,useHeld:boolean,pickupPending:boolean,finish:number|null,ready:boolean,split:string,splitUntil:number,passed:Set<string>,
- * syncSpeech?:boolean,speechRetry?:number,recallAt?:number,caption?:string,result?:{ms:number,previous:number,best:number,until:number,medal:string},now:number,nextHud:number,openingAt?:number,hudSync?:number,hudRetry?:number,displayedSpeed?:number,speedMeter?:{start:number,next:number,path:number,mean:number,still:boolean,value:number},travel?:{at:Vec,t:number,xy:number,z:number,value:number,low:boolean,air:boolean},lap:ReturnType<typeof lapState>,fx:ReturnType<typeof feedback>}} Runner */
+ * syncSpeech?:boolean,speechRetry?:number,recallAt?:number,caption?:string,result?:{ms:number,previous:number,best:number,until:number,medal:string},now:number,nextHud:number,openingAt?:number,hudSync?:number,hudRetry?:number,displayedSpeed?:number,drawnSplit?:string,speedMeter?:{start:number,next:number,path:number,mean:number,still:boolean,value:number},travel?:{at:Vec,t:number,xy:number,z:number,value:number,low:boolean,air:boolean},lap:ReturnType<typeof lapState>,fx:ReturnType<typeof feedback>}} Runner */
 /** @type {Map<number,Runner>} */
 const runners = new Map();
 /** @type {Map<number,Map<string,number>>} */
@@ -552,7 +552,7 @@ function motion() {
         stored:/** @type {WallContact|null} */(null),storedAt:-100,wallAt:-1,cornerAt:-1,frontFloor:false,frontBands:-100,
         sideLand:false,wallLost:/** @type {WallContact|null} */(null),lostAt:-100,
         floorGrip:/** @type {{pos:Vec,n:Vec}|null} */(null),
-        kick:-100,kickSide:0,regrab:0,slideDir:{x:0,y:0,z:0},slideSpeed:0,paidFrom:/** @type {Vec|null} */(null),jetAdd:0,jetLimit:0,slideAt:-100,slideLift:-100,slideEnd:-100,slideTarget:0,slideExtra:0,slidePeak:0,edgeUntil:-100,lipSpeed:0,lipCheck:false,dropUntil:-100,airCredit:0,paidFloor:false,coast:/** @type {Vec|null} */(null),
+        kick:-100,regrab:0,slideDir:{x:0,y:0,z:0},slideSpeed:0,paidFrom:/** @type {Vec|null} */(null),jetAdd:0,jetLimit:0,slideAt:-100,slideLift:-100,slideEnd:-100,slideTarget:0,slideExtra:0,slidePeak:0,edgeUntil:-100,lipSpeed:0,lipCheck:false,dropUntil:-100,airCredit:0,paidFloor:false,coast:/** @type {Vec|null} */(null),
         entry:/** @type {{at:number,pos:Vec,dir:Vec,speed:number}|null} */(null),
         yaw:NaN,straightW:false,landRun:false,paidRun:-1,rawRun:-1,cruise:0,turning:false,reverse:false,axis:0,axisAt:-100,brakeDir:{x:0,y:0,z:0},keys:{x:0,y:0,z:0},
         bank:0,protect:-100,slowSince:-1,landUntil:-100,keepUntil:-100,wallUntil:-100,wallStored:0,
@@ -630,6 +630,7 @@ function clock(seconds) {
     const ms = clamp(Math.round(seconds*1000),0,59999999);
     return Math.floor(ms/60000)+":"+String(Math.floor(ms/1000)%60).padStart(2,"0")+":"+String(ms%1000).padStart(3,"0");
 }
+const HUD_HZ=12;
 /** @type {Record<string,string>} */
 const signs = {":":"colon", ".":"dot", "-":"minus", "+":"plus"};
 // Display only. Sum each XY step (including bends), never feed filtered
@@ -703,7 +704,7 @@ function paintRunner(s,t,v,terrain) {
     // The entity can stay valid while the client rebuilds its Panorama tree.
     // Replay only current values. Keep old overrides so removed digits still clear.
     const replay=s.hudSync===undefined || t>=s.hudSync;
-    if(!replay && t<s.nextHud && s.displayedSpeed===value)return;
+    if(!replay && t+1e-7<s.nextHud)return;
     const slot=s.slot;
     const layout=hud;
     const old=displays.get(slot) ?? new Map();
@@ -729,8 +730,7 @@ function paintRunner(s,t,v,terrain) {
             set(id+(n-1-i),ch ? "G"+(signs[ch] || ch) : undefined);
         }
     }
-    // Both speed counters share one 32 Hz display sample. Keep the
-    // existing cadence for clock and status, and only change dirty glyphs.
+    // Keep the 32 Hz meter and per-tick travel above independent of UI publication.
     set("VhRun","Live");
     if(replay || value!==s.displayedSpeed || !old.has("Speed5") || !old.has("Aim5")){
         const digits=value+"u";
@@ -738,10 +738,10 @@ function paintRunner(s,t,v,terrain) {
         readout("Aim",6,digits);
         s.displayedSpeed=value;
     }
-    if(!replay && t<s.nextHud)return;
-    // Spread the second timer refresh after synchronized spawns. Do not
-    // delay the first render, any forced state change or 32 Hz speed samples.
-    s.nextHud=t+(s.nextHud===0 ? .05*(1+(slot*37%64))/64 : .05);
+    // Phase by slot, never queue missed frames. nextHud=0 and layout
+    // resync still publish immediately, including a team permission change.
+    const phase=(slot*37%64)/64;
+    s.nextHud=(Math.floor((t+1e-7)*HUD_HZ-phase)+1+phase)/HUD_HZ;
     if(replay)s.syncSpeech=true;
     const result=s.result;
     const show=!!result && t<result.until && !s.lap.locked;
@@ -763,7 +763,10 @@ function paintRunner(s,t,v,terrain) {
     if(result && t>=result.until)s.result=undefined;
     set("Notice",show && result?.medal ? result.medal : undefined);
     readout("Clock",10,clock(s.start===null ? 0 : s.finish===null ? t-s.start : elapsedMs(s.finish-s.start)/1000));
-    readout("Split",10,s.split);
+    if(replay || s.drawnSplit!==s.split || (s.split && !old.has("Split9"))){
+        readout("Split",10,s.split);
+        s.drawnSplit=s.split;
+    }
     set("Stance",s.m.sliding || s.m.duck || crouched(s.p) || s.p.IsDucking() ? "Low" : undefined);
     set("Aim",t<s.m.feedback ? (s.m.perfect ? "Perfect" : "Hop") : undefined);
     set("Split",s.split[0]==="-" ? "Ahead" : undefined);
@@ -1275,7 +1278,6 @@ function kickWall(s,w,dir,t,projected=false,tracking=false) {
     leaveWall(m,n,t);
     m.buffer=-100;m.stored=null;
     m.lastJump=m.kick=t;
-    m.kickSide=dot({x:Math.sin(yaw),y:-Math.cos(yaw)},n);
     sound(s,"jump");
     const lift=repeat ? Math.min(0,s.p.GetAbsVelocity().z) : 750/U;
     return along(out,w.climb ? 1400/U : Math.max(w.speed,WALL+m.bank),lift);
@@ -4330,30 +4332,6 @@ Instance.OnPlayerLand(({player})=>{
         if(!s.m.wall?.climb)landing(s.m,now);
     }
 });
-for (const name of ["VH_Start","VH_Reset","VH_Split","VH_Finish"]) {
-    Instance.OnScriptInput(name,({activator,caller})=>{
-        const s=forPawn(activator);
-        if (!s) return;
-        const t=Instance.GetGameTime();
-        s.nextHud=0;
-        if(s.lap.completed)return;
-        if (name==="VH_Start" || name==="VH_Reset") {
-            s.lap=lapState();s.result=undefined;
-            s.ready=name==="VH_Reset";
-            s.start=s.ready ? null : t;
-            s.finish=null;
-            s.split="";
-            s.splitUntil=0;
-            s.passed.clear();
-            silence(s);s.m=motion();
-            return;
-        }
-        const key=name==="VH_Finish" ? "finish" : caller?.GetEntityName();
-        // Splits may be named by Hammer. Route completion comes only from
-        // the actual finish volume. Only visited gates have splits.
-        if(key && key!=="finish" && !checkpoints.some(z=>z.cp===key))record(s,t,key);
-    });
-}
 Instance.OnModifyPlayerDamage(({player,damageTypes})=>{
     if ((damageTypes & CSDamageTypes.FALL) && active(player)) return {abort:true};
 });
@@ -5195,9 +5173,8 @@ const waves={"step":16,"land":6,"wall":8,"climb":8,"jump":8,"vault":4,"slide":5,
 /** @type {ReturnType<typeof Instance.Precache>} */
 let cache;
 let running=false,bootTimeout=Infinity;
-// Hammer RunScriptInput on the map's single point_script. The race,
-// recovery, dialogue and the world soundscape have their own lifetime.
-let parkour=true;
+// Per-player ZE eligibility belongs to the host. No global input override.
+const parkour=true;
 /** @typedef {{name:string,target:number,prior:number}} Setting */
 /** @type {Setting[]} */
 let changedSettings=[];
@@ -5250,10 +5227,9 @@ function applySettings(){
 }
 // Preserve ownership without recapturing our own values or toggling
 // replicated settings during a Tools script reload.
-function controlsSnapshot(){return {enabled:parkour,changes:changedSettings.slice()};}
+function controlsSnapshot(){return {changes:changedSettings.slice()};}
 /** @param {ReturnType<typeof controlsSnapshot>|undefined} saved */
 function restoreControls(saved){
-    parkour=saved?.enabled??true;
     changedSettings=saved?.changes??[];
 }
 /** @param {Runner} s @param {number} t */
@@ -5278,26 +5254,6 @@ function retireMotion(s,t){
     l.boost=l.conserve=l.launch=0;
     s.m=motion();s.nextHud=0;s.speedMeter=undefined;
 }
-/** @param {boolean} enable */
-function changeParkour(enable){
-    if(parkour===enable)return;
-    parkour=enable;
-    if(!running)return;
-    if(enable)applySettings();
-    else releaseSettings();
-    const t=Instance.GetGameTime();
-    for(const s of runners.values()){
-        if(!enable){
-            retireMotion(s,t);
-        }else if(active(s.p)){
-            s.m=motion();s.nextHud=0;s.speedMeter=undefined;
-            s.waitJump=s.p.IsInputPressed(CSInputs.JUMP);
-            s.waitDuck=s.p.IsInputPressed(CSInputs.DUCK);
-        }
-    }
-}
-Instance.OnScriptInput("VH_ParkourOn",()=>changeParkour(true));
-Instance.OnScriptInput("VH_ParkourOff",()=>changeParkour(false));
 /** @param {Runner} s @param {number} t */
 function nativeStep(s,t){
     const p=s.p;
@@ -5313,7 +5269,6 @@ function stop(transfer=false){
     if(!transfer)resetRoom(Instance.GetGameTime());
     if(!transfer){
         releaseSettings();
-        if(running)parkour=true;
     }
     if (!running) return;
     running=false;ended=true;clearNotice();paintNotice();resetCollectibles();resetAll();
@@ -5766,26 +5721,20 @@ Instance.OnRoundStart(()=>{
 });
 
 function viewLeaving(){return !!exitPhase;}
-// V2.1. Position only. The player controls all three eye angles.
-// Small eye-local offsets in HU. Clip in-engine on the path from eyes to camera.
+// Keep the personal camera at the native eye position to hide the viewmodel.
+// The engine follows the eyes. Never drive offsets or angles from movement.
 const viewOff = /** @type {Map<number, Controller>} */ (new Map());
-const views = /** @type {Map<Runner, ReturnType<typeof viewState>>} */ (new Map());
+/** @typedef {{owned?:import("cs_script/point_script").CustomPlayerCamera,blocked:boolean,warpUntil:number,due:number}} ViewBinding */
+const views = /** @type {Map<Runner, ViewBinding>} */ (new Map());
 let viewFaultLogged=false;
-/** @param {Runner} s @param {number} t */
-function viewState(s,t){
-    return {glide:false,vy:0,vz:0,
-        m:s.m, t, due:t, phase:0, fall:0, impact:0, impactAt:-10, quiet:0, warpUntil:-1,
-        x:0,y:0,z:0, sentX:0,sentY:0,sentZ:0, blocked:false,
-        owned:/** @type {import("cs_script/point_script").CustomPlayerCamera|undefined} */(undefined)};
-}
 /** @param {unknown} e */
 function viewFault(e){
     if(!viewFaultLogged){
         viewFaultLogged=true;
-        Console.Log("[VH] Player camera V2.1 unavailable: "+String(e));
+        Console.Log("[VH] Viewmodel hiding unavailable: "+String(e));
     }
 }
-/** @param {ReturnType<typeof viewState>} f */
+/** @param {ViewBinding} f */
 function releaseView(f){
     const cam=f.owned;
     if(!cam)return;
@@ -5807,140 +5756,48 @@ function endViews(){
 }
 Instance.OnPlayerChat?.(({player,text})=>{
     if(!player)return;
-    const match=/^!?vhcam(?: (on|off|status))?$/i.exec(text.trim());
+    const match=/^!?vhcam(?: (on|off))?$/i.exec(text.trim());
     if(!match)return;
     const slot=player.GetPlayerSlot(),s=runners.get(slot),key=match[1]?.toLowerCase();
     const off=viewOff.get(slot)===player;
     const own=s && s.p.GetPlayerController()===player?s:undefined;
     const f=own?views.get(own):undefined;
-    if(key==="status"){
-        Console.Log("[VH cam2.1] slot "+slot+(off?" off":f?.blocked?" unavailable":f?.owned?" following (position only)":" waiting"));
-        return;
-    }
     const disable=key==="off" || (!key && !off);
     if(disable)viewOff.set(slot,player);else viewOff.delete(slot);
     if(own && (disable || f?.blocked))endView(own);
-    Console.Log("[VH cam2.1] slot "+slot+(disable?" off":" on"));
 });
 /** @param {Runner} s @param {number} t */
 function raceView(s,t){
     if(s.openingAt!==undefined && t<s.openingAt)return;
-    const p=s.p, m=s.m, c=p.GetPlayerController(), tr=s.travel;
+    const p=s.p,c=p.GetPlayerController();
     if(!c || !parkour || !running || ended || viewLeaving() || curtainState===1 || curtainState===2 || roomStage===1 ||
        c.IsBot?.() || c.IsControllingBot() ||
        viewOff.get(s.slot)===c || typeof CustomCameraMode==="undefined" || !p.GetCustomCamera){
         endView(s);return;
     }
     let f=views.get(s);
-    if(!f){f=viewState(s,t);views.set(s,f);}
-    if(f.blocked)return;
+    if(!f){f={blocked:false,warpUntil:-1,due:t};views.set(s,f);}
+    if(f.blocked || t<f.due)return;
     try{
-        // Reset motion filters across a hitch without dropping a live camera.
-        const reset=f.m!==m || t<f.t || t-f.t>.15;
-        const h=reset?0:t-f.t;
-        if(reset){f.m=m;f.due=t;f.quiet=0;}
-        f.t=t;
-        if(p.IsInputPressed(CSInputs.ATTACK) || p.IsInputPressed(CSInputs.ATTACK2) || p.IsScoped())
-            f.quiet=t+.20;
-        // Center immediately for aim. Keep FOLLOW_POSITION even at zero offset.
-        const center=reset || t<f.quiet || s.lap.locked || t<s.lap.until || !tr || tr.t!==t;
-        if(center){
-            f.x=f.y=f.z=f.fall=f.impact=f.phase=0;
-            f.impactAt=-10;f.glide=false;f.vy=f.vz=0;
-        }
-        let x=0,y=0,z=0;
-        const pace=clamp((tr?.value ?? 0)/1300,0,1);
-        if(!center && h>0){
-            if(m.air && !m.wall && !m.mantle){
-                f.fall=Math.max(0,-(tr?.z ?? 0));
-            }else{
-                if(f.fall>155 && !m.wall && !m.mantle && !m.sliding && t-m.lastJump>.10){
-                    f.impact=clamp((f.fall-155)/390,0,1);f.impactAt=t;
-                }
-                f.fall=0;
-            }
-            if(m.mantle){
-                const a=clamp((t-m.mantle.start)/Math.max(.08,m.mantle.duration),0,1);
-                const arc=Math.sin(Math.PI*a);
-                x=.85*arc;z=.95*arc-.38*Math.sin(2*Math.PI*a);
-            }else if(m.wall){
-                if(m.wall.climb){x=.55;z=.85;}
-                else{
-                    // Local wall side comes from physical travel, not free look.
-                    const n=m.wall.n,d=m.wall.track;
-                    const side=Math.sign(d ? d.y*n.x-d.x*n.y : Math.sin(m.yaw)*n.x-Math.cos(m.yaw)*n.y);
-                    y=1.85*side;
-                    z=-.85;
-                }
-            }else if(m.sliding){
-                x=.70*pace;z=-1.5*pace;
-            }else if(t-m.kick>=0 && t-m.kick<.21){
-                const pulse=Math.sin(Math.PI*(t-m.kick)/.21);
-                x=-.65*pulse;y=-1.35*m.kickSide*pulse;z=.72*pulse;
-            }else if(!m.air && !m.duck && pace>.18){
-                const side=Number(p.IsInputPressed(CSInputs.LEFT))-Number(p.IsInputPressed(CSInputs.RIGHT));
-                y=.72*side*pace;
-                const run=clamp((pace-.48)/.52,0,1);
-                f.phase=(f.phase+h*run*2.45)%1;
-                z=.30*run*Math.sin(f.phase*2*Math.PI);
-            }
-            const a=(t-f.impactAt)/.26;
-            if(a>=0 && a<1 && !m.wall && !m.mantle && !m.sliding && !m.air)
-                z-=1.8*f.impact*Math.sin(Math.PI*2*a)*(1-a);
-            if(!Number.isFinite(x+y+z)){endView(s);return;}
-            // Integrate every valid tick. Publish bounded deltas only, at most 32 Hz.
-            const k=1-Math.exp(-h*(m.mantle?32:21));
-            f.x+=(x-f.x)*k;
-            // Exact critical damping in eye space, with no overshoot on a
-            // wall swap. Give active kick/vault/landing cues their own curves.
-            const riding=m.wall && !m.wall.climb && !m.mantle;
-            if(riding || (f.glide && !x && !y && !z && !m.sliding && t-m.kick>=.21)){
-                const rate=28,decay=Math.exp(-rate*h);
-                const dy=f.y-y,dz=f.z-z;
-                const by=rate*dy+clamp(f.vy,Math.min(0,-rate*dy),Math.max(0,-rate*dy));
-                const bz=rate*dz+clamp(f.vz,Math.min(0,-rate*dz),Math.max(0,-rate*dz));
-                f.y=y+(dy+by*h)*decay;
-                f.z=z+(dz+bz*h)*decay;
-                f.vy=(by-rate*(dy+by*h))*decay;
-                f.vz=(bz-rate*(dz+bz*h))*decay;
-                f.glide=true;
-            }else{
-                f.glide=false;f.vy=f.vz=0;
-                f.y+=(y-f.y)*k;f.z+=(z-f.z)*k;
-            }
-        }
-        const centered=Math.abs(f.x)+Math.abs(f.y)+Math.abs(f.z)<.035;
-        if(centered){f.x=f.y=f.z=f.vy=f.vz=0;f.glide=false;}
-        const sentCentered=f.sentX===0 && f.sentY===0 && f.sentZ===0;
-        if(t+1e-6<f.due && !(center && !sentCentered))return;
-        // Spread the first follow-up only. Preserve every integration tick,
-        // the 32 Hz steady interval and immediate aim/warp handling.
-        if((!f.owned || reset || center && !sentCentered) && framePlayers && framePlayers.length>1){
-            const phase=(s.slot&3)*.25;
-            f.due=(Math.floor(t*32-phase+.000032)+1+phase)/32;
-        }else f.due=t+1/32;
-        // The engine can replace or disable our camera on a scripted teleport.
-        // Reacquire only a disabled handle, once, within that relocation window.
+        // A scripted recall can disable or replace our own handle. Only in
+        // its short recovery window may we rebind a disabled camera.
         const warp=!!f.owned && t<=f.warpUntil;
+        f.due=t+(warp?1/32:1/8);
         const cam=warp?p.GetCustomCamera():f.owned || p.GetCustomCamera();
         if(!cam || !cam.IsValid() || cam.GetPlayer()!==p){
-            if(warp)return;
-            endView(s);return;
+            if(!warp)endView(s);
+            return;
         }
         const mode=cam.GetMode();
-        if(warp && mode===CustomCameraMode.DISABLED){
-            f.owned=undefined;f.warpUntil=-1;
-        }else if(cam!==f.owned && mode!==CustomCameraMode.DISABLED ||
-            mode!==(f.owned?CustomCameraMode.FOLLOW_POSITION:CustomCameraMode.DISABLED)){
-            // Yield to a different camera owner until the next spawn or manual opt-in.
+        if(cam===f.owned && mode===CustomCameraMode.FOLLOW_POSITION)return;
+        if(mode!==CustomCameraMode.DISABLED || (f.owned && !warp)){
+            // Another system took control. Wait for respawn or manual opt-in.
             f.owned=undefined;f.blocked=true;return;
         }
-        if(f.owned && (centered?sentCentered:
-            Math.abs(f.x-f.sentX)+Math.abs(f.y-f.sentY)+Math.abs(f.z-f.sentZ)<.025))return;
-        cam.SetFollowConfig({followEntity:p,followEyes:true,cameraOffset:{x:f.x,y:f.y,z:f.z},
-            clipCameraOffset:true,cameraOffsetReturnStrength:.45});
-        if(!f.owned){f.owned=cam;cam.SetMode(CustomCameraMode.FOLLOW_POSITION);}
-        f.sentX=f.x;f.sentY=f.y;f.sentZ=f.z;
+        f.warpUntil=-1;
+        cam.SetFollowConfig({followEntity:p,followEyes:true,cameraOffset:{x:0,y:0,z:0}});
+        f.owned=cam;
+        cam.SetMode(CustomCameraMode.FOLLOW_POSITION);
     }catch(e){releaseView(f);f.blocked=true;viewFault(e);}
 }
 
@@ -6053,22 +5910,3 @@ function contactSound(s){
     }
     return "";
 }
-Instance.OnScriptInput("Report",()=>{
- /** @param {string} x */
- const log=x=>Console.Log("[CON08] "+x);
- log("map="+Instance.GetMapName()+" runners="+runners.size+" hud="+!!hud+" template="+Entities.FindByName("con08_runner_sound_template").length);
- for(const r of runners.values())log("slot="+r.slot+" pos="+JSON.stringify(r.p.GetAbsOrigin())+" gate="+r.lap.gate+
-    " Live="+(displays.get(r.slot)?.get("VhRun")==="Live")+" glyphs="+(displays.get(r.slot)?.size??0)+
-    " nextSync="+(r.hudSync??-1)+" retry="+(r.hudRetry??0));
- let valid=0,total=0;
- for(const cp of checkpoints){
-  let ok=0;
-  for(const [x,y,z] of cp.points){
-   const q=Instance.TraceBox({start:{x,y,z},end:{x,y,z:z-12},mins:{x:-16,y:-16,z:0},maxs:{x:16,y:16,z:72},ignorePlayers:true});
-   if(!q.startedInSolid&&q.didHit&&q.normal.z>=.7)ok++;
-  }
-  total+=ok;
-  if(ok)valid++;else log("blocked "+cp.cp);
- }
- log("respawn="+valid+"/"+checkpoints.length+" validSlots="+total);
-});
