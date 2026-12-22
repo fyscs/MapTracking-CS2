@@ -3,6 +3,7 @@
 <!-- xml reconstructed from compiled AST -->
 <root>
     <styles>
+        <include src="s2r://panorama/styles/custom_game/rogue_buff.vcss" />
         <include src="s2r://panorama/styles/custom_game/rogue_gold.vcss" />
         <include src="s2r://panorama/styles/custom_game/white_screen.vcss" />
     </styles>
@@ -20,6 +21,78 @@
                 <Button id="rg_draw_btn" class="RgBtn">
                     <Label class="RgBtnLabel" text="抽 取" />
                 </Button>
+            </Panel>
+        </Panel>
+        <Panel id="rg_pick" class="RbPick RgPick" hittest="false">
+            <Panel class="RbPickDim" hittest="false" />
+            <Panel class="RbPickBox" hittest="false">
+                <Panel class="RbPickTopOrn" hittest="false">
+                    <Panel class="RbPickTopLine" hittest="false" />
+                    <Label class="RbPickTopDot" text="◆" />
+                    <Panel class="RbPickTopLine" hittest="false" />
+                </Panel>
+                <Label class="RbPickTitle" text="金色词条" />
+                <Label class="RbPickSub" text="点击卡牌领取 · 词条模式无可刷新 · 疯狂模式可刷新 2 次" />
+                <Panel class="RbPickCards" hittest="false">
+                    <Button id="rg_pick_1" class="RbPickCard P1 gold">
+                        <Panel class="RbPickBand" hittest="false" />
+                        <Panel class="RbPickCrystal" hittest="false">
+                            <Panel class="RbPickFx RbPickFxA" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxB" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxC" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxD" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxR1" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxR2" hittest="false" />
+                            <Panel class="RbPickFx RbPickFxR3" hittest="false" />
+                        </Panel>
+                        <Panel class="RbPickRar" hittest="false">
+                            <Label class="RbPickPip RbPickPip1" text="◆" />
+                            <Label class="RbPickPip RbPickPip2" text="◆" />
+                            <Label class="RbPickPip RbPickPip3" text="◆" />
+                        </Panel>
+                        <Label class="RbPickNo" text="G" />
+                        <Label class="RbPickGlyph" text="◆" />
+                        <Panel class="RbPickBody" hittest="false">
+                            <Label class="RbPickKind" text="{s:Kind}" />
+                            <Label class="RbPickName" text="{s:Name}" />
+                            <Panel class="RbPickOrn" hittest="false">
+                                <Panel class="RbPickOrnLine" hittest="false" />
+                                <Label class="RbPickOrnDot" text="◆" />
+                                <Panel class="RbPickOrnLine" hittest="false" />
+                            </Panel>
+                            <Label class="RbPickDesc" text="{s:Desc}" />
+                        </Panel>
+                        <Label class="RbPickHint" text="点 击 领 取" />
+                        <Panel class="RbPickGlow" hittest="false">
+                            <Panel class="RbPickGlowEdge E_T" hittest="false" />
+                            <Panel class="RbPickGlowEdge E_B" hittest="false" />
+                            <Panel class="RbPickGlowEdge E_L" hittest="false" />
+                            <Panel class="RbPickGlowEdge E_R" hittest="false" />
+                            <Panel class="RbPickSpark S_T" hittest="false" />
+                            <Panel class="RbPickSpark S_R" hittest="false" />
+                            <Panel class="RbPickSpark S_B" hittest="false" />
+                            <Panel class="RbPickSpark S_L" hittest="false" />
+                        </Panel>
+                        <Panel class="RbPickShards" hittest="false">
+                            <Panel class="RbPickShard RbPickS1" hittest="false" />
+                            <Panel class="RbPickShard RbPickS2" hittest="false" />
+                            <Panel class="RbPickShard RbPickS3" hittest="false" />
+                            <Panel class="RbPickShard RbPickS4" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK1" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK2" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK3" hittest="false" />
+                            <Panel class="RbPickCrack RbPickK4" hittest="false" />
+                        </Panel>
+                    </Button>
+                </Panel>
+                <Panel class="RbPickActions" hittest="false">
+                    <Button id="rg_grefresh_btn" class="RbRefreshBtn">
+                        <Label class="RbRefreshLabel" text="{s:RefreshLabel}" />
+                    </Button>
+                    <Button id="rg_gclose_btn" class="RbCloseBtn">
+                        <Label class="RbCloseLabel" text="收起（离开再按金色按钮可重开）" />
+                    </Button>
+                </Panel>
             </Panel>
         </Panel>
         <Panel id="rg_list" class="RgList" hittest="false">
@@ -51,6 +124,245 @@
         <Panel id="rg_broadcast" class="RgBroadcast" hittest="false">
             <Panel class="RgBcBox" hittest="false">
                 <Label class="RgBcText" text="{s:Text}" />
+            </Panel>
+        </Panel>
+        <Panel id="rg_panel" class="RgPanel" hittest="false">
+            <Label class="RgPanelTitle" text="词条 · 点击生效" />
+            <Label class="RgPanelHint" text="按住 TAB 显示 · 点击词条生效 · 松开 TAB 关闭" />
+            <Label class="RgPanelSec Gold" text="金色词条" />
+            <Panel class="RgPanelCols RgPanelColsGold" hittest="false">
+                <Panel class="RgPanelCol RgPanelCol2" hittest="false">
+                    <Button id="rgp_g_ammo" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="无限子弹" />
+                    </Button>
+                    <Button id="rgp_g_crit" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="完美暴击" />
+                    </Button>
+                    <Button id="rgp_g_nade" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="手雷补给2级" />
+                    </Button>
+                    <Button id="rgp_g_speed" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="疾风" />
+                    </Button>
+                    <Button id="rgp_g_awp" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="玻璃大炮" />
+                    </Button>
+                    <Button id="rgp_g_r8" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="67连射" />
+                    </Button>
+                    <Button id="rgp_g_nuke" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="核弹手雷" />
+                    </Button>
+                    <Button id="rgp_g_tank" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="超级血牛" />
+                    </Button>
+                </Panel>
+                <Panel class="RgPanelCol RgPanelCol2" hittest="false">
+                    <Button id="rgp_g_katana" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="赛博武士刀" />
+                    </Button>
+                    <Button id="rgp_g_z_king" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="不灭尸王" />
+                    </Button>
+                    <Button id="rgp_g_z_hp" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="不朽尸躯" />
+                    </Button>
+                    <Button id="rgp_g_z_frenzy" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="增幅狂暴" />
+                    </Button>
+                    <Button id="rgp_g_z_jump" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="三段跳" />
+                    </Button>
+                    <Button id="rgp_g_z_chick" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="自爆小鸡" />
+                    </Button>
+                    <Button id="rgp_g_z_shadow" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="暗影芭比" />
+                    </Button>
+                    <Button id="rgp_g_z_thorns" class="RgPanelBtn Gold">
+                        <Label class="RgPanelBtnLabel" text="荆棘护甲" />
+                    </Button>
+                </Panel>
+            </Panel>
+            <Label class="RgPanelSec Normal" text="普通词条" />
+            <Panel class="RgPanelCols RgPanelColsNormal" hittest="false">
+                <Panel class="RgPanelCol RgPanelCol3" hittest="false">
+                    <Button id="rgp_ammo1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="子弹恢复1级" />
+                    </Button>
+                    <Button id="rgp_ammo2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="子弹恢复2级" />
+                    </Button>
+                    <Button id="rgp_ammo3" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="子弹恢复3级" />
+                    </Button>
+                    <Button id="rgp_spd1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="疾行1级" />
+                    </Button>
+                    <Button id="rgp_spd2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="疾行2级" />
+                    </Button>
+                    <Button id="rgp_spd3" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="疾行3级" />
+                    </Button>
+                    <Button id="rgp_dmg1" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="枪械增伤2级" />
+                    </Button>
+                    <Button id="rgp_crit" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="暴击强化1级" />
+                    </Button>
+                    <Button id="rgp_crit2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="暴击强化2级" />
+                    </Button>
+                    <Button id="rgp_crit3" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="暴击强化3级" />
+                    </Button>
+                    <Button id="rgp_headshot" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="爆头强化" />
+                    </Button>
+                    <Button id="rgp_dr" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="伤害减免1级" />
+                    </Button>
+                    <Button id="rgp_dr2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="伤害减免2级" />
+                    </Button>
+                    <Button id="rgp_regen" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="生命恢复1级" />
+                    </Button>
+                    <Button id="rgp_regen2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="生命恢复2级" />
+                    </Button>
+                    <Button id="rgp_nade" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="手雷补给1级" />
+                    </Button>
+                    <Button id="rgp_decoy" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="电圈雷补给" />
+                    </Button>
+                    <Button id="rgp_nadedmg1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="投掷物增伤1级" />
+                    </Button>
+                    <Button id="rgp_nadedmg2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="投掷物增伤2级" />
+                    </Button>
+                </Panel>
+                <Panel class="RgPanelCol RgPanelCol3" hittest="false">
+                    <Button id="rgp_nadedmg3" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="投掷物增伤3级" />
+                    </Button>
+                    <Button id="rgp_dmg0" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="枪械增伤1级" />
+                    </Button>
+                    <Button id="rgp_wt_rifle1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="步枪专精1级" />
+                    </Button>
+                    <Button id="rgp_wt_rifle2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="步枪专精2级" />
+                    </Button>
+                    <Button id="rgp_wt_rifle3" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="步枪专精3级" />
+                    </Button>
+                    <Button id="rgp_wt_sniper1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="狙击专精1级" />
+                    </Button>
+                    <Button id="rgp_wt_sniper2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="狙击专精2级" />
+                    </Button>
+                    <Button id="rgp_wt_sniper3" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="狙击专精3级" />
+                    </Button>
+                    <Button id="rgp_wt_smg1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="冲锋枪专精1级" />
+                    </Button>
+                    <Button id="rgp_wt_smg2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="冲锋枪专精2级" />
+                    </Button>
+                    <Button id="rgp_wt_smg3" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="冲锋枪专精3级" />
+                    </Button>
+                    <Button id="rgp_wt_shotgun1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="霰弹专精1级" />
+                    </Button>
+                    <Button id="rgp_wt_shotgun2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="霰弹专精2级" />
+                    </Button>
+                    <Button id="rgp_wt_shotgun3" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="霰弹专精3级" />
+                    </Button>
+                    <Button id="rgp_wt_pistol1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="手枪专精1级" />
+                    </Button>
+                    <Button id="rgp_wt_pistol2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="手枪专精2级" />
+                    </Button>
+                    <Button id="rgp_wt_pistol3" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="手枪专精3级" />
+                    </Button>
+                    <Button id="rgp_wt_mg1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="机枪专精1级" />
+                    </Button>
+                    <Button id="rgp_wt_mg2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="机枪专精2级" />
+                    </Button>
+                </Panel>
+                <Panel class="RgPanelCol RgPanelCol3" hittest="false">
+                    <Button id="rgp_wt_mg3" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="机枪专精3级" />
+                    </Button>
+                    <Button id="rgp_jetpack" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="喷气背包" />
+                    </Button>
+                    <Button id="rgp_late_adv" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="后发优势" />
+                    </Button>
+                    <Button id="rgp_z_dr1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="僵尸减伤1级" />
+                    </Button>
+                    <Button id="rgp_z_speed1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="僵尸疾行1级" />
+                    </Button>
+                    <Button id="rgp_z_regen1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="僵尸生命恢复1级" />
+                    </Button>
+                    <Button id="rgp_z_armor1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="僵尸护甲恢复1级" />
+                    </Button>
+                    <Button id="rgp_z_hp1" class="RgPanelBtn Common">
+                        <Label class="RgPanelBtnLabel" text="僵尸生命上限1级" />
+                    </Button>
+                    <Button id="rgp_z_speed2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="僵尸疾行2级" />
+                    </Button>
+                    <Button id="rgp_z_regen2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="僵尸生命上限2级" />
+                    </Button>
+                    <Button id="rgp_z_heal1" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="僵尸生命恢复2级" />
+                    </Button>
+                    <Button id="rgp_z_armor2" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="僵尸护甲恢复2级" />
+                    </Button>
+                    <Button id="rgp_z_tough" class="RgPanelBtn Rare">
+                        <Label class="RgPanelBtnLabel" text="僵尸减伤2级" />
+                    </Button>
+                    <Button id="rgp_z_speed3" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="僵尸疾行3级" />
+                    </Button>
+                    <Button id="rgp_z_regen3" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="僵尸生命恢复3级" />
+                    </Button>
+                    <Button id="rgp_z_jump" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="二段跳" />
+                    </Button>
+                    <Button id="rgp_z_iron" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="僵尸减伤3级" />
+                    </Button>
+                    <Button id="rgp_z_immune" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="词条免疫" />
+                    </Button>
+                    <Button id="rgp_z_late_adv" class="RgPanelBtn Epic">
+                        <Label class="RgPanelBtnLabel" text="后发优势" />
+                    </Button>
+                </Panel>
             </Panel>
         </Panel>
     </Panel>
