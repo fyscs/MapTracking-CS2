@@ -97,7 +97,7 @@
     "vscripts": "",
     "targetname": "",
     "classname": "trigger_push",
-    "origin": "-1136.000000 7840.000000 -8000.000000",
+    "origin": "-1136.000000 8203.000000 -8000.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "10",
@@ -5312,7 +5312,15 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]Kong_push_",
+        "target": "[PR#]Kong_push_14",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Kong_push_15",
         "input": "Enable",
         "param": "",
         "delay": 0,
@@ -15280,6 +15288,22 @@
         "param": "say \u540E\u671F\u793E\u533A\u542F\u7528\u540E,\u4F1A\u56DE\u9000\u7248\u672C.",
         "delay": 7,
         "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]Kong_push_14",
+        "input": "Disable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]Kong_push_15",
+        "input": "Disable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -63643,6 +63667,52 @@
     "hammerUniqueId": "73749"
   },
   {
+    "triggeronstarttouch": "0",
+    "speed": "600",
+    "pushdir": "0.000000 90.000000 0.000000",
+    "filtername": "",
+    "spawnflags": "1",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "targetname": "[PR#]Kong_push_14",
+    "vscripts": "",
+    "classname": "trigger_push",
+    "origin": "-3584.000000 967.000000 1996.500000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "73751",
+    "model": "maps/ze_exit_this_earths_atomosphere/entities/kong_push_14_73751.vmdl"
+  },
+  {
+    "triggeronstarttouch": "0",
+    "speed": "150",
+    "pushdir": "0.000000 90.000000 0.000000",
+    "filtername": "",
+    "spawnflags": "1",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "targetname": "[PR#]Kong_push_15",
+    "vscripts": "",
+    "classname": "trigger_push",
+    "origin": "-3583.999756 6960.000000 -963.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "73753",
+    "model": "maps/ze_exit_this_earths_atomosphere/entities/kong_push_15_73753.vmdl"
+  },
+  {
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "9.570312 20.064331 20.058594",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -63725,7 +63795,7 @@
     "origin": "-13332.000977 -2911.909912 -13699.999023",
     "angles": "0.000000 180.000046 -179.999954",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73781"
+    "hammerUniqueId": "73785"
   },
   {
     "precomputedsubfrusta": "6",
@@ -63810,7 +63880,7 @@
     "origin": "-13332.000977 -2719.909912 -13699.999023",
     "angles": "0.000000 180.000046 -179.999954",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73783"
+    "hammerUniqueId": "73787"
   },
   {
     "precomputedsubfrusta": "6",
@@ -63895,7 +63965,7 @@
     "origin": "-3584.000000 6064.000000 -2240.000000",
     "angles": "0.000000 90.000000 -90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73785"
+    "hammerUniqueId": "73789"
   },
   {
     "precomputedsubfrusta": "6",
@@ -63980,7 +64050,7 @@
     "origin": "-3584.000000 6064.000000 -1168.000000",
     "angles": "0.000000 90.000000 -90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73787"
+    "hammerUniqueId": "73791"
   },
   {
     "precomputedsubfrusta": "6",
@@ -64065,7 +64135,7 @@
     "origin": "-3584.000000 6064.000000 -2720.000000",
     "angles": "0.000000 90.000000 -90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73789"
+    "hammerUniqueId": "73793"
   },
   {
     "precomputedsubfrusta": "6",
@@ -64150,7 +64220,7 @@
     "origin": "-3584.000000 6064.000000 -1664.000000",
     "angles": "0.000000 90.000000 -90.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73791"
+    "hammerUniqueId": "73795"
   },
   {
     "cpoint7_parent": "0",
@@ -64246,7 +64316,7 @@
     "origin": "10688.000000 -6416.000000 3824.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73794"
+    "hammerUniqueId": "73798"
   },
   {
     "cpoint7_parent": "0",
@@ -64342,7 +64412,7 @@
     "origin": "11248.000000 -5296.000000 4112.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73797"
+    "hammerUniqueId": "73801"
   },
   {
     "cpoint7_parent": "0",
@@ -64438,7 +64508,7 @@
     "origin": "14992.000000 -3584.000000 3824.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73800"
+    "hammerUniqueId": "73804"
   },
   {
     "cpoint7_parent": "0",
@@ -64534,7 +64604,7 @@
     "origin": "128.000000 -13600.000000 2992.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73803"
+    "hammerUniqueId": "73807"
   },
   {
     "cpoint7_parent": "0",
@@ -64630,7 +64700,7 @@
     "origin": "-224.000000 -13984.000000 2800.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73806"
+    "hammerUniqueId": "73810"
   },
   {
     "cpoint7_parent": "0",
@@ -64726,7 +64796,7 @@
     "origin": "1216.000000 -14256.000000 2848.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73809"
+    "hammerUniqueId": "73813"
   },
   {
     "cpoint7_parent": "0",
@@ -64822,7 +64892,7 @@
     "origin": "-10288.000000 -14000.000000 -6928.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73812"
+    "hammerUniqueId": "73816"
   },
   {
     "cpoint7_parent": "0",
@@ -64918,7 +64988,7 @@
     "origin": "-9904.000000 -7760.000000 -5008.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73815"
+    "hammerUniqueId": "73819"
   },
   {
     "cpoint7_parent": "0",
@@ -65014,7 +65084,7 @@
     "origin": "-13248.000000 -15120.000000 -14256.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73818"
+    "hammerUniqueId": "73822"
   },
   {
     "cpoint7_parent": "0",
@@ -65110,7 +65180,7 @@
     "origin": "-11232.000000 -7664.000000 -7056.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73821"
+    "hammerUniqueId": "73825"
   },
   {
     "cpoint7_parent": "0",
@@ -65206,7 +65276,7 @@
     "origin": "-11736.000000 -11240.000000 -6900.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73824"
+    "hammerUniqueId": "73828"
   },
   {
     "precomputedsubfrusta": "6",
@@ -65291,7 +65361,7 @@
     "origin": "5344.000000 -12320.000000 3248.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73826"
+    "hammerUniqueId": "73830"
   },
   {
     "precomputedsubfrusta": "6",
@@ -65376,7 +65446,7 @@
     "origin": "7392.000000 -12768.000000 3248.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73828"
+    "hammerUniqueId": "73832"
   },
   {
     "precomputedsubfrusta": "6",
@@ -65461,7 +65531,7 @@
     "origin": "7392.000000 -13664.000000 3248.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73830"
+    "hammerUniqueId": "73834"
   },
   {
     "precomputedsubfrusta": "6",
@@ -65546,7 +65616,7 @@
     "origin": "5344.000000 -13664.000000 3248.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73832"
+    "hammerUniqueId": "73836"
   },
   {
     "precomputedsubfrusta": "6",
@@ -65631,7 +65701,7 @@
     "origin": "6368.000000 -12768.000000 3248.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73834"
+    "hammerUniqueId": "73838"
   },
   {
     "precomputedsubfrusta": "6",
@@ -65716,7 +65786,7 @@
     "origin": "6368.000000 -12320.000000 3248.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73836"
+    "hammerUniqueId": "73840"
   },
   {
     "precomputedsubfrusta": "6",
@@ -65801,7 +65871,7 @@
     "origin": "6368.000000 -13664.000000 3248.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73838"
+    "hammerUniqueId": "73842"
   },
   {
     "precomputedsubfrusta": "6",
@@ -65886,7 +65956,7 @@
     "origin": "5344.000000 -13216.000000 3248.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73840"
+    "hammerUniqueId": "73844"
   },
   {
     "precomputedsubfrusta": "6",
@@ -65971,7 +66041,7 @@
     "origin": "5344.000000 -12768.000000 3248.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73842"
+    "hammerUniqueId": "73846"
   },
   {
     "precomputedsubfrusta": "6",
@@ -66056,7 +66126,7 @@
     "origin": "7392.000000 -12320.000000 3248.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73844"
+    "hammerUniqueId": "73848"
   },
   {
     "precomputedsubfrusta": "6",
@@ -66141,7 +66211,7 @@
     "origin": "6368.000000 -13216.000000 3248.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73846"
+    "hammerUniqueId": "73850"
   },
   {
     "precomputedsubfrusta": "6",
@@ -66226,7 +66296,7 @@
     "origin": "7392.000000 -13216.000000 3248.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73848"
+    "hammerUniqueId": "73852"
   },
   {
     "MoveSoundMaxTime": "0.000000",
@@ -66273,8 +66343,8 @@
     "origin": "-1984.000000 -6144.000000 -5060.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73850",
-    "model": "maps/ze_exit_this_earths_atomosphere/entities/3_train_73850.vmdl"
+    "hammerUniqueId": "73854",
+    "model": "maps/ze_exit_this_earths_atomosphere/entities/3_train_73854.vmdl"
   },
   {
     "health": "0",
@@ -66343,7 +66413,7 @@
     "origin": "-2028.000000 -6036.000000 -5035.740234",
     "angles": "0.000000 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73856"
+    "hammerUniqueId": "73860"
   },
   {
     "health": "0",
@@ -66412,7 +66482,7 @@
     "origin": "-2092.000000 -6052.000000 -5036.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73857"
+    "hammerUniqueId": "73861"
   },
   {
     "strippered": "1",
@@ -66482,7 +66552,7 @@
     "origin": "-1876.000000 -6100.000000 -5035.740234",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73858"
+    "hammerUniqueId": "73862"
   },
   {
     "health": "0",
@@ -66551,7 +66621,7 @@
     "origin": "-1940.000000 -6036.000000 -5035.740234",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73859"
+    "hammerUniqueId": "73863"
   },
   {
     "filtername": "",
@@ -66600,8 +66670,8 @@
     "origin": "-1892.000000 -6144.000000 -5068.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73860",
-    "model": "maps/ze_exit_this_earths_atomosphere/entities/unnamed_73860.vmdl"
+    "hammerUniqueId": "73864",
+    "model": "maps/ze_exit_this_earths_atomosphere/entities/unnamed_73864.vmdl"
   },
   {
     "filtername": "",
@@ -66648,56 +66718,6 @@
     "targetname": "",
     "classname": "func_door",
     "origin": "-1984.000000 -6144.000000 -5072.000000",
-    "angles": "0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73863",
-    "model": "maps/ze_exit_this_earths_atomosphere/entities/unnamed_73863.vmdl"
-  },
-  {
-    "filtername": "",
-    "CreateNavObstacle": "1",
-    "movedir": "0.000000 0.000000 0.000000",
-    "loopmovesound": "0",
-    "_minlight": "",
-    "spawnflags": "12",
-    "spawnpos": "0",
-    "unlocked_sound": "",
-    "locked_sound": "",
-    "health": "0",
-    "message": "",
-    "ignoredebris": "0",
-    "forceclosed": "0",
-    "dmg": "0",
-    "lip": "0",
-    "wait": "4",
-    "closesound": "",
-    "startclosesound": "",
-    "noise2": "",
-    "noise1": "",
-    "master": "",
-    "speed": "100.000000",
-    "disableshadows": "0",
-    "globalname": "",
-    "lightmapstatic": "0",
-    "rendertocubemaps": "0",
-    "object_culling": "0",
-    "fademaxdist": "0.000000",
-    "fademindist": "-1.000000",
-    "disablereceiveshadows": "0",
-    "rendercolor": "255 255 255",
-    "renderamt": "255",
-    "rendermode": "kRenderNormal",
-    "renderfx": "kRenderFxNone",
-    "local.scales": "0.000000 0.000000 0.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "[PR#]3_train",
-    "vscripts": "",
-    "targetname": "",
-    "classname": "func_door",
-    "origin": "-1984.000000 -6240.000000 -5072.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "73867",
@@ -66747,11 +66767,61 @@
     "vscripts": "",
     "targetname": "",
     "classname": "func_door",
+    "origin": "-1984.000000 -6240.000000 -5072.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "73871",
+    "model": "maps/ze_exit_this_earths_atomosphere/entities/unnamed_73871.vmdl"
+  },
+  {
+    "filtername": "",
+    "CreateNavObstacle": "1",
+    "movedir": "0.000000 0.000000 0.000000",
+    "loopmovesound": "0",
+    "_minlight": "",
+    "spawnflags": "12",
+    "spawnpos": "0",
+    "unlocked_sound": "",
+    "locked_sound": "",
+    "health": "0",
+    "message": "",
+    "ignoredebris": "0",
+    "forceclosed": "0",
+    "dmg": "0",
+    "lip": "0",
+    "wait": "4",
+    "closesound": "",
+    "startclosesound": "",
+    "noise2": "",
+    "noise1": "",
+    "master": "",
+    "speed": "100.000000",
+    "disableshadows": "0",
+    "globalname": "",
+    "lightmapstatic": "0",
+    "rendertocubemaps": "0",
+    "object_culling": "0",
+    "fademaxdist": "0.000000",
+    "fademindist": "-1.000000",
+    "disablereceiveshadows": "0",
+    "rendercolor": "255 255 255",
+    "renderamt": "255",
+    "rendermode": "kRenderNormal",
+    "renderfx": "kRenderFxNone",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]3_train",
+    "vscripts": "",
+    "targetname": "",
+    "classname": "func_door",
     "origin": "-1984.000000 -6052.000000 -5068.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73870",
-    "model": "maps/ze_exit_this_earths_atomosphere/entities/unnamed_73870.vmdl"
+    "hammerUniqueId": "73874",
+    "model": "maps/ze_exit_this_earths_atomosphere/entities/unnamed_73874.vmdl"
   },
   {
     "spawnflags": "256",
@@ -66771,7 +66841,7 @@
     "origin": "-1970.000000 -5994.000000 -5062.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73873"
+    "hammerUniqueId": "73877"
   },
   {
     "spawnflags": "256",
@@ -66791,7 +66861,7 @@
     "origin": "-1834.000000 -6158.000000 -5062.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73874"
+    "hammerUniqueId": "73878"
   },
   {
     "spawnflags": "256",
@@ -66811,7 +66881,7 @@
     "origin": "-1834.000000 -6130.000000 -5062.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73875"
+    "hammerUniqueId": "73879"
   },
   {
     "spawnflags": "256",
@@ -66831,7 +66901,7 @@
     "origin": "-1984.000000 -6296.000000 -5080.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73876"
+    "hammerUniqueId": "73880"
   },
   {
     "spawnflags": "256",
@@ -66851,7 +66921,7 @@
     "origin": "-1984.000000 -6144.000000 -5080.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73877"
+    "hammerUniqueId": "73881"
   },
   {
     "spawnflags": "256",
@@ -66871,7 +66941,7 @@
     "origin": "-1998.000000 -5994.000000 -5062.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73878"
+    "hammerUniqueId": "73882"
   },
   {
     "frequency": "2.500000",
@@ -66892,7 +66962,7 @@
     "origin": "-1984.000000 -6144.000000 -5048.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73879"
+    "hammerUniqueId": "73883"
   },
   {
     "strippered": "1",
@@ -66964,12 +67034,12 @@
     "origin": "-1984.000000 -6144.000000 -5060.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73880"
+    "hammerUniqueId": "73884"
   },
   {
     "bakedshadowindex": "2",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "1558292090",
+    "light_path_uniqueid": "-1890950158",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "153.051514 153.061279 76.099586",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -67052,12 +67122,12 @@
     "origin": "-5632.100098 -6256.000000 -409.000000",
     "angles": "89.999992 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73882"
+    "hammerUniqueId": "73886"
   },
   {
     "bakedshadowindex": "1",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "-593547718",
+    "light_path_uniqueid": "-32663317",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "153.096680 153.028076 76.113632",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -67140,12 +67210,12 @@
     "origin": "-8624.000000 -8191.899902 -409.000000",
     "angles": "89.999992 179.999985 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73884"
+    "hammerUniqueId": "73888"
   },
   {
     "bakedshadowindex": "1",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "-1890950158",
+    "light_path_uniqueid": "-1429152061",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "277.774902 400.052246 159.213867",
     "precomputedobbangles5": "0.000000 0.000000 -45.000004",
@@ -67228,12 +67298,12 @@
     "origin": "-8994.000000 -12800.099609 880.999573",
     "angles": "89.999947 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73886"
+    "hammerUniqueId": "73890"
   },
   {
     "bakedshadowindex": "1",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "-32663317",
+    "light_path_uniqueid": "475720935",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "153.051514 153.061279 76.099586",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -67316,12 +67386,12 @@
     "origin": "-7232.100098 -6256.000000 -409.000000",
     "angles": "89.999992 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73888"
+    "hammerUniqueId": "73892"
   },
   {
     "bakedshadowindex": "2",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "-1429152061",
+    "light_path_uniqueid": "-612317092",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "153.104492 153.032715 76.117180",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -67404,12 +67474,12 @@
     "origin": "-8624.000000 -9215.900391 -409.000000",
     "angles": "89.999992 179.999985 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73890"
+    "hammerUniqueId": "73894"
   },
   {
     "bakedshadowindex": "2",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "475720935",
+    "light_path_uniqueid": "418919074",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "281.488281 168.740234 400.051758",
     "precomputedobbangles5": "-0.000000 0.000000 45.000004",
@@ -67492,12 +67562,12 @@
     "origin": "-8994.000000 -11520.099609 112.999550",
     "angles": "89.999947 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73892"
+    "hammerUniqueId": "73896"
   },
   {
     "bakedshadowindex": "1",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "-612317092",
+    "light_path_uniqueid": "118857031",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "153.050903 153.062988 76.093552",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -67580,12 +67650,12 @@
     "origin": "-3584.100098 -6256.000000 -409.000000",
     "angles": "89.999992 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73894"
+    "hammerUniqueId": "73898"
   },
   {
     "bakedshadowindex": "2",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "418919074",
+    "light_path_uniqueid": "1809673590",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "153.045227 153.063721 76.092461",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -67668,12 +67738,12 @@
     "origin": "-1536.099976 -6256.000000 -409.000000",
     "angles": "89.999992 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73896"
+    "hammerUniqueId": "73900"
   },
   {
     "bakedshadowindex": "3",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "118857031",
+    "light_path_uniqueid": "-1972001778",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "255.796875 196.294922 108.239502",
     "precomputedobbangles5": "0.000000 0.000000 -45.000004",
@@ -67756,12 +67826,12 @@
     "origin": "-8624.000000 -10175.900391 -409.000000",
     "angles": "89.999992 179.999985 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73898"
+    "hammerUniqueId": "73902"
   },
   {
     "bakedshadowindex": "3",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "1809673590",
+    "light_path_uniqueid": "-1833046332",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "277.848633 163.976562 400.052246",
     "precomputedobbangles5": "-0.000000 0.000000 45.000004",
@@ -67844,12 +67914,12 @@
     "origin": "-8994.000000 -12160.099609 496.999542",
     "angles": "89.999947 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73900"
+    "hammerUniqueId": "73904"
   },
   {
     "bakedshadowindex": "2",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "-1972001778",
+    "light_path_uniqueid": "-1178325985",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "153.063965 153.071045 76.106400",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -67932,12 +68002,12 @@
     "origin": "-8624.000000 -6255.899902 -409.000000",
     "angles": "89.999992 179.999985 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73902"
+    "hammerUniqueId": "73906"
   },
   {
     "bakedshadowindex": "1",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "-1833046332",
+    "light_path_uniqueid": "1277453973",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "281.488281 173.503418 400.052490",
     "precomputedobbangles5": "-0.000000 0.000000 45.000004",
@@ -68020,12 +68090,12 @@
     "origin": "-8994.000000 -10880.099609 -271.000458",
     "angles": "89.999947 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73904"
+    "hammerUniqueId": "73908"
   },
   {
     "bakedshadowindex": "1",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "-1178325985",
+    "light_path_uniqueid": "-1259891686",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "158.069672 158.052734 78.597221",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -68108,12 +68178,12 @@
     "origin": "511.902008 -6256.000000 -414.000000",
     "angles": "89.999992 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73906"
+    "hammerUniqueId": "73910"
   },
   {
     "bakedshadowindex": "3",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "1277453973",
+    "light_path_uniqueid": "1952121695",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "153.096680 153.071045 76.106483",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -68196,12 +68266,12 @@
     "origin": "-8624.000000 -7167.899902 -409.000000",
     "angles": "89.999992 179.999985 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73908"
+    "hammerUniqueId": "73912"
   },
   {
     "bakedshadowindex": "2",
     "light_map_uniqueid": "-1046334495",
-    "light_path_uniqueid": "-1259891686",
+    "light_path_uniqueid": "-2136339606",
     "precomputedsubfrusta": "6",
     "precomputedobbextent5": "214.647949 398.755859 199.177368",
     "precomputedobbangles5": "-0.000000 0.000000 0.000000",
@@ -68284,6 +68354,6 @@
     "origin": "-8994.000000 -13952.099609 1137.004639",
     "angles": "89.999947 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "73910"
+    "hammerUniqueId": "73914"
   }
 ]
