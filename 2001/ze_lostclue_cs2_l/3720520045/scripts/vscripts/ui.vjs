@@ -88,7 +88,7 @@ function Tick() {
 function Skill_1(pawn) {
     if (!pawn.IsInputPressed(CSInputs.ATTACK2) || !TryUse("s1")) return;
     Fire("prop_boss", "SetAnimationNoResetLooping", "zbs_attack_justiceSwing");
-    Fire("swing", "PlaySound", undefined, 0.1);
+    Fire("swing", "StartSound", undefined, 0.1);
     Fire("jusitc_hurt", "Enable");
     Fire("boss_skill_1", "Trigger");
     Fire("jusitc_hurt", "Disable", undefined, 0.2);
@@ -99,7 +99,7 @@ function Skill_1(pawn) {
 function Skill_2(pawn) {
     if (!(pawn.IsInputPressed(CSInputs.FORWARD) && pawn.IsInputPressed(CSInputs.BACK)) || !TryUse("s2")) return;
     Fire("prop_boss", "SetAnimationNoResetLooping", "zbs_attack_shockwave");
-    Fire("shockwave", "PlaySound", undefined, 0.1);
+    Fire("shockwave", "StartSound", undefined, 0.1);
     Fire("boss_skill_2", "Trigger");
     Fire("drop_trigger", "Enable", undefined, 2.0);
     Fire("shock_part", "Start", undefined, 2.5);
@@ -112,7 +112,7 @@ function Skill_2(pawn) {
 function Skill_3(pawn) {
     if (!(pawn.IsInputPressed(CSInputs.FORWARD) && pawn.IsInputPressed(CSInputs.ATTACK)) || !TryUse("s3")) return;
     Fire("prop_boss", "SetAnimationNoResetLooping", "zbs_attack_mahadash");
-    Fire("dash", "PlaySound", undefined, 0.1);
+    Fire("dash", "StartSound", undefined, 0.1);
     Fire("jusitc_hurt", "Enable");
     Fire("madash", "Enable");
     Fire("madash", "Disable", undefined, 0.5);
