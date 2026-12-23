@@ -185,7 +185,7 @@
     ]
   },
   {
-    "spawnflags": "17409",
+    "spawnflags": "19457",
     "forcenpcexclude": "0",
     "override_anticipation_name": "",
     "master": "",
@@ -235,10 +235,18 @@
         "limit": 1
       },
       {
-        "output": "OnPressed",
+        "output": "OnUser2",
         "target": "[PR#]cadefix4\u00260000",
         "input": "Trigger",
         "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUseLocked",
+        "target": "[PR#]minas_carry_owner",
+        "input": "RunScriptInput",
+        "param": "TryPlace",
         "delay": 0,
         "limit": -1
       }
