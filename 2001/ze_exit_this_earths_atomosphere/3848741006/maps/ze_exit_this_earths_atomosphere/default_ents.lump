@@ -15171,14 +15171,6 @@
       },
       {
         "output": "OnPass",
-        "target": "[PR#]CMD",
-        "input": "",
-        "param": "say ",
-        "delay": 5,
-        "limit": 1
-      },
-      {
-        "output": "OnPass",
         "target": "[PR#]Kong_push_1",
         "input": "Disable",
         "param": "",
@@ -15304,6 +15296,14 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]CMD",
+        "input": "Command",
+        "param": "say \u5982\u9700\u5173\u95ED,\u53EF\u524D\u5F80\u8C03\u5173\u623F\u5173\u95EDpush.",
+        "delay": 5,
+        "limit": 1
       }
     ]
   },
@@ -20207,6 +20207,22 @@
         "input": "Command",
         "param": "say level 3 push\u5DF2\u5173\u95ED",
         "delay": 1,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]Kong_push_14",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]Kong_push_15",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
         "limit": 1
       }
     ]
@@ -63494,7 +63510,7 @@
   {
     "triggeronstarttouch": "0",
     "speed": "600",
-    "pushdir": "0.000000 150.000000 0.000000",
+    "pushdir": "-10.000000 150.000000 0.000000",
     "filtername": "",
     "spawnflags": "1",
     "globalname": "",
@@ -63517,7 +63533,7 @@
   {
     "triggeronstarttouch": "0",
     "speed": "500",
-    "pushdir": "0.000000 130.000000 0.000000",
+    "pushdir": "-10.000000 130.000000 0.000000",
     "filtername": "",
     "spawnflags": "1",
     "globalname": "",
@@ -63539,7 +63555,7 @@
   },
   {
     "triggeronstarttouch": "0",
-    "speed": "500",
+    "speed": "400",
     "pushdir": "-20.000000 180.000000 90.000000",
     "filtername": "",
     "spawnflags": "1",
@@ -63668,8 +63684,8 @@
   },
   {
     "triggeronstarttouch": "0",
-    "speed": "600",
-    "pushdir": "0.000000 90.000000 0.000000",
+    "speed": "800",
+    "pushdir": "-5.000000 90.000000 0.000000",
     "filtername": "",
     "spawnflags": "1",
     "globalname": "",
@@ -63691,7 +63707,7 @@
   },
   {
     "triggeronstarttouch": "0",
-    "speed": "150",
+    "speed": "200",
     "pushdir": "0.000000 90.000000 0.000000",
     "filtername": "",
     "spawnflags": "1",
