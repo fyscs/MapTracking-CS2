@@ -72,6 +72,7 @@ const CFG = {
 	RADIATION_HP_CAP: 500,
 	HE_RAD_PAY: { human: 15, zombie: 20 },
 	HE_NUKE_PAY: { human: 20, zombie: 25 },
+	ROUND_CARD_LIMITS: { p_nuke_nade: 1, p_rad_nade: 1 }, // 本回合全服人数上限（核弹雷/辐射雷各自独立限 1 人）
 	ZM_RESPAWN_SYNC_DELAYS: [0.25, 0.75, 1.45],
 
 	// 跨图金库（持久化命名空间 bar_bank，兼容已有存档）
@@ -177,8 +178,8 @@ const HUMAN_CARDS = [
 	{ id: "p_bundle",      tier: "prismatic", tag: "整活", icon: "三", name: "买一送二", desc: "立刻随机额外获得 1 张白银 + 2 张黄金海克斯" },
 	{ id: "p_roulette",    tier: "prismatic", tag: "赌狗", icon: "赌", name: "酒鬼女神轮盘", desc: "60% 概率中奖：无限子弹+1.25×速+20%伤｜40% 假酒返 120 币" },
 	{ id: "p_dash_launch", tier: "prismatic", tag: "飞跃", icon: "喷", name: "嘉豪大喷", desc: "按 E 键朝准星方向高速飞跃弹射（冷却 10 秒）｜切勿用于卡bug！" },
-	{ id: "p_rad_nade",    tier: "prismatic", tag: "辐射", icon: "辐", name: "辐射雷", desc: `高爆雷有 30% 概率变成辐射雷，中招的僵尸这条命最多 500 血！奖励全体人类 ${CFG.HE_RAD_PAY.human} 币，补偿中招的僵尸 ${CFG.HE_RAD_PAY.zombie} 币～` },
-	{ id: "p_nuke_nade",   tier: "prismatic", tag: "核爆", icon: "核", name: "核弹雷", desc: `每回合仅 1 颗！下一颗高爆雷 100% 秒杀炸中的僵尸。命中后奖励全体人类 ${CFG.HE_NUKE_PAY.human} 币，补偿中招的僵尸 ${CFG.HE_NUKE_PAY.zombie} 币～` },
+	{ id: "p_rad_nade",    tier: "prismatic", tag: "辐射", icon: "辐", name: "辐射雷", desc: `每回合全服限 ${CFG.ROUND_CARD_LIMITS.p_rad_nade} 人！高爆雷有 30% 概率变成辐射雷，中招的僵尸这条命最多 500 血！奖励全体人类 ${CFG.HE_RAD_PAY.human} 币，补偿中招的僵尸 ${CFG.HE_RAD_PAY.zombie} 币～` },
+	{ id: "p_nuke_nade",   tier: "prismatic", tag: "核爆", icon: "核", name: "核弹雷", desc: `每回合全服限 ${CFG.ROUND_CARD_LIMITS.p_nuke_nade} 人（仅 1 颗）！下一颗高爆雷 100% 秒杀炸中的僵尸。命中后奖励全体人类 ${CFG.HE_NUKE_PAY.human} 币，补偿中招的僵尸 ${CFG.HE_NUKE_PAY.zombie} 币～` },
 	{ id: "p_e_sprint",    tier: "prismatic", tag: "爆发", icon: "飙", name: "烈酒超频", desc: "按 E 键立刻爆发 2.0× 移速，持续 8 秒（冷却 20 秒）" },
 ];
 
@@ -957,6 +958,7 @@ const roundState = {
 	motherWaveEnd: 0,
 	motherSlots: new Set(),
 	zmBaseHpMap: new Map(), // slot -> { hp, maxHp }
+	roundCardClaims: new Map(), // cardId -> 本回合全服已领取人数
 	encounter: null,
 	nextEncounterChance: 0.50,
 	nextEncounterMustBeBig: false,
@@ -966,6 +968,18 @@ const roundState = {
 	toastVersion: 0,
 	grenadeToastCdUntil: 0,
 	nukeToastCdUntil: 0,
+
+	cardClaimCount(cardId) {
+		return this.roundCardClaims.get(cardId) || 0;
+	},
+	isCardQuotaFull(cardId) {
+		const cap = CFG.ROUND_CARD_LIMITS[cardId];
+		return cap !== undefined && this.cardClaimCount(cardId) >= cap;
+	},
+	claimRoundCard(cardId) {
+		if (CFG.ROUND_CARD_LIMITS[cardId] === undefined) return;
+		this.roundCardClaims.set(cardId, this.cardClaimCount(cardId) + 1);
+	},
 
 	startingFreeRerolls(team = TEAM_CT) {
 		if (this.encounter?.id === "free_reroll") return 10;
@@ -2326,10 +2340,18 @@ function expandExclusions(excludeSet) {
 
 function drawCard(team, excludeSet, forcedTier = null, primaryAvoid = null, secondaryAvoid = null) {
 	let blocked = expandExclusions(excludeSet);
-	if (team === TEAM_CT && roundState.encounter?.id === "all_dash") {
-		if (blocked === excludeSet) blocked = new Set(excludeSet);
-		blocked.add("p_dash_launch");
-		blocked.add("g_dash_mini");
+	if (team === TEAM_CT) {
+		if (roundState.encounter?.id === "all_dash") {
+			if (blocked === excludeSet) blocked = new Set(excludeSet);
+			blocked.add("p_dash_launch");
+			blocked.add("g_dash_mini");
+		}
+		for (const cardId of Object.keys(CFG.ROUND_CARD_LIMITS)) {
+			if (roundState.isCardQuotaFull(cardId)) {
+				if (blocked === excludeSet) blocked = new Set(excludeSet);
+				blocked.add(cardId);
+			}
+		}
 	}
 	const tier = forcedTier || rollTier(team);
 	const src = cardPoolForTeam(team);
@@ -2366,6 +2388,9 @@ function cardExclusions(s) {
 	if (s.roundPickedCards.has("p_nuke_nade")) used.add("p_nuke_nade");
 	if (pickedForesightThisRound(s)) {
 		for (const id of FORESIGHT_CARDS) used.add(id);
+	}
+	for (const cardId of Object.keys(CFG.ROUND_CARD_LIMITS)) {
+		if (roundState.isCardQuotaFull(cardId)) used.add(cardId);
 	}
 	return used;
 }
@@ -2833,6 +2858,11 @@ function activateCard(cardId, slot, s, pawn) {
 	if (cardId === "p_nuke_nade" && s.roundPickedCards.has(cardId)) {
 		return "梵·醺儿：「今晚的核弹雷你已经领过啦～这杯可不续哦♪」";
 	}
+	if (roundState.isCardQuotaFull(cardId)) {
+		const cName = CARD_INDEX.get(cardId)?.name || cardId;
+		const cap = CFG.ROUND_CARD_LIMITS[cardId];
+		return `梵·醺儿：「慢了一步！【${cName}】本回合全服限 ${cap} 人，已经被领完啦～」`;
+	}
 	if (FORESIGHT_CARDS.includes(cardId)) {
 		const error = foresightError(s);
 		if (error) return error;
@@ -2840,6 +2870,7 @@ function activateCard(cardId, slot, s, pawn) {
 	const now = Instance.GetGameTime();
 	if (!s.ownedCards.includes(cardId)) s.ownedCards.push(cardId);
 	s.roundPickedCards.add(cardId);
+	roundState.claimRoundCard(cardId);
 	s.active = true;
 	let msg = `梵·醺儿：「已激活【${CARD_INDEX.get(cardId)?.name || cardId}】♪」`;
 
@@ -4381,6 +4412,26 @@ Instance.OnCustomHudClicked(({ player, layout, buttonId }) => {
 				return;
 			}
 		}
+		// 全服限量卡防撞车：如果同时刷出但名额刚被别人领完，不吞槽位并免费替换为同阶新卡
+		if (roundState.isCardQuotaFull(chosen)) {
+			const chosenMeta = CARD_INDEX.get(chosen);
+			const cName = chosenMeta?.name || chosen;
+			const cap = CFG.ROUND_CARD_LIMITS[chosen];
+			const used = cardExclusions(s);
+			for (const oid of s.offeredCards) used.add(oid);
+			const rep = drawCard(team, used, chosenMeta?.tier || null, s.prevRoundAvoid);
+			let fb;
+			if (rep) {
+				s.offeredCards[idx] = rep.id;
+				s.lastDealtCards = s.offeredCards.slice();
+				fb = `梵·醺儿：「慢了一步！【${cName}】本回合全服限 ${cap} 人，已被领完～已免费为你换成【${rep.name}】♪」`;
+			} else {
+				fb = `梵·醺儿：「慢了一步！【${cName}】本回合全服限 ${cap} 人，已被领完～请选择其他卡牌或刷新♪」`;
+			}
+			sessions.hudDirty.delete(slot);
+			renderShopPanel(slot, fb);
+			return;
+		}
 		s.freeOfferUsed = true;
 		s.picking = false;
 		s.offeredCards = [];
@@ -5140,6 +5191,7 @@ Instance.OnRoundStart(() => {
 	roundState.motherWaveEnd = 0;
 	roundState.motherSlots.clear();
 	roundState.zmBaseHpMap.clear();
+	roundState.roundCardClaims.clear();
 	rollRoundEncounter();
 	closeAllPanels();
 	hideAllHudToasts();
