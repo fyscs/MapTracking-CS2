@@ -14,11 +14,11 @@ const config = {
     jumpChaseDistance: 288, // Total travel limit, independent of initial attack range.
     ctBodyRadius: 36, // Center distance to CT in units. Zero disables CT blocking.
     ctBlockDelay: 0.5, // Seconds to try stepping around before attacking.
-    lostSightGraceSeconds: 7, // Сколько секунд продолжать погоню к последней видимой точке.
+    lostSightGraceSeconds: 4, // Сколько секунд продолжать погоню к последней видимой точке.
     trailLoopRadius: 6, // Радиус замыкания петли на том же этаже, в юнитах.
     trailLoopLookback: 384, // Сколько последних точек погони проверять на петлю.
     returnStallTimeout: 3, // Сколько секунд ждать движения к дому перед паузой в возврате.
-    returnRetryDelay: 3, // Пауза между попытками возврата, если рыцарь застрял.
+    returnRetryDelay: 1, // Пауза между попытками возврата, если рыцарь застрял.
     // Имена анимаций из ModelDoc. Регистр и написание должны совпадать с именами в модели.
     animation: {
         // Ожидание.
@@ -70,7 +70,7 @@ const config = {
 
     // Дистанции и движение
     // Радиус поиска новой цели от текущей позиции скелета, в юнитах.
-    detectRadius: 1000,
+    detectRadius: 1300,
     // Предел преследования и поиска обхода от точки спавна, в юнитах.
     leashRadius: 7000,
     // Скорость ходьбы, юнитов в секунду.
@@ -88,7 +88,7 @@ const config = {
     // Допустимая разница высот для обычной атаки, в юнитах.
     attackHeightTolerance: 36,
     // Насколько выше скелета может быть цель для атаки attack_hight.
-    elevatedAttackHeight: 72,
+    elevatedAttackHeight: 95,
     // Максимальная горизонтальная дистанция попадания attack_hight в момент удара.
     elevatedAttackRange: 96,
     // Максимальная горизонтальная дистанция, с которой может начаться подводка attack_hight.
@@ -96,7 +96,7 @@ const config = {
     // Минимальная дистанция до цели при движении вперёд во время подводки attack_hight.
     elevatedStopRange: 52,
     // Высота начала луча проверки видимости для атаки по возвышенной цели.
-    elevatedSightHeight: 60,
+    elevatedSightHeight: 99,
     // Радиус, в котором против одного игрока выбирается attack_top в упор.
     slamCloseRange: 50,
 
@@ -124,7 +124,7 @@ const config = {
     rightCooldown: 1.5,
     leftCooldown: 1.5,
     slamCooldown: 5,
-    highCooldown: 6,
+    highCooldown: 1,
     // Пауза после окончания атаки до следующего удара, в секундах.
     attackCooldown: 0.45,
 
@@ -158,7 +158,8 @@ const config = {
     hitboxDownCenter: 16,
     // Высота начала обычного луча проверки видимости.
     minGroundNormalZ: 0.72, // Walkable slopes up to about 44 degrees.
-    ledgeJumpHeight: 64, // Max climb. Set to 0 to disable navigation jumps.
+    landingMeleeRange: 72, // Horizontal reach for a standing strike after a climb.
+    ledgeJumpHeight: 200, // Max climb. Set to 0 to disable navigation jumps.
     ledgeJumpRange: 96, // Horizontal units.
     ledgeJumpDrop: 320, // Max descent for short jumps only.
     terrainLookAhead: 64, // Check a short stretch of ground before requesting a detour.
@@ -166,7 +167,7 @@ const config = {
     // Смещение конца луча вниз от глаз игрока в сторону корпуса.
     targetHeightBelowEyes: 12,
     // Половина ширины объёма проверки прохода, в юнитах.
-    hullRadius: 18,
+    hullRadius: 10,
     // Высота объёма проверки прохода, в юнитах.
     hullHeight: 64,
     // Минимальная горизонтальная дистанция между центрами скелетов при движении.
@@ -178,7 +179,9 @@ const config = {
     // Максимальный перепад вниз за один шаг, в юнитах.
     maxFallDistance: 5000, // Maximum vertical drop, in map units.
     fallGravity: 800, // Units per second squared.
-    maxStepDown: 18,
+    edgeSightDrop: 18, // Look over the lip independently of walkable step height.
+    descentThreshold: 32, // Probe a controlled descent below this level.
+    maxStepDown: 100,
     // Шаг проверки рельефа на наклонном или ступенчатом участке маршрута.
     stepSampleSpacing: 8,
 
@@ -205,7 +208,7 @@ const config = {
     // Сколько секунд кэшируется высота пола под целью при небольшом перемещении.
     targetGroundRefresh: 0.12,
     // Максимум проверок маршрута к скрытым игрокам за один проход поиска цели у одного NPC.
-    spawnBatch: 256,
+    spawnBatch: 96,
     slowThinkMs: 8, // 0 disables slow-frame reports.
     // Размер шага сетки при автоматическом обходе, в юнитах.
     gridStep: 32,
@@ -218,7 +221,7 @@ const config = {
     // Общий бюджет шагов поиска обхода на одно обновление скрипта для всех NPC.
     routeSearchBudget: 16,
     // Пауза перед повторной попыткой после неудачного поиска обхода, в секундах.
-    routeRetryInterval: 2.5,
+    routeRetryInterval: 1.5,
     // Сколько секунд скелет безуспешно пытается сдвинуться до возврата на спавн.
     blockedTimeout: 2,
     // Максимум имён маркеров _wp01, _wp02 и далее, которые проверяются при спавне.
@@ -321,10 +324,12 @@ function maintainTracking(now) {
 
 function think() {
     const now = Instance.GetGameTime();
+    const thinkStarted = wallMs();
+    traceCount = probeCount = probeMs = 0;
     let next = now + config.tick;
     try {
         try { maintainTracking(now); } catch (error) { fault("maintenance", error); }
-        next = runThink(now);
+        next = runThink(now, thinkStarted);
     } catch (error) {
         fault("think", error);
     } finally {
@@ -425,7 +430,9 @@ function isButton(entity) {
 }
 
 // Repeat the entire trace so walls and floors behind buttons are still detected.
+let traceCount = 0, probeCount = 0, probeMs = 0;
 function traceNpc(options) {
+    traceCount++;
     let hit = options.mins ? Instance.TraceBox(options) : Instance.TraceLine(options);
     if (!hit.didHit && !hit.startedInSolid) return hit;
     let ignored;
@@ -438,6 +445,7 @@ function traceNpc(options) {
         }
         if (ignored.includes(button)) break;
         ignored.push(button);
+        traceCount++;
         hit = options.mins ? Instance.TraceBox(options) : Instance.TraceLine(options);
     }
     return hit;
@@ -649,6 +657,7 @@ function resolveCTContact(npc) {
         const velocity = { x: v.x - nx * inward, y: v.y - ny * inward, z: v.z };
         const shift = Math.min(radius - d + 0.25, 12);
         const end = { x: pos.x + nx * shift, y: pos.y + ny * shift, z: pos.z };
+        traceCount++;
         const path = Instance.TracePlayer({ player: pawn, start: pos, end });
         if (path.startedInSolid || path.didHit) {
             if (inward < -0.1) pawn.Teleport({ velocity });
@@ -854,6 +863,12 @@ function* probeRouteLanding(npc, start, end) {
     return position;
 }
 
+function groundSightToMemory(npc, from, goal) {
+    const trace = traceNpc({ start: offsetZ(from, config.chestHeight), end: offsetZ(goal, config.chestHeight),
+        ignoreEntity: npc.navigationIgnore, ignorePlayers: true });
+    return !trace.startedInSolid && !trace.didHit;
+}
+
 function* findFixedRoute(npc, start, goal, returning) {
     if (yield* probeRouteSegment(npc, start, goal)) return [goal];
 
@@ -934,14 +949,21 @@ function* expandDetour(npc, search) {
     search.expanded++;
 
     const remaining = distance(node.point, search.goal);
-    const direct = remaining <= config.attackRange &&
+    const direct = remaining <= (search.fixedGoal && !search.returning ? config.gridStep * 3 : config.attackRange) &&
         (yield* probeRouteSegment(npc, node.point, search.goal));
     const attackPosition = !search.fixedGoal && node.parent &&
         ((remaining <= config.attackRange &&
             Math.abs(node.point.z - search.goal.z) <= config.attackHeightTolerance &&
             clearSight(npc, node.point, npc.target)) ||
             canStartElevatedAttack(npc, node.point, npc.target));
-    if (direct || attackPosition) {
+    const nearCorner = !direct && search.fixedGoal && !search.returning && node.parent &&
+        remaining <= config.hullRadius + 12 && Math.abs(node.point.z - search.goal.z) <= config.maxStepUp &&
+        groundSightToMemory(npc, node.point, search.goal);
+    if (direct || attackPosition || nearCorner) {
+        if (nearCorner) {
+            if (npc.cornerGoal === search.goal) npc.cornerGoal = node.point;
+            else npc.memoryApproach = node.point;
+        }
         const route = [];
         for (let current = node; current.parent; current = current.parent) route.push(current.point);
         route.reverse();
@@ -977,9 +999,10 @@ function* expandDetour(npc, search) {
 
 function advanceDetours(now) {
     // Реальные миллисекунды ограничивают работу внутри одного Think, пока игровое время не меняется.
-    const deadline = wallMs() + 2;
+    const routeStart = traceCount;
+    const deadline = wallMs() + 1;
     for (let i = 0; i < config.routeSearchBudget && routeSearchQueue.size; i++) {
-        if (i > 0 && wallMs() >= deadline) break;
+        if (i > 0 && (traceCount - routeStart >= 48 || wallMs() >= deadline)) break;
         const npc = routeSearchQueue.values().next().value;
         routeSearchQueue.delete(npc);
         if (!valid(npc.model) || npc.life !== "active" || npc.swing) {
@@ -997,7 +1020,7 @@ function advanceDetours(now) {
             npc.route = route;
             npc.routeAt = now + config.routeRefresh;
         } else if (!npc.route.length) {
-            npc.routeRetryAt = now + config.routeRetryInterval;
+            npc.routeRetryAt = now + (npc.hasSeenTarget && !npc.returning ? Math.min(0.45, config.routeRetryInterval) : config.routeRetryInterval);
         }
     }
 }
@@ -1028,7 +1051,8 @@ function ledgePoint(j, t) {
     return {
         x: j.from.x + (j.to.x - j.from.x) * u,
         y: j.from.y + (j.to.y - j.from.y) * u,
-        z: j.from.z + config.fallGravity * t * (j.apexTime - t * 0.5),
+        z: j.stepOff ? j.from.z - 0.5 * config.fallGravity * Math.max(0, t - j.endMove) ** 2
+            : j.from.z + config.fallGravity * t * (j.apexTime - t * 0.5),
     };
 }
 
@@ -1044,34 +1068,54 @@ function landingFree(npc, to) {
     return true;
 }
 
+function probePair(npc, key, angles) {
+    if (angles.length <= 2) return angles;
+    const i = (npc[key] ?? 0) % angles.length;
+    npc[key] = (i + 2) % angles.length;
+    return [angles[i], angles[(i + 1) % angles.length]];
+}
+
+function timedProbe(fn, npc, from, dest, now, returning) {
+    if (npc.probedAt === now) return false;
+    const start = wallMs();
+    try { return fn(npc, from, dest, now, returning); }
+    finally {
+        if (npc.probedAt === now) {
+            probeCount++;
+            probeMs += wallMs() - start;
+        }
+    }
+}
+
 function tryDirectDescent(npc, from, pawn, now) {
     if (npc.life !== "active" || npc.frost || !pawn || npc.returning || npc.swing || npc.drop || npc.ledgeJump ||
             now < (npc.ledgeRetryAt ?? 0) || now < (npc.descentRetryAt ?? 0) || !usable(npc, pawn)) return false;
     const dest = pawn.GetAbsOrigin();
     const down = Math.min(config.ledgeJumpDrop, config.maxFallDistance);
     const reach = config.ledgeJumpRange;
-    if (from.z - dest.z <= config.maxStepDown || down <= config.maxStepDown || reach <= 0) return false;
+    if (from.z - dest.z <= config.descentThreshold || down <= config.descentThreshold || reach <= 0) return false;
     const range = horizontalDistance(from, dest);
     if (!npc.hasSeenTarget && range > reach + config.ctBodyRadius) return false;
-    npc.descentRetryAt = now + 0.22;
+    npc.probedAt = now;
+    npc.descentRetryAt = now + 0.09;
     const heading = range > 1 ? Math.atan2(dest.y - from.y, dest.x - from.x) : npc.yaw;
     const turns = range <= reach ? [0, -0.65, 0.65, -1.3, 1.3, -2.05, 2.05, Math.PI] : [0, -0.55, 0.55];
     const g = config.fallGravity;
     const first = Math.min(reach, config.hullRadius + 10);
-    for (const turn of turns) {
+    for (const turn of probePair(npc, "downCursor", turns)) {
         const fx = Math.cos(heading + turn), fy = Math.sin(heading + turn);
         let previousZ = from.z, foundEdge = false;
         for (let d = Math.min(16, first); d <= reach; d = d === reach ? Infinity : Math.min(reach, d + 16)) {
             const edge = { x: from.x + fx*d, y: from.y + fy*d, z: from.z };
             const to = floorUnderHull(edge, 1, down, npc.navigationIgnore);
             if (!to) { foundEdge = true; continue; }
-            if (previousZ - to.z > config.maxStepDown) foundEdge = true;
+            if (previousZ - to.z > config.descentThreshold) foundEdge = true;
             previousZ = to.z;
-            if (!foundEdge || d < first || from.z - to.z <= config.maxStepDown ||
-                    from.z - to.z > down || to.z < dest.z - config.maxStepDown ||
+            if (!foundEdge || d < first || from.z - to.z <= config.descentThreshold ||
+                    from.z - to.z > down || to.z < dest.z - config.descentThreshold ||
                     horizontalDistance(to, dest) > Math.max(range, config.ctBodyRadius + 24) ||
                     distance(to, npc.home) > config.leashRadius) continue;
-            if (!groundTrace(to, 2, config.maxStepDown, npc.navigationIgnore) ||
+            if (!groundTrace(to, 2, config.descentThreshold, npc.navigationIgnore) ||
                     !clearPath(npc, edge, to) || !clearPath(npc, to, to) ||
                     !landingFree(npc, to) || !clearSight(npc, to, pawn)) continue;
 
@@ -1105,11 +1149,12 @@ function tryLedgeJump(npc, from, goal, now, returning) {
     if (!dest) return false;
     const range = horizontalDistance(from, dest);
     if (range < 24) return false;
+    npc.probedAt = now;
     npc.ledgeRetryAt = now + 0.22;
     const up = config.ledgeJumpHeight, down = config.ledgeJumpDrop;
     const max = Math.min(config.ledgeJumpRange, range);
     const heading = Math.atan2(dest.y - from.y, dest.x - from.x);
-    const lower = dest.z < from.z - config.maxStepDown;
+    let lower = dest.z < from.z - config.maxStepDown;
     const ahead = (d, turn = 0) => ({ x: from.x + Math.cos(heading + turn) * d,
         y: from.y + Math.sin(heading + turn) * d, z: from.z });
     // Avoid launching on ordinary slopes. A blocked seam can lack a usable normal.
@@ -1118,18 +1163,24 @@ function tryLedgeJump(npc, from, goal, now, returning) {
     if (step && (!lower || terrainWaypoint(npc, from, dest))) return false;
     const edge = floorUnderHull(near, up, down, npc.navigationIgnore);
     const rise = edge ? edge.z - from.z : 0;
-    if (!lower && rise <= config.maxStepUp) return false;
-    const turns = lower ? [0, -0.55, 0.55, -0.98, 0.98] : [0];
-    const first = Math.min(max, lower ? 32 : 2 * config.hullRadius + 18);
-    for (const turn of turns) {
-        for (let d = first; d <= max; d = d === max ? Infinity : Math.min(max, d + 24)) {
+    // A curved prop can have a steep lip but a usable top farther in.
+    const obstacle = !step && !returning && 
+        !clearPath(npc, offsetZ(from, config.maxStepUp), offsetZ(near, config.maxStepUp));
+    if (obstacle) lower = false;
+    if (!lower && !obstacle && rise <= config.maxStepUp) return false;
+    const turns = lower ? [0, -0.55, 0.55, -0.98, 0.98] : obstacle ? [0, -0.48, 0.48] : [0];
+    const first = Math.min(max, lower ? 32 : obstacle ? config.hullRadius + 10 : 2 * config.hullRadius + 18);
+    let arcs = 0;
+    for (const turn of probePair(npc, "jumpCursor", turns)) {
+        for (let d = first; d <= max; d = d === max ? Infinity : Math.min(max, d + (obstacle ? 16 : 24))) {
             const p = ahead(d, turn);
             const to = floorUnderHull(p, lower ? config.maxStepUp : up, down, npc.navigationIgnore);
-            if (!to || to.z > from.z + up || to.z < from.z - down ||
+            if (!to || (obstacle && to.z <= from.z + config.maxStepUp) || to.z > from.z + up || to.z < from.z - down ||
                     (lower && (to.z >= from.z - config.maxStepDown || to.z < dest.z - config.maxStepDown)) ||
                     distance(to, npc.home) > config.leashRadius) continue;
             const support = groundTrace(to, 2, Math.max(config.maxStepDown, config.hullRadius * 1.4), npc.navigationIgnore);
-            if (!support || (lower && !landingFree(npc, to)) || !clearPath(npc, to, to) || !hasRoomForStep(npc, from, to)) continue;
+            if (!support || (obstacle && Math.abs(support.z - to.z) > 5) || !landingFree(npc, to) || !clearPath(npc, to, to) || !hasRoomForStep(npc, from, to)) continue;
+            if (obstacle && ++arcs > 3) return false;
             const peak = lower ? Math.max(8, d * d * config.fallGravity / (8 * 245 * 245) + 2)
                 : Math.max(0, rise, to.z - from.z) + 12;
             const g = config.fallGravity;
@@ -1137,9 +1188,9 @@ function tryLedgeJump(npc, from, goal, now, returning) {
             const duration = apexTime + Math.sqrt(2 * (peak + from.z - to.z) / g);
             // Rise clear of the leading face, or clear the lip before descending.
             const margin = Math.sqrt(15 / g);
-            const startMove = !lower && rise > 0 ? apexTime - margin : 0;
+            const startMove = !lower && (rise > 0 || obstacle) ? apexTime - margin : 0;
             const endMove = to.z >= from.z ? duration : Math.min(duration, apexTime * 2 - 0.01);
-            const j = { from, to, apexTime, startMove, endMove, duration, elapsed: 0, returning };
+            const j = { from, to, apexTime, startMove, endMove, duration, elapsed: 0, returning, obstacle };
             let prev = from, ok = true;
             for (let i = 1; i <= 12; i++) {
                 const next = ledgePoint(j, duration * i / 12);
@@ -1148,6 +1199,7 @@ function tryLedgeJump(npc, from, goal, now, returning) {
             }
             if (!ok) continue;
             clearRoute(npc, now);
+            npc.climbAnchor = undefined;
             npc.ledgeJump = j;
             log(npc, "ledge jump dz=" + Math.round(to.z - from.z));
             return true;
@@ -1160,10 +1212,11 @@ function updateLedgeJump(npc, dt, now) {
     const j = npc.ledgeJump;
     if (!j) return false;
     const from = npc.position;
-    j.elapsed = Math.min(j.duration, j.elapsed + dt);
+    const boundary = j.stepOff && j.elapsed < j.endMove ? j.endMove : j.duration;
+    j.elapsed = Math.min(boundary, j.elapsed + dt);
     const done = j.elapsed >= j.duration;
     const next = done ? j.to : ledgePoint(j, j.elapsed);
-    if ((j.descent && j.elapsed <= j.endMove && !landingFree(npc, j.to)) ||
+    if (((j.stepOff || j.obstacle || (j.descent && j.elapsed <= j.endMove)) && !landingFree(npc, j.to)) ||
             !clearPath(npc, from, next) || !hasRoomForStep(npc, from, next) ||
             (done && !floorUnderHull(next, 2, 2, npc.navigationIgnore))) {
         npc.ledgeJump = undefined;
@@ -1179,7 +1232,8 @@ function updateLedgeJump(npc, dt, now) {
     if (done) {
         log(npc, "ledge landed z=" + Math.round(next.z));
         npc.ledgeJump = undefined;
-        npc.ledgeRetryAt = now + 0.6;
+        npc.climbAnchor = !j.returning && next.z > j.from.z + config.maxStepUp ? { ...next } : undefined;
+        npc.ledgeRetryAt = now + (j.obstacle ? 0.12 : 0.6);
         npc.nextSupportCheck = now;
         npc.targetFloor = undefined;
         if (!j.returning) recordTrailStep(npc, j.from, next);
@@ -1189,22 +1243,69 @@ function updateLedgeJump(npc, dt, now) {
     return true;
 }
 
+// Recovery for props with a lip or a blocked landing directly ahead.
+function tryPropExit(npc, from, goal, now, returning) {
+    if (!goal || npc.swing || npc.drop || npc.ledgeJump || npc.rallyGoal || npc.frost ||
+            now < (npc.exitProbeAt ?? 0) || now < (npc.ledgeRetryAt ?? 0)) return false;
+    const stuck = npc.blockedSince !== undefined && now - npc.blockedSince >= 0.25;
+    const climbed = npc.climbAnchor && distance(from, npc.climbAnchor) <= 48;
+    const dest = returning && npc.retracing ? (npc.trail.at(-1) ?? goal) : goal;
+    const dz = from.z - dest.z;
+    if ((!stuck && !climbed) || dz <= config.maxStepUp || (!returning && !npc.hasSeenTarget)) return false;
+    const limit = Math.min(config.ledgeJumpDrop, config.maxFallDistance);
+    const reach = config.ledgeJumpRange;
+    if (limit <= config.maxStepUp || reach <= 0) return false;
+    npc.probedAt = now;
+    npc.exitProbeAt = now + 0.12;
+    const heading = Math.atan2(dest.y - from.y, dest.x - from.x);
+    const range = horizontalDistance(from, dest);
+    const angles = stuck ? [0, -0.75, 0.75, -1.5, 1.5, -2.25, 2.25, Math.PI] : [0, -0.75, 0.75];
+    for (const turn of probePair(npc, "exitCursor", angles)) {
+        const x = Math.cos(heading + turn), y = Math.sin(heading + turn);
+        for (let d = Math.min(reach, config.hullRadius + 14); ; d = Math.min(reach, d + 16)) {
+            const edge = { x: from.x + d*x, y: from.y + d*y, z: from.z };
+            const to = floorUnderHull(edge, 1, limit, npc.navigationIgnore);
+            if (to && from.z - to.z > config.maxStepUp && from.z - to.z <= limit &&
+                    to.z >= dest.z - 32 && distance(to, npc.home) <= config.leashRadius &&
+                    horizontalDistance(to, dest) <= range + (stuck ? reach : config.hullRadius) &&
+                    groundTrace(to, 2, 6, npc.navigationIgnore) && landingFree(npc, to) &&
+                    clearPath(npc, from, edge) && clearPath(npc, edge, to) &&
+                    clearPath(npc, to, to) && hasRoomForStep(npc, from, edge) && hasRoomForStep(npc, edge, to)) {
+                const endMove = d / Math.max(1, config.runSpeed);
+                clearRoute(npc, now);
+                npc.climbAnchor = undefined;
+                npc.ledgeJump = { from, to, startMove: 0, endMove, elapsed: 0,
+                    duration: endMove + Math.sqrt(2 * (from.z - to.z) / config.fallGravity),
+                    returning, descent: true, stepOff: true };
+                log(npc, "prop exit dz=" + Math.round(to.z - from.z));
+                return true;
+            }
+            if (d === reach) break;
+        }
+    }
+    return false;
+}
+
 function moveToward(npc, from, goal, speed, dt, now, returning) {
     npc.waitingForSpace = false;
-    if (tryLedgeJump(npc, from, goal, now, returning)) return true;
+    if (timedProbe(tryPropExit, npc, from, goal, now, returning)) return true;
+    if ((returning || (!npc.route.length && (!npc.routeSearch || npc.lostSightAt === undefined)) || npc.route[0] === npc.routeGoal) &&
+            timedProbe(tryLedgeJump, npc, from, goal, now, returning)) return true;
     if (reachedGroundPoint(from, goal) && (!returning || !npc.retracing || npc.trail.length <= 1)) return false;
     while (npc.route.length && reachedGroundPoint(from, npc.route[0])) npc.route.shift();
     const goalChanged = !npc.routeGoal || distance(goal, npc.routeGoal) >= config.routeGoalTolerance;
     const needsRoute = !npc.route.length && !npc.routeSearch && now >= npc.routeRetryAt;
     const wasDirect = npc.routeGoal && npc.route[0] === npc.routeGoal;
     const onTerrain = npc.terrainPoint && npc.route[0] === npc.terrainPoint;
-    const tracking = npc.hasSeenTarget && (npc.lostSightAt === undefined || goal === npc.lastSeenGoal);
+    const tracking = npc.hasSeenTarget && (npc.lostSightAt === undefined || goal === npc.lastSeenGoal || goal === npc.cornerGoal || goal === npc.memoryApproach);
     if (!returning && (npc.lostSightAt === undefined || tracking) && now >= npc.routeAt &&
             (onTerrain || goalChanged || needsRoute || now >= (npc.routeRecheckAt ?? 0))) {
         npc.routeGoal = goal;
         npc.routeRecheckAt = now + config.routeRecheckInterval;
-        const direct = horizontalDistance(from, goal) <= config.gridStep * 2
-            ? walkableSegment(npc, from, goal) : flatSegment(npc, from, goal);
+        const span = horizontalDistance(from, goal);
+        const direct = span <= config.gridStep * 2
+            ? walkableSegment(npc, from, goal)
+            : span <= config.gridStep * 6 && flatSegment(npc, from, goal);
         const waypoint = !direct && tracking && !npc.routeSearch && (wasDirect || onTerrain || !npc.route.length) &&
             now >= (npc.terrainRetryAt ?? 0) ? terrainWaypoint(npc, from, goal) : undefined;
         if (direct || waypoint) {
@@ -1218,10 +1319,21 @@ function moveToward(npc, from, goal, speed, dt, now, returning) {
     }
     const retracing = returning && npc.retracing;
     if (retracing) trimReachedTrail(npc, from);
-    const next = retracing ? npc.trail.at(-1) : npc.route[0];
+    let next = retracing ? npc.trail.at(-1) : npc.route[0];
     if (!next) {
         if (!npc.routeSearch && now >= npc.routeRetryAt) requestDetour(npc, from, goal, returning);
-        return false;
+        if (returning || !tracking || npc.rallyGoal || now < (npc.shortProbeAt ?? 0)) return false;
+        // Move only along a verified short segment while the full detour is pending.
+        const gap = horizontalDistance(from, goal);
+        if (gap < 1) return false;
+        const f = Math.min(1, config.gridStep / gap);
+        const probe = groundedStep(npc, from, {x: from.x + (goal.x-from.x)*f, y: from.y + (goal.y-from.y)*f});
+        if (!probe || Math.abs(probe.z - from.z) > config.maxStepUp ||
+                !clearPath(npc, from, probe) || !hasRoomForStep(npc, from, probe)) {
+            npc.shortProbeAt = now + 0.2;
+            return false;
+        }
+        next = probe;
     }
     const horizontal = horizontalDistance(from, next);
     if (horizontal < 0.01) {
@@ -1342,6 +1454,7 @@ function tryBulletAggro(npc, shooter, now) {
 }
 
 function setTarget(npc, target, now) {
+    npc.scanSeen = undefined;
     if (target && (npc.returning || npc.returnRetryAt !== undefined)) markReturnCheckpoint(npc);
     if (target) npc.targetlessSince = undefined;
     else npc.targetlessSince ??= now;
@@ -1351,6 +1464,8 @@ function setTarget(npc, target, now) {
     npc.targetFloor = undefined;
     npc.hasSeenTarget = false;
     npc.lastSeenGoal = undefined;
+    npc.cornerGoal = npc.seenHeading = undefined;
+    npc.cornerChecked = false;
     npc.lostSightAt = undefined;
     npc.retracing = false;
     clearRoute(npc, now);
@@ -1412,7 +1527,19 @@ function updateTarget(npc, from, now) {
 
     let obstructedTarget;
     let nextTarget;
+    const seen = npc.scanSeen ??= new Set();
+    let left = 8;
     for (const { pawn } of candidates) {
+        if (seen.has(pawn)) {
+            if (pawn !== npc.lostTarget && !npc.hasSeenTarget && !npc.returning &&
+                npc.returnRetryAt === undefined) obstructedTarget ??= pawn;
+            continue;
+        }
+        if (left-- <= 0) {
+            npc.scanAt = now + config.tick;
+            return;
+        }
+        seen.add(pawn);
         if (!valid(pawn) || !pawn.IsAlive()) continue;
         if (clearSight(npc, from, pawn) || headSight(npc, from, pawn) || canStartElevatedAttack(npc, from, pawn)) {
             nextTarget = pawn;
@@ -1422,6 +1549,7 @@ function updateTarget(npc, from, now) {
                 npc.returnRetryAt !== undefined) continue;
         obstructedTarget ??= pawn;
     }
+    npc.scanSeen = undefined;
     if (!nextTarget && !npc.target && now >= npc.routeRetryAt) nextTarget = obstructedTarget;
     if (nextTarget) {
         const switched = Boolean(npc.target);
@@ -1461,7 +1589,7 @@ function headSight(npc, from, pawn) {
     if (!trace.startedInSolid && !trace.didHit) return true;
     const feet = pawn.GetAbsOrigin();
     const range = horizontalDistance(from, feet);
-    if (feet.z >= from.z - config.maxStepDown || range < 1 || range > 384) return false;
+    if (feet.z >= from.z - config.edgeSightDrop || range < 1 || range > 384) return false;
     // Look down from the front edge of the hull. Never trace through a wall.
     const scale = Math.min(config.hullRadius - 2, range * 0.5) / range;
     const front = { x: start.x + (feet.x - from.x) * scale,
@@ -1526,6 +1654,14 @@ function lungeTravel(range, limit = LUNGE_DISTANCE) {
 }
 
 // Check the same path again during the swing in case a player or obstacle moves.
+function inLandingReach(npc, from, dest) {
+    const anchor = npc.climbAnchor;
+    if (!anchor || npc.returning || distance(anchor, from) > 24) return false;
+    const dz = dest.z - from.z;
+    return dz >= -48 && dz <= config.attackHeightTolerance &&
+        horizontalDistance(from, dest) <= config.landingMeleeRange;
+}
+
 function openAttackLane(npc, from, dest) {
     const range = horizontalDistance(from, dest);
     const travel = lungeTravel(range);
@@ -1572,7 +1708,7 @@ function findAttackTarget(npc, from, focus = npc.target) {
         const elevated = height > config.attackHeightTolerance;
         if (elevated) {
             if (pawn !== focus || !canStartElevatedAttack(npc, from, pawn)) continue;
-        } else if (height < -config.attackHeightTolerance || range > config.attackRange + LUNGE_DISTANCE) {
+        } else if ((height < -config.attackHeightTolerance && !inLandingReach(npc, from, origin)) || range > config.attackRange + LUNGE_DISTANCE) {
             continue;
         }
         const close = range <= config.slamCloseRange;
@@ -1582,7 +1718,7 @@ function findAttackTarget(npc, from, focus = npc.target) {
         if (best && (claims > best.claims || (claims === best.claims &&
                 ((best.close && !close) || (best.close === close && range >= best.range))))) continue;
         if (!elevated && !clearSight(npc, from, pawn)) continue;
-        if (!elevated && range > config.attackRange && !openAttackLane(npc, from, origin)) continue;
+        if (!elevated && range > config.attackRange && !inLandingReach(npc, from, origin) && !openAttackLane(npc, from, origin)) continue;
         best = { pawn, close, claims, range, elevated };
     }
     return best;
@@ -1715,6 +1851,7 @@ function advanceAttack(npc, swing, timing, frame, dt) {
     const aim = aimAtOpponent(npc, swing, dt, ATTACK_TURN_DEGREES);
     if (!aim) return;
     const origin = npc.position;
+    if (valid(swing.target) && inLandingReach(npc, origin, swing.target.GetAbsOrigin())) return;
     const [start, end, maxTravel] = timing.advance;
     const speed = 370;
     const fps = attackFps(timing);
@@ -1946,19 +2083,67 @@ function updateLifeState(npc, now) {
 
 function updatePursuitGoal(npc, target, visible, now) {
     if (visible) {
-        if (npc.lostSightAt !== undefined) clearRoute(npc, now);
+        if (npc.lostSightAt !== undefined) {
+            // Brief occlusion must not restart the same path search every tick.
+            if (npc.cornerGoal || (npc.routeGoal && distance(npc.routeGoal, target.GetAbsOrigin()) > 3 * config.gridStep))
+                clearRoute(npc, now);
+            npc.routeAt = now;
+            npc.routeRetryAt = now;
+        }
         npc.lostSightAt = undefined;
         npc.hasSeenTarget = true;
-        npc.lastSeenGoal = targetGround(npc, target, now);
+        npc.lastSeenGoal = { ...targetGround(npc, target, now) };
+        const v = target.GetAbsVelocity();
+        const speed = Math.hypot(v.x, v.y);
+        if (speed > 15) {
+            npc.seenHeading = { x: v.x / speed, y: v.y / speed };
+            npc.headingAt = now;
+        } else if (now - (npc.headingAt ?? -1) > 0.6) npc.seenHeading = undefined;
+        npc.cornerGoal = undefined;
+        npc.cornerChecked = false;
         return npc.lastSeenGoal;
     }
     if (!npc.hasSeenTarget) return targetGround(npc, target, now);
     if (npc.lostSightAt === undefined) {
         npc.lostSightAt = now;
-        clearRoute(npc, now);
+        const origin = npc.position ?? npc.model.GetAbsOrigin();
+        const length = horizontalDistance(origin, npc.lastSeenGoal);
+        npc.approachDir = length > 1 ? { x: (npc.lastSeenGoal.x - origin.x) / length,
+            y: (npc.lastSeenGoal.y - origin.y) / length } : undefined;
+        npc.memoryApproach = undefined;
+        npc.routeAt = now;
+        npc.routeRetryAt = now;
+        if (npc.routeGoal && distance(npc.routeGoal, npc.lastSeenGoal) > 3 * config.gridStep) clearRoute(npc, now);
     }
-    if (now >= npc.retargetAt && now - npc.lostSightAt >= config.lostSightGraceSeconds) return undefined;
-    return npc.lastSeenGoal;
+    const age = now - npc.lostSightAt;
+    const goal = npc.lastSeenGoal;
+    if (!goal) return undefined;
+    const from = npc.position ?? npc.model.GetAbsOrigin();
+    const close = horizontalDistance(from, goal) <= config.hullRadius + 12 &&
+        Math.abs(from.z - goal.z) <= config.maxStepUp;
+    const progressing = npc.routeSearch || npc.route.length || npc.cornerGoal && !reachedGroundPoint(from, npc.cornerGoal) && npc.blockedSince === undefined;
+    if (now >= npc.retargetAt && age >= config.lostSightGraceSeconds &&
+            (!progressing || age >= config.lostSightGraceSeconds * 2)) return undefined;
+    // A player's origin beside a corner may be inaccessible to a wider NPC.
+    const approached = npc.memoryApproach && reachedGroundPoint(from, npc.memoryApproach);
+    if (!npc.cornerChecked && close && (approached || horizontalDistance(from, goal) <= 8)) {
+        const d = npc.seenHeading ?? npc.approachDir;
+        if (d) {
+            npc.cornerChecked = true;
+            for (const turn of [0, -0.78, 0.78, -1.57, 1.57]) {
+                const c = Math.cos(turn), t = Math.sin(turn);
+                const p = { x: from.x + 64 * (d.x*c - d.y*t),
+                    y: from.y + 64 * (d.y*c + d.x*t), z: from.z };
+                const end = followSurface(npc, from, p);
+                if (!end || Math.abs(end.z - from.z) > config.maxStepUp ||
+                        distance(npc.home, end) > config.leashRadius) continue;
+                npc.cornerGoal = end;
+                clearRoute(npc, now);
+                break;
+            }
+        }
+    }
+    return npc.cornerGoal ?? (approached ? npc.memoryApproach : goal);
 }
 
 function pursueOrReturn(npc, from, target, goal, dt, now) {
@@ -2000,11 +2185,14 @@ function pursueOrReturn(npc, from, target, goal, dt, now) {
     } else {
         npc.blockedSince ??= now;
         const stalled = now - npc.blockedSince;
-        const lower = npc.hasSeenTarget && goal.z < from.z - config.maxStepDown;
+        const lower = npc.hasSeenTarget && goal.z < from.z - config.descentThreshold;
         const keepBelow = lower && (npc.lostSightAt === undefined || now - npc.lostSightAt < config.lostSightGraceSeconds);
-        if (stalled >= config.blockedTimeout && now >= npc.retargetAt && !keepBelow) {
+        const searching = npc.hasSeenTarget && (npc.lostSightAt === undefined ||
+            now - npc.lostSightAt < config.lostSightGraceSeconds);
+        if (stalled >= config.blockedTimeout && now >= npc.retargetAt && !keepBelow && !searching &&
+                (!npc.routeSearch || stalled >= config.lostSightGraceSeconds * 2)) {
             goHome(npc, now);
-        } else if (stalled >= config.blockedTimeout && !npc.routeSearch) {
+        } else if (stalled >= config.blockedTimeout && !npc.routeSearch && now >= npc.routeRetryAt && !reachedGroundPoint(from, goal)) {
             // Сохраняем цель. Пересчитываем путь даже при ожидании места в толпе.
             clearRoute(npc, now);
             npc.targetFloor = undefined;
@@ -2046,10 +2234,16 @@ function thinkNpc(npc, now) {
         if (updateDrop(npc, dt, now)) return true;
         const from = npc.position ?? npc.model.GetAbsOrigin();
         if (npc.swing) {
-            continueAttack(npc, now, dt);
+            if (npc.target && now >= (npc.memorySampleAt ?? 0)) {
+                        npc.memorySampleAt = now + 0.12;
+                        if (clearSight(npc, from, npc.target)) updatePursuitGoal(npc, npc.target, true, now);
+                    }
+                    continueAttack(npc, now, dt);
         } else {
             updateTarget(npc, from, now);
-            const block = bodyBlocker(npc, from, now);
+            const targetAbove = !npc.returning && usable(npc, npc.target) &&
+                canHitElevatedTarget(npc, from, npc.target);
+            const block = targetAbove ? undefined : bodyBlocker(npc, from, now);
             if (block && now - block.since < config.ctBlockDelay) {
                 tryBodyBypass(npc, from, block, dt, now);
                 return true;
@@ -2061,7 +2255,9 @@ function thinkNpc(npc, now) {
             }
             const target = npc.target;
             const canAttack = now >= npc.attackAt && valid(npc.swordHurt);
-            const attack = canAttack && !npc.returning ? findAttackTarget(npc, from, block?.pawn ?? target) : undefined;
+            const attack = canAttack && targetAbove
+                ? { pawn: target, elevated: true }
+                : canAttack && !npc.returning ? findAttackTarget(npc, from, block?.pawn ?? target) : undefined;
             const targetOrigin = target?.GetAbsOrigin();
             const holding = !canAttack && targetOrigin &&
                 ((distance(from, targetOrigin) <= config.attackRange &&
@@ -2072,6 +2268,7 @@ function thinkNpc(npc, now) {
                 npc.blockedSince = undefined;
                 npc.model.Move({ angles: look(npc, from, (attack?.pawn ?? target).GetAbsOrigin()) });
                 if (attack) {
+                    npc.avoidanceGoal = undefined;
                     cancelDetour(npc);
                     const count = nearbyPlayers(npc, from, config.attackGroupRadius).length;
                     const type = skeletonAttack(npc, attack, count, now);
@@ -2094,9 +2291,9 @@ function thinkNpc(npc, now) {
                 npc.blockedSince = undefined;
                 playLocomotion(npc, true, npc.running, now);
             } else {
-                if (tryDirectDescent(npc, from, target, now)) return true;
                 const visible = !!target && (clearSight(npc, from, target) || canHitElevatedTarget(npc, from, target));
                 const goal = target ? updatePursuitGoal(npc, target, visible || headSight(npc, from, target), now) : npc.home;
+                if (target && npc.lostSightAt === undefined && npc.hasSeenTarget && timedProbe(tryDirectDescent, npc, from, target, now)) return true;
                 if (!goal) {
                     goHome(npc, now);
                     play(npc, "idle");
@@ -2116,8 +2313,7 @@ function recoverNpc(npc) {
     try { if (valid(npc.model)) setSlamPush(npc, false); } catch (error) { fault("push", error, npc); }
 }
 
-function runThink(now) {
-    const started = wallMs();
+function runThink(now, thinkStarted) {
     playerSnapshot = undefined;
     const contactsDone = wallMs();
     if (spawnList || now >= nextSpawnScan) {
@@ -2157,11 +2353,12 @@ function runThink(now) {
         }
     }
     const aiDone = wallMs();
+    const beforeRoutes = traceCount;
     try { advanceDetours(now); } catch (error) { fault("advanceDetours", error); }
     const finished = wallMs();
-    if (config.slowThinkMs > 0 && finished - started >= config.slowThinkMs && now >= nextReport) {
+    if (config.slowThinkMs > 0 && finished - thinkStarted >= config.slowThinkMs && now >= nextReport) {
         nextReport = now + 3;
-        Console.Log(`[skeleton perf] total=${finished-started}ms contacts=${contactsDone-started}ms scan=${scanDone-contactsDone}ms ai=${aiDone-scanDone}ms routes=${finished-aiDone}ms npc=${npcs.size}`);
+        Console.Log(`[skeleton perf] total=${finished-thinkStarted}ms maintenance=${contactsDone-thinkStarted}ms scan=${scanDone-contactsDone}ms ai=${aiDone-scanDone}ms probes=${probeMs}ms/${probeCount} traces=${traceCount} routeTraces=${traceCount-beforeRoutes} routes=${finished-aiDone}ms npc=${npcs.size}`);
     }
     return npcs.size > 0 || spawnList ? nextNpcThink(now) : nextSpawnScan;
 }

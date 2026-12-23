@@ -4,6 +4,7 @@
 import { CSDamageTypes, CSInputs, CSMoveType, Entities, Instance } from "cs_script/point_script";
 
 const BASE_CASTS = 1;
+const BONFIRE_REFILL_COOLDOWN = 20; // Секунды между пополнениями зарядов одного предмета у костра.
 const THROW_SPEED = 850;
 const GRAVITY = 800;
 const PROJECTILE_RADIUS = 4;
@@ -89,7 +90,7 @@ function registerItem(weapon) {
     const known = items.get(weapon);
     if (known) return known;
     if (weapon.GetEntityName() !== "Weapon_PRF" && find("Item_PRF_Button")?.GetParent() !== weapon) return;
-    const item = { weapon, spent: 0, nextUse: 0 };
+    const item = { weapon, spent: 0, nextUse: 0, nextBonfireRefillAt: 0 };
     items.set(weapon, item);
     return item;
 }
@@ -113,7 +114,7 @@ function disconnectUpgrades() {
 
 function connectUpgrades() {
     disconnectUpgrades();
-    const counter = find("Magic_Tottal");
+    const counter = find("Flame_Tottal");
     if (!counter?.IsValid()) return;
     const callback = ({ value }) => {
         if (!Number.isFinite(value)) return;
@@ -478,9 +479,12 @@ Instance.OnScriptInput("CastPRF", ({ caller, activator }) => {
 });
 Instance.OnScriptInput("RefillPRF", ({ activator }) => {
     if (!isPlaying(activator)) return;
+    const now = Instance.GetGameTime();
     for (const item of items.values()) {
         if (!item.weapon.IsValid() || item.weapon.GetOwner() !== activator) continue;
+        if (item.spent === 0 || now < item.nextBonfireRefillAt) continue;
         item.spent = 0;
+        item.nextBonfireRefillAt = now + BONFIRE_REFILL_COOLDOWN;
         updateCharges(item, activator);
     }
 });

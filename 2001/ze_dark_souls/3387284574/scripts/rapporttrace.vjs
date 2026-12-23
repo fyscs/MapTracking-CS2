@@ -17,6 +17,15 @@ const ITEM_BLOCKERS = {
     WOTG_Push: [160, 160, 128],
 };
 
+// Static RAPPORT_SLAYER in ze_dark_souls, roll -90. Origin is on the lower face.
+// Local bounds from the trigger_multiple mesh, not the overlapping Teleport_queen.
+const SLAYER = {
+    origin: { x: 412, y: -2752.821777, z: 12331.624023 },
+    axes: basis({ pitch: 0, yaw: 0, roll: -90 }),
+    mins: [-1388, -19.376282, -1528.821655],
+    maxs: [1388, 0.000092, 1528.821777],
+};
+
 const shots = new Map();
 const explosions = new Set();
 const activeItemBlockers = new Map();
@@ -231,7 +240,7 @@ function advance(shot, players, itemButtons, now) {
         ignored.add(entity);
         hit = trace();
     }
-    let blockerHit = Infinity;
+    let blockerHit = boxFraction(shot.position, end, SLAYER.origin, SLAYER.axes, SLAYER.mins, SLAYER.maxs);
     for (const blocker of blockers) {
         blockerHit = Math.min(blockerHit, blockerFraction(shot.position, end, blocker));
     }
