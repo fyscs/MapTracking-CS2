@@ -9,8 +9,30 @@ import { Instance, PointTemplate, BaseModelEntity, Entities, GameRules, Console,
 // UE centimetres per Hammer unit. BP instance values and VholumeTweak defaults in tools/rac00/run03. Steering and decay integration are CS2 adaptations.
 const U = 2.54;
 const RUN = 1300/U, WALK = 500/U, SLIDE = 1600/U, WALL = 1650/U;
-const JUMP = 800/U, MAX = 4000/U, GRAVITY = 2156/U;
-const BANK_MAX=1000/U, ACC=10000/U, GROUND_DECAY=.8;
+const JUMP = 800/U, GRAVITY = 2156/U;
+// Sampling tolerance only. It never clips velocity.
+const SAMPLE_REF = 4000/U;
+// A steep jet lane can exceed 128 HU in one tick. Require an actual
+// step matching both the previous order and the current engine sample.
+// This only preserves state. Never pay extra distance on this evidence.
+/** @param {Runner} s @param {Vec} at @param {Vec} v @param {number} h */
+function longStride(s,at,v,h){
+    const m=s.m,a=m.prev,prior=s.travel;
+    if(!a || !prior || h<=0 || h>.035 || m.reverse || m.wall || m.mantle ||
+       Math.abs(prior.t-s.now)>1e-5 || Math.abs(prior.xy-m.carry)>1 ||
+       m.carry<=SAMPLE_REF || !Number.isFinite(m.carry))return false;
+    const dx=at.x-a.x,dy=at.y-a.y,dz=at.z-a.z,dist=Math.hypot(dx,dy);
+    const axis=m.sliding ? m.slideDir : m.runDir,expected=m.carry*h;
+    return dist>.97*expected && dist<=expected+1 && dx*axis.x+dy*axis.y>.90*dist &&
+        Math.abs(length2(v)*h-dist)<1+.02*expected && dx*v.x+dy*v.y>.91*dist*length2(v) &&
+        (Math.abs(dz-prior.z*h)<=2+GRAVITY*h*h ||
+         (!m.air && !!s.p.GetGroundEntity() && Math.abs(dz)<=.84*dist+.25));
+}
+/** @param {number} speed @param {number} dt */
+function strideFits(speed,dt){
+    return speed>=0 && speed*dt<=128 && Number.isFinite(speed);
+}
+const ACC=10000/U, GROUND_DECAY=.8;
 /** @typedef {{x:number,y:number}} XY */
 /** @typedef {{x:number,y:number,z:number}} Vec */
 /** @typedef {{p:CSPlayerPawn,slot:number,m:ReturnType<typeof motion>,start:number|null,
@@ -384,7 +406,7 @@ function principal(a){return a===0 ? a : Math.atan2(Math.sin(a),Math.cos(a));}
  * @param {Vec} raw @param {Vec} d @param {number} change @param {number} dt */
 function freeTurn(p,m,pos,last,raw,d,change,dt){
     const speed=m.runSpeed;
-    if(speed<=40 || speed>MAX || length2(raw)<.70*speed ||
+    if(speed<=40 || !strideFits(speed,dt) || length2(raw)<.70*speed ||
         Math.hypot(pos.x-last.x-raw.x*dt,pos.y-last.y-raw.y*dt)>=1)return;
     const heading=yawVector(m.runDir,change);
     // Check no, full and partial native rotation before interpreting a loss.
@@ -552,7 +574,7 @@ function motion() {
         stored:/** @type {WallContact|null} */(null),storedAt:-100,wallAt:-1,cornerAt:-1,frontFloor:false,frontBands:-100,
         sideLand:false,wallLost:/** @type {WallContact|null} */(null),lostAt:-100,
         floorGrip:/** @type {{pos:Vec,n:Vec}|null} */(null),
-        kick:-100,regrab:0,slideDir:{x:0,y:0,z:0},slideSpeed:0,paidFrom:/** @type {Vec|null} */(null),jetAdd:0,jetLimit:0,slideAt:-100,slideLift:-100,slideEnd:-100,slideTarget:0,slideExtra:0,slidePeak:0,edgeUntil:-100,lipSpeed:0,lipCheck:false,dropUntil:-100,airCredit:0,paidFloor:false,coast:/** @type {Vec|null} */(null),
+        kick:-100,regrab:0,slideDir:{x:0,y:0,z:0},slideSpeed:0,paidFrom:/** @type {Vec|null} */(null),jetAdd:0,slideAt:-100,slideLift:-100,slideEnd:-100,slideTarget:0,slideExtra:0,slidePeak:0,edgeUntil:-100,lipSpeed:0,lipCheck:false,dropUntil:-100,airCredit:0,paidFloor:false,coast:/** @type {Vec|null} */(null),
         entry:/** @type {{at:number,pos:Vec,dir:Vec,speed:number}|null} */(null),
         yaw:NaN,straightW:false,landRun:false,paidRun:-1,rawRun:-1,cruise:0,turning:false,reverse:false,axis:0,axisAt:-100,brakeDir:{x:0,y:0,z:0},keys:{x:0,y:0,z:0},
         bank:0,protect:-100,slowSince:-1,landUntil:-100,keepUntil:-100,wallUntil:-100,wallStored:0,
@@ -686,7 +708,7 @@ function paintRunner(s,t,v,terrain) {
             const shift=(low?1:-1)*(dz-last.z*h+.5*GRAVITY*h*h);
             stance=Math.min(Math.abs(shift-9),Math.abs(shift-18))<=2;
         }
-        if(distance<=Math.max(MAX,last.xy)*h+1 &&
+        if(distance<=Math.max(SAMPLE_REF,last.xy)*h+1 &&
            (altitude || stance))
         {
             measured=distance/h;
@@ -955,7 +977,7 @@ function topPlan(p,pos,n,t,speed,bevelReach,path,gap,grounded,tilt,compact) {
     }
     const high=rise>43, fraction=clamp((speed-200)/(RUN-200),0,1);
     const duration=high ? .25-.10*fraction : Math.min(.15,Math.max(.15-.07*fraction,(gap+depth/face)/Math.max(200,speed)));
-    const exit=Math.min(speed,MAX)*(high ? .95+.05*fraction : 1);
+    const exit=speed*(high ? .95+.05*fraction : 1);
     return {goal,reach,liftStep:0,bevel:!!bevelReach,start:t,until:t+duration+.12,origin:pos,duration,
         issued:/** @type {Vec|null} */(null),bend:0,crest:0,exit,forward:path,compact,distance:gap+depth/face+extra,minTop:extra ? gap+depth/face+extra-.12 : gap+(16*(Math.abs(n.x)+Math.abs(n.y))+5)/face,approach:back ? -back : Math.max(0,gap-.25),rise};
 }
@@ -965,7 +987,7 @@ function topPlan(p,pos,n,t,speed,bevelReach,path,gap,grounded,tilt,compact) {
 /** @param {CSPlayerPawn} p @param {Vec} prev @param {Vec} pos @param {Vec} raw
  * @param {XY} dir @param {number} speed @param {number} h @param {boolean} landing */
 function vaultStride(p,prev,pos,raw,dir,speed,h,landing,queue=false){
-    if(h<=0 || h>.035 || speed<120 || speed>MAX+.01)return null;
+    if(h<=0 || h>.035 || speed<120 || !strideFits(speed,h))return null;
     const dx=pos.x-prev.x,dy=pos.y-prev.y,step=dx*dir.x+dy*dir.y;
     const delta=speed*h-step,alongRaw=dot(raw,dir);
     // A crouch-limited displacement can arrive together with a standing
@@ -1046,7 +1068,7 @@ function mantle(p,m,pos,t,dt) {
         // At contact the hull must rise before it can move forward.
         // Budget the run across the top separately even with zero lead.
         if(!plan.bevel && !plan.compact && exit>200 && approach>=0){
-            const speed=Math.min(exit,MAX),depth=distance-approach;
+            const speed=exit,depth=distance-approach;
             // Quantize the whole path, not just the distance above the
             // platform. Spend the fractional approach tick on the top.
             const across=Math.min(approach,lift*dt*speed);
@@ -1087,7 +1109,7 @@ function mantle(p,m,pos,t,dt) {
     const tail=duration-plan.bend,run=clamp((age-plan.bend)/tail,0,1);
     const sample=plan.crest*lift+(distance-plan.crest)*run;
     const u=plan.bevel || approach<0 ? sample : Math.max(travelled,
-        Math.min(sample,travelled+dt*(exit>=RUN*.7 ? 1.08*exit : MAX)));
+        exit>=RUN*.7 ? Math.min(sample,travelled+dt*1.08*exit) : sample);
     // Integrate a capped rise with acceleration and braking ramps. Leave
     // clearance over the rim and match the slope of the final ease-out.
     const span=goal.z-origin.z,settle=Math.min(1.25,span*.15,tail*65);
@@ -1117,7 +1139,7 @@ function mantle(p,m,pos,t,dt) {
         m.mantle=null;return null;
     }
     const vx=(next.x-pos.x)/dt,vy=(next.y-pos.y)/dt,vz=(next.z-pos.z)/dt;
-    const scale=1/Math.max(1,Math.hypot(vx,vy)/MAX,Math.abs(vz)/1250);
+    const scale=1/Math.max(1,Math.abs(vz)/1250);
     plan.issued={x:vx*scale,y:vy*scale,z:vz*scale+gravity*dt/2};
     return {...plan.issued};
 }
@@ -1125,8 +1147,8 @@ function mantle(p,m,pos,t,dt) {
 // Use only a recent, forward, horizontal order. Never sample wall stick or lift.
 /** @param {ReturnType<typeof motion>} m @param {Vec} v @param {Vec} n @param {Vec} d @param {number} t */
 function faceEntry(m,v,n,d,t){
-    const actual=Math.min(MAX,length2(v));
-    if(m.reverse || t<=m.runTime || t-m.runTime>.05 || m.runSpeed>MAX ||
+    const actual=length2(v);
+    if(m.reverse || t<=m.runTime || t-m.runTime>.05 || !Number.isFinite(m.runSpeed) ||
        dot(m.runDir,d)<.92 || dot(m.runDir,n)>-.70 || dot(v,n)>5 ||
        Math.abs(v.x*n.y-v.y*n.x)>m.runSpeed*.75+5)return actual;
     return Math.max(actual,m.runSpeed);
@@ -1135,7 +1157,7 @@ function faceEntry(m,v,n,d,t){
 // surplus from the actual approach decays; no permanent speed reservation.
 /** @param {WallContact} w @param {number} t */
 function climbPace(w,t){
-    const age=Math.max(0,t-w.since),entry=Math.min(MAX,w.speed);
+    const age=Math.max(0,t-w.since),entry=w.speed;
     const f=clamp((age-.12)/.50,0,1);
     const drive=Math.min(RUN,entry+ACC*(age+.08));
     return drive+Math.max(0,entry-RUN)*(1-f*f*(3-2*f));
@@ -1156,8 +1178,8 @@ function newRim(m,pos,n,path,gap,t){
 function approachingVault(s,pos,raw,d,t,dt,grounded,side){
     const p=s.p,m=s.m,old=t-m.runTime<=.05 && dot(m.runDir,d)>.92 && !m.reverse;
     const actual=length2(raw);
-    if(actual>MAX+.1 || (actual>40 && dot(raw,d)<.78*actual))return null;
-    const speed=side ? Math.min(MAX,side.speed) : old ? Math.max(actual,m.runSpeed) : actual;
+    if(!strideFits(actual,dt) || (actual>40 && dot(raw,d)<.78*actual))return null;
+    const speed=side ? side.speed : old ? Math.max(actual,m.runSpeed) : actual;
     const path=side ? d : old ? m.runDir : actual>40 ? unit(raw) : d;
     const recentKick=!grounded && !side && t-m.kick<=.50;
     // Keep a full tick of phase margin for a supported run-up. Never
@@ -1566,7 +1588,7 @@ function onWall(s,pos,v,d,t,dt,seed=null,supported=!!s.p.GetGroundEntity()) {
         if(transfer && !s.lap.boost){
             grant(m,Math.min(link.speed,Math.max(entry,WALL+m.bank)),t,link.kicked && dot(link.n,n)<-.90);
         }
-        const speed=climb ? faceEntry(m,v,n,d,t) : clamp(Math.max(WALL+m.bank,entry,s.lap.boost),WALL,MAX);
+        const speed=climb ? faceEntry(m,v,n,d,t) : Math.max(WALL+m.bank,entry,s.lap.boost);
         // MovementChanged on a side contact arms a short opportunity, never a flat award.
         const fresh=!link && !transfer && (!spent || spent.away);
         m.wallUntil=!climb && fresh && entry>=RUN*.5 ? t+.25 : -100;
@@ -1645,7 +1667,7 @@ function shallowStride(p,pos,last,raw,dir,prior,dt,slide=false,graded=false,entr
     // The fast path already handled planar travel. Only a proven static
     // incline or roll may use the wider envelope, never a step or empty lip.
     const grade=slide ? .84 : .20;
-    if(!(dt>0 && dt<=.035 && prior>=WALK && prior<=MAX+.01 &&
+    if(!(dt>0 && dt<=.035 && prior>=WALK && strideFits(prior,dt) &&
         length2(raw)<=prior+.02 && dot(raw,dir)>40 && dot(raw,dir)>=.9999*length2(raw)))return;
     const isDucked=crouched(p);
     const dx=pos.x-last.x,dy=pos.y-last.y,paid=Math.hypot(dx,dy);
@@ -1967,7 +1989,7 @@ function duckStair(p,start,dir,distance,preview=false,stepped=false,rollSpan=0,p
  * @param {XY} dir @param {number} speed @param {number} elapsed */
 function duckRemainder(p,last,pos,raw,dir,speed,elapsed,rolling=false){
     const dx=pos.x-last.x,dy=pos.y-last.y,paid=Math.hypot(dx,dy);
-    if(!(elapsed>0 && elapsed<=.035 && speed>=WALK && speed<=MAX+.01 &&
+    if(!(elapsed>0 && elapsed<=.035 && speed>=WALK && strideFits(speed,elapsed) &&
         Math.abs(raw.z)<24 && Math.abs(last.z-pos.z)<=DUCK_STEP+.04 &&
         length2(raw)<=speed+.05 && dot(raw,dir)>.999*length2(raw) && dot(raw,dir)>40 &&
         paid>=40*elapsed && dx*dir.x+dy*dir.y>.999*paid))return;
@@ -2057,7 +2079,7 @@ function runCorrection(p,pos,last,v,m,dt) {
 /** @param {CSPlayerPawn} p @param {Vec} pos @param {Vec} last @param {Vec} v
  * @param {XY} dir @param {number} prior @param {number} dt */
 function groundDeficit(p,pos,last,v,dir,prior,dt,standing=false,maxGap=Infinity) {
-    if(dt<=0 || dt>.035 || prior<=0 || prior>MAX+.01 ||
+    if(dt<=0 || dt>.035 || prior<=0 || !strideFits(prior,dt) ||
        Math.abs(pos.z-last.z)>.25 || Math.abs(v.z)>2)return;
     const measured=dot(v,dir),expected=prior*dt;
     const dx=pos.x-last.x,dy=pos.y-last.y,progress=dx*dir.x+dy*dir.y;
@@ -2129,7 +2151,7 @@ function seamSupport(p,pos,end){
 /** @param {CSPlayerPawn} p @param {Vec} pos @param {XY} dir @param {number} missing @param {boolean} isDucked @param {import("cs_script/point_script").Entity} ground
  * @param {{dir:XY,reach:number,clear:boolean,entry?:SlideProof}} [runway] */
 function slidePath(p,pos,dir,missing,isDucked,ground,flatOnly=false,runway){
-    if(!slideSupport(ground) || missing>MAX*.035)return;
+    if(!slideSupport(ground) || !(missing>=0 && missing<=128))return;
     /** @param {Vec} start @param {number} depth */
     function probe(start,depth){
         const h=Instance.TracePlayer({player:p,start,end:{...start,z:start.z-depth},isDucked});
@@ -2183,7 +2205,7 @@ function slidePath(p,pos,dir,missing,isDucked,ground,flatOnly=false,runway){
  * @param {XY} dir @param {number} speed @param {number} dt */
 function launchCarry(p,last,pos,raw,dir,speed,dt){
     const reported=length2(raw);
-    if(!(dt>0 && dt<=.035 && speed>RUN && speed<=MAX+.01 && reported>=40 &&
+    if(!(dt>0 && dt<=.035 && speed>RUN && strideFits(speed,dt) && reported>=40 &&
          reported<speed-.01 && dot(raw,dir)>.999*reported))return false;
     const dx=pos.x-last.x,dy=pos.y-last.y,paid=Math.hypot(dx,dy);
     if(!(paid>=40*dt && paid<=speed*dt+.02 && dx*dir.x+dy*dir.y>.999*paid &&
@@ -2250,7 +2272,7 @@ function vaultDescent(p,pos,z,dir,speed){
  * @param {number} g @param {boolean} duck */
 function gradeImpact(p,last,pos,raw,dir,speed,dt,vz,g,duck){
     const distance=speed*dt, dx=pos.x-last.x,dy=pos.y-last.y;
-    if(dt<=0 || dt>.035 || speed<=700/U || speed>MAX || Math.abs(raw.z)>2 ||
+    if(dt<=0 || dt>.035 || speed<=700/U || !strideFits(speed,dt) || Math.abs(raw.z)>2 ||
         Math.abs(pos.z-last.z)>11 || vz>2 || vz< -295 || dx*dir.x+dy*dir.y<60*dt ||
         Math.hypot(dx,dy)>distance+1 || !slideSupport(p.GetGroundEntity()))return;
     const capped=duck && Math.abs(length2(raw)-250)<1 && Math.hypot(raw.x-250*dir.x,raw.y-250*dir.y)<2;
@@ -2327,7 +2349,7 @@ function crestCarry(p,last,pos,raw,dir,speed,dt){
     const projected=Math.abs(report-250)<1 && !!p.GetGroundEntity() &&
         Math.abs(raw.z)<2 && Math.abs(dx*dir.y-dy*dir.x)<.45 &&
         Math.abs(paid*U/dt-294)<=72 && gap>0;
-    if(!(gap>=-.02 && speed<=MAX && paid>=75*dt && report>=75 && report<=speed+.05 &&
+    if(!(gap>=-.02 && strideFits(speed,dt) && paid>=75*dt && report>=75 && report<=speed+.05 &&
         (projected || Math.abs(dx*dir.y-dy*dir.x)<.12) && dot(raw,dir)>.9999*report &&
         (projected || Math.abs(paid*U/dt-294)<14 || Math.abs(gap)<.02) &&
         (Math.abs(paid/dt-report)<3 || Math.abs(report-250)<1 || Math.abs(report-speed)<1)))return;
@@ -2376,7 +2398,7 @@ function crestCarry(p,last,pos,raw,dir,speed,dt){
 /** @param {CSPlayerPawn} p @param {Vec} last @param {Vec} pos @param {Vec} raw
  * @param {XY} dir @param {number} speed @param {number} dt */
 function rampDeparture(p,last,pos,raw,dir,speed,dt){
-    if(pos.z>last.z || speed<=RUN || speed>MAX)return false;
+    if(pos.z>last.z || speed<=RUN || !strideFits(speed,dt))return false;
     const base=Instance.TracePlayer({player:p,start:last,end:{...last,z:last.z-.25},isDucked:true});
     if(!base.didHit || base.startedInSolid || !base.end || Math.abs(base.end.z-last.z)>.05 ||
        base.normal.z<.72 || base.normal.z>=.9999 || !slideSupport(base.hitEntity))return false;
@@ -2519,7 +2541,7 @@ function takeoffStride(p,last,pos,raw,dir,aim,speed,dt,first,budget,sliding,desc
  * @param {boolean} supported @param {number} accel */
 function crossLip(p,last,pos,raw,old,aim,speed,dt,supported,accel){
     const dx=pos.x-last.x,dy=pos.y-last.y,paid=Math.hypot(dx,dy),reach=speed*dt;
-    if(!(dt>0 && dt<=.035 && speed>RUN && speed<=MAX && paid>=40*dt && paid<reach-.01 &&
+    if(!(dt>0 && dt<=.035 && speed>RUN && strideFits(speed,dt) && paid>=40*dt && paid<reach-.01 &&
         raw.z<=.01 && raw.z>=-gravity*dt-4 && pos.z<=last.z+.001 &&
         last.z-pos.z<=gravity*dt*dt+.05 && (!supported || Math.abs(raw.z)<.1)))return;
     const dir={x:dx/paid,y:dy/paid};
@@ -2592,7 +2614,7 @@ function crossLip(p,last,pos,raw,old,aim,speed,dt,supported,accel){
  * @param {import("cs_script/point_script").Entity} [floorHint]
  * @param {SlideProof} [proof] */
 function supportedStride(p,pos,last,raw,old,next,prior,dt,yaw,arrival,preZ,chained,nativeJump,slide=false,isDucked=false,trimLip=false,allowMiss=false,floorHint=undefined,proof=undefined){
-    if(!(dt>0 && dt<=.035 && prior>=WALK && prior<=MAX+.01))return;
+    if(!(dt>0 && dt<=.035 && prior>=WALK && strideFits(prior,dt)))return;
     const dx=pos.x-last.x,dy=pos.y-last.y,rise=pos.z-last.z;
     const moved=Math.hypot(dx,dy),paid=moved/dt,report=length2(raw);
     // A real supported landing can still be at the constrained ground
@@ -2786,7 +2808,7 @@ function supportedStride(p,pos,last,raw,old,next,prior,dt,yaw,arrival,preZ,chain
  * @param {{dir:XY,reach:number,clear:boolean,entry?:SlideProof}} [runway] */
 function carryStride(p,pos,last,raw,old,next,prior,elapsed,yaw,arrival,preZ,ducked=false,glide=false,flatOnly=false,runway){
     const speed=length2(raw),dz=last.z-pos.z;
-    if(elapsed<=0 || elapsed>.035 || speed<40 || prior>MAX+.01 || prior<=speed ||
+    if(elapsed<=0 || elapsed>.035 || speed<40 || !strideFits(prior,elapsed) || prior<=speed ||
        Math.abs(raw.z)>2 || (glide ? Math.abs(dz)>1.05+.15*speed*elapsed :
        dz<-.25 || dz>(arrival ? Math.max(0,-preZ)*elapsed+GRAVITY*elapsed*elapsed+1 : .25)))return;
     const dx=pos.x-last.x,dy=pos.y-last.y,distance=Math.hypot(dx,dy),expected=prior*elapsed;
@@ -2885,13 +2907,15 @@ function groundRun(s,v,d,t,dt,momentum) {
     const decayTime=clamp(t-Math.max(m.landed+.15,m.keepUntil),0,dt);
     const target=momentum<limit ? Math.min(limit,momentum+ACC*dt) :
         limit+(momentum-limit)*Math.exp(-GROUND_DECAY*decayTime);
-    return m.turning ? along(unit(v),Math.min(MAX,target),v.z) : rotateRun(v,d,Math.min(MAX,target),4*Math.PI*dt);
+    return m.turning ? along(unit(v),target,v.z) : rotateRun(v,d,target,4*Math.PI*dt);
 }
 /** @param {ReturnType<typeof motion>} m @param {number} size @param {number} t */
 function grant(m,size,t,opposite=false){
     const before=m.bank;
     if(size<=RUN || t-m.protect<(opposite ? -.44 : -.38))return 0;
-    m.bank=Math.min(BANK_MAX,before+.2*(size-RUN));
+    const credit=before+.2*(size-RUN);
+    if(!Number.isFinite(Math.fround(credit*credit)))return 0;
+    m.bank=credit;
     m.protect=t+.5;
     return m.bank-before;
 }
@@ -2941,10 +2965,11 @@ function step(s,t) {
     // Some vault/landing branches replace raw with the restored command.
     // Only the original engine sample is a valid no-op comparison.
     const engineX=raw.x,engineY=raw.y,engineZ=raw.z;
+    if(!Number.isFinite(Math.fround(engineX*engineX+engineY*engineY+engineZ*engineZ)))return;
     const fallAccel=s.lap.lowG ? 490/U : GRAVITY;
     const elapsed=t-s.now,dt=clamp(elapsed,0.005,0.05);
     if(elapsed<=0 && s.m.prev)return;
-    if (t-s.now>0.15 || (s.m.prev && Math.hypot(pos.x-s.m.prev.x,pos.y-s.m.prev.y,pos.z-s.m.prev.z)>128)) {
+    if (t-s.now>0.15 || (s.m.prev && Math.hypot(pos.x-s.m.prev.x,pos.y-s.m.prev.y,pos.z-s.m.prev.z)>128 && !longStride(s,pos,raw,elapsed))) {
         const {wallAt,cornerAt,regrab,blocked,takeoff,lastJump,spent}=s.m;
         silence(s);s.m=motion();
         // Never restart the lift curve because of a delayed tick.
@@ -3251,7 +3276,7 @@ function step(s,t) {
         const n=spent.n;
         const moved=(pos.x-last.x)*n.x+(pos.y-last.y)*n.y;
         const gap=(pos.x-spent.pos.x)*n.x+(pos.y-spent.pos.y)*n.y;
-        const outward=spent.front ? 1400/U : MAX;
+        const outward=spent.front ? 1400/U : Math.max(SAMPLE_REF,m.carry);
         if(gap>=16 && moved>0 && moved<=elapsed*outward+1)spent.away=true;
     }
     const oldSlide=m.slideDir,hasWish=wishLength>0;
@@ -3335,7 +3360,7 @@ function step(s,t) {
     const clearEdge=(eligibleEdge || continuousDrop) && !support && !nativeJump && !launching && !slow && !focus &&
         !low && !m.reverse && !m.wall && !m.mantle && !m.takeoff && !back && !wantsJump &&
         !s.lap.boost && t>=s.lap.launch && t>=s.lap.until && t-m.kick>.5 &&
-        edgeSpeed>RUN && edgeSpeed<=MAX+.01 && elapsed>0 && elapsed<=.035 && last &&
+        edgeSpeed>RUN && strideFits(edgeSpeed,elapsed) && elapsed>0 && elapsed<=.035 && last &&
         Math.abs(change)<.15 && (!hasWish || dot(d,edgeDir)>.7) &&
         clearSlideExit(p,last,pos,raw,edgeDir,edgeAim,edgeSpeed,elapsed);
     const edge=eligibleEdge && clearEdge;
@@ -3389,7 +3414,7 @@ function step(s,t) {
         !launching && !m.wall && !m.mantle && !focus && !low && !returning &&
         t-m.kick>.5 && t>=s.lap.launch && t>=s.lap.until && launchZ &&
         elapsed>0 && elapsed<=.035 && Math.abs(change)<.14 &&
-        edgeSpeed>=WALK-.01 && edgeSpeed<=MAX+.01 && (!slow || !departure || edgeSpeed<=WALK+.01) &&
+        edgeSpeed>=WALK-.01 && strideFits(edgeSpeed,elapsed) && (!slow || !departure || edgeSpeed<=WALK+.01) &&
         (!departure || (s.travel && t-s.travel.t<=.035 &&
             (s.travel.value+.51>=edgeSpeed*U || lipSpeed>=edgeSpeed-.01))) ?
         takeoffStride(p,last,pos,raw,edgeDir,edgeAim,owed,elapsed,departure,budget,
@@ -3434,7 +3459,7 @@ function step(s,t) {
     if (launching) {
         m.air=true;m.buffer=-100;
         const flight={...v,z:v.z+(gravity-fallAccel)*dt};
-        m.carry=Math.min(MAX,length2(flight));m.runSpeed=m.carry;
+        m.carry=length2(flight);m.runSpeed=m.carry;
         m.runDir=unit(flight);m.runTime=t;m.preZ=flight.z;
         p.Move({velocity:flight});render(s,t,flight);return;
     }
@@ -3717,7 +3742,7 @@ function step(s,t) {
         else if(!support && last && elapsed>0 && elapsed<=.05 && !link.away){
             const gap=(pos.x-link.pos.x)*link.n.x+(pos.y-link.pos.y)*link.n.y;
             const out=(pos.x-last.x)*link.n.x+(pos.y-last.y)*link.n.y;
-            if(gap>=16 && out>0 && out<=MAX*elapsed+1)link.away=true;
+            if(gap>=16 && out>0 && out<=Math.max(SAMPLE_REF,m.carry)*elapsed+1)link.away=true;
         }
     }
     if(lost){l.boost=m.bank=0;m.landUntil=-100;}
@@ -3758,7 +3783,7 @@ function step(s,t) {
     if(ground && !landed && last && pos.z-last.z>.25 && pos.z-last.z<=18.0001 &&
         fwd && !back && !walking && !duck && !physicalDuck && !low && !m.sliding && !m.wall &&
         !focus && !m.reverse && !wantsJump && !corrected && elapsed<=.05 && t-m.runTime<=.05 &&
-        speed>40 && m.runSpeed>speed && m.runSpeed<=MAX && dot(d,m.runDir)>.95 &&
+        speed>40 && m.runSpeed>speed && Number.isFinite(m.runSpeed) && dot(d,m.runDir)>.95 &&
         dot(v,m.runDir)>.95*speed && slideSupport(soleAtStart)){
         const travel=(pos.x-last.x)*m.runDir.x+(pos.y-last.y)*m.runDir.y;
         const end=offset(pos,m.runDir,m.runSpeed*dt);
@@ -3863,10 +3888,9 @@ function step(s,t) {
             const usable=Math.max(launchSize,Math.min(m.landSize,Math.hypot(target,JUMP)));
             const gain=grant(m,usable,t);
             // Bank decay between hops must not also cancel a piece of
-            // the new horizontal impulse. Keep the decoded pool cap.
-            target=Math.max(target,Math.min(base+BANK_MAX,target+gain));
+            // the new horizontal impulse.
+            target+=gain;
         }
-        target=Math.min(MAX,target);
         m.landUntil=-100;m.lastTap=-100;
         const dir=slide ? m.slideDir : speed>1 ? unit(v) : d;
         sound(s,"jump");
@@ -3914,19 +3938,19 @@ function step(s,t) {
             m.tailAt=-100;m.tailSpeed=0;m.fuel=45;m.downgrade=m.bank>=300/U;
             m.entry=null;
             m.slideDir=entrance ? entrance.dir : previous>speed*2 ? heading : speed>40 ? unit(v) : d;
-            m.slideSpeed=Math.min(MAX,incoming);
+            m.slideSpeed=incoming;
             // Only the low-entry branch gets the initial 1.5x cap.
             if(!entrance && incoming<1200/U)m.slideSpeed=Math.min(1400/U,incoming*1.5)+m.bank;
             // Preserve non-bank XY carry as well as the decoded slide + B.
             // Re-entering on the same momentum cannot ratchet up the ceiling.
             const base=SLIDE+m.bank;
-            const earned=stride && carryInput && freshRun ? Math.min(carrySpeed,MAX) : 0;
-            const approach=Math.max(earned,carryInput && !lost && speed<=MAX && dot(v,d)>.8*speed ? speed : 0);
-            const ceiling=Math.min(MAX,Math.max(base,approach+SLIDE-RUN));
+            const earned=stride && carryInput && freshRun ? carrySpeed : 0;
+            const approach=Math.max(earned,carryInput && !lost && Number.isFinite(speed) && dot(v,d)>.8*speed ? speed : 0);
+            const ceiling=Math.max(base,approach+SLIDE-RUN);
             if(!m.slidePeak || approach<=RUN+m.bank+.01 || approach>m.slidePeak+.01)
                 m.slidePeak=ceiling;
             m.slideExtra=Math.max(0,Math.min(ceiling,m.slidePeak)-base);
-            m.slideTarget=Math.min(MAX,Math.max(base+m.slideExtra,l.boost));
+            m.slideTarget=Math.max(base+m.slideExtra,l.boost);
             m.runTime=-100;
             s.nextHud=0;
         }
@@ -3951,7 +3975,7 @@ function step(s,t) {
                 (speed<.01 || speed>40 && speed<=m.carry+.05 && dot(raw,oldSlide)>.999*speed && rawSpeed<=m.carry+.05) &&
                 Math.abs(raw.z)<2 && t>m.slideAt && t>=l.launch && t>=l.until &&
                 t-m.kick>.5 && last && elapsed>0 && elapsed<=.035 && m.carry>=WALK &&
-                m.carry<=MAX && dot(d,oldSlide)>.995 && dot(m.slideDir,oldSlide)>.995 &&
+                Number.isFinite(m.carry) && dot(d,oldSlide)>.995 && dot(m.slideDir,oldSlide)>.995 &&
                 Math.abs(change)<.04 && Math.abs(pos.z-last.z)<.20 && s.travel &&
                 t-s.travel.t<=.035 && crouched(p) &&
                 (s.travel.value+.51>=m.carry*U ||
@@ -4118,7 +4142,7 @@ function step(s,t) {
             if(m.jetAdd>0 && (live || m.tailAt>=0) && !m.reverse && speed>1 && dot(raw,m.slideDir)>.5*speed){
                 // Do not compound a second slide bonus or turn native crouch
                 // speed into the entry speed. A vent never renews slide time.
-                l.boost=Math.min(m.jetLimit,m.slideSpeed+m.jetAdd);
+                l.boost=m.slideSpeed+m.jetAdd;
                 l.conserve=0;
                 m.slideSpeed=Math.max(m.slideSpeed,l.boost);
                 m.jetAdd=0;
@@ -4131,7 +4155,7 @@ function step(s,t) {
             // two-second ramp, whose slope comes from the actual slide.
             const remaining=clamp(1-(t-m.tailAt)/2,0,1);
             const fading=pace+Math.max(0,m.tailSpeed-pace)*remaining;
-            const target=live ? Math.min(MAX,Math.max(SLIDE+m.bank+m.slideExtra,l.boost)) :
+            const target=live ? Math.max(SLIDE+m.bank+m.slideExtra,l.boost) :
                 Math.max(Math.min(m.slideSpeed,fading),l.boost);
             m.slideTarget=target;
             const limit=!duck && low ? Math.min(target,m.slideSpeed) : target;
@@ -4198,7 +4222,7 @@ function step(s,t) {
             const free=prior && !prior.climb && !m.wall && dot(v,prior.n)<0 ?
                 offset(v,prior.n,-dot(v,prior.n)) : v;
             if(returning){
-                const target=Math.min(RUN+m.bank,MAX);
+                const target=RUN+m.bank;
                 // Use the fraction after the initial outward pulse on a split tick.
                 const drive=clamp(t-m.kick-.055,0,dt);
                 next=steer(free,d,target,ACC*drive);
@@ -4231,7 +4255,7 @@ function step(s,t) {
         t>=l.launch && t>=l.until && next.z>0)next={...next,z:0};
     const slopeCross=activeLip && last && ground && m.sliding && !m.wall && !m.mantle &&
         !corrected && !planted && !m.seam && !released && departure &&
-        edgeSpeed>RUN && edgeSpeed<=MAX && elapsed>0 && elapsed<=.035 &&
+        edgeSpeed>RUN && strideFits(edgeSpeed,elapsed) && elapsed>0 && elapsed<=.035 &&
         Math.hypot(pos.x-last.x,pos.y-last.y)<edgeSpeed*elapsed-.01 ?
         rampLip(p,last,pos,raw,edgeDir,edgeAim,edgeSpeed,elapsed,fallAccel) : undefined;
     if(activeLip && last && !m.wall && !m.mantle &&
@@ -4280,7 +4304,7 @@ function step(s,t) {
     }
     m.duck=duck;
     // Wall stick and falling speed cannot be banked for the next ground contact.
-    m.carry=m.wall ? (m.wall.climb ? 0 : m.wall.speed) : Math.min(MAX,length2(next));
+    m.carry=m.wall ? (m.wall.climb ? 0 : m.wall.speed) : length2(next);
     if (((!duck && !low) || m.air) && m.carry>40 && !m.wall && !m.mantle) {
         m.runTime=t;m.runDir=unit(next);m.runSpeed=m.carry;
     }
@@ -4891,8 +4915,8 @@ function checkpointEntry(s,t,last,pos,travel,use){
     const dx=pos.x-last.x,dy=pos.y-last.y,dz=pos.z-last.z;
     // Short braking/late samples can be real even when final velocity is zero.
     // Limit the exceptional sweep both by elapsed time and absolute distance.
-    if(dx*dx+dy*dy+dz*dz<.0001 || Math.hypot(dx,dy)>Math.min(96,MAX*dt+3) ||
-       Math.abs(dz)>Math.min(80,19+MAX*dt))return;
+    if(dx*dx+dy*dy+dz*dz<.0001 || Math.hypot(dx,dy)>Math.min(96,Math.max(SAMPLE_REF,s.m.carry)*dt+3) ||
+       Math.abs(dz)>Math.min(80,19+SAMPLE_REF*dt))return;
     const h=crouched(p)?27:36;
     const cell=Math.floor(pos.x/512)*65536+Math.floor(pos.y/512);
     for(const area of zoneGrid.get(cell) ?? emptyAreas){
