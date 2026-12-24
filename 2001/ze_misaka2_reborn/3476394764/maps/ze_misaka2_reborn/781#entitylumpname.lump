@@ -50,10 +50,10 @@
     "disablelowviolence": "0",
     "solid": "0",
     "glowteam": "-1",
-    "glowcolor": "0 0 0",
+    "glowcolor": "230 245 121",
     "glowrangemin": "0",
-    "glowrange": "0",
-    "glowstate": "0",
+    "glowrange": "1000",
+    "glowstate": "3",
     "lightmapstatic": "0",
     "rendertocubemaps": "0",
     "object_culling": "0",
@@ -228,7 +228,7 @@
     "damagemodel": "0",
     "damagetype": "1",
     "damagecap": "20",
-    "damage": "30",
+    "damage": "5",
     "master": "",
     "filtername": "[PR#]misaka_filter",
     "spawnflags": "268439553",
@@ -248,7 +248,17 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8983",
     "model": "maps/ze_misaka2_reborn/entities/misaka_hurt_8983.vmdl",
-    "_template_lump_ent_index": "4"
+    "_template_lump_ent_index": "4",
+    "connections": [
+      {
+        "output": "OnHurtPlayer",
+        "target": "[PR#]paojiecounter",
+        "input": "Subtract",
+        "param": "1",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   },
   {
     "cpoint7_parent": "0",
@@ -646,7 +656,7 @@
     "color": "104 255 255",
     "fullbright": "1",
     "enabled": "1",
-    "message": "\u53F3\u952E\uFF1A\u5200\u950B\nShift\u002B\u5DE6\uFF1A\u8F68\u9053\u70AE\nShift\u002B\u53F3\uFF1A\u7EC8\u6781",
+    "message": "\u53F3\u952E\uFF1A\u5200\u950B\nShift\u002B\u5DE6\uFF1A\u8F68\u9053\u70AE\nShift\u002B\u53F3\uFF1A\u7EC8\u6781\n\n\u4FDD\u62A4\u6B21\u6570\uFF1A",
     "lightmapstatic": "0",
     "rendertocubemaps": "0",
     "object_culling": "0",
@@ -671,5 +681,85 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8565",
     "_template_lump_ent_index": "11"
+  },
+  {
+    "max": "10",
+    "min": "0",
+    "startvalue": "10",
+    "StartDisabled": "0",
+    "targetname": "[PR#]paojiecounter",
+    "vscripts": "",
+    "classname": "math_counter",
+    "origin": "3.000000 35.983398 69.586365",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "9004",
+    "_template_lump_ent_index": "12",
+    "connections": [
+      {
+        "output": "OutValue",
+        "target": "[PR#]misakatex2",
+        "input": "SetIntMessage",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnHitMin",
+        "target": "[PR#]misaka_hurt",
+        "input": "SetDamage",
+        "param": "99999",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnHitMin",
+        "target": "[PR#]misaka_hurt",
+        "input": "Enable",
+        "param": "",
+        "delay": 0.05000000074505806,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "ResponseContext": "",
+    "add_attribute": "",
+    "add_modifier": "",
+    "depth_render_offset": "0.125000",
+    "reorient_mode": "0",
+    "justify_vertical": "1",
+    "justify_horizontal": "0",
+    "font_name": "Arial Black",
+    "font_size": "120.000000",
+    "world_units_per_pixel": "0.005000",
+    "color": "244 232 75",
+    "fullbright": "1",
+    "enabled": "1",
+    "message": "10",
+    "lightmapstatic": "0",
+    "rendertocubemaps": "0",
+    "object_culling": "0",
+    "fademaxdist": "8.000000",
+    "fademindist": "4.000000",
+    "disablereceiveshadows": "1",
+    "rendercolor": "239 246 44",
+    "renderamt": "255",
+    "rendermode": "kRenderNormal",
+    "renderfx": "kRenderFxNone",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]misaka_knife",
+    "vscripts": "",
+    "targetname": "[PR#]misakatex2",
+    "classname": "point_worldtext",
+    "origin": "-6.000000 9.697754 59.076355",
+    "angles": "-0.000000 67.500015 90.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "9005",
+    "_template_lump_ent_index": "13"
   }
 ]

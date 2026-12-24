@@ -12,7 +12,7 @@
     "damagecap": "20",
     "damage": "180",
     "master": "",
-    "filtername": "[PR#]human",
+    "filtername": "[PR#]ziqiufilter",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "0",
@@ -30,7 +30,25 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8081",
     "model": "maps/ze_misaka2_reborn/entities/item_zmskin_skill2hurt_8081.vmdl",
-    "_template_lump_ent_index": "0"
+    "_template_lump_ent_index": "0",
+    "connections": [
+      {
+        "output": "OnHurtPlayer",
+        "target": "!activator",
+        "input": "addcontext",
+        "param": "ziqiu:1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnHurtPlayer",
+        "target": "!activator",
+        "input": "addcontext",
+        "param": "ziqiu:0",
+        "delay": 1,
+        "limit": -1
+      }
+    ]
   },
   {
     "AllowMovableNavMeshDockingOnEntireEntity": "0",
