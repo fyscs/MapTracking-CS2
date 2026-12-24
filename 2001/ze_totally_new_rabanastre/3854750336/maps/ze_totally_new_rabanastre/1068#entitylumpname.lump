@@ -124,15 +124,23 @@
       {
         "output": "OnStartTouch",
         "target": "!activator",
-        "input": "KeyValue",
-        "param": "speed 1.10",
-        "delay": 0,
+        "input": "KeyValues",
+        "param": "speed 1.00",
+        "delay": 9.5,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "KeyValues",
+        "param": "Gravity 1.00",
+        "delay": 9.5,
         "limit": -1
       },
       {
         "output": "OnEndTouch",
         "target": "!activator",
-        "input": "KeyValue",
+        "input": "KeyValues",
         "param": "speed 1.00",
         "delay": 0,
         "limit": -1
@@ -140,9 +148,25 @@
       {
         "output": "OnStartTouch",
         "target": "!activator",
-        "input": "KeyValue",
-        "param": "speed 1.00",
-        "delay": 9.5,
+        "input": "KeyValues",
+        "param": "speed 0.7",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEndTouch",
+        "target": "!activator",
+        "input": "KeyValues",
+        "param": "Gravity 1.00",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "KeyValues",
+        "param": "Gravity 4",
+        "delay": 0,
         "limit": -1
       }
     ]

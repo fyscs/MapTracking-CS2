@@ -1624,7 +1624,7 @@
       {
         "output": "OnTrigger",
         "target": "[PR#]DarkPower_Breakable",
-        "input": "Break",
+        "input": "Disable",
         "param": "",
         "delay": 0,
         "limit": 1
@@ -1636,6 +1636,78 @@
         "param": "say \u003C Zeromus casted Dark Power! Go to the sunlight in the middle of the arena \u003E",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]DarkPower_lightshadow_tem",
+        "input": "ForceSpawn",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]DarkPower_lightshadow",
+        "input": "Kill",
+        "param": "",
+        "delay": 5.199999809265137,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Map_Command",
+        "input": "Command",
+        "param": "say \u003C DarkPower End \u003E",
+        "delay": 5.199999809265137,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Zeromus_Fade",
+        "input": "AddOutput",
+        "param": "rendercolor 0 0 0",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Zeromus_Fade",
+        "input": "AddOutput",
+        "param": "renderamt 255",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Zeromus_Fade",
+        "input": "AddOutput",
+        "param": "holdtime 0",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]DarkPower_breakable_tem",
+        "input": "ForceSpawn",
+        "param": "",
+        "delay": 5.199999809265137,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]DarkPower_breakable_light_barn",
+        "input": "Disable",
+        "param": "",
+        "delay": 5.199999809265137,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]DarkPower_Breakable",
+        "input": "Enable",
+        "param": "",
+        "delay": 5.199999809265137,
+        "limit": 1
       }
     ]
   },
