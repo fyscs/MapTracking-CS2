@@ -475,5 +475,40 @@
         "limit": -1
       }
     ]
+  },
+  {
+    "wait": "0.050000",
+    "filtername": "[PR#]Filter_Human_NoSkin",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Act1_VSpawn_Tri4",
+    "classname": "trigger_multiple",
+    "origin": "5.660156 -3.022461 33.714844",
+    "angles": "-0.000000 89.999908 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "22008",
+    "model": "maps/ze_devil_may_cry/entities/act1_vspawn_tri4_22008.vmdl",
+    "_template_lump_ent_index": "7",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "RemoveContext",
+        "param": "Sper_FIX",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   }
 ]

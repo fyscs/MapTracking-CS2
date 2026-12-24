@@ -33641,6 +33641,22 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]CageInv_Tri_4_Uninvfix2",
+        "input": "Enable",
+        "param": "",
+        "delay": 10,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]CageInv_Tri_4_Uninvfix2",
+        "input": "Disable",
+        "param": "",
+        "delay": 30,
+        "limit": 1
       }
     ]
   },
@@ -60176,6 +60192,22 @@
         "param": "",
         "delay": 76,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]CageInv_Tri_4_Uninvfix2",
+        "input": "Enable",
+        "param": "",
+        "delay": 46,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]CageInv_Tri_4_Uninvfix2",
+        "input": "Disable",
+        "param": "",
+        "delay": 49,
+        "limit": 1
       }
     ]
   },
@@ -68474,6 +68506,14 @@
         "param": "",
         "delay": 3,
         "limit": 1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]Act1_NeroSpawn_Tri3",
+        "input": "Enable",
+        "param": "",
+        "delay": 3,
+        "limit": 1
       }
     ]
   },
@@ -69720,6 +69760,14 @@
       {
         "output": "OnUser1",
         "target": "[PR#]Act0_NeroSpawn_Model",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]Act0_NeroSpawn_Tri3",
         "input": "Enable",
         "param": "",
         "delay": 0,
@@ -88981,11 +89029,27 @@
         "limit": 1
       },
       {
-        "output": "OnStartTouch",
+        "output": "2",
         "target": "[PR#]Act0_NeroSpawn_Count_Case2",
         "input": "PickRandom",
         "param": "",
         "delay": 2.5,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]picker_script",
+        "input": "RunScriptInput",
+        "param": "PickPool",
+        "delay": 3,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Act0_NeroSpawn_R",
+        "input": "FireUser1",
+        "param": "",
+        "delay": 0,
         "limit": 1
       }
     ]
@@ -89172,11 +89236,27 @@
         "limit": 1
       },
       {
-        "output": "OnStartTouch",
+        "output": "2",
         "target": "[PR#]Act1_NeroSpawn_Count_Case2",
         "input": "PickRandom",
         "param": "",
         "delay": 2.5,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]picker_script",
+        "input": "RunScriptInput",
+        "param": "PickPool",
+        "delay": 3,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Act1_NeroSpawn_R",
+        "input": "FireUser1",
+        "param": "",
+        "delay": 0,
         "limit": 1
       }
     ]
@@ -129648,6 +129728,22 @@
         "input": "CountPlayersInZone",
         "param": "",
         "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]CageInv_Tri_4_Uninvfix2",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]CageInv_Tri_4_Uninvfix2",
+        "input": "Disable",
+        "param": "",
+        "delay": 20,
         "limit": 1
       }
     ]
@@ -207038,6 +207134,14 @@
         "param": "",
         "delay": 4,
         "limit": 1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]Act3_DanteSpawn_Tri3",
+        "input": "Enable",
+        "param": "",
+        "delay": 4,
+        "limit": 1
       }
     ]
   },
@@ -221326,11 +221430,27 @@
         "limit": 1
       },
       {
-        "output": "OnStartTouch",
+        "output": "2",
         "target": "[PR#]Act3_DanteSpawn_Count_Case2",
         "input": "PickRandom",
         "param": "",
         "delay": 2.5,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]picker_script",
+        "input": "RunScriptInput",
+        "param": "PickPool",
+        "delay": 3,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Act3_DanteSpawn_R",
+        "input": "FireUser1",
+        "param": "",
+        "delay": 0,
         "limit": 1
       }
     ]
@@ -315053,6 +315173,30 @@
         "param": "",
         "delay": 21,
         "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Act5_LMAO",
+        "input": "Enable",
+        "param": "",
+        "delay": 21,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Act5_LMAO",
+        "input": "Kill",
+        "param": "",
+        "delay": 22,
+        "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]Act5_LMAO2",
+        "input": "Enable",
+        "param": "",
+        "delay": 27,
+        "limit": 1
       }
     ]
   },
@@ -319532,6 +319676,30 @@
         "input": "Disable",
         "param": "",
         "delay": 5,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]CageInv_Tri_4_Uninvfix2",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]CageInv_Tri_4_Uninvfix2",
+        "input": "Disable",
+        "param": "",
+        "delay": 15,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act5_LMAO2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
         "limit": 1
       }
     ]
@@ -376808,6 +376976,14 @@
         "param": "",
         "delay": 6,
         "limit": 1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]Act1_NeroSpawn_Tri3",
+        "input": "Enable",
+        "param": "",
+        "delay": 6,
+        "limit": 1
       }
     ]
   },
@@ -387480,7 +387656,7 @@
     "Template13": "",
     "Template12": "",
     "Template11": "",
-    "Template10": "",
+    "Template10": "[PR#]Act1_VSpawn_Tri4",
     "Template09": "",
     "Template08": "[PR#]Act1_VSpawn_Tri3",
     "Template07": "[PR#]Act1_VSpawn_Tps",
@@ -389394,6 +389570,22 @@
         "param": "",
         "delay": 3.5,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act1_VSpawn_Tri4",
+        "input": "Enable",
+        "param": "",
+        "delay": 3.5,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act1_VSpawn_Tri4",
+        "input": "Kill",
+        "param": "",
+        "delay": 4,
+        "limit": 1
       }
     ]
   },
@@ -389440,6 +389632,14 @@
       {
         "output": "OnHitMax",
         "target": "[PR#]Act1_VSpawn_Tri3",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]Act1_VSpawn_Tri4",
         "input": "Kill",
         "param": "",
         "delay": 0,
@@ -406066,5 +406266,624 @@
         "limit": 1
       }
     ]
+  },
+  {
+    "cs_script": "scripts/player_picker.vjs",
+    "targetname": "[PR#]picker_script",
+    "classname": "point_script",
+    "origin": "13765.460938 -11827.000000 5536.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21985"
+  },
+  {
+    "spawnflags": "0",
+    "health": "0",
+    "target": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "1",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]Act1_NeroSpawn_R",
+    "vscripts": "",
+    "classname": "logic_relay",
+    "origin": "-11723.000000 -1121.000000 6067.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21986",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "[PR#]Act1_NeroSpawn_R",
+        "input": "KeyValues",
+        "param": "targetname rp_selected",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Lobby_Item_Tps_Nero",
+        "input": "TeleportToCurrentPos",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act1_NeroSpawn_Model",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act1_NeroSpawn_Tps",
+        "input": "TeleportToCurrentPos",
+        "param": "",
+        "delay": 0.5,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act1_NeroSpawn_Count_Case",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act1_NeroSpawn_Tri2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act1_NeroSpawn_Tri",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act1_NeroSpawn_Tri3",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]picker_script",
+        "input": "RunScriptInput",
+        "param": "ClearPool",
+        "delay": 3,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]rp_selected",
+        "input": "Kill",
+        "param": "",
+        "delay": 3,
+        "limit": 1
+      }
+    ]
+  },
+  {
+    "wait": "0.050000",
+    "filtername": "[PR#]FilterMuilt_RP",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Act1_NeroSpawn_Tri3",
+    "classname": "trigger_multiple",
+    "origin": "-11653.000977 -1112.514160 6096.833984",
+    "angles": "0.000000 179.999954 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21987",
+    "model": "maps/ze_devil_may_cry/entities/act1_nerospawn_tri3_21987.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]picker_script",
+        "input": "RunScriptInput",
+        "param": "PoolAdd",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEndTouch",
+        "target": "[PR#]picker_script",
+        "input": "RunScriptInput",
+        "param": "PoolRemove",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "spawnflags": "0",
+    "health": "0",
+    "target": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "1",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Act3_DanteSpawn_R",
+    "classname": "logic_relay",
+    "origin": "2888.000000 5149.575195 6427.882812",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21989",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "[PR#]Act3_DanteSpawn_R",
+        "input": "KeyValues",
+        "param": "targetname rp_selected",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]picker_script",
+        "input": "RunScriptInput",
+        "param": "ClearPool",
+        "delay": 3,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]rp_selected",
+        "input": "Kill",
+        "param": "",
+        "delay": 3,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Lobby_Item_Tps_Dante",
+        "input": "TeleportToCurrentPos",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act3_DanteSpawn_Model",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act3_DanteSpawn_Tps",
+        "input": "TeleportToCurrentPos",
+        "param": "",
+        "delay": 0.5,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act3_DanteSpawn_Count_Case",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act3_DanteSpawn_Tri2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act3_DanteSpawn_Tri",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
+  },
+  {
+    "wait": "0.050000",
+    "filtername": "[PR#]FilterMuilt_RP",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Act3_DanteSpawn_Tri3",
+    "classname": "trigger_multiple",
+    "origin": "2953.421875 5157.811035 6457.710449",
+    "angles": "0.000000 179.999924 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21990",
+    "model": "maps/ze_devil_may_cry/entities/act3_dantespawn_tri3_21990.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]picker_script",
+        "input": "RunScriptInput",
+        "param": "PoolAdd",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEndTouch",
+        "target": "[PR#]picker_script",
+        "input": "RunScriptInput",
+        "param": "PoolRemove",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "spawnflags": "0",
+    "health": "0",
+    "target": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "1",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Act0_NeroSpawn_R",
+    "classname": "logic_relay",
+    "origin": "-4859.000000 -6678.818359 -14173.636719",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21992",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "[PR#]Act0_NeroSpawn_R",
+        "input": "KeyValues",
+        "param": "targetname rp_selected",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]picker_script",
+        "input": "RunScriptInput",
+        "param": "ClearPool",
+        "delay": 3,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]rp_selected",
+        "input": "Kill",
+        "param": "",
+        "delay": 3,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Lobby_Item_Tps_Nero",
+        "input": "TeleportToCurrentPos",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act0_NeroSpawn_Model",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act0_NeroSpawn_Tps",
+        "input": "TeleportToCurrentPos",
+        "param": "",
+        "delay": 0.5,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act0_NeroSpawn_Count_Case",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act0_NeroSpawn_Tri2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act0_NeroSpawn_Tri",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
+  },
+  {
+    "wait": "0.050000",
+    "filtername": "[PR#]FilterMuilt_RP",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Act0_NeroSpawn_Tri3",
+    "classname": "trigger_multiple",
+    "origin": "-4754.792969 -6673.611816 -14154.750000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21993",
+    "model": "maps/ze_devil_may_cry/entities/act0_nerospawn_tri3_21993.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]picker_script",
+        "input": "RunScriptInput",
+        "param": "PoolAdd",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnEndTouch",
+        "target": "[PR#]picker_script",
+        "input": "RunScriptInput",
+        "param": "PoolRemove",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "[PR#]FilterMuilt_NoSkin_Zombie",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]CageInv_Tri_4_Uninvfix",
+    "classname": "trigger_multiple",
+    "origin": "-919.481445 -11656.993164 -13462.440430",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21995",
+    "model": "maps/ze_devil_may_cry/entities/cageinv_tri_4_uninvfix_21995.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "SetDamageFilter",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "[PR#]FilterMuilt_NoSkin_Zombie",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]CageInv_Tri_4_Uninvfix",
+    "classname": "trigger_multiple",
+    "origin": "10170.798828 -4843.608398 -10225.652344",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21997",
+    "model": "maps/ze_devil_may_cry/entities/cageinv_tri_4_uninvfix_21997.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "SetDamageFilter",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "[PR#]FilterMuilt_NoSkin_Zombie",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]CageInv_Tri_4_Uninvfix",
+    "classname": "trigger_multiple",
+    "origin": "6688.696777 12256.999023 6924.731445",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "21999",
+    "model": "maps/ze_devil_may_cry/entities/cageinv_tri_4_uninvfix_21999.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "SetDamageFilter",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "[PR#]FilterMuilt_NoSkin_Zombie",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]CageInv_Tri_4_Uninvfix",
+    "classname": "trigger_multiple",
+    "origin": "-5492.361328 -8949.445312 7639.692383",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "22001",
+    "model": "maps/ze_devil_may_cry/entities/cageinv_tri_4_uninvfix_22001.vmdl",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "SetDamageFilter",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "StartDisabled": "1",
+    "filtername": "[PR#]Filter_Zombie",
+    "spawnflags": "4097",
+    "globalname": "",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]Act5_LMAO",
+    "vscripts": "",
+    "classname": "trigger_once",
+    "origin": "9783.000000 -3285.000000 -11430.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "22004",
+    "model": "maps/ze_devil_may_cry/entities/act5_lmao_22004.vmdl",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act5_LMAO2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
+  },
+  {
+    "check_if_dest_clear_for_player": "0",
+    "mirror_player": "0",
+    "use_landmark_angles": "1",
+    "landmark": "",
+    "target": "[PR#]Act5_Boss_ZMCage_Tps",
+    "filtername": "[PR#]Filter_Zombie",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Act5_LMAO2",
+    "classname": "trigger_teleport",
+    "origin": "9783.000000 -3285.000000 -11430.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "22005",
+    "model": "maps/ze_devil_may_cry/entities/act5_lmao2_22005.vmdl"
   }
 ]
