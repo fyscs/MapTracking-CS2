@@ -273,7 +273,7 @@ function setupDamageFilter() {
       if (!isBusy(atk)) return;
       if (teamOf(victim) !== CFG.playerProtectTeam) return;
       log("[tank] 伤害过滤: 被抓僵尸的伤害已被取消");
-      return { damage: 0 };
+      return { abort: true };
     } catch (e) {
       Instance.Msg("[tank] damage filter error: " + e);
     }
