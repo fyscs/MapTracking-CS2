@@ -217956,6 +217956,14 @@
         "param": "",
         "delay": 19.049999237060547,
         "limit": 1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]FilterMlti_DamageBy_Blast_wjhy_R",
+        "input": "Trigger",
+        "param": "",
+        "delay": 19.100000381469727,
+        "limit": -1
       }
     ]
   },
@@ -220511,6 +220519,14 @@
         "input": "Trigger",
         "param": "",
         "delay": 4.050000190734863,
+        "limit": -1
+      },
+      {
+        "output": "OnHitMin",
+        "target": "[PR#]FilterMlti_DamageBy_Blast_wjhy_R",
+        "input": "Trigger",
+        "param": "",
+        "delay": 4.199999809265137,
         "limit": -1
       }
     ]
@@ -274454,7 +274470,7 @@
     "Template32": "",
     "Template31": "",
     "Template30": "",
-    "Template29": "",
+    "Template29": "[PR#]ZombieItem_Bacteria_Tri2_WJHY",
     "Template28": "",
     "Template27": "[PR#]ZombieItem_Bacteria_Tri_WJHY",
     "Template26": "",
@@ -275487,7 +275503,7 @@
     "Template41": "",
     "Template40": "",
     "Template39": "",
-    "Template38": "",
+    "Template38": "[PR#]ZombieItem_Moth_Tri2_wjhy",
     "Template37": "[PR#]ZombieItem_Moth_Tri_WJHY",
     "Template36": "",
     "Template35": "[PR#]ZombieItem_Moth_Push_F",
@@ -295637,7 +295653,7 @@
     "vscripts": "",
     "targetname": "[PR#]Lv0_EndingA_Bac_Physbox3",
     "classname": "func_physbox",
-    "origin": "186.625000 743.885376 -6987.126465",
+    "origin": "186.625000 743.885376 -6988.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "20247",
@@ -418184,6 +418200,78 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Watcher_PartC",
+        "input": "Alpha",
+        "param": "255",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Partygoer_Model101",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Bacteria_Model2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_SkinStealer_Model2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Moth_Model2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Smiler_Part2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Clump_Model2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Watcher_Part2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Clump_Model3",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
       }
     ]
   },
@@ -418349,7 +418437,7 @@
         "limit": 1
       },
       {
-        "output": "OnPressed",
+        "output": "X",
         "target": "[PR#]Lobby_Cat_Button",
         "input": "Kill",
         "param": "",
@@ -418357,7 +418445,7 @@
         "limit": 1
       },
       {
-        "output": "OnPressed",
+        "output": "X",
         "target": "[PR#]Lobby_Cat_Model",
         "input": "Kill",
         "param": "",
@@ -418395,6 +418483,14 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieItem_Partygoer_Model101",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
       }
     ]
   },
@@ -418427,6 +418523,22 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieItem_Clump_Model2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieItem_Clump_Model3",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -418456,6 +418568,14 @@
         "output": "OnPass",
         "target": "[PR#]Lobby_Cat_R",
         "input": "FireUser1",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieItem_Moth_Model2",
+        "input": "Kill",
         "param": "",
         "delay": 0,
         "limit": 1
@@ -418491,6 +418611,14 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieItem_SkinStealer_Model2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
       }
     ]
   },
@@ -418523,6 +418651,14 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieItem_Bacteria_Model2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
       }
     ]
   },
@@ -418552,6 +418688,14 @@
         "output": "OnPass",
         "target": "[PR#]Lobby_Cat_R",
         "input": "FireUser1",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieItem_Smiler_Part2",
+        "input": "Kill",
         "param": "",
         "delay": 0,
         "limit": 1
@@ -425999,6 +426143,14 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnPass",
+        "target": "[PR#]ZombieItem_Watcher_Part2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
       }
     ]
   },
@@ -427989,7 +428141,7 @@
         "output": "OnTrigger",
         "target": "[PR#]Lv0_EndingB_Smiler_Track",
         "input": "SetMaxSpeed",
-        "param": "255",
+        "param": "204",
         "delay": 0,
         "limit": -1
       },
@@ -428057,13 +428209,13 @@
     "add_attribute": "",
     "ResponseContext": "",
     "vscripts": "",
-    "targetname": "[PR#]wjhy_lv37_push",
+    "targetname": "[PR#]wjhy_lv37_pushX",
     "classname": "trigger_push",
     "origin": "10721.000000 -3822.000000 2851.000000",
     "angles": "0.000000 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "27037",
-    "model": "maps/ze_backrooms_insomnia/entities/wjhy_lv37_push_27037.vmdl",
+    "model": "maps/ze_backrooms_insomnia/entities/wjhy_lv37_pushx_27037.vmdl",
     "connections": [
       {
         "output": "OnEndTouch",
@@ -428093,13 +428245,13 @@
     "add_attribute": "",
     "ResponseContext": "",
     "vscripts": "",
-    "targetname": "[PR#]wjhy_lv37_push",
+    "targetname": "[PR#]wjhy_lv37_pushX",
     "classname": "trigger_push",
     "origin": "11049.000000 -4025.000000 2851.000000",
     "angles": "0.000000 89.999969 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "27039",
-    "model": "maps/ze_backrooms_insomnia/entities/wjhy_lv37_push_27039.vmdl",
+    "model": "maps/ze_backrooms_insomnia/entities/wjhy_lv37_pushx_27039.vmdl",
     "connections": [
       {
         "output": "OnEndTouch",
@@ -428304,7 +428456,7 @@
     "PassthroughCaller": "0",
     "FastRetrigger": "0",
     "TriggerOnce": "0",
-    "StartDisabled": "0",
+    "StartDisabled": "1",
     "add_modifier": "",
     "add_attribute": "",
     "ResponseContext": "",
@@ -429549,6 +429701,393 @@
         "output": "OnLessThan",
         "target": "[PR#]Store_Fade_Fail",
         "input": "Fade",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "Filter10": "",
+    "Filter09": "",
+    "Filter08": "",
+    "Filter07": "",
+    "Filter06": "",
+    "Filter05": "",
+    "Filter04": "",
+    "Filter03": "[PR#]Filter_Lighting",
+    "Filter02": "[PR#]Filter_BlackLighting",
+    "Filter01": "[PR#]Filter_Firesalt",
+    "filtertype": "1",
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]FilterMlti_DamageBy_Blast_wjhy",
+    "classname": "filter_multi",
+    "origin": "-4566.000000 -731.047302 -959.399841",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27068"
+  },
+  {
+    "spawnflags": "0",
+    "health": "0",
+    "target": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "1",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]FilterMlti_DamageBy_Blast_wjhy_R",
+    "vscripts": "",
+    "classname": "logic_relay",
+    "origin": "-4566.000000 -750.000000 -959.417480",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27069",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Lv0_EndingA_Bac_Physbox3",
+        "input": "SetDamageFilter",
+        "param": "[PR#]FilterMlti_DamageBy_Blast_wjhy",
+        "delay": 19,
+        "limit": 1
+      }
+    ]
+  },
+  {
+    "spawnflags": "0",
+    "health": "0",
+    "target": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "1",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]ZombieItem_Smiler_Fix_wjhy",
+    "classname": "logic_relay",
+    "origin": "-8344.000000 114.220657 -947.045166",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27070",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 0.2",
+        "delay": 1.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 0",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 0.5",
+        "delay": 2,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1",
+        "delay": 2.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 0.7",
+        "delay": 2,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "SetDamageFilter",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "Negated": "0",
+    "clientSideEntity": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "foger",
+    "targetname": "[PR#]Filter_FogBoost",
+    "vscripts": "",
+    "classname": "filter_activator_context",
+    "origin": "-8479.000000 -622.000000 -933.773987",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27071"
+  },
+  {
+    "spawnflags": "0",
+    "health": "0",
+    "target": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]ZombieItem_Bacteria_r_Fog_wjhy3",
+    "vscripts": "",
+    "classname": "logic_relay",
+    "origin": "-8498.000000 -622.000000 -933.774231",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27074",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Color",
+        "param": "255 43 43",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 0.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 1,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 1.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1",
+        "delay": 10,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Color",
+        "param": "255 255 255",
+        "delay": 10,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 2,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 2.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 3,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 3.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 4,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 4.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 5.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 6,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 6.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 7,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 7.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 8,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 8.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 9,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 9.5,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "!activator",
+        "input": "AddContext",
+        "param": "foger:1",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "spawnflags": "0",
+    "health": "0",
+    "target": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "1",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]ZombieItem_Bacteria_r_Fog_wjhy4",
+    "classname": "logic_relay",
+    "origin": "-8517.000000 -622.000000 -933.774231",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27075",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Bacteria_Tri",
+        "input": "Disable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Bacteria_Part2",
+        "input": "Stop",
         "param": "",
         "delay": 0,
         "limit": -1

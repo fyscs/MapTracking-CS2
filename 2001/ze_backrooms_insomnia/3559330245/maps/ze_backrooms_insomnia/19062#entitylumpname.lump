@@ -837,6 +837,38 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]ZombieItem_Bacteria_r_Fog_wjhy3",
+        "input": "CancelPending",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]ZombieItem_Bacteria_Tri2_WJHYon",
+        "input": "Enable",
+        "param": "",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]ZombieItem_Bacteria_Tri2_WJHYon",
+        "input": "Disable",
+        "param": "",
+        "delay": 0.20000000298023224,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]ZombieItem_Bacteria_r_Fog_wjhy4",
+        "input": "Trigger",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -1689,7 +1721,7 @@
     "_template_lump_ent_index": "24",
     "connections": [
       {
-        "output": "OnStartTouch",
+        "output": "X",
         "target": "!activator",
         "input": "Keyvalue",
         "param": "speed 1.9",
@@ -1697,7 +1729,7 @@
         "limit": -1
       },
       {
-        "output": "OnStartTouch",
+        "output": "X",
         "target": "!activator",
         "input": "Keyvalue",
         "param": "speed 1",
@@ -1705,10 +1737,85 @@
         "limit": -1
       },
       {
-        "output": "OnStartTouch",
+        "output": "X",
         "target": "!activator",
         "input": "Color",
         "param": "255 43 43",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "X",
+        "target": "!activator",
+        "input": "Color",
+        "param": "255 255 255",
+        "delay": 2,
+        "limit": -1
+      },
+      {
+        "output": "X",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 0.5,
+        "limit": -1
+      },
+      {
+        "output": "X",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 1,
+        "limit": -1
+      },
+      {
+        "output": "X",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1.9",
+        "delay": 1.5,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]ZombieItem_Bacteria_r_Fog_wjhy3",
+        "input": "Trigger",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "[PR#]Filter_FogBoost",
+    "spawnflags": "268439553",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]ZombieItem_Bacteria_Knife",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]ZombieItem_Bacteria_Tri2_WJHY",
+    "classname": "trigger_multiple",
+    "origin": "-1.627930 0.640808 51.606567",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27072",
+    "model": "maps/ze_backrooms_insomnia/entities/zombieitem_bacteria_tri2_wjhy_27072.vmdl",
+    "_template_lump_ent_index": "25",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1",
         "delay": 0,
         "limit": -1
       },
@@ -1717,31 +1824,15 @@
         "target": "!activator",
         "input": "Color",
         "param": "255 255 255",
-        "delay": 2,
+        "delay": 0,
         "limit": -1
       },
       {
         "output": "OnStartTouch",
         "target": "!activator",
-        "input": "Keyvalue",
-        "param": "speed 1.9",
-        "delay": 0.5,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "Keyvalue",
-        "param": "speed 1.9",
-        "delay": 1,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "Keyvalue",
-        "param": "speed 1.9",
-        "delay": 1.5,
+        "input": "RemoveContext",
+        "param": "foger",
+        "delay": 0,
         "limit": -1
       }
     ]

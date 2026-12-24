@@ -251,6 +251,14 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]ZombieItem_Moth_wjhy_r",
+        "input": "Trigger",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -956,6 +964,14 @@
         "input": "Alpha",
         "param": "255",
         "delay": 1,
+        "limit": -1
+      },
+      {
+        "output": "OnUser2",
+        "target": "[PR#]ZombieItem_Moth_wjhy_r",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.10000000149011612,
         "limit": -1
       }
     ]
@@ -1998,7 +2014,66 @@
         "limit": -1
       },
       {
+        "output": "X",
+        "target": "[PR#]ZombieItem_Moth_Tri2_wjhy",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "X",
+        "target": "[PR#]ZombieItem_Moth_Tri2_wjhy",
+        "input": "Disable",
+        "param": "",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      },
+      {
         "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Moth_wjhy_r",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]ZombieItem_Moth_wjhy_r",
+        "input": "Disable",
+        "param": "",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "[PR#]FilterMulti_Phantom_Moth",
+    "spawnflags": "268439553",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]ZombieItem_Moth_Knife",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]ZombieItem_Moth_Tri2_wjhy",
+    "classname": "trigger_multiple",
+    "origin": "-2.085938 -0.949158 32.898376",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27065",
+    "model": "maps/ze_backrooms_insomnia/entities/zombieitem_moth_tri2_wjhy_27065.vmdl",
+    "_template_lump_ent_index": "35",
+    "connections": [
+      {
+        "output": "X",
         "target": "[PR#]ZombieItem_Moth_wjhy_r",
         "input": "Trigger",
         "param": "",
