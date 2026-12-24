@@ -104,6 +104,7 @@ function ensureThink() {
     thinkActive = true;
     lastThinkTime = -999;
     const thinkCallback = () => {
+        if (!thinkActive) return;
         if (Object.keys(effectedPlayers).length === 0) {
             stopThink();
             return;
@@ -123,7 +124,6 @@ function ensureThink() {
 
 function stopThink() {
     thinkActive = false;
-    Instance.SetThink(null);
 }
 
 Instance.OnScriptInput("AddPlayer", (inputData) => {

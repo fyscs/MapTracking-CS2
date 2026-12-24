@@ -45,6 +45,7 @@
     "_template_lump_ent_index": "0"
   },
   {
+    "fadescale": "1",
     "solidbsp": "0",
     "MoveWithoutPushingBlockers": "0",
     "NoInterpolate": "0",
@@ -284,7 +285,7 @@
     "damagemodel": "0",
     "damagetype": "1024",
     "damagecap": "20",
-    "damage": "38",
+    "damage": "10",
     "master": "",
     "filtername": "[PR#]ct",
     "spawnflags": "4097",
@@ -416,12 +417,44 @@
         "target": "[PR#]laser_text_trigger",
         "input": "Enable",
         "param": "",
-        "delay": 2,
+        "delay": 2.4000000953674316,
         "limit": -1
       },
       {
         "output": "OnSpawn",
         "target": "[PR#]laser_text_trigger",
+        "input": "Kill",
+        "param": "",
+        "delay": 3,
+        "limit": -1
+      },
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]laser_shelltext_trigger",
+        "input": "Enable",
+        "param": "",
+        "delay": 2.4000000953674316,
+        "limit": -1
+      },
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]laser_shelltext_trigger",
+        "input": "Kill",
+        "param": "",
+        "delay": 3,
+        "limit": -1
+      },
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]laser_herotext_trigger",
+        "input": "Enable",
+        "param": "",
+        "delay": 2.4000000953674316,
+        "limit": -1
+      },
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]laser_herotext_trigger",
         "input": "Kill",
         "param": "",
         "delay": 3,
@@ -861,7 +894,7 @@
     "vscripts": "",
     "targetname": "[PR#]laser_text_trigger",
     "classname": "trigger_multiple",
-    "origin": "-33.280273 87.000000 72.502441",
+    "origin": "-7.701172 1022.040039 1.700195",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "25882",
@@ -898,6 +931,118 @@
         "input": "Enable",
         "param": "",
         "delay": 8.020000457763672,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "[PR#]hero_bs_filter",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]laser_hurt",
+    "vscripts": "",
+    "targetname": "[PR#]laser_herotext_trigger",
+    "classname": "trigger_multiple",
+    "origin": "-7.701172 1031.665039 1.700195",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "25958",
+    "model": "maps/ze_rt4_hessel_valley_fys/entities/laser_herotext_trigger_25958.vmdl",
+    "_template_lump_ent_index": "14",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]item_hero_hpcounter",
+        "input": "Subtract",
+        "param": "5",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]item_hero_hpcounter",
+        "input": "GetValue",
+        "param": "",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.019999999552965164,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "[PR#]item_shell_filter",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]laser_hurt",
+    "vscripts": "",
+    "targetname": "[PR#]laser_shelltext_trigger",
+    "classname": "trigger_multiple",
+    "origin": "-7.701172 1004.665039 1.700195",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "25956",
+    "model": "maps/ze_rt4_hessel_valley_fys/entities/laser_shelltext_trigger_25956.vmdl",
+    "_template_lump_ent_index": "15",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]item_shell_timer",
+        "input": "Disable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]item_shell_water",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]djs",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]item_shell_mm",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]item_shell_mmfix",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
         "limit": -1
       }
     ]

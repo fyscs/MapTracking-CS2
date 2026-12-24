@@ -36,7 +36,7 @@
         "output": "OnHurtPlayer",
         "target": "!activator",
         "input": "KeyValue",
-        "param": "absvelocity 0 0 250",
+        "param": "absvelocity 0 0 400",
         "delay": 0,
         "limit": -1
       }
@@ -679,6 +679,22 @@
         "param": "gravity 1",
         "delay": 12,
         "limit": -1
+      },
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]item_selfexplosion_herotext_trigger",
+        "input": "Enable",
+        "param": "",
+        "delay": 11,
+        "limit": -1
+      },
+      {
+        "output": "OnSpawn",
+        "target": "[PR#]item_selfexplosion_herotext_trigger",
+        "input": "Kill",
+        "param": "",
+        "delay": 11.300000190734863,
+        "limit": -1
       }
     ]
   },
@@ -972,5 +988,53 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "23780",
     "_template_lump_ent_index": "7"
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "[PR#]hero_bs_filter",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]item_selfexplosion_break",
+    "vscripts": "",
+    "targetname": "[PR#]item_selfexplosion_herotext_trigger",
+    "classname": "trigger_multiple",
+    "origin": "4.000000 0.000000 98.500000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "25960",
+    "model": "maps/ze_rt4_hessel_valley_fys/entities/item_selfexplosion_herotext_trigger_25960.vmdl",
+    "_template_lump_ent_index": "8",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.019999999552965164,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]item_hero_hpcounter",
+        "input": "Subtract",
+        "param": "10",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]item_hero_hpcounter",
+        "input": "GetValue",
+        "param": "",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      }
+    ]
   }
 ]

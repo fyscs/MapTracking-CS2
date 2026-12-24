@@ -2,18 +2,14 @@
 // https://github.com/Kxnrl
 
 // =====================================================
-// 脚本名称：follow.vjs（完整版，僵尸限制 + 共享黑名单）
+// 脚本名称：follow_script.js（完整防崩溃版）
 // 功能：拾取 item_shell 时自动启动，Shift+右键 抓人，最多6人。
 //       僵尸（T阵营）不能使用载客功能；乘客变僵尸自动掉落。
 //       共享黑名单防止同一玩家被多个神器捕获。
-// 触发：武器 item_shell 输出：
-//       OnPlayerPickup → follow_script → RunScriptInput → connect_item0100
-// 要求：武器实体名 = item_shell
-//       锚点实体名 = Custom_Item0100_Box_1 ~ _6
-// 注意：僵尸阵营编号默认为 2（T）。如果你的服务器僵尸是 CT，请改 ZOMBIE_TEAM 为 3
+//       凤凰与乘客共享名单，乘客可按 Shift 下车。
 // =====================================================
 
-import { CSGearSlot, CSInputs, CSPlayerPawn, Instance } from "cs_script/point_script";
+import { CSGearSlot, CSInputs, CSPlayerPawn, CustomHudLayout, Entities, Instance } from "cs_script/point_script";
 
 // ★ 僵尸阵营编号（通常 T = 2，CT = 3）
 const ZOMBIE_TEAM = 2;
@@ -42,7 +38,7 @@ function getAimTarget(owner) {
     const trace = Instance.TraceLine({
         start: eyePos,
         end: endPos,
-        ignoreEntity: owner
+        ignoreEntity: [owner]
     });
 
     if (trace.didHit && trace.hitEntity && trace.hitEntity.IsValid()) {
@@ -63,11 +59,11 @@ function getAimTarget(owner) {
     return null;
 }
 
-// ============ 全局共享黑名单（与 roxy 脚本共用，使用传统全局变量写法） ============
-if (typeof g_FollowBlackList === "undefined") {
-    g_FollowBlackList = new Map();
+// ============ 全局共享黑名单 ============
+if (!(globalThis.g_FollowBlackList instanceof Map)) {
+    globalThis.g_FollowBlackList = new Map();
 }
-const sharedBlackList = g_FollowBlackList;
+const sharedBlackList = globalThis.g_FollowBlackList;
 
 // ============ 管理器 ============
 class FollowManager {
@@ -76,12 +72,12 @@ class FollowManager {
     static connect(weaponEntity) {
         if (!weaponEntity?.IsValid()) return;
         const weaponName = weaponEntity.GetEntityName();
-        if (this.instances.has(weaponName)) {
+        if (this.instances.has(weaponEntity)) {
             return;
         }
         const item = new FollowItem(weaponEntity);
         if (item.initialize()) {
-            this.instances.set(weaponName, item);
+            this.instances.set(weaponEntity, item);
             Instance.Msg("[Follow] 系统启动，武器=" + weaponName);
         }
     }
@@ -89,13 +85,7 @@ class FollowManager {
     static resetAll() {
         for (const item of this.instances.values()) item.destroy();
         this.instances.clear();
-        sharedBlackList.clear();
-        const players = Instance.FindEntitiesByClass("player");
-        for (const player of players) {
-            if (player?.IsValid() && player.IsAlive()) {
-                try { Instance.EntFireAtTarget({ target: player, input: "Alpha", value: 255 }); } catch (e) {}
-            }
-        }
+
     }
 
     static isBlocked(target) {
@@ -122,12 +112,68 @@ class FollowManager {
     }
 }
 
-// ============ 跟随物品类 ============
+const PHOENIX_HUD_LAYOUT = "rt4_buffs_layout";
+const PHOENIX_HUD_PANEL = "rt4_phoenix_passengers";
+const PHOENIX_HUD_HIDDEN = "Rt4PhoenixPassengersHidden";
+
+function hideViewer(layout, slot) {
+    if (layout?.IsValid()) layout.SetHasClassForPlayer(slot, PHOENIX_HUD_PANEL, PHOENIX_HUD_HIDDEN, true);
+}
+
+function clearPassengerHud(item) {
+    const hud = item.passengerHud;
+    if (!hud) return;
+    for (const slot of hud.viewers.keys()) hideViewer(hud.layout, slot);
+    item.passengerHud = undefined;
+}
+
+function updatePassengerHud(item) {
+    let hud = item.passengerHud;
+    if (!hud?.layout.IsValid()) {
+        const layout = Entities.FindByName(PHOENIX_HUD_LAYOUT).find(e => e.IsValid() && e instanceof CustomHudLayout);
+        if (!layout) return;
+        hud = item.passengerHud = { layout, viewers: new Map() };
+    }
+    const { layout, viewers } = hud;
+    const active = new Set();
+    const passengers = item.targets.filter(p => p?.IsValid() && p.GetPlayerController()?.IsValid());
+    const names = passengers.map(p => p.GetPlayerController().GetPlayerName()
+        .replace(/[\x00-\x1f\x7f]/g, " ").trim() || "乘客");
+    for (const viewer of [item.owner, ...passengers]) {
+        const controller = viewer?.GetPlayerController();
+        if (!controller?.IsValid()) continue;
+        const slot = controller.GetPlayerSlot();
+        if (slot < 0) continue;
+        active.add(slot);
+        const rider = viewer !== item.owner;
+        const previous = viewers.get(slot);
+        const fresh = previous?.controller !== controller || previous.rider !== rider;
+        if (fresh) {
+            layout.SetHasClassForPlayer(slot, PHOENIX_HUD_PANEL, "Rt4Rider", rider);
+        }
+        const rows = names.map((name, i) => passengers[i] === viewer ? "我 · " + name : name);
+        for (let i = 0; i < 6; ++i) {
+            if (!fresh && previous.rows[i] === rows[i]) continue;
+            layout.SetDialogVariableStringForPlayer(slot, PHOENIX_HUD_PANEL + "_name_" + i, "passenger_name", rows[i] ?? "");
+            layout.SetHasClassForPlayer(slot, PHOENIX_HUD_PANEL + "_row_" + i, PHOENIX_HUD_HIDDEN, !rows[i]);
+        }
+        if (fresh) layout.SetHasClassForPlayer(slot, PHOENIX_HUD_PANEL, PHOENIX_HUD_HIDDEN, false);
+        viewers.set(slot, { controller, rider, rows });
+    }
+    for (const slot of viewers.keys()) {
+        if (active.has(slot)) continue;
+        hideViewer(layout, slot);
+        viewers.delete(slot);
+    }
+}
+
 class FollowItem {
     base;
     models = [];
+    passengerHud;
     targets = [];
-    /** @type {CSPlayerPawn | null} */ owner = null;
+    /** @type {CSPlayerPawn | null} */
+    owner = null;
     cdEnd = 0;
 
     constructor(weaponEntity) {
@@ -139,11 +185,14 @@ class FollowItem {
     }
 
     initialize() {
+        const suffix = this.base.GetEntityName()?.match(/&[0-9]+$/)?.[0] ?? "";
+        const findChild = (name, parent) => Entities.FindByName(name + suffix)
+            .find(entity => entity.IsValid() && entity.GetParent() === parent);
         for (let i = 1; i <= 6; i++) {
-            const model = Instance.FindEntityByName("Custom_Item0100_Box_" + i);
-            if (model?.IsValid()) this.models[i - 1] = model;
-            else this.models[i - 1] = null;
+            this.models[i - 1] = findChild("Custom_Item0100_Box_" + i, this.base) ?? null;
         }
+        Instance.Msg(`[Follow] 初始化完成。找到座位: ${this.models.filter(Boolean).length}/6`);
+
         this.syncOwnerFromBase();
         return true;
     }
@@ -151,11 +200,9 @@ class FollowItem {
     syncOwnerFromBase() {
         if (this.base?.IsValid()) {
             const baseOwner = this.base.GetOwner();
-            if (baseOwner instanceof CSPlayerPawn && baseOwner.IsAlive()) {
-                if (this.owner !== baseOwner) {
-                    this.owner = baseOwner;
-                    FollowManager.occupy(baseOwner);
-                }
+            if (baseOwner instanceof CSPlayerPawn && baseOwner.IsValid() && baseOwner.IsAlive() && baseOwner.GetTeamNumber() !== ZOMBIE_TEAM) {
+                this.owner = baseOwner;
+                FollowManager.occupy(baseOwner);
             }
         }
     }
@@ -199,6 +246,7 @@ class FollowItem {
         }
         const model = this.models[index];
         if (model?.IsValid()) try { Instance.EntFireAtTarget({ target: model, input: "Alpha", value: 255 }); } catch (e) {}
+        
         if (target) FollowManager.release(target);
         this.targets[index] = null;
     }
@@ -208,30 +256,16 @@ class FollowItem {
     }
 
     update() {
-        // 如果主人不存在或死亡，重新同步
-        if (!this.owner?.IsValid() || !this.owner.IsAlive()) {
-            this.syncOwnerFromBase();
-        }
-        if (!this.owner?.IsValid() || !this.owner.IsAlive()) {
-            if (this.targets.some(t => t?.IsValid())) this.destroy();
-            return;
-        }
-
-        // ★ 如果主人是僵尸，释放所有乘客并销毁系统
-        if (this.owner.GetTeamNumber() === ZOMBIE_TEAM) {
-            Instance.Msg("[Follow] 主人是僵尸，释放所有乘客");
-            this.destroy();
-            return;
-        }
-
-        if (this.owner.FindWeaponBySlot(CSGearSlot.PISTOL) !== this.base) {
-            this.destroy();
-            return;
-        }
+        const actualOwner = this.base.GetOwner();
+        if (this.owner && (this.owner !== actualOwner || !this.owner.IsValid() || !this.owner.IsAlive() || this.owner.GetTeamNumber() === ZOMBIE_TEAM)) this.destroy();
+        if (!this.owner) this.syncOwnerFromBase();
+        if (!this.owner) return;
 
         const now = Instance.GetGameTime();
         const isWalking = this.owner.IsInputPressed(CSInputs.WALK);
         const justAttacked2 = this.owner.WasInputJustPressed(CSInputs.ATTACK2);
+        
+        // 抓人逻辑：Shift + 右键
         if (isWalking && justAttacked2 && now >= this.cdEnd) {
             const target = getAimTarget(this.owner);
             if (target) this.captureTarget(target);
@@ -249,6 +283,7 @@ class FollowItem {
                 continue;
             }
 
+            // 乘客按 Shift 自己脱离
             if (t.IsInputPressed(CSInputs.WALK)) {
                 const escapee = t;
                 t.Teleport({ velocity: { x: 0, y: 0, z: 0 } });
@@ -259,6 +294,7 @@ class FollowItem {
                 continue;
             }
 
+            // 同步被抓者的位置到箱子模型
             const model = this.models[i];
             if (model?.IsValid()) {
                 const pos = model.GetAbsOrigin();
@@ -272,12 +308,14 @@ class FollowItem {
                 });
             }
         }
+        updatePassengerHud(this);
     }
 
     destroy() {
         this.releaseAll();
-        if (this.owner?.IsValid()) FollowManager.release(this.owner);
+        if (this.owner) FollowManager.release(this.owner);
         this.owner = null;
+        clearPassengerHud(this);
     }
 }
 
@@ -285,8 +323,10 @@ class FollowItem {
 Instance.SetThink(() => {
     FollowManager.cleanup();
     for (const [name, item] of FollowManager.instances.entries()) {
-        if (item.base?.IsValid()) item.update();
-        else {
+        if (item.base?.IsValid()) {
+            // 终极防崩溃：即使 update 内部报错，也不会卡死全局 Think
+            try { item.update(); } catch (e) { Instance.Msg("[Follow] Update运行报错: " + e); }
+        } else {
             item.destroy();
             FollowManager.instances.delete(name);
         }
@@ -298,5 +338,6 @@ Instance.SetNextThink(Instance.GetGameTime());
 // ============ 注册输入 ============
 Instance.OnScriptInput("connect_item0100", (event) => FollowManager.connect(event.caller));
 Instance.OnScriptInput("reset_item0100", () => FollowManager.resetAll());
+Instance.OnScriptReload({ before: () => FollowManager.resetAll() });
 Instance.OnRoundStart(() => FollowManager.resetAll());
 Instance.OnRoundEnd(() => FollowManager.resetAll());

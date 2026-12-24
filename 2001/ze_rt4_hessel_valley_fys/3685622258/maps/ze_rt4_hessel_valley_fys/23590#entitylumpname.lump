@@ -10,8 +10,8 @@
     "stopsound": "",
     "startsound": "",
     "blockdamage": "0.000000",
-    "movedistance": "4800.000000",
-    "speed": "1200",
+    "movedistance": "3000.000000",
+    "speed": "1500",
     "MoveWithoutPushingBlockers": "0",
     "NoInterpolate": "0",
     "authoredposition": "0",
@@ -37,7 +37,7 @@
     "vscripts": "",
     "targetname": "[PR#]zombie_laser_4\u00260000",
     "classname": "func_movelinear",
-    "origin": "0.500000 0.000000 8.549805",
+    "origin": "5.500000 0.000000 8.549805",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "23580",
@@ -49,7 +49,15 @@
         "target": "!self",
         "input": "Kill",
         "param": "",
-        "delay": 2.5,
+        "delay": 0.019999999552965164,
+        "limit": -1
+      },
+      {
+        "output": "OnFullyOpen",
+        "target": "[PR#]zombie_laser_4hurt\u00260000",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.10000000149011612,
         "limit": -1
       }
     ]
@@ -61,7 +69,7 @@
     "forgivedelay": "3.000000",
     "damagemodel": "0",
     "damagetype": "8",
-    "damagecap": "20",
+    "damagecap": "0",
     "damage": "42",
     "master": "",
     "filtername": "[PR#]CT",
@@ -77,12 +85,22 @@
     "vscripts": "",
     "targetname": "[PR#]zombie_laser_4hurt\u00260000",
     "classname": "trigger_hurt",
-    "origin": "-21.290039 0.000000 8.049805",
+    "origin": "-16.290039 0.000000 8.049805",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "23576",
     "model": "maps/ze_rt4_hessel_valley_fys/entities/zombie_laser_4hurt_23576.vmdl",
-    "_template_lump_ent_index": "1"
+    "_template_lump_ent_index": "1",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]script_blade",
+        "input": "RunScriptInput",
+        "param": "ps_blade",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   },
   {
     "PassthroughCaller": "0",
@@ -92,7 +110,7 @@
     "vscripts": "",
     "targetname": "[PR#]Zombie_Blade_relay4\u00260000",
     "classname": "logic_relay",
-    "origin": "-103.601562 61.367188 8.000000",
+    "origin": "-98.601562 61.367188 8.000000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "23553",

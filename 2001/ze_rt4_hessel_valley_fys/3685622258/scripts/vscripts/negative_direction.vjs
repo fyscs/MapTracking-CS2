@@ -79,7 +79,7 @@ function FindCTPawns() {
     const players = /** @type {CSPlayerPawn[]} */ (Instance.FindEntitiesByClass("player"));
     const cleanPlayers = [];
     for (const player of players) {
-        if (!player || !player.IsValid() || player.GetTeamNumber() !== 3) continue;
+        if (!player?.IsValid() || !player.IsAlive() || player.GetTeamNumber() !== 3) continue;
         cleanPlayers.push(player);
     }
     return cleanPlayers;
@@ -200,9 +200,9 @@ Instance.OnScriptInput("EnableCT", () => {
     CTSwitch = true;
     const players = FindCTPawns();
     for (const player of players) {
-        const angle = player.GetAbsAngles();
-        angle.yaw = -angle.yaw
-        player.Teleport({ angles: angle });
+        const { pitch, yaw } = player.GetEyeAngles();
+        // A half turn relative to the view, even when looking due east or west.
+        player.Teleport({ angles: { pitch, yaw: yaw >= 0 ? yaw - 180 : yaw + 180, roll: 0 } });
     }
     if (TSwitch) return;
     Main();

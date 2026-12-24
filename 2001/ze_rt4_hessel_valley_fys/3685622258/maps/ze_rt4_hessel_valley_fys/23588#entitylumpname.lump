@@ -9,8 +9,8 @@
     "stopsound": "",
     "startsound": "",
     "blockdamage": "0.000000",
-    "movedistance": "4000.000000",
-    "speed": "1000",
+    "movedistance": "2300.000000",
+    "speed": "1200",
     "MoveWithoutPushingBlockers": "0",
     "NoInterpolate": "0",
     "authoredposition": "0",
@@ -36,7 +36,7 @@
     "vscripts": "",
     "targetname": "[PR#]zombie_laser_1",
     "classname": "func_movelinear",
-    "origin": "-0.500000 1.000000 4.750000",
+    "origin": "5.500000 1.000000 -1.250000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "23586",
@@ -68,8 +68,8 @@
     "forgivedelay": "3.000000",
     "damagemodel": "0",
     "damagetype": "0",
-    "damagecap": "40",
-    "damage": "40",
+    "damagecap": "20",
+    "damage": "10",
     "master": "",
     "filtername": "[PR#]CT",
     "spawnflags": "4097",
@@ -84,7 +84,7 @@
     "vscripts": "",
     "targetname": "[PR#]zombie_laser_hurt",
     "classname": "trigger_hurt",
-    "origin": "-21.500000 1.000000 4.500000",
+    "origin": "-15.500000 1.000000 -1.500000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "23582",
@@ -111,7 +111,7 @@
         "output": "OnHurtPlayer",
         "target": "!activator",
         "input": "Keyvalue",
-        "param": "speed 0.6",
+        "param": "speed 0.5",
         "delay": 0,
         "limit": -1
       },
@@ -120,7 +120,31 @@
         "target": "!activator",
         "input": "Keyvalue",
         "param": "speed 1",
-        "delay": 3,
+        "delay": 1.2000000476837158,
+        "limit": -1
+      },
+      {
+        "output": "OnHurtPlayer",
+        "target": "[PR#]laser_money1500",
+        "input": "SpendMoneyFromPlayer",
+        "param": "",
+        "delay": 0.20000000298023224,
+        "limit": -1
+      },
+      {
+        "output": "OnHurtPlayer",
+        "target": "[PR#]laser_money3000",
+        "input": "SpendMoneyFromPlayer",
+        "param": "",
+        "delay": 0.4000000059604645,
+        "limit": -1
+      },
+      {
+        "output": "OnHurtPlayer",
+        "target": "[PR#]laser_money1500",
+        "input": "SpendMoneyFromPlayer",
+        "param": "",
+        "delay": 0.6000000238418579,
         "limit": -1
       }
     ]

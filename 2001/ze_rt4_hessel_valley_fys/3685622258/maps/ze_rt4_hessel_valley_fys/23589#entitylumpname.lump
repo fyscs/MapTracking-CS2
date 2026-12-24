@@ -10,8 +10,8 @@
     "stopsound": "",
     "startsound": "",
     "blockdamage": "0.000000",
-    "movedistance": "4800.000000",
-    "speed": "1200",
+    "movedistance": "3000.000000",
+    "speed": "1500",
     "MoveWithoutPushingBlockers": "0",
     "NoInterpolate": "0",
     "authoredposition": "0",
@@ -49,7 +49,15 @@
         "target": "!self",
         "input": "Kill",
         "param": "",
-        "delay": 2.5,
+        "delay": 0.019999999552965164,
+        "limit": -1
+      },
+      {
+        "output": "OnFullyOpen",
+        "target": "[PR#]zombie_laser_3hurt\u00260000",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.10000000149011612,
         "limit": -1
       }
     ]
@@ -61,7 +69,7 @@
     "forgivedelay": "3.000000",
     "damagemodel": "0",
     "damagetype": "8",
-    "damagecap": "20",
+    "damagecap": "0",
     "damage": "42",
     "master": "",
     "filtername": "[PR#]CT",
@@ -82,7 +90,17 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "23578",
     "model": "maps/ze_rt4_hessel_valley_fys/entities/zombie_laser_3hurt_23578.vmdl",
-    "_template_lump_ent_index": "1"
+    "_template_lump_ent_index": "1",
+    "connections": [
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]script_blade",
+        "input": "RunScriptInput",
+        "param": "ps_blade",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   },
   {
     "PassthroughCaller": "0",
