@@ -101,7 +101,7 @@
   },
   {
     "wait": "1.000000",
-    "filtername": "[PR#]unhavepotato",
+    "filtername": "",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "0",
@@ -127,7 +127,7 @@
         "input": "Disable",
         "param": "",
         "delay": 0,
-        "limit": -1
+        "limit": 1
       },
       {
         "output": "OnStartTouch",
@@ -135,7 +135,7 @@
         "input": "FollowEntity",
         "param": "!activator",
         "delay": 0,
-        "limit": -1
+        "limit": 1
       },
       {
         "output": "OnStartTouch",
@@ -143,7 +143,7 @@
         "input": "Activate",
         "param": "",
         "delay": 0,
-        "limit": -1
+        "limit": 1
       },
       {
         "output": "OnStartTouch",
@@ -151,7 +151,7 @@
         "input": "AddContext",
         "param": "potato:1",
         "delay": 0,
-        "limit": -1
+        "limit": 1
       },
       {
         "output": "OnStartTouch",
@@ -159,7 +159,7 @@
         "input": "Test",
         "param": "",
         "delay": 0,
-        "limit": -1
+        "limit": 1
       },
       {
         "output": "OnStartTouch",
@@ -167,7 +167,7 @@
         "input": "FireUser1",
         "param": "",
         "delay": 0,
-        "limit": -1
+        "limit": 1
       }
     ]
   },
@@ -203,7 +203,7 @@
       },
       {
         "output": "OnFail",
-        "target": "[PR#]potato_give_t\u00260000",
+        "target": "[PR#]potato_give_ct\u00260000",
         "input": "Enable",
         "param": "",
         "delay": 0,
@@ -211,7 +211,7 @@
       },
       {
         "output": "OnFail",
-        "target": "[PR#]potato_give_t\u00260000",
+        "target": "[PR#]potato_give_ct\u00260000",
         "input": "Disable",
         "param": "",
         "delay": 0.05000000074505806,
@@ -334,7 +334,7 @@
         "output": "OnTrue",
         "target": "!activator",
         "input": "KeyValue",
-        "param": "speed 1.5",
+        "param": "speed 1.6",
         "delay": 0.5,
         "limit": -1
       },
@@ -872,11 +872,11 @@
       },
       {
         "output": "OnTrue",
-        "target": "[PR#]potato_tg\u00260000",
+        "target": "[PR#]potato_tg2",
         "input": "Enable",
         "param": "",
         "delay": 0.5,
-        "limit": -1
+        "limit": 1
       },
       {
         "output": "OnTrue",

@@ -4,6 +4,12 @@
 import { Instance, Entities, Entity, CSInputs, CSGearSlot, CSDamageTypes, CSPlayerPawn } from 'cs_script/point_script';
 
 const admins = new Set();
+const leaders = new Set();
+
+const restartVotes = new Map();
+let restartVoteActive = false;
+let restartVoteRunId = 0;
+let roundRestartPending = false;
 
 function EntFire(name, input, value, delay, activator, caller) {
     Instance.EntFireAtName({ name: name, input: input, value: value, delay: delay, activator: activator, caller: caller });
@@ -14,6 +20,7 @@ function EntFireTarget(target, input, value, delay, activator, caller) {
 
 
 Instance.OnRoundStart(() => {
+    roundRestartPending = false;
     playerQuotas.clear();
     grenadeThrowerAngles.clear();
     stopWaterUpdate();
@@ -27,6 +34,8 @@ Instance.OnScriptInput("Admin", (inputData) => {
 });
 
 async function restartRoundWithDelay() {
+    roundRestartPending = true;
+    cancelRestartVote();
     Instance.ServerCommand("say 即将重启回合");
     await Instance.Delay(1);
     Instance.ServerCommand("say 即将重启回合");
@@ -37,12 +46,75 @@ async function restartRoundWithDelay() {
     Instance.ServerCommand("rr 2");
 }
 
+function cancelRestartVote() {
+    restartVoteActive = false;
+    restartVoteRunId += 1;
+    restartVotes.clear();
+}
+
+function countRestartVotes() {
+    let agree = 0;
+    let oppose = 0;
+
+    for (const isAgree of restartVotes.values()) {
+        if (isAgree) {
+            agree += 1;
+        } else {
+            oppose += 1;
+        }
+    }
+
+    return { agree, oppose };
+}
+
+function countUnvotedHumans() {
+    let unvoted = 0;
+
+    for (const player of Instance.GetAllPlayerControllers()) {
+        if (!player.IsValid() || !player.IsConnected() || player.IsBot()) continue;
+        if (!restartVotes.has(player.GetPlayerSlot())) {
+            unvoted += 1;
+        }
+    }
+
+    return unvoted;
+}
+
+async function voteRestartRound() {
+    if (restartVoteActive || roundRestartPending) return;
+
+    restartVoteActive = true;
+    restartVotes.clear();
+    const runId = ++restartVoteRunId;
+
+    for (let second = 1; second <= 10; second++) {
+        await Instance.Delay(1);
+        if (!restartVoteActive || runId !== restartVoteRunId) return;
+
+        const { agree, oppose } = countRestartVotes();
+        Instance.ServerCommand(`say 正在投票重启回合 同意${agree}票 反对${oppose}票`);
+        Instance.ServerCommand("say 聊天框发送1表示同意，其他数字表示反对");
+    }
+
+    if (!restartVoteActive || runId !== restartVoteRunId) return;
+    const { agree, oppose } = countRestartVotes();
+    const unvoted = countUnvotedHumans();
+    const finalOppose = oppose + unvoted * 0.4;
+    cancelRestartVote();
+
+    if (agree > finalOppose) {
+        void restartRoundWithDelay();
+    } else {
+        Instance.ServerCommand("say 投票未通过");
+    }
+}
+
 
 const MODE_ALIASES = {
     '1': 1, '死亡赛跑': 1, '死跑': 1,
     '2': 2, '躲猫猫': 2,
     '3': 3, '马拉松': 3,
-    '4': 4,
+    '4': 4, '山芋': 4, '烫手的山芋': 4,
     '5': 5, '小王': 5, '爱探险': 5, '小王爱探险': 5,
     '6': 6, 'TNT': 6, 'tnt': 6, '小游戏': 6, '小游戏合集': 6,
     '7': 7,
@@ -55,7 +127,7 @@ const MODE_NAMES = {
     1: '死亡赛跑',
     2: '躲猫猫',
     3: '马拉松',
-    4: '模式4',
+    4: '烫手的山芋',
     5: '小王爱探险',
     6: '小游戏合集',
     7: '模式7',
@@ -64,7 +136,26 @@ const MODE_NAMES = {
 };
 
 Instance.OnPlayerChat((event) => {
-    if (event.player && event.player.IsValid() && admins.has(event.player)) {
+    const player = event.player;
+    if (!player || !player.IsValid()) return;
+
+    if (!player.IsBot() && player.GetScore() > 30000) {
+        leaders.add(player);
+    }
+
+    if (restartVoteActive && !player.IsBot() && player.IsConnected()) {
+        const text = event.text.trim();
+        if (/^[0-9]$/.test(text)) {
+            restartVotes.set(player.GetPlayerSlot(), text === "1");
+            return;
+        }
+    }
+
+    const isAdmin = admins.has(player);
+    const isLeader = leaders.has(player);
+    if (!isAdmin && !isLeader) return;
+
+    if (isAdmin) {
         switch (event.text) {
             case "restartround":
             case "restart_round":
@@ -80,9 +171,7 @@ Instance.OnPlayerChat((event) => {
                 break;
             case "取消指定":
             case "停止指定":
-                forcedNextMode = 0;
-                forcedMarathonRoute = '';
-                forcedDifficulty = 0;
+                clearForcedDesignation();
                 Instance.ServerCommand(`say 已取消模式指定`);
                 break;
         }
@@ -109,52 +198,28 @@ Instance.OnPlayerChat((event) => {
             return;
         }
 
-        const forceModeMatch = event.text.match(/^(?:指定模式|指定|forcemode|force_mode)\s*[:：]?\s*(\S+)(?:\s+(\S+)(?:\s+(.+))?)?\s*$/i);
-        if (forceModeMatch) {
-            const modeName = forceModeMatch[1];
-            const firstOption = forceModeMatch[2] ?? '';
-            const secondOption = forceModeMatch[3]?.trim() ?? '';
-            
-            if (!Object.hasOwn(MODE_ALIASES, modeName)) {
-                Instance.ServerCommand('say 未知模式');
-                return;
-            }
-
-            forcedNextMode = MODE_ALIASES[modeName];
-            forcedMarathonRoute = '';
-            forcedDifficulty = 0;
-
-            let difficultyName = firstOption;
-
-            if (forcedNextMode === 3) {
-                if (MARATHON_ROUTES.has(firstOption)) {
-                    forcedMarathonRoute = firstOption;
-                    difficultyName = secondOption;
-                } else if (secondOption) {
-                    difficultyName = secondOption;
-                }
-            } else if (secondOption) {
-                difficultyName = '';
-            }
-
-            const difficulty = DIFFICULTIES.get(difficultyName);
-            const vote = MODE_DIFFICULTY_VOTES.get(forcedNextMode);
-
-            if (vote && difficulty !== undefined && difficulty <= vote.maxDifficulty) {
-                forcedDifficulty = difficulty;
-            }
-
-            const selection = [
-                modeName,
-                forcedMarathonRoute,
-                forcedDifficulty !== 0 ? difficultyName : '',
-            ].filter(Boolean).join(' ');
-
-            Instance.ServerCommand(`say 已指定模式为 ${selection}`);
-            return;
-        }
+        handleForceModeCommand(event.text, true);
+        return;
 
     }
+
+    // 指挥命令
+    switch (event.text) {
+        case "取消指定":
+        case "停止指定":
+            if (forcedOwner === 'admin') {
+                Instance.ServerCommand(`say 取消指定失败，管理员已指定模式为${MODE_NAMES[forcedNextMode]}`);
+                break;
+            }
+            clearForcedDesignation();
+            Instance.ServerCommand(`say 已取消模式指定`);
+            break;
+        case "投票重启回合":
+            void voteRestartRound();
+            break;
+    }
+
+    handleForceModeCommand(event.text, false);
 });
 
 const DEFAULT_MODE_RATES  = {
@@ -174,6 +239,21 @@ const disabledModes = new Set();
 let forcedNextMode = 0;
 let forcedDifficulty = 0;
 let forcedMarathonRoute = '';
+let forcedOwner = '';
+let leaderUsesRemaining = 2;
+
+function clearForcedDesignation() {
+    forcedNextMode = 0;
+    forcedMarathonRoute = '';
+    forcedDifficulty = 0;
+    forcedOwner = '';
+}
+
+function countConnectedHumans() {
+    return Instance.GetAllPlayerControllers().filter((player) =>
+        player.IsValid() && player.IsConnected() && !player.IsBot()
+    ).length;
+}
 
 const MARATHON_ROUTES = new Map([
     ['正跑', 'mgrunroad1'],
@@ -195,6 +275,71 @@ const MODE_DIFFICULTY_VOTES = new Map([
     [2, { prefix: 'mghide', maxDifficulty: 3 }],
     [3, { prefix: 'mgrun', maxDifficulty: 4 }],
 ]);
+
+function handleForceModeCommand(text, isAdmin) {
+    const forceModeMatch = text.match(/^(?:指定模式|指定|forcemode|force_mode)\s*[:：]?\s*(\S+)(?:\s+(\S+)(?:\s+(.+))?)?\s*$/i);
+    if (!forceModeMatch) return false;
+
+    const modeName = forceModeMatch[1];
+    const firstOption = forceModeMatch[2] ?? '';
+    const secondOption = forceModeMatch[3]?.trim() ?? '';
+
+    if (!Object.hasOwn(MODE_ALIASES, modeName)) {
+        Instance.ServerCommand(`say 未知模式`);
+        return true;
+    }
+
+    const mode = MODE_ALIASES[modeName];
+    if (disabledModes.has(mode)) {
+        Instance.ServerCommand(`say 该模式已被禁用`);
+        return true;
+    }
+
+    if (!isAdmin) {
+        if (forcedOwner === 'admin') {
+            Instance.ServerCommand(`say 指定失败，管理员已指定模式为${MODE_NAMES[forcedNextMode]}`);
+            return true;
+        }
+        if (leaderUsesRemaining <= 0) {
+            Instance.ServerCommand(`say 指定失败，指挥指定次数已用尽`);
+            return true;
+        }
+    }
+
+    forcedNextMode = mode;
+    forcedMarathonRoute = '';
+    forcedDifficulty = 0;
+    forcedOwner = isAdmin ? 'admin' : 'leader';
+
+    let difficultyName = firstOption;
+
+    if (forcedNextMode === 3) {
+        if (MARATHON_ROUTES.has(firstOption)) {
+            forcedMarathonRoute = firstOption;
+            difficultyName = secondOption;
+        } else if (secondOption) {
+            difficultyName = secondOption;
+        }
+    } else if (secondOption) {
+        difficultyName = '';
+    }
+
+    const difficulty = DIFFICULTIES.get(difficultyName);
+    const vote = MODE_DIFFICULTY_VOTES.get(forcedNextMode);
+
+    if (vote && difficulty !== undefined && difficulty <= vote.maxDifficulty) {
+        forcedDifficulty = difficulty;
+    }
+
+    const selection = [
+        MODE_NAMES[mode],
+        forcedMarathonRoute,
+        forcedDifficulty !== 0 ? difficultyName : '',
+    ].filter(Boolean).join(' ');
+
+    Instance.ServerCommand(`say 已指定模式为 ${selection}`);
+    return true;
+}
 
 
 const modeProgress = {
@@ -218,27 +363,38 @@ function enableAllModes() {
 
 Instance.OnScriptInput("PickMode", () => {
     if (forcedNextMode !== 0) {
-        const winner = forcedNextMode;
-        modeProgress[winner] = 0;
-        EntFire(`mgmode${winner}`, 'Trigger');
-        const vote = MODE_DIFFICULTY_VOTES.get(winner);
+        if (!disabledModes.has(forcedNextMode)) {
+            const winner = forcedNextMode;
+            const owner = forcedOwner;
+            const overLimit = countConnectedHumans() > 8;
+            modeProgress[winner] = 0;
+            EntFire(`mgmode${winner}`, 'Trigger');
+            const vote = MODE_DIFFICULTY_VOTES.get(winner);
 
-        if (vote && forcedDifficulty  !== 0) {
-            const prefix = vote.prefix;
-            EntFire(`${prefix}diffvote`, 'Kill');
-            EntFire(`${prefix}votetimer`, 'Kill');
-            EntFire(`${prefix}vote`, 'SetValue', String(forcedDifficulty ));
-        }
-        if (winner == 3) {
-            const routeRelay = MARATHON_ROUTES.get(forcedMarathonRoute);
-
-            if (routeRelay) {
-                EntFire(routeRelay, 'Trigger');
-            } else {
-                EntFire('mgrunrandom', 'PickRandomShuffle');
+            if (vote && forcedDifficulty  !== 0) {
+                const prefix = vote.prefix;
+                EntFire(`${prefix}diffvote`, 'Kill');
+                EntFire(`${prefix}votetimer`, 'Kill');
+                EntFire(`${prefix}vote`, 'SetValue', String(forcedDifficulty ));
             }
+            if (winner == 3) {
+                const routeRelay = MARATHON_ROUTES.get(forcedMarathonRoute);
+
+                if (routeRelay) {
+                    EntFire(routeRelay, 'Trigger');
+                } else {
+                    EntFire('mgrunrandom', 'PickRandomShuffle');
+                }
+            }
+            if (overLimit) {
+                clearForcedDesignation();
+                if (owner === 'leader') {
+                    leaderUsesRemaining = Math.max(0, leaderUsesRemaining - 1);
+                }
+            }
+            return;
         }
-        return;
+        clearForcedDesignation();
     }
     let winner = 0;
     let safety = 100;
@@ -256,7 +412,7 @@ Instance.OnScriptInput("PickMode", () => {
         }
     }
     if (winner === 0) {
-        Instance.ServerCommand("say 模式选择异常：没有可用模式");
+        Instance.ServerCommand("say 没有可用模式，已取消所有模式禁用");
         enableAllModes();
         void restartRoundWithDelay();
         return;
@@ -286,6 +442,7 @@ let lastRoute = '';
 let replayed = false;
 
 Instance.OnRoundEnd(({ winningTeam }) => {
+    cancelRestartVote();
     if (replayed || winningTeam === 3) {
         lastMode = 0;
         lastRoute = '';

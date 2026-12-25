@@ -12,7 +12,7 @@ const BUFF_POOL = [
     { name: '黑暗之拥', description: '生成一个圣战', icon: '◈', relay: 'tnt_buff_shengzhan', weight: 0 },
     { name: '恶魔之焰', description: 'TNT 会伤害附近的玩家', icon: '✹', relay: 'tnt_buff_burn', weight: 100 },
     { name: '华丽收场', description: '最后一回合的 TNT 生成数量 +100%', icon: '★', relay: 'tnt_buff_final', weight: 100 },
-    { name: '末日降临', description: '启用所有词条\n仅能通过随机玩家的选择启用', icon: '✷', relay: 'tnt_buff_end', weight: 50, randomOnly: true },
+    { name: '末日降临', description: '启用所有词条', icon: '✷', relay: 'tnt_buff_end', weight: 50 },
     { name: '肾上腺素', description: '生成一个电锯', icon: '»', relay: 'tnt_buff_1', weight: 0 },
     { name: '死者苏生', description: '生成一个电锯', icon: '↻', relay: 'tnt_buff_2', weight: 0 },
     { name: '精神过载', description: '生成一个电锯', icon: '⚡', relay: 'tnt_buff_3', weight: 0 },
@@ -111,8 +111,7 @@ async function runVote(vote) {
     const counts = vote.options.map(() => 0);
     for (const { index } of ballots) counts[index]++;
 
-    const eligibleLeaders = counts.map((_, index) => index)
-        .filter(index => !vote.options[index].randomOnly);
+    const eligibleLeaders = counts.map((_, index) => index);
     const highest = Math.max(...eligibleLeaders.map(index => counts[index]));
     const leaders = eligibleLeaders.filter(index => counts[index] === highest);
     const [leader] = draw(leaders, 1);
@@ -172,7 +171,7 @@ Instance.OnScriptInput('StartBuffVote', () => {
     if (!(hud instanceof CustomHudLayout) || !hud.IsValid()) return;
 
     const options = drawBuffOptions();
-    if (options.length < BUTTON_IDS.length || options.every(buff => buff.randomOnly)
+    if (options.length < BUTTON_IDS.length
         || new Set(BUFF_POOL.map(buff => buff.relay)).size !== BUFF_POOL.length) {
         return;
     }
