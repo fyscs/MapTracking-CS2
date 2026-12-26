@@ -602,6 +602,7 @@ function boardTeam(team) {
         ", already aboard=" + aboard + ", skipped=" + JSON.stringify(skipped));
 }
 function leaveTeam(team) {
+    if (roundEnding) return;
     if (team === 3) pendingCT.clear();
     const exitName = team === 3 ? "fg_ship_exit_ct" : "fg_ship_exit_t";
     const exit = find(exitName);
@@ -721,7 +722,8 @@ function stop(s, reason = "exit") {
             s.pawn.GetCustomCamera()?.SetMode(0);
         });
         cleanupStep("restore player color", () => s.pawn.SetColor(s.color));
-        if (reason === "exit" || reason === "round") {
+        // Round cleanup can run after the engine has already placed the new spawn.
+        if (reason === "exit" && !roundEnding) {
             cleanupStep("move pilot to exit", () => {
                 if (!s.pawn.IsAlive()) return;
                 const exit = find(CFG.EXIT);
@@ -1535,6 +1537,7 @@ Instance.OnActivate(() => {
     Instance.Precache({ resources: [...SHIP_SOUNDS, "pickup"].map(kind => "sounds/spaceship/" + kind + ".vsnd") });
 });
 Instance.OnRoundStart(() => {
+    roundEnding = true;
     boardingOpensAt = Instance.GetGameTime() + 0.25;
     try { reset(); }
     finally { roundEnding = false; }

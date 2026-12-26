@@ -38992,7 +38992,7 @@
         "output": "OnStartTouch",
         "target": "[PR#]cmd",
         "input": "Command",
-        "param": "say **Hold 20 seconds**",
+        "param": "say **Hold 5 seconds**",
         "delay": 0,
         "limit": 1
       },
@@ -39001,7 +39001,7 @@
         "target": "[PR#]door_001",
         "input": "Open",
         "param": "",
-        "delay": 20,
+        "delay": 5,
         "limit": 1
       },
       {
@@ -39009,7 +39009,7 @@
         "target": "[PR#]door_001_clip",
         "input": "Kill",
         "param": "",
-        "delay": 20,
+        "delay": 5,
         "limit": 1
       }
     ]
@@ -39132,7 +39132,7 @@
         "output": "OnStartTouch",
         "target": "[PR#]cmd",
         "input": "Command",
-        "param": "say **Hold 20 seconds**",
+        "param": "say **Hold 10 seconds**",
         "delay": 0,
         "limit": 1
       },
@@ -39141,7 +39141,7 @@
         "target": "[PR#]door_002",
         "input": "Open",
         "param": "",
-        "delay": 20,
+        "delay": 10,
         "limit": 1
       },
       {
@@ -39149,7 +39149,7 @@
         "target": "[PR#]door_002_clip",
         "input": "Kill",
         "param": "",
-        "delay": 20,
+        "delay": 10,
         "limit": 1
       },
       {
@@ -39157,7 +39157,7 @@
         "target": "[PR#]fg_lvl2_event",
         "input": "RunScriptInput",
         "param": "lvl2_end_activate",
-        "delay": 10,
+        "delay": 0,
         "limit": -1
       }
     ]
@@ -42320,7 +42320,7 @@
     "renderamt": "255",
     "rendermode": "kRenderNormal",
     "renderfx": "kRenderFxNone",
-    "spawnflags": "0",
+    "spawnflags": "8",
     "local.scales": "1.000000 1.000000 1.000000",
     "local.angles": "0.000000 0.000000 0.000000",
     "local.origin": "0.000000 0.000000 0.000000",
@@ -42343,6 +42343,14 @@
         "param": "music_phase_2",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnFullyOpen",
+        "target": "[PR#]push_door_01",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -42359,7 +42367,7 @@
     "NoInterpolate": "0",
     "authoredposition": "0",
     "startposition": "0.000000",
-    "spawnflags": "0",
+    "spawnflags": "8",
     "movedir": "90.000000 0.000000 0.000000",
     "lightmapstatic": "0",
     "rendertocubemaps": "0",
@@ -42399,6 +42407,14 @@
         "target": "[PR#]fg_dante_music",
         "input": "RunScriptInput",
         "param": "music_phase_3",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnFullyOpen",
+        "target": "[PR#]push_door_02",
+        "input": "Kill",
+        "param": "",
         "delay": 0,
         "limit": -1
       }
@@ -42553,7 +42569,7 @@
         "output": "OnStartTouch",
         "target": "[PR#]cmd",
         "input": "Command",
-        "param": "say **Hold 20 seconds**",
+        "param": "say **Hold 15 seconds**",
         "delay": 0,
         "limit": -1
       },
@@ -42562,7 +42578,7 @@
         "target": "[PR#]door_move_01",
         "input": "Open",
         "param": "",
-        "delay": 20,
+        "delay": 15,
         "limit": -1
       }
     ]
@@ -42591,7 +42607,7 @@
         "output": "OnStartTouch",
         "target": "[PR#]cmd",
         "input": "Command",
-        "param": "say **Hold 20 seconds**",
+        "param": "say **Hold 10 seconds**",
         "delay": 0,
         "limit": -1
       },
@@ -42600,7 +42616,7 @@
         "target": "[PR#]door_move_02",
         "input": "Open",
         "param": "",
-        "delay": 20,
+        "delay": 10,
         "limit": -1
       }
     ]
@@ -53412,5 +53428,51 @@
         "limit": -1
       }
     ]
+  },
+  {
+    "triggeronstarttouch": "0",
+    "speed": "600",
+    "pushdir": "0.000000 0.000000 0.000000",
+    "filtername": "",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]push_door_01",
+    "classname": "trigger_push",
+    "origin": "-3694.713623 8480.000000 768.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "9790",
+    "model": "maps/ze_fall_guys/entities/push_door_01_9790.vmdl"
+  },
+  {
+    "triggeronstarttouch": "0",
+    "speed": "600",
+    "pushdir": "0.000000 0.000000 0.000000",
+    "filtername": "",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "0",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]push_door_02",
+    "classname": "trigger_push",
+    "origin": "-4032.000244 9574.042969 768.000000",
+    "angles": "0.000000 270.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "9792",
+    "model": "maps/ze_fall_guys/entities/push_door_02_9792.vmdl"
   }
 ]
