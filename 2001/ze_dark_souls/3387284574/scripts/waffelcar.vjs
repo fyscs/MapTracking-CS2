@@ -21,7 +21,7 @@ const DEBUG_GLOW = false;   // Подсветка кресла и кнопки: 
 const CHAT_REPEAT = 1.0;   // Одинаковое сообщение в чат не чаще, секунды
 const CHAT_MAX = 120;      // Максимальная длина строки в чате
 // false для теста, true для проверки SteamID через фильтр карты.
-const CHECK_STEAM_ID = true;
+const CHECK_STEAM_ID = false;
 const BOT_TEST = !CHECK_STEAM_ID;
 function testBot(p) {
     if(!BOT_TEST || !alive(p)) return false;
@@ -378,7 +378,7 @@ function SetDriver(c,p,source="button") {
     c.passengerReady=false;
     drivers.set(p,c);
     if(DEBUG) log("Driver attached / "+source+" / "+c.model.GetEntityName()+" / driver "+pname(p)+" -> passenger "+pname(c.owner)+
-        " / driver E or passenger RMB to exit");
+        " / driver or passenger RMB to exit");
 }
 function UnSetDriver(c,reason="disabled") {
     const p=c.driver;
@@ -654,16 +654,41 @@ function exitPosition(c,p) {
     if(DEBUG) log("No verified floor near boarding point. Restoring start position.");
     return c.boarding;
 }
+// Keep a small clearance around moving brush doors. The player remains in WALK.
+const doorHull = { mins:{x:-20,y:-20,z:0.5}, maxs:{x:20,y:20,z:74} };
+function ridePosition(c,p,dest) {
+    const here=p.GetAbsOrigin();
+    const ignoreEntity=[c.model,c.driverbutton].filter(valid);
+    const sweep=(start,end,hull)=>Instance.TraceBox({
+        start,end,...hull,ignoreEntity,ignorePlayers:true
+    });
+    const path=sweep(here,dest,doorHull);
+    if(!path.startedInSolid && !path.didHit) return dest;
+    const mover=tr=>{
+        const e=tr.hitEntity;
+        if(!valid(e)) return false;
+        const name=e.GetClassName();
+        return name==="func_door" || name==="func_movelinear";
+    };
+    // A wall or stair may be the first hit. Check the passenger slot separately.
+    const tip=mover(path) ? path : sweep(dest,{...dest,z:dest.z+0.05},doorHull);
+    if(!mover(tip) && !tip.startedInSolid && !tip.didHit) return dest;
+    // Do not push back against the mover if even the driver's slot is obstructed.
+    const room=sweep(here,{...here,z:here.z+0.05},standingHull);
+    if(room.startedInSolid || room.didHit) return undefined;
+    return here;
+}
+
 function follow(c) {
     const p=c.driver, o=c.owner;
     if(!alive(p)||p.GetTeamNumber()!==o.GetTeamNumber()||!c.allowdriver) {
         UnSetDriver(c,"invalid driver or permission ("+(!alive(p) ? "driver dead/left" :
             p.GetTeamNumber()!==o.GetTeamNumber() ? "team changed" : "permission off")+")"); return;
     }
-    // У каждого игрока своя защита от удержания E и первого импульса bot_mimic.
-    const driverUse=exitPressed(p,CSInputs.USE), passengerUse=exitPressed(o,CSInputs.ATTACK2);
+    // Both players release with secondary attack. E is reserved for pickup.
+    const driverUse=exitPressed(p,CSInputs.ATTACK2), passengerUse=exitPressed(o,CSInputs.ATTACK2);
     if((c.driverReady && driverUse) || (c.passengerReady && passengerUse)) {
-        UnSetDriver(c,c.driverReady && driverUse ? "driver USE" : "passenger ATTACK2");
+        UnSetDriver(c,c.driverReady && driverUse ? "driver ATTACK2" : "passenger ATTACK2");
         return;
     }
     if(time()>c.entered) {
@@ -675,7 +700,8 @@ function follow(c) {
     if(o.GetMoveType()===CSMoveType.NONE) { UnSetDriver(c,"passenger immobilized"); return; }
     const dest=offset(p.GetAbsOrigin(),p.GetEyeAngles().yaw,FORWARD,0,0);
     // В поездке не делаем трассировку и не ограничиваем смещение препятствиями.
-    o.Move({position:dest,velocity:zero});
+    const slot=ridePosition(c,p,dest);
+    if(slot) o.Move({position:slot,velocity:zero});
 }
 // --- Отладочный визуал ---
 const GLOW = { closed:{r:255,g:0,b:0}, open:{r:0,g:255,b:0}, drive:{r:0,g:120,b:255} };

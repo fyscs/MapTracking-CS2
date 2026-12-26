@@ -4,6 +4,16 @@
 import { CSGearSlot, CSInputs, CSMoveType, Entities, Instance } from "cs_script/point_script";
 
 // The item has five casts. Each successful cast supplies a separate set of five spheres.
+// Item counters store used charges. Publish the final value for EntWatch.
+const publishedLimits = new WeakMap();
+function publishCharges(counter, used, player) {
+    if (publishedLimits.get(counter) !== capacity) {
+        counter.FireInput({ input: "SetHitMax", value: capacity, activator: player });
+        publishedLimits.set(counter, capacity);
+    }
+    counter.FireInput({ input: "SetValue", value: used, activator: player });
+}
+
 const BASE_CASTS_PER_ROUND = 2;
 const BONFIRE_REFILL_COOLDOWN = 20; // Секунды между пополнениями зарядов одного предмета у костра.
 const RECHARGE_SECONDS = 2.5;
@@ -137,8 +147,7 @@ function showCharges(state, player) {
     const spent = capacity - state.remaining;
     const counter = state.counter;
     if (counter?.IsValid()) {
-        counter.FireInput({ input: "SetHitMax", value: capacity, activator: player });
-        counter.FireInput({ input: "SetValueNoFire", value: spent, activator: player });
+        publishCharges(counter, spent, player);
     }
     const hud = state.hud;
     if (hud?.IsValid()) {
