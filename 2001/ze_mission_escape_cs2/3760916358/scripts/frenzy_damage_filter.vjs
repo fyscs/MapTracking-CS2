@@ -3,17 +3,23 @@
 
 import { Instance } from "cs_script/point_script";
 
-const FILTER_NAME = "Frenzy_grabbed_filter"; // Hammer 里 filter_activator_context 的实体名
-const HUMAN_TEAM  = 3;                      // CT	新建point_script将会自动运行，存活人类将不再受Frenzy_damage_filter的伤害
-const INTERVAL    = 8;                    	// Tick补挂间隔（秒），覆盖复活、中途加入的玩家
+// 由主图的 Frenzy_grabbed_filter_script 加载，给普通 CT 补挂过滤器，保留两把麻薯刀的独立保护。
+const FILTER_NAME = "Frenzy_grabbed_filter"; // 普通人类的伤害过滤器
+const INTERVAL = 8;                          // 补挂间隔（秒）
+const HUMAN_TEAM = 3;
+
+function holderOf(boxName) {
+  const knife = Instance.FindEntityByName(boxName)?.GetParent();
+  return knife?.IsValid() ? knife.GetOwner() : undefined;
+}
 
 function applyFilter() {
+  const frenzy = holderOf("Item_Frenzy_physbox");
+  const mashu = holderOf("mashu_physbox");
   for (let slot = 0; slot < 64; slot++) {
-    const ctrl = Instance.GetPlayerController(slot);
-    if (!ctrl) continue;
-    const pawn = ctrl.GetPlayerPawn();
-    if (!pawn || !pawn.IsValid() || !pawn.IsAlive()) continue;
-    if (pawn.GetTeamNumber() !== HUMAN_TEAM) continue;
+    const pawn = Instance.GetPlayerController(slot)?.GetPlayerPawn();
+    if (!pawn?.IsValid() || !pawn.IsAlive() || pawn.GetTeamNumber() !== HUMAN_TEAM) continue;
+    if (pawn === frenzy || pawn === mashu) continue;
     Instance.EntFireAtTarget({ target: pawn, input: "SetDamageFilter", value: FILTER_NAME });
   }
 }

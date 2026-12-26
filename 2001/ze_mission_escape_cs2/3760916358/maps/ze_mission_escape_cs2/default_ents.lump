@@ -78101,8 +78101,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics_multiplayer",
-    "origin": "4010.006836 4869.998047 89.359383",
-    "angles": "0.000000 34.000031 0.000000",
+    "origin": "4009.998779 4869.998047 89.359390",
+    "angles": "0.000000 34.000004 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "238"
   },
@@ -78330,8 +78330,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics_multiplayer",
-    "origin": "4031.995850 4831.997559 89.359337",
-    "angles": "0.000000 296.499908 0.000000",
+    "origin": "4031.993652 4831.999512 89.359367",
+    "angles": "0.000000 296.499939 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "237"
   },
@@ -119971,8 +119971,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics_multiplayer",
-    "origin": "4022.000732 4851.985840 129.090149",
-    "angles": "0.000000 300.005463 0.000000",
+    "origin": "4021.985840 4851.980957 129.090195",
+    "angles": "0.000000 300.004852 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "239"
   },
@@ -199924,7 +199924,7 @@
         "output": "OnTrigger",
         "target": "[PR#]mashu_model",
         "input": "SetIdleAnimationLooping",
-        "param": "hulk_runMad",
+        "param": "hulk_run",
         "delay": 0,
         "limit": -1
       },
@@ -201428,14 +201428,6 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4262",
     "connections": [
-      {
-        "output": "OnPlayerPickup",
-        "target": "!activator",
-        "input": "AddOutput",
-        "param": "max_health 100000",
-        "delay": 0,
-        "limit": -1
-      },
       {
         "output": "OnPlayerPickup",
         "target": "[PR#]Item_Frenzy_knife_strip",

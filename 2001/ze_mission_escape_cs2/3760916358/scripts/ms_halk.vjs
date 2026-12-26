@@ -3,191 +3,105 @@
 
 import { Instance, CSInputs } from "cs_script/point_script";
 
-// =====================================================
-//
-// =====================================================
+/*
+ * 狂暴麻薯（CT 人类神器）
+ * Hammer 中让 Item_ms_knife_script 加载 scripts/ms_halk.vjs，受击框挂在 Item_Frenzy_knife 下。
+ * 刀的 OnPlayerPickup → Item_ms_knife_script → RunScriptInput → tank_pickup，延迟 0 秒。
+ * 保留主图的 frenzy_damage_filter.vjs 和受击框伤害过滤器，两者共用下方的 grabbedContext。
+ * 右键锁定最近的存活 T，抬起后沿准星方向自动投掷。撞到地形、其他 T 或超时即引爆。
+ * 可选 RunScriptInput 接口：tank_drop 解除绑定，tank_sound_on/off 开关音效，tank_fx_on/off 开关移动粒子。
+ */
+
 const CFG = {
-  MODEL:       "Item_Frenzy_model",
-  HITBOX:      "Item_Frenzy_hitbox",
-  ROCK_TPL:    "Item_Frenzy_tpl",     // point_template 的实体名
+  MODEL: "Item_Frenzy_model",             // 麻薯动画模型的实体名
+  PHYSBOX: "Item_Frenzy_physbox",         // 受击框实体名，父实体必须是神器刀
+  ownerContext: "Item_Frenzy_user",       // 刀在拾取时赋予持有者的 Context 名
+  grabbedContext: "Frenzy_grabbed",       // 被抓僵尸的 Context 名，须与两个伤害过滤器匹配
+  humanFilter: "Frenzy_grabbed_filter",   // 存活 CT 失去神器后恢复的伤害过滤器
+  noGrabFilter: "",                       // 通过该过滤器的 T 免疫抓取，留空关闭
+  noGrabCheck: 0.25,                      // 免抓取过滤器检测间隔（秒）
 
-  // ---- 阵营开关（扔石头、扔僵尸两种模式都生效）----
-  // 2 = 僵尸神器：飞出去的东西穿过僵尸(T)，只被地形和人类(CT)触发爆炸，伤害只作用于人类
-  // 3 = 人类神器：飞出去的东西穿过人类(CT)，只被地形和僵尸(T)触发爆炸，伤害只作用于僵尸
-  // 0 = 自动：跟随持有者当前队伍（持有者是T就当僵尸神器，是CT就当人类神器）
-  // 运行时也可以在 Hammer 里用 RunScriptInput 切换：
-  //   tank_side_zombie / tank_side_human / tank_side_auto
-  side:        0,
-
-  // ---- 按神器阵营分别设置伤害与减速 ----
-  // 抛出时按当时的神器阵营选用其中一套，并锁定在这次投掷上
-  // 数值只是示例，请按你服务器的僵尸血量自行调整
-  profiles: {
-    // 僵尸神器（打人类）：伤害调低
-    zombie: {
-      rockDamage:   25,    // 扔石头：爆炸伤害
-      rockSplash:   100,   // 扔石头：爆炸半径
-      playerDamage: 35,   // 扔僵尸：爆炸伤害
-      playerSplash: 100,   // 扔僵尸：爆炸半径
-      slow:         false, // 是否对爆炸范围内的目标减速
-      slowSpeed:    0.7,   // 减速后的速度（对应 Hammer 里的 Speed 0.7）
-      slowTime:     1.05,  // 减速持续秒数
-    },
-    // 人类神器（打僵尸）：僵尸血量高，伤害调高，并对范围内的僵尸减速
-    human: {
-      rockDamage:   100000,
-      rockSplash:   200,
-      playerDamage: 100000,
-      playerSplash: 200,
-      slow:         true,
-      slowSpeed:    0.7,
-      slowTime:     1.05,
-    },
-  },
-  slowRestore: 1.01,    // 减速结束后复位的速度值（对应 Hammer 里的 Speed 1.01，按你服务器的约定改）
-
-  // ---- 投掷模式开关 ----
-  // "rock"   = 扔石头
-  // "player" = 抓起身边的僵尸并扔出去；无论哪个阵营的神器，抓的都是僵尸(T)
-  //            僵尸神器：僵尸撞到地形或人类时爆炸并死亡，伤害人类
-  //            人类神器：僵尸撞到地形或其他僵尸时爆炸并死亡，伤害僵尸
-  // 运行时切换（Hammer 里 RunScriptInput）：
-  //   tank_mode_rock / tank_mode_player / tank_mode_toggle
-  throwMode:   "player",
-
-  // ---- 扔人模式参数 ----
-  playerGrabTeam:    2,     // 被抓取并扔出的队伍：2 = 僵尸(T)，无论神器是哪个阵营
-  playerProtectTeam: 3,     // 伤害过滤器保护的队伍：被抓/被扔的僵尸无法伤害这个队伍（3 = 人类）
-  grabRange:         1000,   // 抓取范围：持有者周围多远内的僵尸可以被抓起
-  // ---- 被抓僵尸禁止伤害打击框 ----
-  // 抓取时给僵尸添加此 Context，死亡后移除。打击框的 Damage Filter 指向一个
-  // filter_activator_context（Filter Context 填同名，Filter mode 选 Disallow）。留空则不启用。
-  grabbedContext:    "Frenzy_grabbed",
-
-  // ---- 免抓取接口 ----
-  // 通过过滤器的玩家不可被抓取。填 filter_multi 实体的名字，留空则不启用。
-  // filter_multi 的 Filter Type 选 OR，子过滤器每个对应一种名字：
-  //   filter_activator_context（AddContext 名字:1）或 filter_activator_name（targetname）
-  noGrabFilter:      "",
-  noGrabCheck:       0.25,  // 检测间隔（秒）
-  // 僵尸升起路线（相对持有者脚下，f=前方 r=右方 u=高度）
-  playerPath: [
-    { f: 25, r: 0,  u: 0  },   // 起点：身前地面（僵尸被抓到这里）
-    { f: 0,  r: 15, u: 30 },   // 中途
-    { f: 0,  r: 25, u: 60 },   // 终点：从这里扔出
-  ],
-  playerSpeed:       900,   // 扔出速度
-  playerLift:        250,   // 额外向上初速度
-  playerGravity:     800,   // 飞行中的重力（脚本模拟，与 sv_gravity 默认值一致）
-  playerBodyCenter:  36,    // 碰撞球中心离脚底的高度
-  playerBodyRadius:  24,    // 碰撞球半径：越大越容易提前碰到墙，越小越容易擦进墙里
-  playerHitRadius:   60,    // 与目标玩家的接触距离，小于这个距离就爆炸
-  playerFlightMax:   5,     // 飞行最长时间（秒），到时还没撞到任何东西，也强制爆炸并死亡
-  playerKillDamage:  9999999,// 对被扔僵尸造成的伤害，用来让他死亡；僵尸血量很高时可以再调大
-
-  // ---- 粒子特效（point_template 里放 info_particle_system，取消 Start Active）----
-  FX_SPAWN_TPL: "Item_Frenzy_spawn_tpl",  // 石头生成/僵尸被抓起时的粒子模板，留空则不播放
-  FX_HIT_TPL:   "Item_Frenzy_hit_tpl",    // 爆炸时的粒子模板，留空则不播放
-  fxLife:       3,                    // 粒子实体存在秒数，到时自动删除
-
-  // ---- 移动特效（跟随持有者）----
-  FX_MOVE_TPL:  "Item_Frenzy_move_tpl",   // 模板内放持续型 info_particle_system，留空则不播放
-  moveFxOffset: { x: 0, y: 0, z: 5 },     // 相对持有者脚下的偏移
-  moveFxRepeat: 0.5,     // 移动中每隔几秒重播一次（用于只喷一次就结束的粒子）；持续型粒子填 0
-
-  // ---- 音频事件（每个模板内放一个 point_soundevent）----
-  // point_soundevent 设置：填好 Sound Event Name，Source Entity Name 留空，
-  // 取消 Start On Spawn。模板名留空则不播放。
-  SND_MOVE_TPL:    "Item_Frenzy_snd_move_tpl",     // 1：移动时，跟随持有者
-  SND_THROW_TPL:   "Item_Frenzy_snd_throw_tpl",    // 2：抓起僵尸/生成石头时
-  SND_EXPLODE_TPL: "Item_Frenzy_snd_explode_tpl",  // 3：爆炸点
-  sndLife:         6,      // 扔出/爆炸音效实体保留秒数，要大于音频时长
-  moveSoundRepeat: 2.0,    // 移动中每隔几秒重播（填音频时长）；音频本身循环则填 0
-  moveSndOffset:   { x: 0, y: 0, z: 40 },  // 移动音效相对脚下的偏移
-
-  moveMinSpeed:  30,       // 水平速度超过此值视为移动
-  moveStopDelay: 0.15,     // 停下超过这么久才结束移动事件，避免频繁开关
-
-  // ---- 事件接口：事件发生时触发同名 logic_relay，留空则不触发 ----
-  relays: {
-    moveStart: "",
-    moveStop:  "",
-    throw:     "",
-    explode:   "",
-  },
-
-  punchCD:     1.0,
-  hitDelay:    0.3,
-  hitDuration: 0.2,
-  punchAnimTime: 0.8,   // 出拳动画时长（期间不被行走动画打断）
-
-  rockCD:      8,		//神器冷却
-  rockSpeed:   800,		//抓取后抛出速度
-  rockLife:    5,       // 石头抛出后的存在秒数
-  throwAnimTime: 3,     // 扔石头动画时长
-  rockLift:    150,     // 额外向上的初速度（抛物线更明显）
-  rockGravity: 800,     // 石头受到的重力（与 sv_gravity 默认值一致）
-  rockRadius:  12,      // 石头碰撞球半径（用于射线检测）
-  rockSpin:    360,     // 随机翻滚速度上限（度/秒）；每块石头每个轴随机方向，速度为上限的 30%~100%；0 为不旋转
-
-  rockSpawnDelay: 0.5,  // 按下右键后多久生成石头/抓起僵尸（秒），0 为立刻，随意修改
-  rockRiseTime: 2,      // 从地面升到最高点并抛出的总时间（秒），石头和僵尸共用
-  rockEase:    true,    // 升起是否先慢后快再慢（false 为匀速）
-  // 石头升起路线：相对持有者脚下，按持有者朝向计算（f=前方, r=右方, u=高度）
-  // 第一个点是石头出现的位置，最后一个点是抛出的位置，可以加任意多个点
-  rockPath: [
-    { f: 25, r: 0,  u: 0  },   // 起点：身前地面
-    { f: 0,  r: 15, u: 30 },   // 中途
-    { f: -5, r: 25, u: 60 },   // 终点：头顶上方，从这里抛出
+  grabRange: 1000,                        // 锁定距离上限（地图单位）
+  grabCD: 8,                              // 从成功锁定开始计算的冷却（秒）
+  grabDelay: 0.5,                         // 锁定到开始抬起的间隔（秒），0 为立即抬起
+  riseTime: 2,                            // 从抬起到投出的时长（秒）
+  riseEase: true,                         // true 为两端缓动，false 为匀速
+  freezeOnThrow: true,                    // 抬起期间是否限制持有者水平移动
+  throwAnimTime: 3,                       // 投掷动画占用时间（秒），期间不切换移动动画
+  playerPath: [                           // 相对持有者脚底的路径点，f 向前、r 向右、u 向上
+    { f: 25, r: 0,  u: 0  },             // 抓取起点
+    { f: 0,  r: 15, u: 30 },             // 中间点，可增减
+    { f: 0,  r: 25, u: 60 },             // 投出位置
   ],
 
-  freezeOnThrow: true,  // 从生成/抓起到抛出，持有者不能移动；false 则不限制
+  playerSpeed: 900,                       // 沿瞄准方向的投出速度（单位/秒）
+  playerLift: 250,                        // 额外向上的初速度（单位/秒）
+  playerGravity: 800,                     // 抛物线重力加速度（单位/秒²）
+  playerBodyCenter: 36,                   // 碰撞球中心距脚底的高度
+  playerBodyRadius: 24,                   // 飞行时检测地形的碰撞球半径
+  playerHitRadius: 60,                    // 与其他 T 的接触引爆距离
+  playerFlightMax: 5,                     // 飞行超时引爆时间（秒）
+  playerDamage: 100000,                   // 爆炸对范围内 T 造成的伤害
+  playerSplash: 200,                      // 爆炸半径（地图单位）
+  playerKillDamage: 9999999,              // 被投出的 T 爆炸后若存活，追加的致死伤害
+  slow: true,                             // 是否减速被爆炸命中的 T
+  slowSpeed: 0.7,                         // 减速期间的速度倍率
+  slowTime: 1.05,                         // 减速时长（秒）
+  slowRestore: 1.01,                      // 减速结束后的速度倍率
+  tick: 1 / 32,                           // 脚本更新间隔（秒）
 
-  tick:        1 / 32,  // 思考间隔；飞得快，间隔越小碰撞越准
-  debug:       true,    // 调试输出，确认无误后改 false
+  FX_SPAWN_TPL: "Item_Frenzy_spawn_tpl",  // 抬起时的粒子模板，留空关闭
+  FX_HIT_TPL: "Item_Frenzy_hit_tpl",      // 爆炸粒子模板，留空关闭
+  FX_MOVE_TPL: "Item_Frenzy_move_tpl",    // 移动粒子模板，留空关闭
+  fxLife: 3,                              // 一次性粒子或停止后的移动粒子保留时间（秒）
+  moveFxOffset: { x: 0, y: 0, z: 5 },    // 移动粒子相对持有者脚底的偏移
+  moveFxRepeat: 0.5,                      // 移动粒子重播间隔（秒），持续型填 0
+  SND_MOVE_TPL: "Item_Frenzy_snd_move_tpl",       // 移动音效模板，留空关闭
+  SND_THROW_TPL: "Item_Frenzy_snd_throw_tpl",     // 抬起音效模板，留空关闭
+  SND_EXPLODE_TPL: "Item_Frenzy_snd_explode_tpl", // 爆炸音效模板，留空关闭
+  sndLife: 6,                             // 一次性音效实体保留时间（秒）
+  moveSoundRepeat: 2,                      // 移动音效重播间隔（秒），循环音效填 0
+  moveSndOffset: { x: 0, y: 0, z: 40 },   // 移动音效相对持有者脚底的偏移
+  moveMinSpeed: 30,                        // 触发移动效果的水平速度阈值
+  moveStopDelay: 0.15,                     // 停下后延迟关闭移动效果的时间（秒）
+
+  relays: {                               // 可选 logic_relay 实体名，留空不触发
+    moveStart: "",                        // 开始移动
+    moveStop: "",                         // 停止移动
+    throw: "",                            // 僵尸离手
+    explode: "",                          // 爆炸
+  },
 };
 
-const TEAM_T  = 2;   // 僵尸
-const TEAM_CT = 3;   // 人类
-
-// =====================================================
-//
-// =====================================================
 const ANIM = {
-  idle:   "idle",         // 待机
-  fwd:    "hulk_run",     // 向前
-  back:   "hulk_run",     // 向后
-  left:   "hulk_run",     // 向左
-  right:  "hulk_run",     // 向右
-  walk:   "",             // 通用移动（方向动画留空时的回退）
-  run:    "",             // 按住 Shift 移动（优先于方向动画）
-  crouch: "",             // 蹲下
-  punch:  "",             // 出拳（一次性）
-  throw:  "a_hulkthrow2", // 扔（一次性，石头和僵尸共用）
+  idle: "idle",                           // 待机动画
+  fwd: "hulk_run",                        // 前移动画
+  back: "runs",                       // 后移动画
+  left: "runa",                       // 左移动画
+  right: "rund",                      // 右移动画
+  walk: "",                               // 方向动画留空时使用的通用移动动画
+  run: "",                                // 按住 Shift 移动时的动画，留空沿用方向动画
+  crouch: "",                             // 下蹲动画，留空沿用当前移动或待机动画
+  throw: "a_hulkthrow2",                  // 投掷动画
 };
 
-const KEY_ANIM = {
-  atk_down: "",  atk_up: "",
-  rock_down: "", rock_up: "",
-};
+const TEAM_T = 2;
+const TEAM_CT = 3;
 
-// =====================================================
-//
-// =====================================================
 let owner = null;
-let atkHeld = false;
-let lastPunch = -999;
-let lastRock = -999;
+let ownerKnife = null;
+let healthAtPickup = 0;
+let lastGrab = -Infinity;
 let curAnim = "";
 let lockUntil = 0;
 let freezePos = null;
 let pendingSpawn = -1;
-let pendingPlayer = false;
-const rocksRising = [];
-const rocksInFlight = [];
+let pendingPawn = null;
+let rising = null;
+const flights = [];
 const slowed = new Map();
-const noGrab = new Map();      // pawn -> true 带 Context（不可抓） / false 可抓
-const grabbedMarks = new Set();  // 已打标记、尚未死亡的僵尸
+const noGrab = new Map();
+const grabbedMarks = new Set();
 let noGrabEnt = null;
 let nextNoGrabCheck = 0;
 
@@ -205,96 +119,51 @@ const held = { speed: false, duck: false };
 const prevDown = {};
 
 const now = () => Instance.GetGameTime();
-const log = (s) => { if (CFG.debug) Instance.Msg(s); };
-const fire = (name, input, value, delay) =>
-  Instance.EntFireAtName({ name, input, value, delay });
-const fmt = (v) => Math.round(v.x) + "," + Math.round(v.y) + "," + Math.round(v.z);
 
-// =====================================================
-//
-// =====================================================
-function teamOf(pawn) {
-  try {
-    return pawn.GetTeamNumber();
-  } catch (e) {
-    return 0;
-  }
+function fire(name, input, value) {
+  Instance.EntFireAtName({ name, input, value });
 }
 
-function ownSideTeam() {
-  let side = CFG.side;
-  if (side !== TEAM_T && side !== TEAM_CT) {
-    side = owner && owner.IsValid() ? teamOf(owner) : 0;
-  }
-  return side === TEAM_T || side === TEAM_CT ? side : 0;
-}
-
-function targetTeamNow() {
-  const own = ownSideTeam();
-  if (own === TEAM_T) return TEAM_CT;
-  if (own === TEAM_CT) return TEAM_T;
-  return 0;
-}
-
-function profileNow() {
-  return ownSideTeam() === TEAM_CT ? CFG.profiles.human : CFG.profiles.zombie;
+function teamOf(entity) {
+  return entity?.IsValid() ? entity.GetTeamNumber() : 0;
 }
 
 function forEachPawn(fn) {
-  for (let slot = 0; slot < 64; slot++) {
-    const ctrl = Instance.GetPlayerController(slot);
-    if (!ctrl) continue;
+  for (const ctrl of Instance.GetAllPlayerControllers()) {
     const pawn = ctrl.GetPlayerPawn();
-    if (!pawn || !pawn.IsValid() || !pawn.IsAlive()) continue;
-    fn(pawn, ctrl);
+    if (pawn?.IsValid() && pawn.IsAlive()) fn(pawn);
   }
+}
+
+function isHolder() {
+  return teamOf(owner) === TEAM_CT && owner.IsAlive()
+    && !!ownerKnife?.IsValid() && ownerKnife.GetOwner() === owner;
+}
+
+function isZombie(pawn) {
+  return teamOf(pawn) === TEAM_T && pawn.IsAlive();
 }
 
 function isBusy(pawn) {
-  for (const r of rocksRising) if (r.ent === pawn) return true;
-  for (const r of rocksInFlight) if (r.ent === pawn) return true;
-  return false;
+  return pawn && (pawn === pendingPawn || pawn === rising?.ent || flights.some(f => f.ent === pawn));
 }
 
-// =====================================================
-//
-// =====================================================
-function setupDamageFilter() {
-  if (typeof Instance.OnBeforePlayerDamage !== "function") {
-    Instance.Msg("[tank] 警告: 当前脚本 API 没有 OnBeforePlayerDamage，无法过滤被抓僵尸的伤害");
-    return;
+Instance.OnBeforePlayerDamage(({ attacker, player }) => {
+  if (!attacker || teamOf(player) !== TEAM_CT) return;
+  if (isBusy(attacker) || (player === owner && isHolder() && teamOf(attacker) === TEAM_T)) {
+    return { abort: true };
   }
+});
 
-  Instance.OnBeforePlayerDamage((ev) => {
-    try {
-      const atk = ev.attacker;
-      const victim = ev.player;
-      if (!atk || !victim) return;
-      if (!isBusy(atk)) return;
-      if (teamOf(victim) !== CFG.playerProtectTeam) return;
-      log("[tank] 伤害过滤: 被抓僵尸的伤害已被取消");
-      return { abort: true };
-    } catch (e) {
-      Instance.Msg("[tank] damage filter error: " + e);
-    }
-  });
-}
-setupDamageFilter();
-
-// =====================================================
-// 
-// =====================================================
-function applySlow(pawn, speed, time) {
-  Instance.EntFireAtTarget({ target: pawn, input: "KeyValue", value: "Speed " + speed });
-  slowed.set(pawn, { until: now() + time });
-  log("[tank] 减速: Speed " + speed + " 持续 " + time + " 秒");
+function applySlow(pawn) {
+  Instance.EntFireAtTarget({ target: pawn, input: "KeyValue", value: "Speed " + CFG.slowSpeed });
+  slowed.set(pawn, { until: now() + CFG.slowTime });
   Instance.SetNextThink(now());
 }
 
 function restoreSpeed(pawn) {
   if (pawn && pawn.IsValid()) {
     Instance.EntFireAtTarget({ target: pawn, input: "KeyValue", value: "Speed " + CFG.slowRestore });
-    log("[tank] 减速结束: Speed " + CFG.slowRestore);
   }
 }
 
@@ -314,9 +183,6 @@ function clearSlows() {
   slowed.clear();
 }
 
-// =====================================================
-//
-// =====================================================
 function setAnim(name) {
   if (!name) return;
   curAnim = name;
@@ -345,30 +211,13 @@ function refreshLocomotion() {
   if (a && a !== curAnim) setAnim(a);
 }
 
-// =====================================================
-//
-// =====================================================
-function punch() {
-  if (!owner || now() - lastPunch < CFG.punchCD) return;
-  lastPunch = now();
-
-  playAction(ANIM.punch, CFG.punchAnimTime);
-  fire(CFG.HITBOX, "Enable", undefined, CFG.hitDelay);
-  fire(CFG.HITBOX, "Disable", undefined, CFG.hitDelay + CFG.hitDuration);
-}
-
-// =====================================================
-//
-// =====================================================
 function startFreeze() {
   if (!CFG.freezeOnThrow || !owner) return;
   const p = owner.GetAbsOrigin();
   freezePos = { x: p.x, y: p.y, z: p.z };
-  log("[tank] freeze: 开始 位置=" + fmt(freezePos));
 }
 
 function stopFreeze() {
-  if (freezePos) log("[tank] freeze: 解除");
   freezePos = null;
 }
 
@@ -381,16 +230,10 @@ function updateFreeze() {
   });
 }
 
-// =====================================================
-//  模板生成、音频与事件接口
-// =====================================================
 function spawnTpl(tplName, pos, ang) {
   if (!tplName) return [];
   const tpl = Instance.FindEntityByName(tplName);
-  if (!tpl) {
-    Instance.Msg("[tank] 找不到模板: " + tplName);
-    return [];
-  }
+  if (!tpl) return [];
   return tpl.ForceSpawn(pos, ang || { pitch: 0, yaw: 0, roll: 0 }) || [];
 }
 
@@ -406,18 +249,16 @@ function playFx(tplName, pos, ang) {
   inputAll(ents, "Kill", CFG.fxLife);
 }
 
-// 在指定位置播放一次性音效
 function playSound(tplName, pos) {
   if (!soundOn) return;
   const ents = spawnTpl(tplName, pos);
-  inputAll(ents, "StartSound", 0.02);   // 稍作延迟，确保实体已生成完毕
+  inputAll(ents, "StartSound", 0.02);
   inputAll(ents, "Kill", CFG.sndLife);
 }
 
 function emit(name) {
   const relay = CFG.relays[name];
   if (relay) fire(relay, "Trigger");
-  log("[tank] 事件: " + name);
 }
 
 function offsetFromOwner(off) {
@@ -436,10 +277,8 @@ function startMove() {
   moving = true;
   if (fxOn) {
     moveFx = spawnTpl(CFG.FX_MOVE_TPL, offsetFromOwner(CFG.moveFxOffset));
-    inputAll(moveFx, "Start", 0.02);       // 延迟启动，等实体生成完毕
+    inputAll(moveFx, "Start", 0.02);
     nextMoveFx = now() + CFG.moveFxRepeat;
-    log("[tank] 移动特效: 生成实体数=" + moveFx.length
-      + " 类型=" + moveFx.map((e) => e.GetClassName()).join(","));
   }
   if (soundOn) {
     moveSnd = spawnTpl(CFG.SND_MOVE_TPL, offsetFromOwner(CFG.moveSndOffset));
@@ -456,7 +295,7 @@ function stopMoveSound() {
 }
 
 function stopMoveFx() {
-  inputAll(moveFx, "Stop");                // 停止发射，让残留粒子自然消散
+  inputAll(moveFx, "Stop");
   inputAll(moveFx, "Kill", CFG.fxLife);
   moveFx = [];
 }
@@ -472,7 +311,7 @@ function stopMove() {
 function updateMove() {
   if (!owner) return;
   const v = owner.GetAbsVelocity();
-  // 方向键按下或有水平速度，任一成立即视为移动
+
   const walking = moveOrder.length > 0 || Math.hypot(v.x, v.y) > CFG.moveMinSpeed;
   if (!freezePos && walking) {
     lastMoveAt = now();
@@ -497,27 +336,20 @@ function updateMove() {
   }
 }
 
-// =====================================================
-//  被抓标记（用于打击框的伤害过滤）
-// =====================================================
 function markGrabbed(pawn) {
-  if (!CFG.grabbedContext) return;
-  Instance.EntFireAtTarget({ target: pawn, input: "AddContext", value: CFG.grabbedContext + ":1" });
+  if (!CFG.grabbedContext || grabbedMarks.has(pawn)) return;
+  pawn.FireInput({ input: "AddContext", value: CFG.grabbedContext + ":1" });
   grabbedMarks.add(pawn);
-  log("[tank] 标记: 已添加 " + CFG.grabbedContext);
 }
 
 function unmarkGrabbed(pawn) {
-  if (pawn.IsValid()) {
-    Instance.EntFireAtTarget({ target: pawn, input: "RemoveContext", value: CFG.grabbedContext });
-  }
-  grabbedMarks.delete(pawn);
-  log("[tank] 标记: 已重置");
+  if (!grabbedMarks.delete(pawn)) return;
+  if (pawn.IsValid()) pawn.FireInput({ input: "RemoveContext", value: CFG.grabbedContext });
 }
 
 function updateMarks() {
   for (const pawn of grabbedMarks) {
-    if (!pawn.IsValid() || !pawn.IsAlive()) unmarkGrabbed(pawn);
+    if (!isZombie(pawn) || !isBusy(pawn)) unmarkGrabbed(pawn);
   }
 }
 
@@ -525,17 +357,11 @@ function clearMarks() {
   for (const pawn of grabbedMarks) unmarkGrabbed(pawn);
 }
 
-// =====================================================
-//  免抓取检测（filter_multi）
-// =====================================================
 function getNoGrabFilter() {
   if (noGrabEnt && noGrabEnt.IsValid()) return noGrabEnt;
   noGrabEnt = Instance.FindEntityByName(CFG.noGrabFilter);
-  if (!noGrabEnt) {
-    Instance.Msg("[tank] 找不到免抓取过滤器: " + CFG.noGrabFilter);
-    return null;
-  }
-  // 回合重置后实体会重建，重新连接输出
+  if (!noGrabEnt) return null;
+
   Instance.ConnectOutput(noGrabEnt, "OnPass", ({ activator }) => {
     if (activator) noGrab.set(activator, true);
   });
@@ -546,73 +372,68 @@ function getNoGrabFilter() {
 }
 
 function updateNoGrab() {
-  if (!CFG.noGrabFilter || CFG.throwMode !== "player") return;
+  if (!CFG.noGrabFilter) return;
   if (now() < nextNoGrabCheck) return;
   nextNoGrabCheck = now() + CFG.noGrabCheck;
 
   const filter = getNoGrabFilter();
   if (!filter) {
-    nextNoGrabCheck = now() + 5;   // 避免刷屏
+    nextNoGrabCheck = now() + 5;
     return;
   }
-  // 只检测存活的玩家，且不延迟（实体已删除时调用 TestActivator 可能导致崩溃）
+
   forEachPawn((pawn) => {
-    if (teamOf(pawn) !== CFG.playerGrabTeam) return;
+    if (teamOf(pawn) !== TEAM_T) return;
     Instance.EntFireAtTarget({ target: filter, input: "TestActivator", activator: pawn });
   });
 }
 
-// 尚未得到检测结果的玩家，按不可抓取处理
 function canGrab(pawn) {
   return !CFG.noGrabFilter || noGrab.get(pawn) === false;
 }
 
-// =====================================================
-//
-// =====================================================
-function throwRock() {
-  if (!owner || now() - lastRock < CFG.rockCD) return;
-  if (rocksRising.length > 0 || pendingSpawn > 0) return;
-
-  const asPlayer = CFG.throwMode === "player";
-  if (asPlayer && !findGrabTarget()) {
-    log("[tank] grab: 范围内没有可抓取的僵尸");
-    return;
-  }
-
-  lastRock = now();
-  pendingPlayer = asPlayer; 
-
-  playAction(ANIM.throw, CFG.throwAnimTime);
-
-  if (CFG.rockSpawnDelay > 0) {
-    pendingSpawn = now() + CFG.rockSpawnDelay;
-    log("[tank] " + (asPlayer ? "grab" : "rock") + ": " + CFG.rockSpawnDelay + " 秒后触发");
-    Instance.SetNextThink(now());
-  } else {
-    doSpawn();
-  }
+function inGrabRange(pawn) {
+  const o = owner.GetAbsOrigin();
+  const p = pawn.GetAbsOrigin();
+  return Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) <= CFG.grabRange;
 }
 
-function doSpawn() {
-  try {
-    if (pendingPlayer) spawnGrab();
-    else spawnRock();
-  } catch (e) {
-    Instance.Msg("[tank] throwRock error: " + e);
-  }
+function cancelPending() {
+  const pawn = pendingPawn;
+  pendingSpawn = -1;
+  pendingPawn = null;
+  if (pawn) unmarkGrabbed(pawn);
+}
+
+function beginGrab() {
+  if (!isHolder() || pendingPawn || rising || now() - lastGrab < CFG.grabCD) return;
+  const pawn = findGrabTarget();
+  if (!pawn) return;
+
+  pendingPawn = pawn;
+  lastGrab = now();
+  pendingSpawn = lastGrab + CFG.grabDelay;
+  markGrabbed(pawn);
+  playAction(ANIM.throw, CFG.throwAnimTime);
 }
 
 function updatePending() {
-  if (pendingSpawn < 0) return;
-  if (!owner || !owner.IsValid()) {
-    pendingSpawn = -1;
+  const pawn = pendingPawn;
+  if (!pawn) return;
+  if (!isHolder() || !isZombie(pawn) || !canGrab(pawn) || !inGrabRange(pawn)) {
+    cancelPending();
     return;
   }
-  if (now() >= pendingSpawn) {
-    pendingSpawn = -1;
-    doSpawn();
-  }
+  if (now() < pendingSpawn) return;
+  rising = { ent: pawn, born: now() };
+  pendingPawn = null;
+  pendingSpawn = -1;
+  startFreeze();
+  const frame = ownerFrame();
+  const pos = toWorld(frame, CFG.playerPath[0]);
+  pawn.Teleport({ position: pos, velocity: { x: 0, y: 0, z: 0 } });
+  playFx(CFG.FX_SPAWN_TPL, pos, { pitch: 0, yaw: frame.yawDeg, roll: 0 });
+  playSound(CFG.SND_THROW_TPL, pos);
 }
 
 function ownerFrame() {
@@ -630,10 +451,10 @@ function toWorld(fr, p) {
   };
 }
 
-function pathPoint(frac, P) {
-  P = P || CFG.rockPath;
+function pathPoint(frac) {
+  const P = CFG.playerPath;
   let f = Math.min(Math.max(frac, 0), 1);
-  if (CFG.rockEase) f = f * f * (3 - 2 * f);
+  if (CFG.riseEase) f = f * f * (3 - 2 * f);
 
   const seg = [];
   let total = 0;
@@ -659,36 +480,6 @@ function pathPoint(frac, P) {
   return P[P.length - 1];
 }
 
-function spawnRock() {
-  const tpl = Instance.FindEntityByName(CFG.ROCK_TPL);
-  if (!tpl) {
-    Instance.Msg("[tank] 找不到 point_template: " + CFG.ROCK_TPL);
-    return;
-  }
-
-  const fr = ownerFrame();
-  const pos = toWorld(fr, pathPoint(0));
-
-  const rocks = tpl.ForceSpawn(pos, { pitch: 0, yaw: fr.yawDeg, roll: 0 }) || [];
-  log("[tank] rock: 生成 " + rocks.length + " 个，" + CFG.rockRiseTime + " 秒后抛出");
-  if (rocks.length === 0) return;
-
-  playFx(CFG.FX_SPAWN_TPL, pos, { pitch: 0, yaw: fr.yawDeg, roll: 0 });
-  // 音频事件 2：石头生成时
-  playSound(CFG.SND_THROW_TPL, pos);
-
-  for (const e of rocks) {
-    Instance.EntFireAtTarget({
-      target: e, input: "Kill",
-      delay: CFG.rockRiseTime + CFG.rockLife + 1,
-    });
-    rocksRising.push({ ent: e, born: now(), isPlayer: false });
-  }
-
-  startFreeze();
-  Instance.SetNextThink(now());
-}
-
 function findGrabTarget() {
   if (!owner || !owner.IsValid()) return null;
 
@@ -697,7 +488,7 @@ function findGrabTarget() {
   let bestD = CFG.grabRange;
   forEachPawn((pawn) => {
     if (pawn === owner) return;
-    if (teamOf(pawn) !== CFG.playerGrabTeam) return;
+    if (teamOf(pawn) !== TEAM_T) return;
     if (isBusy(pawn)) return;
     if (!canGrab(pawn)) return;
     const p = pawn.GetAbsOrigin();
@@ -710,57 +501,19 @@ function findGrabTarget() {
   return best;
 }
 
-function spawnGrab() {
-  const pawn = findGrabTarget();
-  if (!pawn) {
-    log("[tank] grab: 等待期间目标丢失，取消");
-    return;
+function ignoreList(pawn) {
+  const list = [pawn];
+  for (const name of [CFG.MODEL, CFG.PHYSBOX]) {
+    for (const entity of Instance.FindEntitiesByName(name)) list.push(entity);
   }
-
-  const fr = ownerFrame();
-  const pos = toWorld(fr, pathPoint(0, CFG.playerPath));
-  pawn.Teleport({ position: pos, velocity: { x: 0, y: 0, z: 0 } });
-  log("[tank] grab: 抓起僵尸 " + fmt(pos) + "（伤害过滤器已启用）");
-
-  playFx(CFG.FX_SPAWN_TPL, pos, { pitch: 0, yaw: fr.yawDeg, roll: 0 });
-  markGrabbed(pawn);
-  // 音频事件 2：抓起僵尸时
-  playSound(CFG.SND_THROW_TPL, pos);
-  rocksRising.push({ ent: pawn, born: now(), isPlayer: true });   // 进入列表即启用过滤器
-
-  startFreeze();
-  Instance.SetNextThink(now());
-}
-
-function ignoreList(selfEnt, targetTeam) {
-  const list = [selfEnt];
-  if (owner && owner.IsValid()) list.push(owner);
-  for (const n of [CFG.MODEL, CFG.HITBOX]) {
-    for (const e of Instance.FindEntitiesByName(n) || []) list.push(e);
-  }
-  if (targetTeam) {
-    forEachPawn((pawn) => {
-      if (teamOf(pawn) !== targetTeam) list.push(pawn);
-    });
-  }
+  forEachPawn(p => {
+    if (teamOf(p) !== TEAM_T) list.push(p);
+  });
   return list;
 }
 
-function randSpin() {
-  const m = CFG.rockSpin;
-  const one = () => (Math.random() < 0.5 ? -1 : 1) * m * (0.3 + 0.7 * Math.random());
-  return { pitch: one(), yaw: one(), roll: one() };
-}
-
-function launchRock(r, pos) {
-  const targetTeam = targetTeamNow();
-  const profile = profileNow();
-  log("[tank] 抛出: 目标队伍=" + targetTeam
-    + " 参数=" + (profile === CFG.profiles.human ? "人类神器" : "僵尸神器")
-    + (r.isPlayer ? " (僵尸)" : " (石头)"));
-
+function launch(pawn, pos) {
   emit("throw");
-
   const eye = owner.GetEyePosition();
   const a = owner.GetEyeAngles();
   const pitch = (a.pitch * Math.PI) / 180;
@@ -772,7 +525,7 @@ function launchRock(r, pos) {
   };
 
   const far = { x: eye.x + dir.x * 4000, y: eye.y + dir.y * 4000, z: eye.z + dir.z * 4000 };
-  const tr = Instance.TraceLine({ start: eye, end: far, ignoreEntity: ignoreList(r.ent, targetTeam) });
+  const tr = Instance.TraceLine({ start: eye, end: far, ignoreEntity: ignoreList(pawn) });
   const target = tr.didHit ? tr.end : far;
 
   let d = { x: target.x - pos.x, y: target.y - pos.y, z: target.z - pos.z };
@@ -780,135 +533,68 @@ function launchRock(r, pos) {
   if (len < 50) { d = dir; len = 1; }
   d = { x: d.x / len, y: d.y / len, z: d.z / len };
 
-  if (r.isPlayer) {
-    const vel = {
-      x: d.x * CFG.playerSpeed,
-      y: d.y * CFG.playerSpeed,
-      z: d.z * CFG.playerSpeed + CFG.playerLift,
-    };
-    r.ent.Teleport({ position: pos, velocity: vel });
-    rocksInFlight.push({
-      ent: r.ent,
-      isPlayer: true,
-      pos: { x: pos.x, y: pos.y, z: pos.z },
-      vel,
-      born: now(),
-      last: now(),
-      targetTeam,
-      profile,
-    });
-    return;
-  }
-
-  rocksInFlight.push({
-    ent: r.ent,
-    isPlayer: false,
-    pos: { x: pos.x, y: pos.y, z: pos.z },
-    vel: {
-      x: d.x * CFG.rockSpeed,
-      y: d.y * CFG.rockSpeed,
-      z: d.z * CFG.rockSpeed + CFG.rockLift,
-    },
-    born: now(),
-    last: now(),
-    targetTeam,
-    profile,
-    spin: CFG.rockSpin > 0 ? randSpin() : null,
-    ang: CFG.rockSpin > 0
-      ? { pitch: Math.random() * 360, yaw: Math.random() * 360, roll: Math.random() * 360 }
-      : { pitch: 0, yaw: 0, roll: 0 },
-  });
+  const vel = {
+    x: d.x * CFG.playerSpeed,
+    y: d.y * CFG.playerSpeed,
+    z: d.z * CFG.playerSpeed + CFG.playerLift,
+  };
+  pawn.Teleport({ position: pos, velocity: vel });
+  const t = now();
+  flights.push({ ent: pawn, pos, vel, born: t, last: t });
 }
 
 function updateRising() {
-  for (let i = rocksRising.length - 1; i >= 0; i--) {
-    const r = rocksRising[i];
-
-    if (!r.ent.IsValid() || (r.isPlayer && !r.ent.IsAlive())) {
-      rocksRising.splice(i, 1);
-      continue;
-    }
-    if (!owner || !owner.IsValid()) {
-      if (!r.isPlayer) r.ent.Kill();
-      rocksRising.splice(i, 1);
-      continue;
-    }
-
-    const frac = (now() - r.born) / CFG.rockRiseTime;
-    const fr = ownerFrame();
-    const pos = toWorld(fr, pathPoint(frac, r.isPlayer ? CFG.playerPath : CFG.rockPath));
-
-    if (frac >= 1) {
-      launchRock(r, pos);
-      rocksRising.splice(i, 1);
-      continue;
-    }
-
-    if (r.isPlayer) {
-      r.ent.Teleport({ position: pos, velocity: { x: 0, y: 0, z: 0 } });
-    } else {
-      r.ent.Teleport({ position: pos, angles: { pitch: 0, yaw: fr.yawDeg, roll: 0 } });
-    }
+  if (!rising) return;
+  const { ent, born } = rising;
+  if (!isHolder() || !isZombie(ent)) {
+    cancelRise();
+    return;
   }
-
-  if (rocksRising.length === 0) stopFreeze();
+  const frac = CFG.riseTime > 0 ? (now() - born) / CFG.riseTime : 1;
+  const pos = toWorld(ownerFrame(), pathPoint(frac));
+  if (frac < 1) {
+    ent.Teleport({ position: pos, velocity: { x: 0, y: 0, z: 0 } });
+    return;
+  }
+  launch(ent, pos);
+  rising = null;
+  stopFreeze();
 }
 
-function blast(at, targetTeam, damage, splash, profile) {
-  log("[tank] 爆炸 位置=" + fmt(at) + " 伤害=" + damage + " 半径=" + splash);
+function detonateThrown(r, feet) {
+  const p = r.ent;
+  const at = { x: feet.x, y: feet.y, z: feet.z + CFG.playerBodyCenter };
   playFx(CFG.FX_HIT_TPL, at);
-  // 音频事件 3：爆炸点
   playSound(CFG.SND_EXPLODE_TPL, at);
   emit("explode");
 
-  forEachPawn((pawn, ctrl) => {
-    if (owner && pawn === owner) return;
-    if (targetTeam && teamOf(pawn) !== targetTeam) return;
-
+  forEachPawn(pawn => {
+    if (teamOf(pawn) !== TEAM_T) return;
     const o = pawn.GetAbsOrigin();
-    const eyeP = pawn.GetEyePosition();
+    const eye = pawn.GetEyePosition();
     const d1 = Math.hypot(o.x - at.x, o.y - at.y, o.z - at.z);
-    const d2 = Math.hypot(eyeP.x - at.x, eyeP.y - at.y, eyeP.z - at.z);
-    if (Math.min(d1, d2) > splash) return;
-
-    pawn.TakeDamage({
-      damage,
-      attacker: owner && owner.IsValid() ? owner : undefined,
-    });
-    log("[tank] 命中 " + ctrl.GetPlayerName());
-
-    if (profile && profile.slow) applySlow(pawn, profile.slowSpeed, profile.slowTime);
+    const d2 = Math.hypot(eye.x - at.x, eye.y - at.y, eye.z - at.z);
+    if (Math.min(d1, d2) > CFG.playerSplash) return;
+    pawn.TakeDamage({ damage: CFG.playerDamage, attacker: isHolder() ? owner : undefined });
+    if (CFG.slow && isZombie(pawn)) applySlow(pawn);
   });
-}
 
-function explodeRock(r, at) {
-  blast(at, r.targetTeam, r.profile.rockDamage, r.profile.rockSplash, r.profile);
-  if (r.ent.IsValid()) r.ent.Kill();
-}
-
-function detonateThrown(r, feet, why) {
-  const p = r.ent;
-  const center = { x: feet.x, y: feet.y, z: feet.z + CFG.playerBodyCenter };
-
-  blast(center, r.targetTeam, r.profile.playerDamage, r.profile.playerSplash, r.profile);
-
-  if (p.IsValid() && p.IsAlive()) {
+  if (isZombie(p)) {
     p.Teleport({ position: feet, velocity: { x: 0, y: 0, z: 0 } });
     p.TakeDamage({ damage: CFG.playerKillDamage });
   }
-  log("[tank] 扔人: " + why + "，爆炸并死亡 位置=" + fmt(feet));
 }
 
 function updateThrownPlayer(r) {
   const p = r.ent;
-  if (!p.IsValid() || !p.IsAlive()) return true;
+  if (!isZombie(p)) return true;
 
   const t = now();
   const dt = Math.min(t - r.last, 0.1);
   r.last = t;
 
   if (t - r.born > CFG.playerFlightMax) {
-    detonateThrown(r, r.pos, "飞行超时");
+    detonateThrown(r, r.pos);
     return true;
   }
 
@@ -924,25 +610,24 @@ function updateThrownPlayer(r) {
     radius: CFG.playerBodyRadius,
     start: { x: r.pos.x, y: r.pos.y, z: r.pos.z + c },
     end:   { x: next.x,  y: next.y,  z: next.z + c },
-    ignoreEntity: ignoreList(p, r.targetTeam),
+    ignoreEntity: ignoreList(p),
   });
 
   if (tr.didHit || tr.startedInSolid) {
     const feet = { x: tr.end.x, y: tr.end.y, z: tr.end.z - c };
-    detonateThrown(r, feet, tr.startedInSolid ? "卡进实体" : "撞到地形或目标玩家");
+    detonateThrown(r, feet);
     return true;
   }
 
   let near = false;
   forEachPawn((e) => {
     if (near || e === p) return;
-    if (owner && e === owner) return;
-    if (r.targetTeam && teamOf(e) !== r.targetTeam) return;
+    if (teamOf(e) !== TEAM_T) return;
     const eo = e.GetAbsOrigin();
     if (Math.hypot(eo.x - next.x, eo.y - next.y, eo.z - next.z) <= CFG.playerHitRadius) near = true;
   });
   if (near) {
-    detonateThrown(r, next, "接触目标玩家");
+    detonateThrown(r, next);
     return true;
   }
 
@@ -951,81 +636,19 @@ function updateThrownPlayer(r) {
   return false;
 }
 
-function updateRocks() {
-  for (let i = rocksInFlight.length - 1; i >= 0; i--) {
-    const r = rocksInFlight[i];
-
-    if (r.isPlayer) {
-      if (updateThrownPlayer(r)) rocksInFlight.splice(i, 1);
-      continue;
-    }
-
-    if (!r.ent.IsValid()) {
-      rocksInFlight.splice(i, 1);
-      continue;
-    }
-
-    const t = now();
-    const dt = t - r.last;
-    r.last = t;
-
-    if (t - r.born > CFG.rockLife) {
-      r.ent.Kill();
-      rocksInFlight.splice(i, 1);
-      continue;
-    }
-
-    r.vel.z -= CFG.rockGravity * dt;
-    const next = {
-      x: r.pos.x + r.vel.x * dt,
-      y: r.pos.y + r.vel.y * dt,
-      z: r.pos.z + r.vel.z * dt,
-    };
-
-    const tr = Instance.TraceSphere({
-      radius: CFG.rockRadius,
-      start: r.pos,
-      end: next,
-      ignoreEntity: ignoreList(r.ent, r.targetTeam),
-    });
-
-    if (tr.didHit || tr.startedInSolid) {
-      explodeRock(r, tr.end);
-      rocksInFlight.splice(i, 1);
-      continue;
-    }
-
-    r.pos = next;
-    if (r.spin) {
-      r.ang.pitch = (r.ang.pitch + r.spin.pitch * dt) % 360;
-      r.ang.yaw   = (r.ang.yaw   + r.spin.yaw   * dt) % 360;
-      r.ang.roll  = (r.ang.roll  + r.spin.roll  * dt) % 360;
-    }
-    r.ent.Teleport({
-      position: next,
-      angles: { pitch: r.ang.pitch, yaw: r.ang.yaw, roll: r.ang.roll },
-    });
+function updateFlights() {
+  for (let i = flights.length - 1; i >= 0; i--) {
+    if (updateThrownPlayer(flights[i])) flights.splice(i, 1);
   }
 }
 
-function clearRocks() {
-  pendingSpawn = -1;
-  for (const r of rocksRising) {
-    if (!r.isPlayer && r.ent.IsValid()) r.ent.Kill();
-  }
-  rocksRising.length = 0;
-
-  for (const r of rocksInFlight) {
-    if (!r.isPlayer && r.ent.IsValid()) r.ent.Kill();
-  }
-  rocksInFlight.length = 0;
+function cancelRise() {
+  stopFreeze();
+  rising = null;
+  updateMarks();
 }
 
-// =====================================================
-//
-// =====================================================
 function resetState() {
-  atkHeld = false;
   moveOrder.length = 0;
   held.speed = false;
   held.duck = false;
@@ -1035,54 +658,66 @@ function resetState() {
 }
 
 function release() {
-  stopMove();
-  pendingSpawn = -1;
-  stopFreeze();
+  const previous = owner;
+  const previousHP = healthAtPickup;
+  healthAtPickup = 0;
   owner = null;
+  ownerKnife = null;
+  cancelPending();
+  cancelRise();
+  stopMove();
   resetState();
-  fire(CFG.HITBOX, "Disable");
+  if (previous && previous.IsValid()) {
+    previous.FireInput({ input: "RemoveContext", value: CFG.ownerContext });
+    if (previous.IsAlive()) {
+      const human = teamOf(previous) === TEAM_CT;
+      if (human && previousHP > 0 && previous.GetHealth() > previousHP) {
+        previous.SetHealth(previousHP);
+      }
+      previous.FireInput({ input: "SetDamageFilter", value: human ? CFG.humanFilter : "" });
+      previous.FireInput({ input: "Alpha", value: 255 });
+    }
+  }
 }
 
-Instance.OnScriptInput("tank_pickup", ({ activator }) => {
-  if (!activator) return;
-  stopMove();
+Instance.OnScriptInput("tank_pickup", ({ activator, caller }) => {
+  if (!activator?.IsValid() || !activator.IsAlive() || teamOf(activator) !== TEAM_CT) return;
+
+  const knife = Instance.FindEntityByName(CFG.PHYSBOX)?.GetParent();
+  if (!knife?.IsValid() || knife.GetOwner() !== activator || (caller && caller !== knife)) return;
+  if (owner === activator && ownerKnife === knife) return;
+  if (owner) release();
   owner = activator;
+  ownerKnife = knife;
+  healthAtPickup = owner.GetHealth();
   resetState();
-  lastPunch = -999;
-  lastRock = -999;
+  lastGrab = -Infinity;
   noGrab.clear();
   nextNoGrabCheck = 0;
   setAnim(ANIM.idle);
-  log("[tank] pickup ok 队伍=" + teamOf(owner));
   Instance.SetNextThink(now());
 });
 
 Instance.OnScriptInput("tank_drop", () => release());
 
-// 音频 / 移动特效开关接口
+Instance.OnPlayerTeamChanged(({ player }) => {
+  if (player === owner && teamOf(player) !== TEAM_CT) release();
+});
+Instance.OnPlayerReset(({ player }) => {
+  if (player === owner) release();
+});
+Instance.OnWeaponDrop(({ weapon }) => {
+  if (weapon === ownerKnife) release();
+});
+
 Instance.OnScriptInput("tank_sound_on",  () => { soundOn = true;  stopMove(); });
 Instance.OnScriptInput("tank_sound_off", () => { soundOn = false; stopMoveSound(); });
 Instance.OnScriptInput("tank_fx_on",     () => { fxOn = true;     stopMove(); });
 Instance.OnScriptInput("tank_fx_off",    () => { fxOn = false;    stopMoveFx(); });
 
-Instance.OnScriptInput("tank_side_zombie", () => { CFG.side = TEAM_T;  log("[tank] 阵营: 僵尸神器"); });
-Instance.OnScriptInput("tank_side_human",  () => { CFG.side = TEAM_CT; log("[tank] 阵营: 人类神器"); });
-Instance.OnScriptInput("tank_side_auto",   () => { CFG.side = 0;       log("[tank] 阵营: 自动"); });
-
-Instance.OnScriptInput("tank_mode_rock",   () => { CFG.throwMode = "rock";   log("[tank] 模式: 扔石头"); });
-Instance.OnScriptInput("tank_mode_player", () => { CFG.throwMode = "player"; log("[tank] 模式: 扔僵尸"); });
-Instance.OnScriptInput("tank_mode_toggle", () => {
-  CFG.throwMode = CFG.throwMode === "player" ? "rock" : "player";
-  log("[tank] 模式: " + (CFG.throwMode === "player" ? "扔僵尸" : "扔石头"));
-});
-
-// =====================================================
-//
-// =====================================================
 const DIRS = ["fwd", "back", "left", "right"];
 
 function onKey(key) {
-  log("[tank] key: " + key);
 
   const isDown = key.endsWith("_down");
   const base = key.slice(0, key.lastIndexOf("_"));
@@ -1095,34 +730,26 @@ function onKey(key) {
     held.speed = isDown;
   } else if (base === "duck") {
     held.duck = isDown;
-  } else if (base === "atk") {
-    atkHeld = isDown;
   }
 
-  if (key === "atk_down") punch();
-  if (key === "rock_down") throwRock();
+  if (key === "grab_down") beginGrab();
 
-  if (KEY_ANIM[key]) setAnim(KEY_ANIM[key]);
   refreshLocomotion();
 }
 
-// =====================================================
-//
-// =====================================================
 const INPUT_MAP = {
   fwd:   "FORWARD",
   back:  "BACK",
   left:  "LEFT",
   right: "RIGHT",
-  atk:   "ATTACK",
-  rock:  "ATTACK2",
+  grab:  "ATTACK2",
   speed: "SPEED",
   duck:  "DUCK",
 };
 
 function isPressed(pawn, base) {
   const bit = CSInputs[INPUT_MAP[base]];
-  if (bit === undefined) return false;   
+  if (bit === undefined) return false;
   return !!pawn.IsInputPressed(bit);
 }
 
@@ -1136,40 +763,27 @@ function pollKeys() {
   }
 }
 
-// =====================================================
-// 
-// =====================================================
 Instance.SetThink(() => {
-  if (!owner && rocksInFlight.length === 0 && rocksRising.length === 0
-      && pendingSpawn < 0 && slowed.size === 0 && grabbedMarks.size === 0) return;
+  if (!owner && !pendingPawn && !rising && !flights.length && !slowed.size && !grabbedMarks.size) return;
   Instance.SetNextThink(now() + CFG.tick);
-
-  try {
-    if (owner) {
-      if (!owner.IsValid() || owner.GetHealth() <= 0) {
-        release();
-      } else {
-        pollKeys();
-        if (atkHeld) punch();
-        refreshLocomotion();
-        updateFreeze();
-        updateMove();
-        updateNoGrab();
-      }
-    }
-    updatePending();
-    updateRising();
-    updateRocks();
-    updateSlow();
-    updateMarks();
-  } catch (e) {
-    Instance.Msg("[tank] think error: " + e);
+  if (owner && !isHolder()) release();
+  if (owner) {
+    updateNoGrab();
+    pollKeys();
+    refreshLocomotion();
+    updateFreeze();
+    updateMove();
   }
+  updatePending();
+  updateRising();
+  updateFlights();
+  updateSlow();
+  updateMarks();
 });
 
 Instance.OnRoundStart(() => {
   release();
-  clearRocks();
+  flights.length = 0;
   clearSlows();
   clearMarks();
   noGrab.clear();
