@@ -257,8 +257,8 @@ Instance.SetThink(() => {
             Instance.EntFireAtName({ name: "fly_end_hovno.script", input: "RunScriptInput", value: "Start_4", delay: 0.50 });
             Instance.EntFireAtName({ name: "fly_end_hovno.script", input: "RunScriptInput", value: "Start_5", delay: 0.50 });
             
-            Instance.EntFireAtName({ name: "fly_hovno_sound4", input: "PlaySound", delay: 0.50 });
-            Instance.EntFireAtName({ name: "fly_hovno_sound5", input: "PlaySound", delay: 0.50 });
+            Instance.EntFireAtName({ name: "fly_hovno_sound4", input: "StartSound", delay: 0.50 });
+            Instance.EntFireAtName({ name: "fly_hovno_sound5", input: "StartSound", delay: 0.50 });
             
             Instance.EntFireAtName({ name: "boss_fly_sound_end", input: "StopSound" });
             

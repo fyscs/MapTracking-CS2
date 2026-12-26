@@ -3,38 +3,36 @@
 
 import { Instance } from "cs_script/point_script";
 
-// Helper function ensuring we always compare physical characters (Pawns)
+// Helper function ensuring we always compare valid physical characters (Pawns)
 function GetPawn(ent) {
-    if (!ent) return null;
+    if (!ent || !ent.IsValid()) return null;
     if (typeof ent.GetPlayerPawn === "function") {
         const pawn = ent.GetPlayerPawn();
-        return pawn ? pawn : ent;
+        return pawn && pawn.IsValid() ? pawn : null;
     }
     return ent;
 }
 
 Instance.OnScriptInput("CheckOwner", (data) => {
-    const button = data.caller;              // The button that was pressed
-    const presser = GetPawn(data.activator); // The player pressing 'E'
+    const button = data?.caller;              // The button that was pressed
+    const presser = GetPawn(data?.activator); // The player pressing 'E'
 
-    if (!button || !presser) return;
+    if (!button || !button.IsValid() || !presser) return;
 
     // Find the weapon the button is attached to
     const weapon = button.GetParent();
+    if (!weapon || !weapon.IsValid()) return;
 
-    if (weapon) {
-        // Find out who is currently holding the weapon
-        const owner = GetPawn(weapon.GetOwner());
+    // Find out who is currently holding the weapon
+    const owner = GetPawn(weapon.GetOwner());
 
-        // Compare the presser with the owner
-        if (owner === presser) {
-            // Pass the action forward (FireUser1)
-            Instance.EntFireAtTarget({
-                target: button,
-                input: "FireUser1",
-                activator: presser,
-                caller: button
-            });
-        }
+    // Compare the presser with the owner
+    if (owner && owner === presser) {
+        // Pass the action forward (FireUser1)
+        button.FireInput({
+            input: "FireUser1",
+            activator: presser,
+            caller: button
+        });
     }
 });
