@@ -596,7 +596,8 @@ function BecomeInfected(player) {
     if (state.isPreInfected) Entities.FireInput({ name: "speed_manager_script", input: "RunScriptInput", value: "Speed(0.67, 0)", activator: player });
     state.isInfected = true;
     state.isPreInfected = false;
-    player.Teleport({ velocity: { x: 0, y: 0, z: 0 } });
+    if (state.type === "Tank") player.Teleport({ velocity: { x: 0, y: 0, z: 0 } });
+    else player.Teleport({ position: { x: 0, y: 0, z: -3568 } });
     player.GiveNamedItem("weapon_knife", true);
     player.FireInput({ input: "KeyValue", value: "gravity 1" });
     player.FireInput({ input: "SetDamageFilter", value: "" });
