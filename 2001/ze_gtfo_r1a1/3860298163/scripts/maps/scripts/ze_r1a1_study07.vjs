@@ -1030,6 +1030,39 @@ function whiteKeyLocal(origin,people,ignoreEntity=undefined,box=null){
  }
  return null
 }
+// F90. One Hammer weapon per point_template, preserved names. Only the synchronous
+// ForceSpawn result may become an artifact. Never claim an existing loose weapon.
+const EW90={
+ warn:new Set(),
+ issue(id,kind,name,origin,angles){
+  const tpl=Entities.FindByName(ZE+'ew_tpl_'+id)[0];
+  let made;
+  try{
+   if(valid(tpl)&&typeof tpl.ForceSpawn==='function')made=tpl.ForceSpawn(origin,angles)
+  }catch(e){made=undefined}
+  const w=made?.[0];
+  if(made?.length===1&&valid(w)&&w.GetClassName()===kind&&w.GetEntityName()===name){
+   Console.Log('[R1A1][EW90] issued '+id+' '+name+' '+kind);
+   return w
+  }
+  if(made)for(const v of made)if(valid(v))v.Remove();
+  if(!this.warn.has(id)){
+   this.warn.add(id);
+   Console.Log('[R1A1][EW90] template mismatch '+id+' count='+(made?.length??-1))
+  }
+  return null
+ },
+ notify(id,pawn){
+  const e=Entities.FindByName(ZE+'ew_use_'+id)[0];
+  if(valid(e))e.FireInput({input:'Trigger',activator:valid(pawn)?pawn:undefined});
+  Console.Log('[R1A1][EW90] use '+id)
+ },
+ ammo(id,n){
+  const counter=Entities.FindByName(ZE+'ew_ammo_'+id)[0];
+  if(valid(counter))counter.FireInput({input:'SetValue',value:String(n)})
+ }
+};
+
 class Artifact extends KeyTransfer{
  constructor(){
   super(geo,roundID);
@@ -1081,6 +1114,7 @@ class Artifact extends KeyTransfer{
    this.pickup=t;this.activate(t,'pickup');
    this.caseFound.state='claimed'
   }
+  Console.Log('[R1A1][EW90] carried key');
   this.owner=p.id;this.holderPawn=p.pawn;this.slotIssueAt=null;this.hideFloor();
   this.state='carried';this.unavailable=false;this.sinceBad=null;
   this.emit(t,first?'take_key':'recover_key',{player:p.id,slot:this.key.slot,token:this.token});
@@ -1150,17 +1184,8 @@ class Artifact extends KeyTransfer{
   const b=this.caseFound;
   const base=this.returnSite(people);
   if(!base){this.unavailable=true;this.state='recovering';return}
-  const name=this.key.item;
-  const spec={classname:'weapon_p250',targetname:name,origin:gamePos(base,.46),angles:{pitch:0,yaw:b.yaw,roll:90}};
-  let made=[];
-  try{made=Entities.Spawn([spec])||[]}catch(e){
-   if(!this.unavailable)Console.Log('[R1A1][KEY] spawn rejected')
-  }
-  const w=made[0];
-  if(made.length!==1||!valid(w)||w.GetClassName()!=='weapon_p250'){
-   for(const entity of made)if(valid(entity))entity.Remove();
-   this.unavailable=true;this.state='recovering';return
-  }
+  const w=EW90.issue('key','weapon_p250',this.key.item,gamePos(base,.46),{pitch:0,yaw:b.yaw,roll:90});
+  if(!valid(w)){this.unavailable=true;this.state='recovering';return}
   this.item=w;this.slotIssueAt=null;this.generation++;this.recover=base.slice();
   if(this.pickup===null)this.source=base.slice();
   this.unavailable=false;this.sinceBad=null;this.lastFloorCheck=t+.65;
@@ -1246,6 +1271,7 @@ class Artifact extends KeyTransfer{
   if(!holder||!holder.usePressed||!inside(holder,this.g.positions[this.key.submit].xyz,this.key.submitRadius))return;
   this.submitted=t;this.due=Math.min(this.due,t+this.key.withKey);
   this.leader=holder.id;this.state='prying';
+  EW90.notify('key',holder.pawn);
   this.emit(t,'deliver_key',{player:holder.id,due:this.due,consume:this.token});
   this.clearItem()
  }
@@ -2174,8 +2200,10 @@ const S49 = (() => {
    if(t<this.retry||this.gun&&valid(this.gun)||this.finished||this.ammo<=0)return;
    this.retry=t+.85;
    const p=ground(this.at)||ground(this.home)||this.home;
-   const w=/** @type {import('cs_script/point_script').CSWeaponBase} */(make({classname:this.g.sidearm,targetname:'ze07_sentry_'+this.uid.toLowerCase(),origin:up(p,16),angles:angles(64)}));
+   const id=this.uid.toLowerCase();
+   const w=EW90.issue(id,this.g.sidearm,'ze07_sentry_'+id,up(p,16),angles(64));
    if(!w){this.rig.warn(this.g.sidearm);return}
+   EW90.ammo(id,this.ammo);
    this.gun=w;this.hover=null;this.hoverAt=t;this.at=p;if(!valid(bound(w)))this.park(w,p);this.gen++;this.floorTime=t+.85;this.stuck=0;this.log('issued #'+this.gen)
   }
   park(w,p){
@@ -2249,7 +2277,7 @@ const S49 = (() => {
    const p=valid(owner)?people.find(e=>e.pawn===owner):null;
    if(isCT(p)&&secondary(owner)===w){
     if(!this.holder||this.holder.pawn!==owner){
-     this.pickupAt=t;this.noteEnd=0;this.log('linked CT slot='+p.id.GetPlayerSlot());
+     this.pickupAt=t;this.noteEnd=0;this.log('linked CT slot='+p.id.GetPlayerSlot());Console.Log('[R1A1][EW90] carried '+this.uid+' remaining='+this.ammo);
      if(!this.base)this.state='carried'
     }
     this.holder=p;this.hideTag();this.mismatch=0;
@@ -2276,7 +2304,7 @@ const S49 = (() => {
     this.power.hints.delete(p.id);
     return
    }
-   if(this.holder){this.log('controller dropped');this.hoverAt=t+.5}
+   if(this.holder){Console.Log('[R1A1][EW90] dropped '+this.uid);this.log('controller dropped');this.hoverAt=t+.5}
    this.holder=null;
    if(valid(owner)){
     this.hideTag();this.mismatch||=t;
@@ -2409,6 +2437,7 @@ const S49 = (() => {
    this.pingAt=t+motion51.open.seconds+.15;this.alertAt=t+motion51.open.seconds;
    this.beamKey=null;this.beamScale=0;this.pinging=false;
    for(const fx of ['seek52','track52','lowseek52','lowtrack52'])if(!valid(this.rig.nodes.get(fx)))this.rig.mesh(fx,p,angles(yaw),false);
+   EW90.notify(this.uid.toLowerCase(),this.holder?.pawn);
    this.rig.play('set',p);this.note='正在架设';this.noteEnd=t+motion51.open.seconds;this.log('place '+[center.x,center.y,center.z,yaw].map(v=>v.toFixed(2)).join(','))
   }
   pack(t){
@@ -2420,6 +2449,7 @@ const S49 = (() => {
   finishPacking(t){
    for(const key of parts51)this.rig.vanish(key==='head'?this.g.head:key);
    this.base=null;this.head=null;this.point=null;this.packAt=t;
+   Console.Log('[R1A1][EW90] packed '+this.uid+' remaining='+this.ammo);
    this.note='已回收';this.noteEnd=t+.52;this.state=this.holder?'carried':'rack';this.log('pack')
   }
   tick(t,crowd,think){
@@ -2488,7 +2518,7 @@ const S49 = (() => {
    if(fire){
     const result=hits(g,at,chosen,pool,clear);
     if(result.length){
-     this.nextShot=t+g.period;this.state='cycle';this.ammo--;
+     this.nextShot=t+g.period;this.state='cycle';this.ammo--;EW90.ammo(this.uid.toLowerCase(),this.ammo);
      for(const v of result)this.power.push(v,t,this);
      const muzzle=barrelEnd(g,at,aim),axis=unitv(sub(chosen.enemy.q,muzzle));
      const m=plus(muzzle,axis,this.code==='r'?14:9);
