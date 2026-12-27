@@ -887,6 +887,30 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnPlayerPickup",
+        "target": "[PR#]item_dohva_firesword\u00260000",
+        "input": "SetParentAttachment",
+        "param": "sword",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPlayerPickup",
+        "target": "[PR#]item_dohva_icesword\u00260000",
+        "input": "SetParentAttachment",
+        "param": "sword",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPlayerPickup",
+        "target": "[PR#]item_dohva_windsword\u00260000",
+        "input": "SetParentAttachment",
+        "param": "sword",
+        "delay": 0,
+        "limit": 1
       }
     ]
   },
@@ -1001,21 +1025,21 @@
     "snapshot_file": "",
     "no_save": "0",
     "start_active": "0",
-    "effect_name": "particles/fusroderp/custom_particle_059.vpcf",
+    "effect_name": "particles/dohva/sword_ice.vpcf",
     "clientSideEntity": "0",
-    "useLocalOffset": "0",
-    "local.scales": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
     "local.angles": "0.000000 0.000000 0.000000",
     "local.origin": "0.000000 0.000000 0.000000",
-    "parentAttachmentName": "",
-    "parentname": "[PR#]item_dohva_knife\u00260000",
+    "parentAttachmentName": "sword",
+    "parentname": "[PR#]item_dohva_model\u00260000",
+    "targetname": "[PR#]item_dohva_icesword\u00260000",
     "vscripts": "",
-    "targetname": "[PR#]freeze_part\u00260000",
     "classname": "info_particle_system",
-    "origin": "3.000000 -3.000000 14.000000",
+    "origin": "-21.000061 0.000000 -5.000000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "5118",
+    "hammerUniqueId": "9258",
     "_template_lump_ent_index": "13"
   },
   {
@@ -1098,21 +1122,21 @@
     "snapshot_file": "",
     "no_save": "0",
     "start_active": "0",
-    "effect_name": "particles/fusroderp/custom_particle_062.vpcf",
+    "effect_name": "particles/dohva/sword_wind.vpcf",
     "clientSideEntity": "0",
-    "useLocalOffset": "0",
-    "local.scales": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
     "local.angles": "0.000000 0.000000 0.000000",
     "local.origin": "0.000000 0.000000 0.000000",
-    "parentAttachmentName": "",
-    "parentname": "[PR#]item_dohva_knife\u00260000",
+    "parentAttachmentName": "sword",
+    "parentname": "[PR#]item_dohva_model\u00260000",
+    "targetname": "[PR#]item_dohva_windsword\u00260000",
     "vscripts": "",
-    "targetname": "[PR#]wind_part\u00260000",
     "classname": "info_particle_system",
-    "origin": "3.000000 -1.000000 11.000000",
+    "origin": "-21.000061 0.000000 -5.000000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "5116",
+    "hammerUniqueId": "9259",
     "_template_lump_ent_index": "14"
   },
   {
@@ -1195,21 +1219,21 @@
     "snapshot_file": "",
     "no_save": "0",
     "start_active": "0",
-    "effect_name": "particles/fusroderp/custom_particle_058.vpcf",
+    "effect_name": "particles/dohva/sword_fire.vpcf",
     "clientSideEntity": "0",
-    "useLocalOffset": "0",
-    "local.scales": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
     "local.angles": "0.000000 0.000000 0.000000",
     "local.origin": "0.000000 0.000000 0.000000",
-    "parentAttachmentName": "",
-    "parentname": "[PR#]item_dohva_knife\u00260000",
+    "parentAttachmentName": "sword",
+    "parentname": "[PR#]item_dohva_model\u00260000",
+    "targetname": "[PR#]item_dohva_firesword\u00260000",
     "vscripts": "",
-    "targetname": "[PR#]fire_part\u00260000",
     "classname": "info_particle_system",
-    "origin": "3.000000 -2.000000 7.000000",
+    "origin": "-21.000061 0.000000 -5.000000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "5117",
+    "hammerUniqueId": "9257",
     "_template_lump_ent_index": "15"
   },
   {
@@ -1772,6 +1796,30 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnCase01",
+        "target": "[PR#]item_dohva_firesword\u00260000",
+        "input": "Start",
+        "param": "",
+        "delay": 0.05000000074505806,
+        "limit": -1
+      },
+      {
+        "output": "OnCase02",
+        "target": "[PR#]item_dohva_icesword\u00260000",
+        "input": "Start",
+        "param": "",
+        "delay": 0.05000000074505806,
+        "limit": -1
+      },
+      {
+        "output": "OnCase03",
+        "target": "[PR#]item_dohva_windsword\u00260000",
+        "input": "Start",
+        "param": "",
+        "delay": 0.05000000074505806,
+        "limit": -1
       }
     ]
   },
@@ -2059,7 +2107,7 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]item_dohva_firesword",
+        "target": "[PR#]item_dohva_firesword\u00260000",
         "input": "Kill",
         "param": "",
         "delay": 0,
@@ -2067,7 +2115,7 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]item_dohva_icesword",
+        "target": "[PR#]item_dohva_icesword\u00260000",
         "input": "Kill",
         "param": "",
         "delay": 0,
@@ -2180,6 +2228,14 @@
       {
         "output": "OnTrigger",
         "target": "[PR#]Item_dohva_gametext",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]item_dohva_windsword\u00260000",
         "input": "Kill",
         "param": "",
         "delay": 0,
@@ -2406,7 +2462,7 @@
     "targetname": "[PR#]dohva_mode_change\u00260000",
     "vscripts": "",
     "classname": "func_button",
-    "origin": "14.500000 -7.000000 75.300049",
+    "origin": "14.500000 -7.000000 35.300049",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6297",
@@ -2644,6 +2700,22 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]item_dohva_firesword\u00260000",
+        "input": "Stop",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]item_dohva_icesword\u00260000",
+        "input": "Start",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -2724,6 +2796,22 @@
         "param": "",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]item_dohva_icesword\u00260000",
+        "input": "Stop",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]item_dohva_windsword\u00260000",
+        "input": "Start",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },
@@ -2801,6 +2889,22 @@
         "output": "OnTrigger",
         "target": "!self",
         "input": "Disable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]item_dohva_windsword\u00260000",
+        "input": "Stop",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]item_dohva_firesword\u00260000",
+        "input": "Start",
         "param": "",
         "delay": 0,
         "limit": -1

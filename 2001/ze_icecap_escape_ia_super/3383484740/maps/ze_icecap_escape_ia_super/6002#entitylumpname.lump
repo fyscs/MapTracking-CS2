@@ -166,43 +166,27 @@
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]bgm1",
+        "target": "[PR#]bgm*",
         "input": "StopSound",
         "param": "",
         "delay": 0,
-        "limit": -1
+        "limit": 1
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]bgm2",
-        "input": "StopSound",
-        "param": "",
-        "delay": 0,
-        "limit": -1
+        "target": "[PR#]bgm*",
+        "input": "Volume",
+        "param": "0",
+        "delay": 0.009999999776482582,
+        "limit": 1
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]bgm3",
-        "input": "StopSound",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPressed",
-        "target": "[PR#]bgm4",
-        "input": "StopSound",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPressed",
-        "target": "[PR#]map_music_case",
+        "target": "[PR#]bgm*",
         "input": "Kill",
         "param": "",
-        "delay": 0,
-        "limit": -1
+        "delay": 0.019999999552965164,
+        "limit": 1
       }
     ]
   }

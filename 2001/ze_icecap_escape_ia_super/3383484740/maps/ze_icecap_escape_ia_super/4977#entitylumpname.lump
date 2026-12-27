@@ -18,11 +18,21 @@
     "vscripts": "",
     "targetname": "[PR#]slayall_maker0",
     "classname": "env_entity_maker",
-    "origin": "1.000000 -57.000000 0.000000",
+    "origin": "1.000000 -42.000000 0.000000",
     "angles": "-0.000000 -90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4980",
-    "_template_lump_ent_index": "0"
+    "_template_lump_ent_index": "0",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 5,
+        "limit": 1
+      }
+    ]
   },
   {
     "PostSpawnInheritAngles": "0",
@@ -40,11 +50,21 @@
     "vscripts": "",
     "targetname": "[PR#]slayall_maker1",
     "classname": "env_entity_maker",
-    "origin": "48.000000 -14.000000 0.000000",
+    "origin": "48.000000 1.000000 0.000000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4979",
-    "_template_lump_ent_index": "1"
+    "_template_lump_ent_index": "1",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 5,
+        "limit": 1
+      }
+    ]
   },
   {
     "PostSpawnInheritAngles": "0",
@@ -62,11 +82,21 @@
     "vscripts": "",
     "targetname": "[PR#]slayall_maker2",
     "classname": "env_entity_maker",
-    "origin": "0.000000 29.000000 0.000000",
+    "origin": "0.000000 44.000000 0.000000",
     "angles": "-0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4976",
-    "_template_lump_ent_index": "2"
+    "_template_lump_ent_index": "2",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 5,
+        "limit": 1
+      }
+    ]
   },
   {
     "PostSpawnInheritAngles": "0",
@@ -84,11 +114,21 @@
     "vscripts": "",
     "targetname": "[PR#]slayall_maker3",
     "classname": "env_entity_maker",
-    "origin": "-45.000000 -18.000000 0.000000",
+    "origin": "-45.000000 -3.000000 0.000000",
     "angles": "0.000000 -179.999969 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4975",
-    "_template_lump_ent_index": "3"
+    "_template_lump_ent_index": "3",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 5,
+        "limit": 1
+      }
+    ]
   },
   {
     "cpoint7_parent": "0",
@@ -185,7 +225,25 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5539",
-    "_template_lump_ent_index": "4"
+    "_template_lump_ent_index": "4",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "DestroyImmediately",
+        "param": "",
+        "delay": 7.400000095367432,
+        "limit": 1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 9,
+        "limit": 1
+      }
+    ]
   },
   {
     "cpoint7_parent": "0",
@@ -267,7 +325,7 @@
     "snapshot_file": "",
     "no_save": "0",
     "start_active": "1",
-    "effect_name": "particles/lux_umbra/slayall1.vpcf",
+    "effect_name": "particles/lux_umbra/slayall2.vpcf",
     "clientSideEntity": "0",
     "useLocalOffset": "0",
     "local.scales": "0.000000 0.000000 0.000000",
@@ -282,7 +340,25 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5540",
-    "_template_lump_ent_index": "5"
+    "_template_lump_ent_index": "5",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "DestroyImmediately",
+        "param": "",
+        "delay": 7.400000095367432,
+        "limit": 1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 9,
+        "limit": 1
+      }
+    ]
   },
   {
     "thinkalways": "0",
@@ -482,7 +558,7 @@
     "snapshot_file": "",
     "no_save": "0",
     "start_active": "1",
-    "effect_name": "particles/lux_umbra/slayall1.vpcf",
+    "effect_name": "particles/lux_umbra/slayall10.vpcf",
     "clientSideEntity": "0",
     "useLocalOffset": "0",
     "local.scales": "0.000000 0.000000 0.000000",
@@ -497,7 +573,17 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5541",
-    "_template_lump_ent_index": "9"
+    "_template_lump_ent_index": "9",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 9,
+        "limit": 1
+      }
+    ]
   },
   {
     "fadescale": "1",
@@ -531,12 +617,22 @@
     "vscripts": "",
     "targetname": "[PR#]slayall_rota",
     "classname": "func_rotating",
-    "origin": "0.000000 -14.769531 -6.350098",
+    "origin": "0.000000 0.000000 0.000000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5137",
     "model": "maps/ze_icecap_escape_ia_super/entities/slayall_rota_5137.vmdl",
-    "_template_lump_ent_index": "10"
+    "_template_lump_ent_index": "10",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 4.199999809265137,
+        "limit": 1
+      }
+    ]
   },
   {
     "steamaudio_geometry_mode": "0",
@@ -560,10 +656,10 @@
     "LagCompensate": "0",
     "randomizecycle": "0",
     "IdleAnimationLoopMode": "ANIM_LOOP_MODE_NOT_LOOPING",
-    "IdleAnim": "dog_ultimated",
+    "IdleAnim": "dog_run",
     "StartingAnimationLoopMode": "ANIM_LOOP_MODE_NOT_LOOPING",
     "StartingAnim": "dog_ultimated",
-    "use_animgraph": "1",
+    "use_animgraph": "0",
     "disablelowviolence": "0",
     "solid": "0",
     "glowteam": "-1",
@@ -577,9 +673,9 @@
     "fademaxdist": "0.000000",
     "fademindist": "-1.000000",
     "disablereceiveshadows": "0",
-    "rendercolor": "255 255 255",
+    "rendercolor": "0 0 0",
     "renderamt": "255",
-    "rendermode": "kRenderNone",
+    "rendermode": "kRenderTransColor",
     "renderfx": "kRenderFxNone",
     "BreakableContentsParticleOverride": "",
     "BreakableContentsPropGroupOverride": "",
@@ -596,9 +692,9 @@
     "vscripts": "",
     "add_modifier": "",
     "add_attribute": "",
-    "disableshadows": "0",
+    "disableshadows": "1",
     "bodygroups": "",
-    "skin": "0",
+    "skin": "default",
     "model": "models/sk.vmdl",
     "globalname": "",
     "clientSideEntity": "0",
@@ -610,11 +706,21 @@
     "parentname": "[PR#]slayall_rota",
     "targetname": "[PR#]slayall_prop",
     "classname": "prop_dynamic",
-    "origin": "-26.000000 -14.769531 -6.350098",
+    "origin": "-26.000000 0.000000 0.000000",
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5135",
-    "_template_lump_ent_index": "11"
+    "_template_lump_ent_index": "11",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "Kill",
+        "param": "",
+        "delay": 4.199999809265137,
+        "limit": 1
+      }
+    ]
   },
   {
     "master": "",
