@@ -93,6 +93,12 @@ const LEVELS = [
 ];
 
 const OWNED = new Map();  // playerSlot -> [rec|null, rec|null, rec|null]
+// Capture ownership once at spawn, including for a lethal hit that removes the hull.
+let rewardOwners = new WeakMap();
+Instance.OnScriptInput("RegisterRewardOwner", ({activator, caller}) => {
+    if (EntValid(activator) && EntValid(caller) && caller.GetPlayerSlot)
+        rewardOwners.set(activator, caller);
+});
 
 /* Utilities */
 
@@ -1189,6 +1195,7 @@ function Shoot(rec, target, owner) {
 
         if (IsPlayerRocketPhys(target)) {
             try {
+                const creator = rewardOwners.get(target);
                 const before = target.GetHealth();
                 target.TakeDamage({
                     damage: stR.damage,
@@ -1203,6 +1210,7 @@ function Shoot(rec, target, owner) {
                     if (shop) Instance.EntFireAtTarget({
                         target: shop, input: "RunScriptInput",
                         value: "turret_pilot_damage_" + dealt, activator: owner,
+                        caller: EntValid(creator) ? creator : undefined,
                     });
                 }
             } catch (err) { Log("урон по rocket_phybox: " + err); }
@@ -1278,6 +1286,7 @@ function Shoot(rec, target, owner) {
                     input: "RunScriptInput",
                     value: "squid_damage_" + reward,
                     activator: owner,
+                    caller: EntValid(rewardOwners.get(target)) ? rewardOwners.get(target) : undefined,
                 });
             } catch (errR) { /* ignore */ }
         }
@@ -1653,6 +1662,7 @@ Instance.OnRoundEnd(function () {
 });
 // Reset turret purchases, levels and HP for the new round.
 Instance.OnRoundStart(function () {
+    rewardOwners = new WeakMap();
     placementCheck = null;
     try {
         for (const [slot, list] of OWNED) {

@@ -723,6 +723,7 @@ function SpawnNear(pawn, atPos, dmgIdx, spdIdx, hpIdx, owner = pawn) {
 
         spawner: pawn,
         ownerSlot: SlotOf(owner),  // Persists when the spawn point moves or disappears
+        creator: EntValid(owner) ? owner.GetPlayerController?.() : null,
         bornAt: now,
         dmgLvl: dmgIdx || 0,
         spdLvl: spdIdx || 0,
@@ -760,6 +761,12 @@ function SpawnNear(pawn, atPos, dmgIdx, spdIdx, hpIdx, owner = pawn) {
     };
 
     SQUIDS.push(sq);
+    if (EntValid(sq.creator)) {
+        try {
+            Instance.EntFireAtName({ name: CFG.TURRET_SCRIPT, input: "RunScriptInput",
+                value: "RegisterRewardOwner", activator: sq.model, caller: sq.creator });
+        } catch (err) { Log("RegisterRewardOwner: " + err); }
+    }
     watchTrack("npc", sq.model);
     ReportAlive(sq.spawner);
 
@@ -1513,7 +1520,7 @@ function PaySpawner(sq, amount, reason) {
 /* Damage rewards */
 
 // Only credit the owner of a confirmed impact on this squid.
-function RewardShooter(shooter, amount) {
+function RewardShooter(shooter, amount, creator) {
     if (!(amount > 0) || !EntValid(shooter) || TeamOf(shooter) !== CFG.TEAM_CT) return;
 
     const shop = EntByName(CFG.SHOP_NAME);
@@ -1527,6 +1534,7 @@ function RewardShooter(shooter, amount) {
             input: "RunScriptInput",
             value: "squid_damage_" + bucket,
             activator: shooter,
+            caller: EntValid(creator) ? creator : undefined,
         });
     } catch (err) { Log("squid_damage: " + err); }
 }
@@ -1580,7 +1588,7 @@ function ReadSquidDamage(sq) {
     if (!sq.impacts) return;
     sq.impacts = null;
     for (const [shooter, weight] of impacts.players) {
-        RewardShooter(shooter, credited * weight / impacts.total);
+        RewardShooter(shooter, credited * weight / impacts.total, sq.creator);
     }
 }
 
@@ -1927,7 +1935,7 @@ function CheckButtonUse() {
                 hits.set(shooter, (hits.get(shooter) || 0) + weight);
                 sq.impacts.total += weight;
             } else if (dmg > 0) {
-                RewardShooter(shooter, Math.min(dmg, sq.hp));
+                RewardShooter(shooter, Math.min(dmg, sq.hp), sq.creator);
                 DamageSquid(sq, dmg, "пуля");
             }
         } catch (err) { /* ignore */ }

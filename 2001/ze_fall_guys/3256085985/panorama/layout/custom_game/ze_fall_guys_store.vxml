@@ -45,6 +45,10 @@
                         <Label id="fg_i18n_8" class="shop-tab-txt" text="{s:localized}" hittest="false" />
                         <Panel class="shop-tab-line" hittest="false" />
                     </Button>
+                    <Button id="store_tab_transfer" class="shop-tab">
+                        <Label id="transfer_caption" class="shop-tab-txt" text="{s:localized}" hittest="false" />
+                        <Panel class="shop-tab-line" hittest="false" />
+                    </Button>
                     <Button id="store_tab_top" class="shop-tab">
                         <Label id="fg_i18n_9" class="shop-tab-txt" text="{s:localized}" hittest="false" />
                         <Panel class="shop-tab-line" hittest="false" />
@@ -74,7 +78,7 @@
                                 </Panel>
                             </Button>
                         </Panel>
-                        <Panel class="shop-card card-health" hittest="false">
+                        <Panel id="fg_hp_card" class="shop-card card-health" hittest="false">
                             <Panel class="shop-card-art" hittest="false">
                                 <Image class="shop-card-image" src="s2r://panorama/images/custom_game/shop_health.vtex" hittest="false" />
                             </Panel>
@@ -87,6 +91,9 @@
                                     <Label id="fg_s_hp_btn" class="shop-buy-txt" text="{s:s_hp_btn}" hittest="false" />
                                 </Panel>
                             </Button>
+                            <Panel id="fg_hp_locked" class="shop-buy hidden" hittest="false">
+                                <Label id="fg_hp_locked_text" class="shop-buy-txt" text="{s:localized}" hittest="false" />
+                            </Panel>
                         </Panel>
                         <Panel id="fg_heal_card" class="shop-card" hittest="false">
                             <Panel class="shop-card-art" hittest="false">
@@ -601,11 +608,113 @@
                         <Button id="casino_black" class="shop-casino-btn casino-black">
                             <Label id="fg_i18n_36" class="shop-casino-txt" text="{s:localized}" hittest="false" />
                         </Button>
+                        <Button id="casino_even" class="shop-casino-btn casino-even">
+                            <Label id="fg_even" class="shop-casino-txt" text="{s:localized}" hittest="false" />
+                        </Button>
+                        <Button id="casino_odd" class="shop-casino-btn casino-odd">
+                            <Label id="fg_odd" class="shop-casino-txt" text="{s:localized}" hittest="false" />
+                        </Button>
                         <Button id="casino_zero" class="shop-casino-btn casino-zero">
                             <Label id="fg_i18n_37" class="shop-casino-txt" text="{s:localized}" hittest="false" />
                         </Button>
                     </Panel>
                     <Label id="fg_s_casino" class="shop-casino-msg" text="{s:s_casino}" hittest="false" />
+                    <Label id="fg_zero_rule" class="shop-casino-msg" text="{s:localized}" hittest="false" />
+                </Panel>
+                <Panel id="fg_tab_transfer" class="hidden" hittest="false">
+                    <Panel class="transfer-card" hittest="false">
+                        <Panel class="transfer-row" hittest="false">
+                            <Label id="transfer_players" class="transfer-heading" text="{s:localized}" hittest="false" />
+                            <Button id="transfer_refresh" class="transfer-key">
+                                <Label id="transfer_refresh_text" text="{s:localized}" hittest="false" />
+                            </Button>
+                        </Panel>
+                        <Panel class="transfer-list" hittest="false">
+                            <Button id="transfer_player_0" class="transfer-key transfer-player hidden">
+                                <Label id="transfer_player_0_text" text="{s:value}" hittest="false" />
+                            </Button>
+                            <Button id="transfer_player_1" class="transfer-key transfer-player hidden">
+                                <Label id="transfer_player_1_text" text="{s:value}" hittest="false" />
+                            </Button>
+                            <Button id="transfer_player_2" class="transfer-key transfer-player hidden">
+                                <Label id="transfer_player_2_text" text="{s:value}" hittest="false" />
+                            </Button>
+                            <Button id="transfer_player_3" class="transfer-key transfer-player hidden">
+                                <Label id="transfer_player_3_text" text="{s:value}" hittest="false" />
+                            </Button>
+                            <Button id="transfer_player_4" class="transfer-key transfer-player hidden">
+                                <Label id="transfer_player_4_text" text="{s:value}" hittest="false" />
+                            </Button>
+                            <Button id="transfer_player_5" class="transfer-key transfer-player hidden">
+                                <Label id="transfer_player_5_text" text="{s:value}" hittest="false" />
+                            </Button>
+                        </Panel>
+                        <Panel class="transfer-row" hittest="false">
+                            <Button id="transfer_prev" class="transfer-key">
+                                <Label text="‹" hittest="false" />
+                            </Button>
+                            <Label id="transfer_page" class="transfer-heading" text="{s:value}" hittest="false" />
+                            <Button id="transfer_next" class="transfer-key">
+                                <Label text="›" hittest="false" />
+                            </Button>
+                        </Panel>
+                    </Panel>
+                    <Panel class="transfer-card" hittest="false">
+                        <Label id="transfer_target" class="transfer-heading" text="{s:value}" hittest="false" />
+                        <Panel class="transfer-row transfer-total" hittest="false">
+                            <Label id="transfer_title" class="transfer-heading" text="{s:localized}" hittest="false" />
+                            <Image class="shop-balance-icon" src="s2r://panorama/images/custom_game/shop_coin.vtex" hittest="false" />
+                            <Label id="transfer_amount" text="{s:value}" hittest="false" />
+                        </Panel>
+                        <Panel class="transfer-row" hittest="false">
+                            <Button id="transfer_digit_1" class="transfer-key">
+                                <Label text="1" hittest="false" />
+                            </Button>
+                            <Button id="transfer_digit_2" class="transfer-key">
+                                <Label text="2" hittest="false" />
+                            </Button>
+                            <Button id="transfer_digit_3" class="transfer-key">
+                                <Label text="3" hittest="false" />
+                            </Button>
+                        </Panel>
+                        <Panel class="transfer-row" hittest="false">
+                            <Button id="transfer_digit_4" class="transfer-key">
+                                <Label text="4" hittest="false" />
+                            </Button>
+                            <Button id="transfer_digit_5" class="transfer-key">
+                                <Label text="5" hittest="false" />
+                            </Button>
+                            <Button id="transfer_digit_6" class="transfer-key">
+                                <Label text="6" hittest="false" />
+                            </Button>
+                        </Panel>
+                        <Panel class="transfer-row" hittest="false">
+                            <Button id="transfer_digit_7" class="transfer-key">
+                                <Label text="7" hittest="false" />
+                            </Button>
+                            <Button id="transfer_digit_8" class="transfer-key">
+                                <Label text="8" hittest="false" />
+                            </Button>
+                            <Button id="transfer_digit_9" class="transfer-key">
+                                <Label text="9" hittest="false" />
+                            </Button>
+                        </Panel>
+                        <Panel class="transfer-row" hittest="false">
+                            <Button id="transfer_clear" class="transfer-key">
+                                <Label text="C" hittest="false" />
+                            </Button>
+                            <Button id="transfer_digit_0" class="transfer-key">
+                                <Label text="0" hittest="false" />
+                            </Button>
+                            <Button id="transfer_back" class="transfer-key">
+                                <Label text="←" hittest="false" />
+                            </Button>
+                        </Panel>
+                        <Button id="transfer_send" class="shop-buy inactive">
+                            <Label id="transfer_send_text" class="shop-buy-txt" text="{s:localized}" hittest="false" />
+                        </Button>
+                        <Label id="transfer_status" text="{s:value}" hittest="false" />
+                    </Panel>
                 </Panel>
                 <Panel id="fg_tab_contacts" class="hidden" hittest="false">
                     <Panel class="contacts-community" hittest="false">

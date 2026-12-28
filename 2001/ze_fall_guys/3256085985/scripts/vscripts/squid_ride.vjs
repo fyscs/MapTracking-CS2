@@ -826,7 +826,7 @@ function DamageRide(ride, amount, source, shooter) {
     const before = ride.hp;
     if (before > 0) {
         RideHurt(ride, amount, source);
-        CreditHit(shooter, before - ride.hp);
+        CreditHit(shooter, before - ride.hp, ride.controller);
     }
 
     if (ride.hp <= 0) KillRide(ride, "скуид убит");
@@ -1425,7 +1425,7 @@ Instance.OnModifyPlayerDamage(function (ev) {
     } catch (err) { /* ignore */ }
 });
 // Send exact damage, including the last few HP. Never pay for overkill.
-function CreditHit(shooter, damage) {
+function CreditHit(shooter, damage, creator) {
     if (!Number.isSafeInteger(Math.round(damage)) || !(damage > 0)) return;
     if (!CurrentRider(shooter) || TeamOf(shooter) !== CFG.TEAM_CT) return;
     const shop = EntByName(CFG.SHOP_SCRIPT);
@@ -1434,6 +1434,7 @@ function CreditHit(shooter, damage) {
         Instance.EntFireAtTarget({
             target: shop, input: "RunScriptInput",
             value: "rider_damage_" + Math.min(100, left), activator: shooter,
+            caller: EntValid(creator) ? creator : undefined,
         });
     }
 }
@@ -1470,7 +1471,7 @@ function SettleBulletHits(ride) {
     for (const [shooter, weight] of weights) {
         cumulative += weight;
         const share = Math.round(lost * cumulative / total);
-        CreditHit(shooter, share - paid);
+        CreditHit(shooter, share - paid, ride.controller);
         paid = share;
     }
 }

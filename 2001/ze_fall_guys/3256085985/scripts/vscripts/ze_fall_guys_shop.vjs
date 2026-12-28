@@ -75,6 +75,8 @@ const CFG = {
     DAMAGE_REWARD: 4,
     SQUID_REWARD: 12,  // Per 150 damage, including turret hits.
     PILOT_ROCKET_REWARD: 1,  // Per 10 HP removed by a turret.
+    SQUID_CREATOR_PERCENT: 27,
+    ROCKET_CREATOR_PERCENT: 32.5,
     INFECT_REWARD: 100,
     LEVEL_WIN_REWARD: 1500,
 
@@ -93,7 +95,7 @@ const CFG = {
 
     SPAWNER_ENTITY: "fg_spawner",
     // Each additional spawner costs more, with the third priced highest.
-    SPAWNER_BUY_COST: WEAPON_SLOT_PRICES,
+    SPAWNER_BUY_COST: [500, ...WEAPON_SLOT_PRICES.slice(1)],
     // Three spawner tiers for interval, damage, speed and HP
     // Price interval upgrades higher to encourage alternative builds.
     SPAWNER_UP_COST: SPAWN_TRACK_PRICES,
@@ -174,6 +176,22 @@ const INCOME_STAT = { total: 0, players: 0 };
 
 
 const MENU_TRANSLATIONS = {
+    "ПЕРЕВОДЫ": ["TRANSFERS", "转账"],
+    "ПОЛУЧАТЕЛЬ": ["RECIPIENT", "收款玩家"],
+    "ОБНОВИТЬ": ["REFRESH", "刷新"],
+    "СУММА ПЕРЕВОДА": ["TRANSFER AMOUNT", "转账金额"],
+    "ОТПРАВИТЬ": ["SEND COINS", "确认转账"],
+    "ЧЁТНОЕ ×2": ["EVEN ×2", "双数 ×2"],
+    "НЕЧЁТНОЕ ×2": ["ODD ×2", "单数 ×2"],
+    "При выпадении нуля ставки на чётное и нечётное проигрывают.": ["Zero loses both even and odd bets.", "开出 0 时，单双投注均输。"],
+    "Выберите игрока": ["Select a player", "请选择玩家"],
+    "Нет доступных игроков": ["No players available", "暂无可选玩家"],
+    "Обновите список игроков": ["Refresh the player list", "请刷新玩家列表"],
+    "Введите сумму": ["Enter an amount", "请输入金额"],
+    "Недостаточно монет": ["Not enough coins", "金币不足"],
+    "Перевод недоступен": ["Transfer unavailable", "暂时无法转账"],
+    "Отправлено монет: ": ["Coins sent: ", "已转出金币："],
+    "Получено монет: ": ["Coins received: ", "已收到金币："],
     "КОНТАКТЫ": ["CONTACTS", "联系方式"],
     "СООБЩЕСТВО DISCORD": ["DISCORD COMMUNITY", "Discord 社区"],
     "Отсканируйте QR-код, чтобы присоединиться.": ["Scan the QR code to join the server.", "扫描二维码加入服务器。"],
@@ -187,6 +205,8 @@ const MENU_TRANSLATIONS = {
     "РАЗРЕШИТЬ ПОКУПКУ ЛЕЧЕНИЯ": ["ENABLE HEALING PURCHASES", "允许购买治疗"],
     "ЗАПРЕТИТЬ ПОКУПКУ ЛЕЧЕНИЯ": ["DISABLE HEALING PURCHASES", "禁止购买治疗"],
     "ЛЕЧЕНИЕ ОТКЛЮЧЕНО": ["HEALING DISABLED", "治疗已禁用"],
+    "УЛУЧШЕНИЕ ОТКЛЮЧЕНО": ["UPGRADE DISABLED", "升级已禁用"],
+    "Покупка улучшения здоровья отключена": ["Health upgrades are disabled", "生命值上限升级已禁用"],
     "ЗДОРОВЬЕ ПОЛНОЕ": ["FULL HEALTH", "生命值已满"],
     "ТОЛЬКО ДЛЯ ЖИВЫХ КТ": ["LIVING CTs ONLY", "仅限存活的反恐精英"],
     "Покупка лечения отключена": ["Healing purchases are disabled", "治疗购买已禁用"],
@@ -742,6 +762,15 @@ const MENU_TRANSLATIONS = {
     ]
 };
 const MENU_STATIC_LABELS = [
+    ["fg_hp_locked_text", "УЛУЧШЕНИЕ ОТКЛЮЧЕНО"],
+    ["transfer_caption", "ПЕРЕВОДЫ"],
+    ["transfer_players", "ПОЛУЧАТЕЛЬ"],
+    ["transfer_refresh_text", "ОБНОВИТЬ"],
+    ["transfer_title", "СУММА ПЕРЕВОДА"],
+    ["transfer_send_text", "ОТПРАВИТЬ"],
+    ["fg_even", "ЧЁТНОЕ ×2"],
+    ["fg_odd", "НЕЧЁТНОЕ ×2"],
+    ["fg_zero_rule", "При выпадении нуля ставки на чётное и нечётное проигрывают."],
     ["fg_contacts_tab", "КОНТАКТЫ"],
     ["fg_contacts_community", "СООБЩЕСТВО DISCORD"],
     ["fg_contacts_scan", "Отсканируйте QR-код, чтобы присоединиться."],
@@ -1092,7 +1121,7 @@ function NewWalletRecord(slot, name) {
         joinBonusHandled: false,
         coinsShown: 0,
         pendingCoins: 0,
-        riderCredit: 0,
+        shareUnits: 0,
         coinGain: null,
         speed: 0, hp: 0,
         multDmg: 0, multCoins: 0, multWin: 0,
@@ -1242,9 +1271,9 @@ function InitWalletDefaults(e) {
     }
 }
 
-let riderTopDirty = false;
+let combatTopDirty = false;
 function RefreshTop() {
-    riderTopDirty = false;
+    combatTopDirty = false;
     const list = [];
     for (const r of WALLET.values()) {
         if (r.coins > 0) list.push(r);
@@ -1365,7 +1394,7 @@ function RefreshWallet(slot) {
 // Synchronize periodically because the HUD can load after the script
 // and players can join or leave during the map.
 function TickWallets() {
-    if (riderTopDirty) { try { RefreshTop(); } catch (err) { ReportHudError("top", err); } }
+    if (combatTopDirty) { try { RefreshTop(); } catch (err) { ReportHudError("top", err); } }
     const players = AllPlayers();
     for (let i = 0; i < players.length; i++) {
         const p = players[i];
@@ -1640,7 +1669,11 @@ function BuyHeal(pawn) {
 }
 function BuyHp(p) {
     const slot = SlotOf(p);
-    if (slot === null) return;
+    if (slot === null) return false;
+    if (!healPurchaseEnabled) {
+        TellError(slot, "Покупка улучшения здоровья отключена");
+        return false;
+    }
 
     const r = Rec(slot, NameOf(p));
     const max = CFG.HP_PRICES.length;
@@ -1648,20 +1681,20 @@ function BuyHp(p) {
     if (!IsCT(p)) {
         TellError(slot, "Улучшения можно покупать только за CT");
         Log(r.name + ": покупка здоровья отклонена — не CT");
-        return;
+        return false;
     }
 
     if (r.hp >= max) {
         Log(r.name + ": здоровье уже максимальное (" + CFG.HP_VALUES[max - 1] + ")");
         TellError(slot, "Здоровье уже максимальное");
-        return;
+        return false;
     }
 
     const price = CFG.HP_PRICES[r.hp];
     if (r.coins < price) {
         Log(r.name + ": не хватает монет — нужно " + price + ", есть " + r.coins);
         TellError(slot, "Не хватает монет: нужно " + price + ", есть " + r.coins);
-        return;
+        return false;
     }
 
     r.coins -= price;
@@ -1675,6 +1708,7 @@ function BuyHp(p) {
 
     Log(r.name + ": куплено здоровье " + CFG.HP_VALUES[r.hp - 1] +
         " за " + price + ", осталось " + r.coins);
+    return true;
 }
 
 /* Coin pickup */
@@ -1714,16 +1748,16 @@ function MultFor(slot, kind) {
     return CFG.MULT_VALUES[Math.min(lvl, CFG.MULT_VALUES.length) - 1];
 }
 
-function GiveCoins(pawn, amount, reason, kind, countIncome) {
+function GiveCoins(pawn, amount, reason, kind, countIncome, batchHud = false) {
     if (!EntValid(pawn) || !(amount > 0)) return;
 
     const slot = SlotOf(pawn);
     if (slot === null) return;
 
-    CreditIncome(slot, NameOf(pawn), amount, reason, kind, countIncome);
+    return CreditIncome(slot, NameOf(pawn), amount, reason, kind, countIncome, batchHud);
 }
 
-function CreditIncome(slot, name, amount, reason, kind, countIncome) {
+function CreditIncome(slot, name, amount, reason, kind, countIncome, batchHud = false) {
     const r = Rec(slot, name);
     const mult = MultFor(slot, kind);
     const total = Math.max(1, Math.round(amount * mult));
@@ -1741,9 +1775,9 @@ function CreditIncome(slot, name, amount, reason, kind, countIncome) {
     }
 
     // Batch simultaneous hits into the regular wallet tick.
-    if (kind === "rider") {
-        riderTopDirty = true;
-        return;
+    if (batchHud) {
+        combatTopDirty = true;
+        return total;
     }
     RefreshTop();
     RefreshWallet(slot);
@@ -1751,6 +1785,7 @@ function CreditIncome(slot, name, amount, reason, kind, countIncome) {
 
     Log(r.name + ": +" + total + (mult !== 1 ? (" [x" + mult + " от " + amount + "]") : "") +
         " (" + reason + "), баланс " + r.coins);
+    return total;
 }
 
 /* Bunker */
@@ -2183,12 +2218,7 @@ function FinishSpin(slot, s) {
     const color = CasinoColorName(n);
     const cls = (n === 0) ? "zero" : (red ? "red" : "black");
 
-    let payout = 0;
-    if (s.kind === "zero") {
-        if (n === 0) payout = s.bet * CFG.CASINO_ZERO_MULT;
-    } else if (n !== 0) {
-        if ((s.kind === "red") === red) payout = s.bet * CFG.CASINO_COLOR_MULT;
-    }
+    const payout = CasinoPayout(s.kind, n, s.bet);
 
     const r = WALLET.get(slot);
     if (r && payout > 0) CreditCoins(r, payout);
@@ -2264,7 +2294,8 @@ function SetBalance(pawn, amount) {
 
     const r = Rec(slot, NameOf(pawn));
     r.coins = Math.max(0, Math.round(amount));
-    r.riderCredit = 0;
+    r.shareUnits = 0;
+    RIDER_ACC.delete(slot);
     r.coinsShown = r.coins;
     r.pendingCoins = 0;
     r.coinGain = null;
@@ -2375,6 +2406,9 @@ function RefreshHealCard(hud, slot, pawn) {
     const healthText = quote ? quote.hp + " / " + quote.max + " HP" : "";
     const signature = [healPurchaseEnabled, available, buttonText, healthText, WALLET.get(slot)?.language].join("|");
     if (!PanelChanged(slot, "heal", signature)) return;
+    hud.SetHasClassForPlayer(slot, "fg_hp_card", "heal-disabled", !healPurchaseEnabled);
+    hud.SetHasClassForPlayer(slot, "store_buy_hp", "hidden", !healPurchaseEnabled);
+    hud.SetHasClassForPlayer(slot, "fg_hp_locked", "hidden", healPurchaseEnabled);
     const locked = !healPurchaseEnabled || !quote;
     hud.SetHasClassForPlayer(slot, "fg_heal_card", "heal-disabled", locked);
     hud.SetHasClassForPlayer(slot, "store_buy_heal", "hidden", locked);
@@ -2584,7 +2618,111 @@ for (const amount of ADMIN_COIN_AMOUNTS) {
     });
 }
 
-const STORE_TABS = ["shop", "weapon", "casino", "top", "contacts", "admin"];
+// Hold the controller and wallet shown in the picker, not just a reusable slot.
+const TRANSFERS = new Map();
+const TRANSFER_ROWS = 6;
+
+function TransferPlayer(pawn, sender) {
+    if (!EntValid(pawn)) return null;
+    const slot = SlotOf(pawn);
+    if (slot === null || slot === sender || !CurrentHudOwner(slot, pawn)) return null;
+    const controller = pawn.GetPlayerController();
+    if (![2, 3].includes(TeamOfSafe(pawn)) || controller.IsBot?.() || controller.IsFakeClient?.()) return null;
+    const wallet = WALLET.get(slot);
+    if (!wallet) return null;
+    return { slot, controller, wallet, name: NameOf(pawn) };
+}
+
+function TransferList(slot, page = 0) {
+    const players = AllPlayers().map(p => TransferPlayer(p, slot)).filter(Boolean).sort((a,b) => a.slot - b.slot);
+    const pages = Math.max(1, Math.ceil(players.length / TRANSFER_ROWS));
+    page = Math.max(0, Math.min(page, pages - 1));
+    const rows = players.slice(page * TRANSFER_ROWS, (page + 1) * TRANSFER_ROWS);
+    const state = { rows, page, pages, target: null, amount: 0, message: "" };
+    TRANSFERS.set(slot, state);
+    const hud = Hud(slot);
+    for (let i = 0; i < TRANSFER_ROWS; i++) {
+        const id = "transfer_player_" + i;
+        const row = rows[i];
+        hud.SetHasClassForPlayer(slot, id, "hidden", !row);
+        hud.SetDialogVariableStringForPlayer(slot, id + "_text", "value", row ? "#" + row.slot + "   " + row.name : "");
+    }
+    hud.SetDialogVariableStringForPlayer(slot, "transfer_page", "value", (page + 1) + " / " + pages);
+    TransferSummary(slot, state);
+}
+
+function TransferSummary(slot, state) {
+    const hud = Hud(slot);
+    if (!hud || !state) return;
+    for (let i = 0; i < state.rows.length; i++)
+        hud.SetHasClassForPlayer(slot, "transfer_player_" + i, "active", state.target === state.rows[i]);
+    const chosen = state.target;
+    hud.SetDialogVariableStringForPlayer(slot, "transfer_target", "value", chosen
+        ? "#" + chosen.slot + "   " + chosen.name : MenuText(slot, state.rows.length ? "Выберите игрока" : "Нет доступных игроков"));
+    hud.SetDialogVariableStringForPlayer(slot, "transfer_amount", "value", String(state.amount));
+    LocalizedText(hud, slot, "transfer_status", "value", state.message);
+    hud.SetHasClassForPlayer(slot, "transfer_send", "inactive", !chosen || !state.amount);
+}
+
+function TransferClick(slot, pawn, id) {
+    const state = TRANSFERS.get(slot);
+    if (!state || StoreTab(slot) !== "transfer") return;
+    if (id === "transfer_refresh") return TransferList(slot, state.page);
+    if (id === "transfer_prev" || id === "transfer_next") {
+        const page = state.page + (id === "transfer_next" ? 1 : -1);
+        if (page >= 0 && page < state.pages) TransferList(slot, page);
+        return;
+    }
+    state.message = "";
+    if (/^transfer_player_[0-5]$/.test(id)) {
+        state.target = state.rows[Number(id.slice(-1))] || null;
+    } else if (/^transfer_digit_[0-9]$/.test(id)) {
+        if (state.amount < 10000000) state.amount = state.amount * 10 + Number(id.slice(-1));
+    } else if (id === "transfer_clear") state.amount = 0;
+    else if (id === "transfer_back") state.amount = Math.floor(state.amount / 10);
+    else if (id === "transfer_send") {
+        const sender = WALLET.get(slot);
+        const target = state.target;
+        const amount = state.amount;
+        const current = target && TransferPlayer(PawnOf(target.slot), slot);
+        if (!sender || !CurrentHudOwner(slot, pawn) || SlotOf(pawn) !== slot) return;
+        if (!target) state.message = "Выберите игрока";
+        else if (!current || current.controller !== target.controller || current.wallet !== target.wallet ||
+            current.name !== target.name || current.wallet === sender) {
+            state.target = null;
+            state.message = "Обновите список игроков";
+        } else if (!Number.isSafeInteger(amount) || amount <= 0) state.message = "Введите сумму";
+        else if (sender.coins < amount || !Number.isSafeInteger(sender.coins)) state.message = "Недостаточно монет";
+        else if (!Number.isSafeInteger(current.wallet.coins + amount)) state.message = "Перевод недоступен";
+        else {
+            // Commit both balances before any HUD calls. Gifts do not count as earned income.
+            sender.coins -= amount;
+            CreditCoins(current.wallet, amount);
+            state.target = null;
+            state.amount = 0;
+            state.message = "Отправлено монет: " + amount + "  →  " + current.name;
+            TransferSummary(slot, state);
+            RefreshWallet(slot);
+            RefreshWallet(current.slot);
+            RefreshStore(slot, pawn);
+            if (STORE_OPEN.has(current.slot)) RefreshStore(current.slot);
+            Tell(current.slot, "Получено монет: " + amount + "  ·  " + NameOf(pawn));
+            PlayPurchaseSound(slot);
+            RefreshTop();
+            return;
+        }
+    } else return;
+    TransferSummary(slot, state);
+}
+
+function CasinoPayout(kind, n, bet) {
+    if (n === 0) return kind === "zero" ? bet * CFG.CASINO_ZERO_MULT : 0;
+    if (kind === "even" || kind === "odd") return (n % 2 === 0) === (kind === "even") ? bet * 2 : 0;
+    if (kind === "red" || kind === "black") return IsRed(n) === (kind === "red") ? bet * CFG.CASINO_COLOR_MULT : 0;
+    return 0;
+}
+
+const STORE_TABS = ["shop", "weapon", "casino", "transfer", "top", "contacts", "admin"];
 
 function StoreTab(slot, tab = STORE_TAB.get(slot)) {
     if (tab === "admin" && !ADMIN_MENU_SESSIONS.has(slot)) return "shop";
@@ -2598,6 +2736,7 @@ function SetStoreTab(slot, tab) {
 
 
     STORE_TAB.set(slot, t);
+    TRANSFERS.delete(slot);
 
     const e = Hud(slot);
     if (!e) return;
@@ -2613,6 +2752,7 @@ function SetStoreTab(slot, tab) {
     if (t === "admin") RefreshAdminPicker(slot, adminSession);
     if (t === "weapon") RefreshWeapon(slot);
     if (t === "casino") ReelIdle(slot);
+    if (t === "transfer") TransferList(slot);
 
     Log("слот " + slot + ": вкладка " + t);
 }
@@ -2720,6 +2860,7 @@ function PopulateStore(e, slot, pawn) {
 }
 
 function CloseStore(slot) {
+    TRANSFERS.delete(slot);
     pendingStore.delete(slot);
     if (slot === null || slot === undefined) return;
     if (!STORE_OPEN.has(slot)) return;
@@ -2829,6 +2970,7 @@ function OnStoreClick(ev) {
             record.language = id.slice("store_lang_".length);
             MENU_LANGUAGE_SENT.delete(slot);
             ApplyMenuLanguage(Hud(slot), slot);
+            TransferSummary(slot, TRANSFERS.get(slot));
             for (const entry of (MENU_DYNAMIC_TEXT.get(slot) || new Map()).values()) {
                 const target = entry.panel.startsWith("fg_w_") ? PlayerHud(slot) : Hud(slot);
                 if (target) LocalizedText(target, slot, entry.panel, entry.variable, entry.value);
@@ -2855,6 +2997,7 @@ function OnStoreClick(ev) {
             || id === "store_close"
             || id.indexOf("store_tab_") === 0
             || id.indexOf("store_sub_") === 0
+            || (id.startsWith("transfer_") && id !== "transfer_send")
             || /^admin_(picker_toggle|prev|next|everyone|player_[0-5])$/.test(id)
             || id.indexOf("casino_bet_") === 0;
 
@@ -2898,8 +3041,7 @@ function OnStoreClick(ev) {
         }
 
         if (id === "store_buy_hp") {
-            if (EntValid(pawn)) BuyHp(pawn);
-            FlashPanel(slot, "store_buy_hp", "bought", 0.22);
+            if (EntValid(pawn) && BuyHp(pawn)) FlashPanel(slot, "store_buy_hp", "bought", 0.22);
             RefreshStore(slot);
             return;
         }
@@ -2994,6 +3136,8 @@ function OnStoreClick(ev) {
 
         if (id === "store_tab_shop") { SetStoreTab(slot, "shop"); return; }
         if (id === "store_tab_casino") { SetStoreTab(slot, "casino"); return; }
+        if (id === "store_tab_transfer") { SetStoreTab(slot, "transfer"); return; }
+        if (id.startsWith("transfer_")) { TransferClick(slot, pawn, id); return; }
         if (id === "store_tab_top") { SetStoreTab(slot, "top"); return; }
         if (id === "store_tab_contacts") { SetStoreTab(slot, "contacts"); return; }
         if (id === "store_tab_weapon") { SetStoreTab(slot, "weapon"); TurretCommand(pawn, 1, "turret_panel"); return; }
@@ -3001,8 +3145,8 @@ function OnStoreClick(ev) {
         if (id === "casino_bet_plus") { ShiftBet(slot, 1); return; }
         if (id === "casino_bet_minus") { ShiftBet(slot, -1); return; }
 
-        if (id === "casino_red" || id === "casino_black" || id === "casino_zero") {
-            const kind = (id === "casino_red") ? "red" : ((id === "casino_black") ? "black" : "zero");
+        if (/^casino_(red|black|zero|even|odd)$/.test(id)) {
+            const kind = id.slice("casino_".length);
             CasinoPlay(slot, pawn, kind);
             FlashPanel(slot, id, "bought", 0.22);
             RefreshStore(slot);
@@ -3187,13 +3331,13 @@ Instance.OnScriptInput("coin_01", function (ev) {
 for (const [input, reward] of [["rl_shot_down", 60], ["rl_turret_down", 10]]) {
     Instance.OnScriptInput(input, ev => {
         const player = ev?.activator;
-        if (IsCT(player)) GiveCoins(player, reward, "сбил ракету ракетницы", "coins");
+        if (IsCT(player)) PayInterception(player, ev.caller, reward, "сбил ракету ракетницы");
     });
 }
 
 Instance.OnScriptInput("rocket_kill", function (ev) {
     try {
-        GiveCoins(ev ? ev.activator : null, CFG.ROCKET_KILL_REWARD, "сбил ракету", "coins");
+        if (IsCT(ev?.activator)) PayInterception(ev.activator, ev.caller, CFG.ROCKET_KILL_REWARD, "сбил ракету");
     } catch (err) { Log("rocket_kill: " + err); }
 });
 
@@ -3276,7 +3420,7 @@ Instance.OnPlayerDisconnect(({ playerSlot: slot }) => {
     ClearShipShop(slot);
     ClearPanels(slot);
     // Discard pending payouts, permissions and per-client UI state before slot reuse.
-    for (const cache of [WALLET, DAMAGE_ACC, SQUID_ACC, PILOT_ROCKET_ACC, SPIN, CASINO_BET, ADMIN_MENU_SESSIONS,
+    for (const cache of [WALLET, DAMAGE_ACC, SQUID_ACC, PILOT_ROCKET_ACC, RIDER_ACC, SPIN, CASINO_BET, ADMIN_MENU_SESSIONS,
         MENU_LANGUAGE_SENT, MENU_DYNAMIC_TEXT, BUFF_ON, STORE_OPEN, STORE_TAB, STORE_SUB,
         SENT_STORE, SENT, SHOWN, walletResyncAt, lastComboAt, hudErrorAt, MSG_UNTIL, ACT_LOCK, LAST_CLICK, COMBO_PREV]) {
         cache.delete(slot);
@@ -3288,6 +3432,7 @@ Instance.OnPlayerDisconnect(({ playerSlot: slot }) => {
 });
 
 Instance.OnRoundStart(function () {
+    TRANSFERS.clear();
     retryLayoutAt.clear();
     SHOWN.clear();
     walletResyncAt.clear();
@@ -4211,7 +4356,71 @@ function BuyMult(p, kind) {
 
 const SQUID_ACC = new Map();
 const PILOT_ROCKET_ACC = new Map();
+const RIDER_ACC = new Map();
 const DAMAGE_ACC = new Map();  // Accumulated zombie damage by player slot
+
+// Use integer units for tenths of a percent and mixed-owner damage batches.
+const SHARE_SCALE = 1000 * CFG.DAMAGE_PER_REWARD;
+const SQUID_SHARE = Math.round(SHARE_SCALE * CFG.SQUID_CREATOR_PERCENT / 100);
+const ROCKET_SHARE = Math.round(SHARE_SCALE * CFG.ROCKET_CREATOR_PERCENT / 100);
+function CreditCreator(controller, units) {
+    if (!(units > 0) || !EntValid(controller) || controller.IsConnected?.() === false) return;
+    const slot = controller.GetPlayerSlot?.();
+    if (slot == null || slot < 0 || (hudConnections.has(slot) && hudConnections.get(slot) !== controller)) return;
+    const pawn = controller.GetPlayerPawn?.();
+    const team = controller.GetTeamNumber?.() ?? TeamOfSafe(pawn);
+    if (team !== 2) return;
+    const wallet = WALLET.get(slot) || Rec(slot, controller.GetPlayerName?.());
+    wallet.shareUnits += units;
+    const coins = Math.floor(wallet.shareUnits / SHARE_SCALE);
+    if (!coins) return;
+    wallet.shareUnits -= coins * SHARE_SCALE;
+    // Already scaled by the CT's perks. Do not inflate late-join income or refresh per hit.
+    CreditCoins(wallet, coins);
+    combatTopDirty = true;
+}
+
+function PayInterception(player, creator, reward, reason) {
+    const paid = GiveCoins(player, reward, reason, "coins", true, true);
+    CreditCreator(creator, paid * ROCKET_SHARE);
+}
+
+// Keep the CT's original thresholds. Only the unfinished part of a batch needs
+// attribution. A hit crossing multiple thresholds can settle them in one pass.
+function EntityDamageIncome(ev, amount, pool, threshold, reward, reason) {
+    const player = ev?.activator;
+    if (!IsCT(player)) return;
+    const slot = SlotOf(player);
+    if (slot === null) return;
+    const rider = pool === RIDER_ACC;
+    if (rider) amount *= CFG.SQUID_REWARD * MultFor(slot, "damage");
+    let batch = pool.get(slot);
+    if (!batch) {
+        batch = { pending: 0, owners: new Map() };
+        pool.set(slot, batch);
+    }
+    const creator = ev.caller;
+    const total = batch.pending + amount;
+    const steps = Math.floor(total / threshold);
+    batch.pending = total % threshold;
+    if (!steps) {
+        if (creator) batch.owners.set(creator, (batch.owners.get(creator) || 0) + amount);
+        return;
+    }
+    const paid = GiveCoins(player, steps * reward, reason, rider ? "rider" : "damage", true, true);
+    const units = paid * (pool === PILOT_ROCKET_ACC ? ROCKET_SHARE : SQUID_SHARE);
+    const consumed = steps * threshold;
+    let previous = 0, assigned = 0;
+    for (const [owner, weight] of batch.owners) {
+        previous += weight;
+        const cumulative = Math.round(units * previous / consumed);
+        CreditCreator(owner, cumulative - assigned);
+        assigned = cumulative;
+    }
+    batch.owners.clear();
+    CreditCreator(creator, units - assigned);
+    if (creator && batch.pending) batch.owners.set(creator, batch.pending);
+}
 
 // Grant coins for every CFG.DAMAGE_PER_REWARD points of zombie damage.
 // Accumulate zombie and Bullsquid damage and pay each DAMAGE_PER_REWARD points.
@@ -4229,8 +4438,7 @@ function AddDamageIncome(attacker, amount, reason, pool = DAMAGE_ACC, threshold 
 
 for (let damage = 1; damage <= 100; damage++) {
     Instance.OnScriptInput("turret_pilot_damage_" + damage, ev => {
-        if (IsCT(ev?.activator)) AddDamageIncome(ev.activator, damage, "rocket interception",
-            PILOT_ROCKET_ACC, 10, CFG.PILOT_ROCKET_REWARD);
+        EntityDamageIncome(ev, damage, PILOT_ROCKET_ACC, 10, CFG.PILOT_ROCKET_REWARD, "rocket interception");
     });
 }
 
@@ -4315,16 +4523,7 @@ Instance.OnPlayerDamage(function (ev) {
 // and award each whole coin without waiting for a full 150 HP batch.
 for (let damage = 1; damage <= 100; damage++) {
     Instance.OnScriptInput("rider_damage_" + damage, ev => {
-        const pawn = ev?.activator;
-        if (!IsCT(pawn)) return;
-        const slot = SlotOf(pawn);
-        if (slot === null) return;
-        const r = Rec(slot, NameOf(pawn));
-        r.riderCredit += damage * CFG.SQUID_REWARD * MultFor(slot, "damage");
-        const coins = Math.floor(r.riderCredit / CFG.DAMAGE_PER_REWARD);
-        if (!coins) return;
-        r.riderCredit -= coins * CFG.DAMAGE_PER_REWARD;
-        CreditIncome(slot, r.name, coins, "player Bullsquid", "rider");
+        EntityDamageIncome(ev, damage, RIDER_ACC, CFG.DAMAGE_PER_REWARD, 1, "player Bullsquid");
     });
 }
 
@@ -4333,7 +4532,7 @@ for (let damage = 1; damage <= 100; damage++) {
     for (let dmg = 10; dmg <= 400; dmg += 10) {
         (function (amount) {
             Instance.OnScriptInput("squid_damage_" + amount, function (ev) {
-                try { AddDamageIncome(ev ? ev.activator : null, amount, "урон по bullsquid", SQUID_ACC, CFG.DAMAGE_PER_REWARD, CFG.SQUID_REWARD); }
+                try { EntityDamageIncome(ev, amount, SQUID_ACC, CFG.DAMAGE_PER_REWARD, CFG.SQUID_REWARD, "урон по bullsquid"); }
                 catch (err) { Log("squid_damage: " + err); }
             });
         })(dmg);

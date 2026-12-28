@@ -795,6 +795,10 @@ function RocketStart(pawn) {
         ).length;
         const hp = Math.max(1, ct * CFG.HP_PER_CT);
         const phys = flight.phys;
+        try {
+            Instance.EntFireAtName({ name: CFG.TURRET_SCRIPT, input: "RunScriptInput",
+                value: "RegisterRewardOwner", activator: phys, caller: flight.controller });
+        } catch (err) { Log("RegisterRewardOwner: " + err); }
         try { phys.SetMaxHealth(hp); } catch (err) { /* FireInput fallback */ }
         try { phys.SetHealth(hp); } catch (err) { /* FireInput fallback */ }
         FireEnt(phys, "SetHealth", hp);
@@ -974,7 +978,7 @@ function TickFlight(f, now) {
     if (f.pilotHit || (f.phys && (f.physBroken || !EntValid(f.phys)))) {
         ExplodeFlight(f, f.rocket.GetAbsOrigin());
         StopFlight(f, "физбокс ракеты разрушен");
-        if (f.physAttacker !== f.rider) RewardKill(f.physAttacker);
+        if (f.physAttacker !== f.rider) RewardKill(f.physAttacker, f.controller);
         return true;
     }
 
@@ -1270,7 +1274,7 @@ function ShopEnt() {
     return null;
 }
 
-function RewardKill(attacker) {
+function RewardKill(attacker, creator) {
     if (!EntValid(attacker)) return;
 
     let cls = "";
@@ -1289,6 +1293,7 @@ function RewardKill(attacker) {
             input: "RunScriptInput",
             value: "rocket_kill",
             activator: attacker,
+            caller: EntValid(creator) ? creator : undefined,
         });
         Log("награда за сбитие ракеты: " + CFG.KILL_REWARD + " монет");
     } catch (err) { Log("rocket_kill: " + err); }

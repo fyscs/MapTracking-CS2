@@ -609,6 +609,7 @@ function LaunchRocket(rec, pawn) {
             target: script,
             input: "RunScriptInput",
             value: "rl_launch_" + code,
+            caller: pawn.GetPlayerController?.(),
             activator: model,  // Pass the projectile model as activator.
         });
     } catch (err2) { RemoveSpawned(spawned); Log("rl_launch: " + err2); return null; }

@@ -55,7 +55,6 @@ const CFG = {
     DEADLINE_MULT: 1.8,  // Extra travel time before forced detonation
 
     KILL_REWARD: 100,
-    SHOT_DOWN_REWARD: 5,
 
     REMOVE_RIG: 0.5,  // Model, train and node cleanup delay
     REMOVE_FX: 3.0,   // Effects and relay cleanup delay
@@ -161,9 +160,9 @@ function FireAt(target, input, value) {
     } catch (err) { Log("fire " + input + ": " + err); }
 }
 
-function FireAtName(name, input, value, activator) {
+function FireAtName(name, input, value, activator, caller) {
     try {
-        Instance.EntFireAtName({ name: name, input: input, value: value, activator: activator });
+        Instance.EntFireAtName({ name, input, value, activator, caller });
     } catch (err) { Log("fireAtName " + name + ": " + err); }
 }
 
@@ -229,7 +228,7 @@ function PickTarget(pos) {
 
 /* Launch */
 
-function SpawnRocket(model, code) {
+function SpawnRocket(model, code, creator) {
     const pos = Origin(model);
     if (!pos) { KillRig(model); return; }
 
@@ -276,6 +275,7 @@ function SpawnRocket(model, code) {
     }
 
     const rocket = {
+        creator,
         model: model,
         phys: phys,
         train: train,
@@ -403,9 +403,9 @@ function ExplodeRocket(rocket, reason, player, byTurret = false) {
     // Compensate the owner when the projectile is intercepted.
     if (reason === "сбита") {
         if (EntValid(player) && TeamOf(player) === TEAM_CT) {
-            FireAtName("fg_shop", "RunScriptInput", byTurret ? "rl_turret_down" : "rl_shot_down", player);
+            FireAtName("fg_shop", "RunScriptInput", byTurret ? "rl_turret_down" : "rl_shot_down", player,
+                EntValid(rocket.creator) ? rocket.creator : undefined);
         }
-        FireAtName(CFG.LAUNCHER_SCRIPT, "RunScriptInput", "launcher_earn_" + CFG.SHOT_DOWN_REWARD, rocket.model);
     }
 
     // Move template effects from the launch point to the projectile
@@ -667,7 +667,7 @@ for (let d = 0; d <= 3; d++) {
                             KillRig(model);
                             return;
                         }
-                        SpawnRocket(model, code);
+                        SpawnRocket(model, code, ev.caller);
                     } catch (err) { Log("rl_launch: " + err); }
                 });
             })(("" + d) + s + h);
