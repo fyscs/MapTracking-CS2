@@ -37,7 +37,7 @@ const ACC=10000/U, GROUND_DECAY=.8;
 /** @typedef {{x:number,y:number,z:number}} Vec */
 /** @typedef {{p:CSPlayerPawn,slot:number,m:ReturnType<typeof motion>,start:number|null,
  * controller:Controller|undefined,waitJump:boolean,waitDuck:boolean,useHeld:boolean,pickupPending:boolean,finish:number|null,ready:boolean,split:string,splitUntil:number,passed:Set<string>,
- * syncSpeech?:boolean,speechRetry?:number,recallAt?:number,caption?:string,result?:{ms:number,previous:number,best:number,until:number,medal:string},velocitySample?:Vec,now:number,nextHud:number,openingAt?:number,hudSync?:number,hudRetry?:number,displayedSpeed?:number,drawnSplit?:string,speedMeter?:{start:number,next:number,path:number,mean:number,still:boolean,value:number},travel?:{at:Vec,t:number,xy:number,z:number,value:number,low:boolean,air:boolean},lap:ReturnType<typeof lapState>,fx:ReturnType<typeof feedback>}} Runner */
+ * syncSpeech?:boolean,speechRetry?:number,recallAt?:number,caption?:string,result?:{ms:number,previous:number,best:number,until:number,medal:string},velocitySample?:Vec,now:number,nextHud:number,openingAt?:number,stanceNow?:boolean,hudSync?:number,hudRetry?:number,displayedSpeed?:number,clockSample?:number,paintedResult?:object,drawnSplit?:string,speedMeter?:{start:number,next:number,path:number,mean:number,still:boolean,value:number},travel?:{at:Vec,t:number,xy:number,z:number,value:number,low:boolean,air:boolean},lap:ReturnType<typeof lapState>,fx:ReturnType<typeof feedback>}} Runner */
 /** @type {Map<number,Runner>} */
 const runners = new Map();
 /** @type {Map<number,Map<string,number>>} */
@@ -146,7 +146,7 @@ function boardTime(ms){
 }
 // A frame is one QueueAfterThinks callback, never a wall-clock cache.
 // Lazy spatial buckets include live pawns before their runner has stepped.
-/** @typedef {{p:CSPlayerPawn,at:Vec,key:number,index:number,pose?:boolean}} Body */
+/** @typedef {{p:CSPlayerPawn,at:Vec,key:number,index:number,pose?:boolean,changing?:boolean,foot?:ReturnType<CSPlayerPawn["GetGroundEntity"]>,sampled?:boolean,selection?:number}} Body */
 /** @type {Map<CSPlayerPawn,Body>} */
 const bodies=new Map();
 /** @type {Map<number,Body[]>} */
@@ -206,6 +206,32 @@ function bodyAt(p){
     return at;
 }
 /** @param {CSPlayerPawn} p */
+function changingHull(p){
+    const b=framePlayers && bodies.get(p);
+    if(!b)return p.IsDucking();
+    return b.changing ?? (b.changing=p.IsDucking());
+}
+/** @param {CSPlayerPawn} p */
+function motionFoot(p){
+    const b=framePlayers && bodies.get(p);
+    if(!b)return p.GetGroundEntity();
+    if(!b.sampled){b.foot=p.GetGroundEntity();b.sampled=true;}
+    return b.foot;
+}
+/** @param {Body} b */
+function invalidateStep(b){
+    if(b.selection!==undefined && b.selection>=0 && framePawns[b.selection]===b.p)
+        framePawns[b.selection]=undefined;
+    b.pose=b.changing=b.foot=undefined;b.sampled=false;b.selection=-1;
+}
+// The engine may process landing/death callbacks from a write. Do not lend
+// ground or stance samples to the next operation across that boundary.
+function velocityMove(p,args){
+    const b=framePlayers && bodies.get(p);
+    if(b)invalidateStep(b);
+    p.Move(args);
+}
+/** @param {CSPlayerPawn} p */
 function crouched(p){
     if(!framePlayers)return p.IsDucked();
     const body=bodies.get(p);
@@ -219,7 +245,7 @@ function relocated(p,destination){
     if(!framePlayers)return;
     const prior=bodies.get(p);
     // Keep the cell entry for in-cell moves. A deferred move still reserves both locations.
-    if(prior)prior.pose=undefined;
+    if(prior)invalidateStep(prior);
     const at=p.GetAbsOrigin(),key=bodyKey(at.x,at.y);
     const live=indexed && p.IsValid() && p.IsAlive();
     if(prior && prior.key===key && (!indexed || (live && prior.index>=0))){
@@ -250,6 +276,7 @@ function clearFrame(){
         const b=spareBodies[i];
         // This storage is no longer a live Body. Do not retain any engine handles.
         b.p=b.at=/** @type {any} */(undefined);
+        b.foot=undefined;b.sampled=false;b.selection=-1;b.changing=undefined;
     }
     if(spareCells.length>128)spareCells.length=128;
     if(spareBodies.length>128)spareBodies.length=128;
@@ -282,9 +309,9 @@ function ensureIndex(){
         const controlled=c.IsControllingBot();
         const p=controlled?c.GetControlledBotPawn():c.GetPlayerPawn();
         if(!p || !p.IsValid() || !p.IsAlive())continue;
-        if(!controlled && framePlayers===list)framePawns[i]=p;
-        const at=bodyAt(p);
-        insertBody(bodies.get(p) ?? {p,at,key:bodyKey(at.x,at.y),index:-1});
+        const at=bodyAt(p),row=bodies.get(p);
+        if(!controlled && framePlayers===list && row){framePawns[i]=p;row.selection=i;}
+        insertBody(row ?? {p,at,key:bodyKey(at.x,at.y),index:-1});
     }
     for(const target of reservations)if(target.p.IsValid() && target.p.IsAlive())insertBody(target);
     indexed=true;
@@ -620,6 +647,15 @@ function wallVelocity(age,climb) {
 }
 /** @typedef {{n:Vec,since:number,speed:number,climb:boolean,track?:Vec,liftStep?:number}} WallContact */
 const SIDE_MEMORY=.200,SIDE_TAP=.220;
+let preRunTime=-1,preRunRate=0;
+/** @param {number} t */
+function preRunFriction(t){
+    if(preRunTime!==t){
+        preRunTime=t;
+        preRunRate=readSetting("sv_friction") ?? 0;
+    }
+    return preRunRate;
+}
 function motion() {
     return { wall:/** @type {WallContact|null} */(null),
         spent:/** @type {{n:Vec,pos:Vec,front:boolean,away:boolean,pending:boolean,facetLook?:XY}|null} */(null),
@@ -629,7 +665,7 @@ function motion() {
         floorGrip:/** @type {{pos:Vec,n:Vec}|null} */(null),
         kick:-100,regrab:0,slideDir:{x:0,y:0,z:0},slideSpeed:0,paidFrom:/** @type {Vec|null} */(null),jetAdd:0,slideAt:-100,slideLift:-100,slideEnd:-100,slideTarget:0,slideExtra:0,slidePeak:0,edgeUntil:-100,lipSpeed:0,lipCheck:false,dropUntil:-100,airCredit:0,paidFloor:false,coast:/** @type {Vec|null} */(null),
         entry:/** @type {{at:number,pos:Vec,dir:Vec,speed:number}|null} */(null),
-        yaw:NaN,straightW:false,landRun:false,paidRun:-1,rawRun:-1,cruise:0,turning:false,reverse:false,axis:0,axisAt:-100,brakeDir:{x:0,y:0,z:0},keys:{x:0,y:0,z:0},
+        yaw:NaN,straightW:false,landRun:false,paidRun:-1,rawRun:-1,cruise:0,preRunSent:0,preRunCount:0,preRunDt:0,preRunF:0,preRunRest:-1,preRunCap:-1,turning:false,reverse:false,axis:0,axisAt:-100,brakeDir:{x:0,y:0,z:0},keys:{x:0,y:0,z:0},
         bank:0,protect:-100,slowSince:-1,landUntil:-100,keepUntil:-100,wallUntil:-100,wallStored:0,
         airAt:-1,peak:0,duckAt:-100,preZ:0,early:-1,landSize:0,lastTap:-100,quality:0,
         crawlAt:-100,crawlSpeed:0,crawlDir:{x:0,y:0},
@@ -700,12 +736,62 @@ function resetAll() {
     bursts.clear();
     for (const slot of runners.keys()) drop(slot);
 }
-/** @param {number} seconds */
-function clock(seconds) {
-    const ms = clamp(Math.round(seconds*1000),0,59999999);
-    return floorValue(ms/60000)+":"+String(floorValue(ms/1000)%60).padStart(2,"0")+":"+String(ms%1000).padStart(3,"0");
+// The clock still rounds on the publication tick. Do not build a clock
+// string, parse it again or revisit digits to the left of the last change.
+const timerGlyphs=["G0","G1","G2","G3","G4","G5","G6","G7","G8","G9"];
+function paintClock(s,seconds,set,full){
+    const ms=clamp(Math.round(seconds*1000),0,59999999);
+    const prev=full ? undefined : s.clockSample;
+    if(ms===prev)return;
+    const g=timerGlyphs;
+    set("Clock9",g[ms%10]);
+    if(prev===undefined || floorValue(ms/10)!==floorValue(prev/10)){
+        set("Clock8",g[floorValue(ms/10)%10]);
+        if(prev===undefined || floorValue(ms/100)!==floorValue(prev/100)){
+            set("Clock7",g[floorValue(ms/100)%10]);
+            const sec=floorValue(ms/1000);
+            if(prev===undefined || sec!==floorValue(prev/1000)){
+                if(prev===undefined)set("Clock6","Gcolon");
+                set("Clock5",g[sec%10]);set("Clock4",g[floorValue(sec/10)%6]);
+                const min=floorValue(sec/60);
+                if(prev===undefined || min!==floorValue(prev/60000)){
+                    if(prev===undefined)set("Clock3","Gcolon");
+                    set("Clock2",g[min%10]);
+                    set("Clock1",min>=10?g[floorValue(min/10)%10]:undefined);
+                    set("Clock0",min>=100?g[floorValue(min/100)]:undefined);
+                }
+            }
+        }
+    }
+    s.clockSample=ms;
 }
-const HUD_HZ=12;
+
+// The meter still samples actual XY at 32 Hz. Throttle only publication.
+// Three independent limits prevent expired retries blocking initial drawings.
+const HUD_HZ=6;
+let paintAt=-1,firstLeft=0,retryLeft=0,ordinaryLeft=0;
+/** @param {Runner} s @param {number} t @param {boolean} opening */
+function publishTurn(s,t,opening){
+    if(t!==paintAt){
+        const dt=t-paintAt;
+        paintAt=t;
+        firstLeft=6;retryLeft=2;
+        ordinaryLeft=dt>.035 && dt<.17 ? Math.min(64,Math.ceil(dt*384)+2) : 14;
+    }
+    // First cover, return, final score and changes of state must be immediate.
+    const first=s.hudSync===undefined;
+    const urgent=s.nextHud===0 && (s.lap.locked || t<s.lap.until || s.finish!==null);
+    if(first || opening){
+        if(!urgent && firstLeft<1)return -1;
+        if(!urgent)firstLeft--;
+        return first ? 1 : 0;
+    }
+    if(t>=s.hudSync && retryLeft>0){retryLeft--;return 1;}
+    if(!s.nextHud)return 0;
+    if(t+1e-7<s.nextHud || ordinaryLeft<1)return -1;
+    ordinaryLeft--;
+    return 0;
+}
 /** @type {Record<string,string>} */
 const signs = {":":"colon", ".":"dot", "-":"minus", "+":"plus"};
 // Display only. Sum each XY step (including bends), never feed filtered
@@ -781,12 +867,26 @@ function paintRunner(s,t,v,terrain) {
     if(!hud)return;
     // The entity can stay valid while the client rebuilds its Panorama tree.
     // Replay only current values. Keep old overrides so removed digits still clear.
-    const replay=s.hudSync===undefined || t>=s.hudSync;
-    if(!replay && t+1e-7<s.nextHud)return;
+    // A slide may start on every client at once. Paint the pose now
+    // without forcing a new clock and speed snapshot on the same tick.
+    if(s.stanceNow){
+        s.stanceNow=false;
+        if(s.m.sliding && s.nextHud>0 && s.hudSync!==undefined){
+            const old=displays.get(s.slot);
+            if(old?.has("VhRun") && !old.has("Stance")){
+                hud.SetHasClassForPlayer(s.slot,"Stance","Low",true);
+                old.set("Stance","Low");
+            }
+        }
+    }
+    if(t+1e-7<s.nextHud && s.hudSync!==undefined && t<s.hudSync)return;
+    const turn=publishTurn(s,t,false);
+    if(turn<0)return;
+    const replay=turn===1;
     const slot=s.slot;
     const layout=hud;
     const old=displays.get(slot) ?? new Map();
-    displays.set(slot,old);
+    if(!old.size)displays.set(slot,old);
     // Only one active class per panel. Revert superseded overrides, including blank digits.
     /** @param {string} id @param {string|undefined} c */
     function set(id,c) {
@@ -816,8 +916,7 @@ function paintRunner(s,t,v,terrain) {
         readout("Aim",6,digits);
         s.displayedSpeed=value;
     }
-    // Phase by slot, never queue missed frames. nextHud=0 and layout
-    // resync still publish immediately, including a team permission change.
+    // Slot phases survive a stall. Draw current values only.
     const phase=(slot*37%64)/64;
     s.nextHud=(floorValue((t+1e-7)*HUD_HZ-phase)+1+phase)/HUD_HZ;
     if(replay)s.syncSpeech=true;
@@ -826,7 +925,7 @@ function paintRunner(s,t,v,terrain) {
     set("Summary",show ? "Open" : undefined);
     // Hide the duplicate frozen time, not the live clock on the following lap.
     set("ClockSlot",show && s.finish!==null ? "Settled" : undefined);
-    if(show && result){
+    if(show && result && (s.paintedResult!==result || !old.has("LapTime11") || replay)){
         const lap=boardTime(result.ms),diff=result.ms-result.previous;
         const pb=!result.previous || diff<0;
         const magnitude=absValue(diff);
@@ -838,26 +937,25 @@ function paintRunner(s,t,v,terrain) {
         set("LapCaption",pb ? "Record" : "Held");
         readout("BestTime",12,pb ? "" : boardTime(result.best));
     }
+    s.paintedResult=show?result:undefined;
     if(result && t>=result.until)s.result=undefined;
     set("Notice",show && result?.medal ? result.medal : undefined);
-    readout("Clock",10,clock(s.start===null ? 0 : s.finish===null ? t-s.start : elapsedMs(s.finish-s.start)/1000));
+    const repaint=replay || !old.has("Clock9");
+    paintClock(s,s.start===null ? 0 : s.finish===null ? t-s.start : elapsedMs(s.finish-s.start)/1000,set,repaint);
     if(replay || s.drawnSplit!==s.split || (s.split && !old.has("Split9"))){
         readout("Split",10,s.split);
         s.drawnSplit=s.split;
     }
-    set("Stance",s.m.sliding || s.m.duck || crouched(s.p) || s.p.IsDucking() ? "Low" : undefined);
+    set("Stance",s.m.sliding || s.m.duck || low || changingHull(s.p) ? "Low" : undefined);
     set("Aim",t<s.m.feedback ? (s.m.perfect ? "Perfect" : "Hop") : undefined);
     set("Split",s.split[0]==="-" ? "Ahead" : undefined);
     set("SplitFade",t<s.splitUntil ? "Show" : undefined);
     set("Blackout",t<s.lap.until ? (s.lap.quick ? "Quick" : s.lap.fatal ? "InstantFall" : "Fall") : undefined);
     if(replay){
-        // Stagger first retries across ~0.5 s, then spread a 64-slot server
-        // across the four-second cycle. Never restart a recovery animation.
-        const phase=(slot*37%64)/64;
         if(s.hudSync===undefined)s.hudSync=t+.35+.5*phase;
         else{
-            const next=4*(floorValue(t/4-phase)+1+phase);
-            s.hudSync=next<t+.30 ? next+4 : next;
+            const due=4*(Math.floor(t/4-phase)+1+phase);
+            s.hudSync=due<t+.30 ? due+4 : due;
         }
     }
     s.hudRetry=0;
@@ -880,6 +978,7 @@ function sameWallPlane(hit,band,d,z){
 }
 /** @param {CSPlayerPawn} p @param {Vec} pos @param {XY} d */
 function surface(p,pos,d,retain=false,lip=false,side=false) {
+    if(!retain && d.x*d.x+d.y*d.y<=1.00001 && geoLive() && geoInside(geoAir,pos))return null;
     const hit=Instance.TraceBox({start:pos,end:offset(pos,d,14),mins:{x:-15,y:-15,z:8},
         maxs:{x:15,y:15,z:60},ignoreEntity:p,ignorePlayers:true});
     if (!hit.didHit || hit.startedInSolid || Math.abs(hit.normal.z)>0.7) return null;
@@ -1067,7 +1166,7 @@ function vaultStride(p,prev,pos,raw,dir,speed,h,landing,queue=false){
             // A supported stride leaving a level rim must continue on the
             // verified descending plane, not across an unsupported chord.
             if(queue && start===end && ground.normal.z<.9999 && ground.end.z<pos.z-.05 &&
-               p.GetGroundEntity())return null;
+               motionFoot(p))return null;
         }
     }
     return end;
@@ -1257,7 +1356,7 @@ function approachingVault(s,pos,raw,d,t,dt,grounded,side){
     const descending=!grounded && raw.z< -40 && !atRim;
     let bank=pos;
     if(descending){
-        if(raw.z< -260 || actual<120 || p.IsDucked() || p.IsDucking())return null;
+        if(raw.z< -260 || actual<120 || crouched(p) || changingHull(p))return null;
         const down=Instance.TraceLine({start:offset(pos,path,0,1),end:offset(pos,path,0,-24),ignoreEntity:p});
         if(!down.didHit || !down.end || down.startedInSolid || down.normal.z<.72 ||
             !lipStatic(down.hitEntity) || down.end.z>pos.z+.05)return null;
@@ -1498,7 +1597,7 @@ function onWall(s,pos,v,d,t,dt,seed=null,supported=!!s.p.GetGroundEntity(),
         // Preview a walkable ledge along the real tangent before a solid
         // front wall converts a side run into a vertical climb.
         if(!queued && !m.reverse && t>=m.vaultCheck && t>=s.lap.launch &&
-           dot(view,d)>.94 && v.z>=-160 && v.z<=JUMP+4 && !p.IsDucked() && !p.IsDucking()){
+           dot(view,d)>.94 && v.z>=-160 && v.z<=JUMP+4 && !crouched(p) && !changingHull(p)){
             m.vaultCheck=t+.028;
             const linked=approachingVault(s,pos,v,d,t,dt,false,was);
             if(linked || !m.wall)return linked;
@@ -1519,7 +1618,7 @@ function onWall(s,pos,v,d,t,dt,seed=null,supported=!!s.p.GetGroundEntity(),
         // A short side face can pass before a slide jump has risen 24 u.
         // Only shorten the probe during a confirmed ascending, unsupported takeoff.
         const rising=t>m.slideLift && t-m.slideLift<=.12 && m.slideLift===m.lastJump &&
-            v.z>0 && !p.GetGroundEntity() && headroom(p,pos);
+            v.z>0 && !motionFoot(p) && headroom(p,pos);
         const floor=Instance.TraceLine({start:pos,end:offset(pos,d,0,rising ? -6 : -24),ignorePlayers:true,ignoreEntity:p});
         if(floor.startedInSolid)return null;
         const nearFloor=floor.didHit;
@@ -1549,13 +1648,13 @@ function onWall(s,pos,v,d,t,dt,seed=null,supported=!!s.p.GetGroundEntity(),
         }
         if(ahead && ahead.gap<=6 && dot(view,ahead.n)<-.90 && dot(d,ahead.n)<-.76 &&
             dot(v,ahead.n)<=50 && (!m.blocked || dot(m.blocked,ahead.n)<=.90) &&
-            (!nearFloor || (v.z>0 && !p.GetGroundEntity() && headroom(p,pos,ahead))))hit=ahead;
+            (!nearFloor || (v.z>0 && !motionFoot(p) && headroom(p,pos,ahead))))hit=ahead;
         if(nearFloor && !hit)return null;
         // Ignore only a parallel wall already alongside the takeoff.
         // A wall reached after leaving the platform remains available on W.
         const passive=m.coast && !crossing && !rising && !m.spent?.pending &&
             !queued && !sideKey;
-        if(!hit && passive && (p.IsDucking() || crouched(p) || t-m.duckAt<.09))return null;
+        if(!hit && passive && (changingHull(p) || crouched(p) || t-m.duckAt<.09))return null;
         // Avoid the identical forward sweep up to three times per airborne probe.
         if(!hit)for (const axis of [right,along(right,-1),d,move,view]) {
             if((axis===move && dot(d,move)>.999) ||
@@ -1728,7 +1827,7 @@ function shallowStride(p,pos,last,raw,dir,prior,dt,slide=false,graded=false,entr
         length2(raw)<=prior+.02 && dot(raw,dir)>40 && dot(raw,dir)>=.9999*length2(raw)))return;
     const isDucked=crouched(p);
     const dx=pos.x-last.x,dy=pos.y-last.y,paid=Math.hypot(dx,dy);
-    const gap=prior*dt-paid,ground=p.GetGroundEntity();
+    const gap=prior*dt-paid,ground=motionFoot(p);
     if(!(gap>.001 && paid>=40*dt && dx*dir.x+dy*dir.y>=paid*.9999 &&
         Math.abs(pos.z-last.z)<=.25+grade*paid && lipStatic(ground) && slideSupport(ground)))return;
     const finish=offset(pos,dir,gap);
@@ -1873,7 +1972,7 @@ function descendingRim(p,last,pos,dir,fromStep=false){
 /** @param {CSPlayerPawn} p @param {Vec} start @param {XY} dir @param {number} distance @returns {Vec|undefined} */
 function duckStair(p,start,dir,distance,preview=false,stepped=false,rollSpan=0,probeRiser=false){
     if(!(distance>.001 && distance<=32 && crouched(p)))return;
-    const ground=p.GetGroundEntity();
+    const ground=motionFoot(p);
     if(!lipStatic(ground) || !slideSupport(ground))return;
     const end=offset(start,dir,distance);
     if(occupiedStride(p,start,end))return;
@@ -2058,7 +2157,7 @@ function duckRemainder(p,last,pos,raw,dir,speed,elapsed,rolling=false){
 // the entire span, not just fit at the endpoint.
 /** @param {CSPlayerPawn} p @param {Vec} start @param {Vec} end */
 function smallSill(p,start,end,graded=false){
-    const ground=p.GetGroundEntity();
+    const ground=motionFoot(p);
     if(!lipStatic(ground) || !slideSupport(ground) || occupiedStride(p,start,end))return;
     const high={...start,z:start.z+.265},far={...end,z:start.z+.265};
     const a=Instance.TracePlayer({player:p,start,end:high,isDucked:true});
@@ -2125,7 +2224,7 @@ function slidePassage(p,pos,dir,distance,graded=false,proof=undefined,duckOnly=f
 /** @param {CSPlayerPawn} p @param {Vec} pos @param {Vec} last @param {Vec} v
  * @param {ReturnType<typeof motion>} m @param {number} dt */
 function runCorrection(p,pos,last,v,m,dt) {
-    if(dt<=0 || dt>.035 || crouched(p) || p.IsDucking() || Math.abs(pos.z-last.z)>.25 || Math.abs(v.z)>2)return;
+    if(dt<=0 || dt>.035 || crouched(p) || changingHull(p) || Math.abs(pos.z-last.z)>.25 || Math.abs(v.z)>2)return;
     const dir=m.runDir,expected=m.runSpeed*dt,measured=dot(v,dir);
     const dx=pos.x-last.x,dy=pos.y-last.y,progress=dx*dir.x+dy*dir.y;
     if(measured<WALK || measured>350 || progress<.05 || progress>=expected*.85 ||
@@ -2155,9 +2254,49 @@ function groundDeficit(p,pos,last,v,dir,prior,dt,standing=false,maxGap=Infinity)
     return point;
 }
 
+
+const geoStage=7,geoAir=[0,2317,1415,416,0,-2973,-3860,212,1,-2194,-2725,112,0,-4587,-4920,64,2,670,1428,39,-4,-4917,-2937,391,-4589,-2809,669,-4915,-3007,500,-4595,-2255,670,-4915,-3011,500,-4587,-2779,670,-5,-5641,-3011,1428,-5481,-2739,1686,-5656,-3014,1430,-5480,-2894,1688,-5601,-3011,1431,-5481,-2683,1689,-5874,-3008,1467,-5722,-2256,1725,2,384,483,87,-4,-4686,-3005,125,-4382,-2853,151,-3811,-2712,79,-3195,-2312,337,-3660,-2937,126,-3188,-2873,384,-5,-4917,-3013,483,-4581,-2933,701,-4797,-3010,714,-4373,-2194,796,-4920,-2794,891,-4384,-2274,1001,-4920,-2925,1430,-4368,-2749,1516,1,-1985,-2383,164,0,-5300,-5538,139,-4,-6324,-2569,1428,-5300,-1985,1742,-5946,-2616,1442,-5674,-2096,1736,-5882,-2725,1469,-5714,-2197,1727,-5,-5538,-2623,1431,-4650,-2103,1689,-4052,-2514,63,-3028,-2314,321,-3810,-2715,92,-3194,-2299,374,-3861,-2568,70,-2973,-2312,344,0,-5355,-6354,187,-4,-6497,-1659,1115,-5473,-635,1625,-6382,-200,712,-5358,544,1106,-6379,-306,868,-5355,550,1158,-5,-6354,-1129,978,-5330,-105,1488,-6336,-2383,1224,-5312,-1359,1734,-3513,-2189,81,-3417,-1741,87,-3491,-2165,80,-3315,-1781,86,0,172,-227,316,0,-1713,-2394,268,0,-2886,-3766,243,-4,-3860,-1857,158,-2900,-1449,452,-3830,-1804,160,-2886,-1444,522,-3444,-2038,77,-3268,-1886,87,-5,-3766,-1771,157,-2878,-1443,639,-3503,-1641,497,-2847,-881,823,-3404,-1370,534,-2380,-802,808,-2737,-1375,537,-1713,-695,827,0,-1370,-1813,291,-4,-2174,-1188,523,-1910,-668,781,-2178,-1301,532,-1626,-829,790,-2394,-1154,537,-1370,-978,755,-5,-1813,-1150,536,-917,-982,754,-1597,-1155,594,-901,-979,756,-1346,-1091,630,-322,-1035,816,-388,-1086,504,172,-1038,762,0,1675,1115,368,2,758,501,343,-4,203,-736,-657,403,-312,-399,201,-713,-646,425,-329,-364,198,-1564,500,454,-1012,758,-5,181,-1571,501,565,-1187,759,-227,-1332,505,541,-1012,779,53,-1732,512,1077,-1012,778,851,-1493,504,1675,-973,822,2,-101,-328,391,-4,1115,-1026,-1231,1667,-914,-973,1571,-953,-619,2283,-841,-133,1321,-967,-331,2049,-847,-101,-5,1372,-981,-328,1980,-845,-102,1357,-772,466,2317,-748,692,1338,-783,467,2122,-767,693,1413,-1210,485,1941,-690,783,1,1322,1163,624,0,3281,3084,524,1,-49,-564,476,2,-362,-620,451,-4,2491,-665,-919,3147,-49,-421,2158,-975,-620,2278,-767,-362,1989,-877,-620,2973,-829,-362,-5,2485,-884,-620,3261,-692,-302,2491,-879,-619,3147,-79,-297,2486,-877,-569,3238,-669,-99,1415,-756,465,2439,-684,723,0,2985,2434,499,-4,1863,-556,378,2823,-20,560,1942,-564,410,2822,-20,560,1961,-239,275,2985,-23,649,-5,2434,-266,404,2962,6,630,2452,-231,387,2988,25,653,2985,79,401,3161,599,647,3097,196,407,3281,716,577,2,-810,-1064,576,2,-1932,-1982,551,-4,4260,727,-1984,4828,879,-1978,4204,868,-1985,4492,972,-1971,4262,728,-1982,4862,840,-1932,-5,4265,729,-1982,4825,833,-1924,4173,1090,-1966,4805,1322,-1856,4159,910,-1162,4711,1174,-904,4203,673,-1068,4891,1169,-810,2,-657,-860,599,-4,4199,671,-1064,4839,1223,-806,3178,-395,-988,3282,-315,-730,3333,100,-987,3925,340,-657,-5,3384,71,-860,3920,335,-354,4202,673,-773,4778,1249,-263,3084,184,410,3492,704,548,3194,289,410,3322,809,648,2,-411,290,728,1,1681,1546,680,2,-1854,-2014,655,-4,4466,1268,-2014,5122,1300,-1984,4417,1273,-2014,5089,1321,-1860,4195,1163,-2016,4819,1323,-1854,-5,4321,1248,-2014,4897,1328,-1856,4986,1437,-958,5530,1589,-700,4932,1481,-958,5476,1681,-700,4460,1361,-952,5460,1545,-694,1,2599,2604,703,-4,4860,1546,-958,5516,1658,-700,4321,2455,-617,4561,2599,-531,4272,2507,-617,4568,2595,-531,-5,4453,2604,-603,4685,2868,-529,5125,3172,-546,5637,3276,-496,5128,3167,-546,5632,3287,-500,5067,3184,-529,5635,3280,-411,0,5015,4386,780,0,4015,3497,755,-4,3068,1384,290,3860,1432,548,3430,1227,467,3974,1747,713,3463,1271,466,4015,1791,712,-5,3497,1401,459,4137,1921,669,4268,2184,446,4868,2592,604,4374,2282,453,4958,2586,679,4327,2340,453,5015,2548,519,0,5878,5223,803,-4,4386,2366,453,5034,2534,791,5197,2513,391,5717,2937,537,5174,2529,391,5878,2913,461,-5,5223,2496,391,6127,2968,409,5280,2481,410,6304,2969,464,5333,2477,395,6301,2957,461,5454,2939,384,6262,2955,642],geoFlat=[0,2682,3153,116,0,2297,1929,62,0,131,-242,37,-5,-4828,-2874,126.48,-4742,-2844,126.98,-2570,-1388,538.941,-2236,-1158,539.441,-1554,-1161,538.941,-1100,-963,539.441,-371,-1090,506.894,131,-1020,507.394,-5,-242,-1270,506.894,124,-1000,507.394,1953,-783,467.292,2047,-729,467.792,1989,-908,-1413.571,2187,-862,-1413.071,1955,-970,-617.24,2297,-820,-616.74,2,-616,-615,91,-5,1998,-881,-1413.571,2324,-859,-1413.071,2195,-849,-1413.571,2449,-819,-1413.071,1929,-872,-617.24,2431,-850,-616.74,1940,-905,-617.24,2434,-859,-616.74,-5,2500,-822,-614.885,2618,-760,-614.385,2508,-803,-614.885,2682,-757,-614.385,2283,-682,326.661,2417,-636,327.161,2290,-716,326.661,2424,-670,327.161,1,1265,1214,174,0,4302,4310,149,-5,3153,-500,-1781.426,3207,-454,-1780.926,3154,-426,-985.095,3272,-324,-984.595,3917,329,-1979.003,3955,391,-1978.503,4088,619,-1114.604,4302,673,-1114.104,-5,4310,787,-1981.693,4396,857,-1981.193,4421,953,-1981.693,4531,983,-1981.193,5036,1243,-2010.861,5178,1265,-2010.361,5298,1006,-2010.861,5440,1028,-2010.361,1,2369,2363,203,-5,4698,1272,-2010.861,5144,1294,-2010.361,4678,1296,-2010.86,5116,1318,-2010.36,4769,1214,-2010.86,4887,1524,-2010.36,4462,2307,-613.799,4644,2369,-613.299,-5,4405,2363,-613.799,4619,2417,-613.299,4385,2385,-613.799,4615,2423,-613.299,4350,2413,-613.799,4556,2619,-613.299,5119,3265,-543.266,5445,3319,-542.766];
+
+// FAST64: immutable per-stage PHYS certificates. No memoized pawn state.
+function geoLive(){
+    return false; // FAST64 standalone
+}
+/** @param {number[]} t @param {Vec} p @param {Vec} [end] @param {number} [floor] @param {number} [i] @returns {boolean} */
+function geoInside(t,p,end,floor,i=0){
+    const x=p.x,y=p.y,z=p.z;
+    let a=t[i];
+    while(a>=0){
+        const v=a===0?x:a===1?y:z;
+        if(v<=t[i+1]){
+            if(v<t[i+2])i+=4;
+            else{
+                if(geoInside(t,p,end,floor,i+4))return true;
+                i=t[i+3];
+            }
+        }else if(v>=t[i+2])i=t[i+3];
+        else return false;
+        a=t[i];
+    }
+    const stop=i+1+6*(-a-1);
+    for(i++;i<stop;i+=6){
+        if(x>=t[i] && x<=t[i+3] && y>=t[i+1] && y<=t[i+4] && z>=t[i+2] && z<=t[i+5]){
+            if(!end)return true;
+            const f=t[i+2]+.25;
+            if(end.x>=t[i] && end.x<=t[i+3] && end.y>=t[i+1] && end.y<=t[i+4] &&
+                end.z===z && z>=f && z<=f+.20 && floor!==undefined && absValue(floor-f)<.004)return true;
+        }
+    }
+    return false;
+}
+/** @param {CSPlayerPawn} p @param {Vec} a @param {Vec} b @param {number} z */
+function geoSole(p,a,b,z){
+    return !!framePlayers && indexed && geoLive() && geoInside(geoFlat,a,b,z) &&
+        !nearby(p,Math.min(a.x,b.x)-34,Math.max(a.x,b.x)+34,Math.min(a.y,b.y)-34,Math.max(a.y,b.y)+34,a.z-7,a.z+76);
+}
+
 /** @param {CSPlayerPawn} p @param {Vec} pos @param {XY} dir @param {number} missing @param {boolean} isDucked */
 function flatStep(p,pos,dir,missing,isDucked) {
-    const ground=p.GetGroundEntity();
+    const ground=motionFoot(p);
     if (!ground?.IsValid?.() || ground instanceof CSPlayerPawn) return;
     const base=ground.GetAbsVelocity(),spin=ground.GetAbsAngularVelocity();
     if (Math.hypot(base.x,base.y,base.z)>1 || Math.hypot(spin.x,spin.y,spin.z)>.01) return;
@@ -2168,6 +2307,7 @@ function flatStep(p,pos,dir,missing,isDucked) {
         const floor=Instance.TracePlayer({player:p,start,end:{...start,z:start.z-2},isDucked});
         if (floor.startedInSolid || !floor.didHit || floor.normal.z<.999 ||
             (floor.hitEntity && floor.hitEntity!==ground) || Math.abs(floor.end.z-pos.z)>.25) return;
+        if(start===pos && floor.hitEntity===ground && floor.normal.z>=.99999 && (ground===verifiedWorld || ground.IsWorld?.()) && geoSole(p,pos,end,floor.end.z))return end;
     }
     return end;
 }
@@ -2208,6 +2348,7 @@ function seamSupport(p,pos,end){
 /** @param {CSPlayerPawn} p @param {Vec} pos @param {XY} dir @param {number} missing @param {boolean} isDucked @param {import("cs_script/point_script").Entity} ground
  * @param {{dir:XY,reach:number,clear:boolean,entry?:SlideProof}} [runway] */
 function slidePath(p,pos,dir,missing,isDucked,ground,flatOnly=false,runway){
+    let geoProof=false;
     if(!slideSupport(ground) || !(missing>=0 && missing<=128))return;
     /** @param {Vec} start @param {number} depth */
     function probe(start,depth){
@@ -2216,6 +2357,7 @@ function slidePath(p,pos,dir,missing,isDucked,ground,flatOnly=false,runway){
             runway.entry.sole=h;
         if(h.startedInSolid || !h.didHit || !h.end || !(h.normal.z>=.99) || (flatOnly && h.normal.z<.999 && !(norm(h.normal.x,h.normal.y)>.01)) ||
             (h.hitEntity && h.hitEntity!==ground && !slideSupport(h.hitEntity)))return;
+        if(start===pos && h.hitEntity===ground && ground===verifiedWorld && h.normal.z>=.99999)geoProof=true;
         return h.end.z;
     }
     const base=probe(pos,2);
@@ -2240,7 +2382,7 @@ function slidePath(p,pos,dir,missing,isDucked,ground,flatOnly=false,runway){
         const horizontal=prefix || runway?.clear ? undefined : Instance.TracePlayer({player:p,start:pos,end:point,isDucked});
         if(horizontal?.startedInSolid || (horizontal?.didHit && (!(horizontal.normal.z>=.99) || (flatOnly && !(norm(horizontal.normal.x,horizontal.normal.y)>.01)))))return;
         const lift=horizontal?.didHit ? 1.25+.15*dist : 0;
-        const floor=probe({...point,z:point.z+lift},lift+2+.15*dist);
+        const floor=geoProof && !horizontal?.didHit && dist<=16 && geoSole(p,pos,point,base) ? base : probe({...point,z:point.z+lift},lift+2+.15*dist);
         if(floor===undefined || (flatOnly && absValue(floor-base)>.55+.12*dist) || absValue(floor-z)>1.05+.15*(span/count) ||
            absValue(floor-base)>1.05+.15*dist)return;
         // A constant sub-unit ground offset is sampling tolerance, not a drop.
@@ -2331,7 +2473,7 @@ function gradeImpact(p,last,pos,raw,dir,speed,dt,vz,g,duck){
     const distance=speed*dt, dx=pos.x-last.x,dy=pos.y-last.y;
     if(dt<=0 || dt>.035 || speed<=700/U || !strideFits(speed,dt) || Math.abs(raw.z)>2 ||
         Math.abs(pos.z-last.z)>11 || vz>2 || vz< -295 || dx*dir.x+dy*dir.y<60*dt ||
-        Math.hypot(dx,dy)>distance+1 || !slideSupport(p.GetGroundEntity()))return;
+        Math.hypot(dx,dy)>distance+1 || !slideSupport(motionFoot(p)))return;
     const capped=duck && Math.abs(length2(raw)-250)<1 && Math.hypot(raw.x-250*dir.x,raw.y-250*dir.y)<2;
     const startSpeed=capped ? 294/U : speed;
     const sole=Instance.TracePlayer({player:p,start:pos,end:{...pos,z:pos.z-.2},isDucked:false});
@@ -2403,7 +2545,7 @@ function crestCarry(p,last,pos,raw,dir,speed,dt){
     const report=length2(raw),gap=speed*dt-paid;
     // A slanted static plane can project a capped native step sideways.
     // Only accept the part that is explained by its actual collision normal.
-    const projected=Math.abs(report-250)<1 && !!p.GetGroundEntity() &&
+    const projected=Math.abs(report-250)<1 && !!motionFoot(p) &&
         Math.abs(raw.z)<2 && Math.abs(dx*dir.y-dy*dir.x)<.45 &&
         Math.abs(paid*U/dt-294)<=72 && gap>0;
     if(!(gap>=-.02 && strideFits(speed,dt) && paid>=75*dt && report>=75 && report<=speed+.05 &&
@@ -2412,7 +2554,7 @@ function crestCarry(p,last,pos,raw,dir,speed,dt){
         (Math.abs(paid/dt-report)<3 || Math.abs(report-250)<1 || Math.abs(report-speed)<1)))return;
     const end=offset(pos,dir,Math.max(0,gap));
     if(occupiedStride(p,last,end))return;
-    const contact=p.GetGroundEntity();
+    const contact=motionFoot(p);
     if(contact && !slideSupport(contact))return;
     const sole=Instance.TracePlayer({player:p,start:pos,end:{...pos,z:pos.z-7},isDucked:false});
     if(!sole.didHit || sole.startedInSolid || !sole.end || sole.normal.z<.77 ||
@@ -2477,7 +2619,7 @@ function rampLip(p,last,pos,raw,old,aim,speed,dt,accel=GRAVITY){
     const dx=pos.x-last.x,dy=pos.y-last.y,paid=Math.hypot(dx,dy),reach=speed*dt;
     if(!(pos.z<last.z && Math.abs(raw.z)<.1 && Math.abs(paid*U/dt-294)<=12 &&
         (Math.abs(length2(raw)*dt-paid)<.08 || Math.abs(length2(raw)-speed)<.1) &&
-        dot(raw,old)>.9999*length2(raw) && dot(old,aim)>.99 && slideSupport(p.GetGroundEntity())))return;
+        dot(raw,old)>.9999*length2(raw) && dot(old,aim)>.99 && slideSupport(motionFoot(p))))return;
     const dir={x:dx/paid,y:dy/paid};
     if(dot(dir,old)<.9999)return;
     const floor=Instance.TracePlayer({player:p,start:pos,end:{...pos,z:pos.z-.25},isDucked:true});
@@ -2613,7 +2755,7 @@ function crossLip(p,last,pos,raw,old,aim,speed,dt,supported,accel){
     // Independent full-width sole if the player trace missed this
     // command despite a static ground handle. Never infer a floor from
     // the handle alone. A conflicting solid or slope always cancels.
-    const floor=supported ? p.GetGroundEntity() : undefined;
+    const floor=supported ? motionFoot(p) : undefined;
     let backup=false;
     // 1 denotes the same flat static support, 0 a miss. Reject every other
     // outcome including shallow ledges, slopes, movers or ambiguous traces.
@@ -2686,8 +2828,9 @@ function supportedStride(p,pos,last,raw,old,next,prior,dt,yaw,arrival,preZ,chain
             upperBound(.055,.005+.05/moved) : .005;
         if(a<upperBound(0,yaw)-tolerance || a>lowerBound(0,yaw)+tolerance)return;
     }
-    const ground=floorHint ?? p.GetGroundEntity();
+    const ground=floorHint ?? motionFoot(p);
     if(!slideSupport(ground))return;
+    let geoStart=false;
     /** @param {Vec} start @param {number} depth */
     function foot(start,depth){
         const h=start===pos && depth===2 && isDucked && proof?.sole ? proof.sole :
@@ -2697,6 +2840,7 @@ function supportedStride(p,pos,last,raw,old,next,prior,dt,yaw,arrival,preZ,chain
            (h.hitEntity && h.hitEntity!==ground && !slideSupport(h.hitEntity)))return;
         const {x=0,y=0,z}=h.normal;
         if(!(z>=.72 && absValue(norm(x,y,z)-1)<.001))return;
+        if(start===pos && ground===verifiedWorld && h.hitEntity===ground && z>=.999999 && absValue(x)+absValue(y)<.00005)geoStart=true;
         return {height:h.end.z,slope:-(x*dir.x+y*dir.y)/z};
     }
     const base=foot(pos,2);
@@ -2744,6 +2888,7 @@ function supportedStride(p,pos,last,raw,old,next,prior,dt,yaw,arrival,preZ,chain
     // Bound the work per command and never move through a lip or off a crest.
     const count=Math.ceil(missing/6),span=missing/count;
     let at=pos,f=base;
+    let geoStride=geoStart && !arrival && !nativeJump && absValue(raw.z)<=2 && absValue(rise)<=.01 && missing<=24 && geoSole(p,pos,offset(pos,dir,missing),base.height);
     /** @param {Vec} start @param {Vec} end */
     function clear(start,end){
         const h=Instance.TracePlayer({player:p,start,end,isDucked});
@@ -2800,6 +2945,8 @@ function supportedStride(p,pos,last,raw,old,next,prior,dt,yaw,arrival,preZ,chain
             if(h.didHit && !(h.normal.z>=.72 && h.normal.z<.999999))return;
             if(h.didHit)lift=span+.1;
         }
+        if(geoStride && f===base && !lift){at=point;continue;}
+        geoStride=false;
         let g=foot({...point,z:point.z+lift},lift+span+2);
         let gapAt=span;
         if(trimLip && g && !lift && span>1 && absValue(f.slope)<.001){
@@ -2881,7 +3028,7 @@ function carryStride(p,pos,last,raw,old,next,prior,elapsed,yaw,arrival,preZ,duck
         const a=headingOf(old.x*u.y-old.y*u.x,dot(old,u));
         if(a<upperBound(0,limit)-.055 || a>lowerBound(0,limit)+.055)return;
     }
-    const ground=floorHint ?? p.GetGroundEntity();
+    const ground=floorHint ?? motionFoot(p);
     if(!ground || (ground!==verifiedWorld && (!ground.IsValid?.() || ground instanceof CSPlayerPawn)))return;
     if(arrival && dz>.25){
         // Check the projected foot of the incoming step too. A lip or corner
@@ -3015,7 +3162,12 @@ function step(s,t) {
     // A deferred jet belongs only to this movement interval.
     s.m.jetAdd=0;
     s.velocitySample=undefined;
-    if(race(s,t))return;
+    if(race(s,t)){
+        // A device/teleport or a held state consumed this interval before
+        // movement. Never carry its predecessor's offer into the next one.
+        s.m.preRunSent=s.m.preRunCount=0;
+        return;
+    }
     if(!parkour){nativeStep(s,t);return;}
     if(s.waitJump && !s.p.IsInputPressed(CSInputs.JUMP))s.waitJump=false;
     if(s.waitDuck && !s.p.IsInputPressed(CSInputs.DUCK))s.waitDuck=false;
@@ -3037,6 +3189,19 @@ function step(s,t) {
     }
     s.now=t;
     const m=s.m;
+    // Only the outgoing pawn command was padded. Never add it to carry or bank.
+    const preSent=m.preRunSent,preCount=m.preRunCount,preBase=m.runSpeed;
+    m.preRunSent=m.preRunCount=0;
+    let preStrip=false;
+    if(m.preRunCap>=0 && absValue(length2(raw)-m.preRunCap)>.25)m.preRunCap=-1;
+    if(preSent>0){
+        const observedXY=length2(raw);
+        // A cap can exactly imitate the initial four friction samples.
+        // If the command made no difference, do not probe the same cap again.
+        if(absValue(observedXY-preBase*(1-m.preRunF*elapsed))<.025 &&
+            absValue(elapsed-m.preRunDt)<.00001)m.preRunCap=observedXY;
+        if(absValue(observedXY-preBase)>.025 || absValue(elapsed-m.preRunDt)>.00001)m.preRunRest=t+1;
+    }
     const sideLand=m.sideLand;
     m.sideLand=false;
     const last=m.prev;
@@ -3046,7 +3211,7 @@ function step(s,t) {
     const released=(held || press) && p.WasInputJustReleased(CSInputs.DUCK);
     const duck=held || (press && !released);
     const fresh=!s.waitDuck && duck && (!m.duck || (press && released));
-    const physicalDuck=crouched(p) || p.IsDucking();
+    const physicalDuck=crouched(p) || changingHull(p);
     const low=(physicalDuck || duck || m.sliding) && lowCeiling(p,pos);
     const yaw=p.GetEyeAngles().yaw*turnPi/180,delta=yaw-m.yaw;
     const fwd=p.IsInputPressed(CSInputs.FORWARD),back=p.IsInputPressed(CSInputs.BACK);
@@ -3068,6 +3233,41 @@ function step(s,t) {
     const walking=p.IsInputPressed(CSInputs.WALK),slow=walking,focus=p.IsInputPressed(CSInputs.ATTACK2);
     // CSInputs describes actions, independent of the user's physical binds.
     // WALK takes priority even during a slide or a simultaneous DUCK.
+    // Stop, reversal or an unannounced friction bypass: retire the
+    // matched one-tick excess now. Never project forward or through a hull.
+    let preBack;
+    if(preSent && last && !s.lap.boost && !m.jetAdd && t>=s.lap.launch && elapsed>0 && elapsed<=.05 &&
+        (walking || focus || !fwd || back || absValue(change)>.14 || absValue(elapsed-m.preRunDt)>.00001 ||
+            absValue(engineX-preBase*m.runDir.x)>.025 || absValue(engineY-preBase*m.runDir.y)>.025)){
+        const sample=engineX*m.runDir.x+engineY*m.runDir.y;
+        const dx=pos.x-last.x,dy=pos.y-last.y;
+        // Retire only the previous longitudinal increment. In particular
+        // use this interval, not the forecast, after a stall / split tick.
+        const bypass=absValue(sample-preSent)<.025 || (engineZ!==0 && !motionFoot(p));
+        const f=bypass ? 0 : absValue(sample-preSent*(1-m.preRunF*elapsed))<.025 ?
+            m.preRunF : preRunFriction(t) || m.preRunF;
+        const keep=1-f*elapsed,expected=preSent*keep;
+        const externalSide=fwd && !back && !left && !right && !walking && !duck &&
+            absValue(change)<.00001 && sample>preBase*.5 &&
+            absValue(engineX*m.runDir.y-engineY*m.runDir.x)>80;
+        const largePush=(sample>expected+.025 || externalSide) && !s.lap.boost && !m.jetAdd;
+        const acc=(back || !fwd || absValue(change)>.14) && !walking && !duck && !focus ?
+            250*(readSetting("sv_accelerate") ?? 5.5)*elapsed : 0;
+        const brakingInput=acc>0 && absValue(engineX-expected*m.runDir.x-acc*d.x)<.025 &&
+            absValue(engineY-expected*m.runDir.y-acc*d.y)<.025;
+        if(keep>0 && keep<=1 && (largePush || absValue(sample-expected)<.025 || brakingInput) &&
+            absValue(dx-engineX*elapsed)<.0021 && absValue(dy-engineY*elapsed)<.0021){
+            const excess=(preSent-preBase)*keep;
+            raw=offset(raw,m.runDir,-excess);preStrip=true;
+            const dest=offset(pos,m.runDir,-excess*elapsed);
+            if(excess>0 && excess*elapsed<=1.5 && !occupiedStride(p,pos,dest)){
+                const backHit=Instance.TracePlayer({player:p,start:pos,end:dest,isDucked:physicalDuck});
+                if(!backHit.didHit && !backHit.startedInSolid){
+                    preBack=dest;pos=dest;m.prev=dest;
+                }
+            }
+        }
+    }
     if(walking){
         m.sliding=false;m.slideWait=-1;m.entry=null;
         m.standUntil=m.slideEnd=m.keepUntil=m.edgeUntil=-100;
@@ -3124,7 +3324,7 @@ function step(s,t) {
                 m.keys=d;m.takeoff=false;m.dropUntil=-100;m.airCredit=m.treadTime=0;m.coast=null;m.peak=0;
             }
             if(cut){p.Move({position:cut,velocity:move});relocated(p,cut);m.prev=cut;}
-            else p.Move({velocity:move});
+            else velocityMove(p,{velocity:move});
             render(s,t,move);return;
         }
         m.mantle=null;m.carry=0;m.runTime=-100;m.vaultCheck=t+.12;
@@ -3135,7 +3335,7 @@ function step(s,t) {
             const lift=lowerBound(0,prior.z-gravity*dt);
             const stop=offset(raw,plan.forward,-trim,-upperBound(lift,lowerBound(0,raw.z)));
             m.buffer=m.jumpAt=-100;m.jump=false;m.air=true;m.preZ=stop.z;
-            p.Move({velocity:stop});render(s,t,stop);return;
+            velocityMove(p,{velocity:stop});render(s,t,stop);return;
         }
     }
     /** @type {Vec|undefined} */
@@ -3155,17 +3355,17 @@ function step(s,t) {
             (followSlide || descending) && m.air && raw.z>=-295 && absValue(raw.z-m.preZ+gravity*elapsed)<6 &&
             absValue(pos.z-last.z-(raw.z+gravity*elapsed*.5)*elapsed)<.6);
         /** @type {Vec|undefined|null|false} */
-        let paid=continuing && last && t<=m.vaultLand && p.GetGroundEntity() &&
+        let paid=continuing && last && t<=m.vaultLand && motionFoot(p) &&
             gradeImpact(p,last,pos,raw,m.runDir,m.runSpeed,elapsed,m.gradeZ || m.preZ,gravity,followSlide);
         if(!paid)paid=safe && t<=m.vaultLand && last && vaultStride(p,last,pos,raw,m.runDir,m.runSpeed,elapsed,true,followSlide);
-        if(!paid && safe && followSlide && last && p.GetGroundEntity() && slideSupport(p.GetGroundEntity())){
+        if(!paid && safe && followSlide && last && motionFoot(p) && slideSupport(motionFoot(p))){
             // First supported step on an incline, with the pre-slide XY budget.
             paid=supportedStride(p,pos,last,raw,m.runDir,m.runDir,m.runSpeed,elapsed,0,m.air,m.preZ,true,false,true,false)?.position;
         }
         const crest=!paid && safe && followSlide && last &&
-            (p.GetGroundEntity() || m.air && absValue(raw.z-m.preZ+gravity*elapsed)<6) ?
+            (motionFoot(p) || m.air && absValue(raw.z-m.preZ+gravity*elapsed)<6) ?
             crestCarry(p,last,pos,raw,m.runDir,m.runSpeed,elapsed) : undefined;
-        if(crest && (t<=m.vaultLand || p.GetGroundEntity()))paid=crest.position;
+        if(crest && (t<=m.vaultLand || motionFoot(p)))paid=crest.position;
         if(crest && !paid)raw=along(m.runDir,m.runSpeed,raw.z);
         if(paid){
             // Hand the verified stride to the normal landing and input path.
@@ -3186,7 +3386,7 @@ function step(s,t) {
     const rawSpeed=length2(raw);
     /** @type {ReturnType<typeof Instance.TracePlayer>|undefined} */
     let slideSole;
-    const soleAtStart=p.GetGroundEntity();
+    const soleAtStart=motionFoot(p);
     let support=!!soleAtStart;
     // Ground handles sometimes persist beyond a slide lip. A missing
     // player trace alone cannot detach us. Verify the previous static sole
@@ -3317,7 +3517,7 @@ function step(s,t) {
             if(prior>RUN && m.fuel>5 && !low && !s.lap.boost && last && s.travel &&
                 s.travel.value+.51>=prior*U && t-s.travel.t<=.035 &&
                 clearSlideExit(p,last,pos,raw,m.slideDir,m.slideDir,prior,elapsed)){
-                if(rawSpeed<prior-.01)p.Move({velocity:along(m.slideDir,prior,raw.z)});
+                if(rawSpeed<prior-.01)velocityMove(p,{velocity:along(m.slideDir,prior,raw.z)});
                 m.lipSpeed=prior;
             }
             render(s,t,raw);return;
@@ -3521,7 +3721,7 @@ function step(s,t) {
         const flight={...v,z:v.z+(gravity-fallAccel)*dt};
         m.carry=length2(flight);m.runSpeed=m.carry;
         m.runDir=unit(flight);m.runTime=t;m.preZ=flight.z;
-        p.Move({velocity:flight});render(s,t,flight);return;
+        velocityMove(p,{velocity:flight});render(s,t,flight);return;
     }
     const landed=ground && m.air;
     let resumedTread=false;
@@ -3655,7 +3855,7 @@ function step(s,t) {
         (arrival || heldForward || localDot>.99);
     const verify=follow || ordinary || eligible && last && speed<exitSpeed-.01 && exitSpeed>=WALK &&
         (exit || bridge || (arrival && !physicalDuck));
-    let clearRunway=false;
+    let clearRunway=false,quietStride=false;
     let stride=follow && last ? supportedStride(p,pos,last,observed,exitDir,turn?.heading??exitDir,
         exitSpeed,elapsed,turn ? change : 0,arrival,m.preZ,true,nativeJump) :
         !ordinary && verify && last ? carryStride(p,pos,last,observed,exitDir,turn?.heading??exitDir,
@@ -3694,6 +3894,14 @@ function step(s,t) {
                     if(aligned || (absValue(paid-priorPaid)<2 && absValue(speed-priorRaw)<2) ||
                         (steady>=2 && (paid>=.65*exitSpeed || speed>=exitSpeed-.1))){
                         stride=safe;
+                        // A measured sub-0.2% shortfall on level straight runs only.
+                        // Never bank distance or raise the outgoing command to repay it.
+                        quietStride=exitSpeed-paid<=exitSpeed*.002 && (exitSpeed-paid)*elapsed<=.03125 &&
+                            clearRunway && steady>=2 && aligned && straightW && !left && !right &&
+                            !landingRun && !slopeStep && !m.seam && !m.turning && !m.lipCheck &&
+                            t>m.gradeUntil && absValue(change)<.00001 && dot(d,exitDir)>.999999 &&
+                            pos.z===last.z && observed.z===0 && safe.position?.z===pos.z &&
+                            !!soleAtStart && (soleAtStart===verifiedWorld || !!soleAtStart.IsWorld?.());
                         m.cruise=aligned ? upperBound(3,steady+1) : steady;
                     }
                 }
@@ -3869,6 +4077,46 @@ function step(s,t) {
     // command. Crouch release is eligible only with a full standing sweep.
     // Releasing crouch off a ledge is not an instruction to grab a wall.
     // Include the command that loses ground, before m.airAt is initialized.
+    // Confirm both measured displacement and engine speed against the
+    // current cvar. Any change needs a fresh series of unpadded steps.
+    let preOffer=0;
+    if((ordinary || highStep && !exit && !bridge && !arrival && !m.air && !physicalDuck && !m.sliding && !wantsJump) &&
+        !l.boost && !m.sliding && ground && !duck && last && m.preRunCap<0 && t>=m.preRunRest && straightW && !left && !right && !m.turning &&
+        !slopeStep && !m.lipCheck && !m.seam && !m.bank && !m.jetAdd &&
+        !vaultPaid && !lost && !nativeJump && !launching && !heldJump && !pressed &&
+        t>m.gradeUntil && t>m.vaultCheck && t-m.kick>.5 && elapsed>=.007 && elapsed<=.032 &&
+        absValue(change)<.00001 && dot(d,exitDir)>.999999 && exitSpeed>=RUN-.001 && exitSpeed<=RUN+.20 &&
+        pos.z===last.z && engineZ===0 && soleAtStart &&
+        (soleAtStart===verifiedWorld || !!soleAtStart.IsWorld?.()) &&
+        (preSent ? !corrected || corrected.z===pos.z : corrected && corrected===stride?.position && corrected.z===pos.z)){
+        const f=preRunFriction(t),fraction=f*elapsed;
+        const expected=(preSent || exitSpeed)*(1-fraction);
+        if(f>0 && f<=5.201 && fraction<=.082 && fraction>.002 &&
+            absValue(speed-expected)<.025 && absValue(engineX-exitDir.x*expected)<.025 &&
+            absValue(engineY-exitDir.y*expected)<.025 &&
+            absValue(pos.x-last.x-exitDir.x*expected*elapsed)<.0021 &&
+            absValue(pos.y-last.y-exitDir.y*expected*elapsed)<.0021){
+            const offer=exitSpeed/(1-fraction);
+            if((offer-exitSpeed)*elapsed<=.75){
+                m.preRunCount=(m.preRunF===f && absValue(m.preRunDt-elapsed)<.00001) ? upperBound(4,preCount+1) : 1;
+                m.preRunF=f;m.preRunDt=elapsed;
+                const target=offset(corrected ?? pos,exitDir,offer*elapsed+.25);
+                if(m.preRunCount>=4 && !occupiedStride(p,pos,target)){
+                    // A miss also proves the original shorter vault sweep clear.
+                    const reach=clamp(lowerBound(rawSpeed,m.runSpeed)*(.067+dt),3,112)+2*offer*elapsed+1;
+                    const sweep=Instance.TracePlayer({player:p,start:pos,end:offset(pos,exitDir,reach),isDucked:false});
+                    const free=!sweep.didHit && !sweep.startedInSolid;
+                    if(free)clearRunway=true;
+                    if(free){
+                        const foot=Instance.TracePlayer({player:p,start:target,end:{...target,z:target.z-1},isDucked:false});
+                        if(foot.didHit && !foot.startedInSolid && foot.hitEntity===soleAtStart &&
+                           foot.normal.z>=.999999 && foot.end && absValue(foot.end.z-pos.z)<.05)preOffer=offer;
+                    }
+                    if(!preOffer)m.preRunCount=0;
+                }else if(m.preRunCount>=4)m.preRunCount=0;
+            }
+        }
+    }
     const freeSlide=!support && !nativeJump && !pressed && !(m.buffer>m.duckAt && t-m.buffer<=.10) && !m.wall && !m.mantle &&
         m.lastJump<m.slideEnd && (m.coast || m.sliding || departure) &&
         ((t-m.slideEnd<.22 && (m.airAt<0 || t-m.airAt<.18)) ||
@@ -4009,7 +4257,7 @@ function step(s,t) {
             m.slideExtra=lowerBound(0,upperBound(ceiling,m.slidePeak)-base);
             m.slideTarget=lowerBound(base+m.slideExtra,l.boost);
             m.runTime=-100;
-            s.nextHud=0;
+            s.stanceNow=true;
         }
         let proof;
         if (m.sliding) {
@@ -4366,21 +4614,28 @@ function step(s,t) {
         m.runTime=t;m.runDir=unit(next);m.runSpeed=m.carry;
     }
     else m.runTime=-100;
-    if ((next!==raw || vaultPaid) && finiteNumber(next.x+next.y+next.z)) {
-        if(corrected){
-            p.Move({position:corrected,velocity:next});relocated(p,corrected);m.prev=corrected;
+    if(preBack && !corrected)corrected=preBack;
+    let wire=next;
+    if(preOffer && !m.wall && !m.mantle && !m.air && !m.sliding && !m.takeoff &&
+        next.z===0 && m.carry>=RUN-.001 && m.carry<=exitSpeed+.0002 && dot(next,exitDir)>m.carry-.001 &&
+        (!corrected || corrected===stride?.position) && t!==m.lastJump && t!==m.kick){
+        m.preRunSent=m.carry/(1-m.preRunF*elapsed);wire=along(m.runDir,m.preRunSent,0);
+    }
+    if ((wire!==raw || vaultPaid || preStrip) && finiteNumber(wire.x+wire.y+wire.z)) {
+        if(corrected && !(quietStride && stride?.position===corrected && wire.z===0 && !m.air && !m.sliding && !m.wall && !m.mantle)){
+            p.Move({position:corrected,velocity:wire});relocated(p,corrected);m.prev=corrected;
             if(m.sliding && planted && !m.air)m.paidFrom=l.prev;
         }
         // Velocity-only wall stick and kick preserve interpolation and view.
-        else if((next.x!==engineX && Math.fround(next.x)!==engineX) ||
-                (next.y!==engineY && Math.fround(next.y)!==engineY) ||
-                (next.z!==engineZ && Math.fround(next.z)!==engineZ))p.Move({velocity:next});
+        else if((wire.x!==engineX && Math.fround(wire.x)!==engineX) ||
+                (wire.y!==engineY && Math.fround(wire.y)!==engineY) ||
+                (wire.z!==engineZ && Math.fround(wire.z)!==engineZ))velocityMove(p,{velocity:wire});
     }
     render(s,t,next,planted);
 }
 /** @param {CSPlayerPawn} p */
-function active(p) {
-    return p?.IsValid() && p.IsAlive() && p.GetTeamNumber()>=2 && p.GetMoveType()===CSMoveType.WALK;
+function active(p,checked=false) {
+    return (checked || p?.IsValid() && p.IsAlive()) && p.GetTeamNumber()>=2 && p.GetMoveType()===CSMoveType.WALK;
 }
 /** @param {import("cs_script/point_script").Entity|undefined} p */
 function forPawn(p) {
@@ -4597,6 +4852,7 @@ function chooseGaze(n,t){
 /** @param {Neck} n @param {number} t */
 function driveNeck(n,t){
     if(!n.head?.IsValid()){
+        if(!n.find){n.find=t+(1+necks.indexOf(n))*.032;return;}
         if(t<n.find)return;
         n.find=t+1;
         const head=collectiblePart(n.cfg.name,"prop_dynamic");
@@ -5328,9 +5584,12 @@ let cache;
 let running=false,bootTimeout=Infinity;
 // Per-player ZE eligibility belongs to the host. No global input override.
 const parkour=true;
-/** @typedef {{name:string,target:number,prior:number}} Setting */
+// FRIC64 begin shared ownership. A hosted stage can be disposed while a
+// return is pending. Only the host (or standalone VM) can own this ledger.
+/** @typedef {{name:string,target:number,prior:number,confirmBy?:number}} Setting */
 /** @type {Setting[]} */
 let changedSettings=[];
+let settingsLive=false,checkSettingsAt=0,returnCount=0;
 /** @param {string} name */
 function readSetting(name){
     try {
@@ -5339,52 +5598,93 @@ function readSetting(name){
     }catch{}
 }
 /** @param {string} name @param {number} value */
-function writeSetting(name,value){
+function setAndRead(name,value){
     try{Console.SetConvar(name,value);}catch{}
-    // SetConvar returns void. A silent refusal must not count as success.
-    return readSetting(name)===value;
+    return readSetting(name);
 }
-function releaseSettings(){
-    const retry=[];
+/** @param {number} t */
+function returnSettings(t){
+    let keep=0;
     for(const item of changedSettings){
-        const {name,target,prior}=item,now=readSetting(name);
-        // Never write through an unrelated later server or admin value.
-        if(now!==undefined && now!==target)continue;
-        if(now===undefined || !writeSetting(name,prior)){
-            retry.push(item);
-            Console.Log?.("[VH] Cannot verify restore of "+name+" to "+prior);
+        const {name,target,prior}=item;
+        let now=readSetting(name);
+        // Never write through someone else's setting. A no-op read immediately
+        // after Set may be a deferred change. Observe briefly, do not resend it.
+        if(now===target){
+            item.confirmBy=undefined;
+            now=setAndRead(name,prior);
         }
+        if(now!==undefined && now!==target &&
+           !(now===prior && item.confirmBy!==undefined && t<item.confirmBy && t>=item.confirmBy-.5))continue;
+        changedSettings[keep++]=item;
     }
-    changedSettings=retry;
+    changedSettings.length=keep;
+    if(!keep){
+        if(returnCount>1)Console.Log?.("[VH] Movement settings released.");
+        checkSettingsAt=returnCount=0;
+        return;
+    }
+    if(returnCount===2)Console.Log?.("[VH] Movement setting restore pending. Will retry on verified ownership.");
+    // At most one pair per attempt. Back off to one attempt per eight seconds.
+    returnCount=Math.min(8,returnCount+1);
+    checkSettingsAt=t+.0625*2**(returnCount-1);
+}
+/** @param {boolean} force */
+function releaseSettings(force=false){
+    if(!settingsLive && !force)return;
+    settingsLive=false;
+    if(changedSettings.length)returnSettings(Instance.GetGameTime());
+}
+/** @param {number} t */
+function serviceSettings(t){
+    if(!changedSettings.length || t<checkSettingsAt && checkSettingsAt<=t+8)return;
+    if(!settingsLive){returnSettings(t);return;}
+    checkSettingsAt=t+.25;
+    // If another owner takes only friction, the original stop-speed policy
+    // must survive until this phase ends (and vice versa). Never reacquire a
+    // returned slot or infer a takeover from an unreadable sample.
+    let keep=0;
+    for(const item of changedSettings){
+        const now=readSetting(item.name);
+        if(now===undefined || now===item.target)changedSettings[keep++]=item;
+    }
+    changedSettings.length=keep;
 }
 function applySettings(){
-    if(changedSettings.length)releaseSettings();
+    if(settingsLive || changedSettings.length)releaseSettings(true);
     if(changedSettings.length)return;
     const friction=readSetting("sv_friction"),stopSpeed=readSetting("sv_stopspeed");
     if(friction===undefined || stopSpeed===undefined || typeof Console.SetConvar!=="function"){
         Console.Log?.("[VH] Physics settings unavailable. Keeping server values.");
         return;
     }
+    /** @type {Setting[]} */
     const settings=[{name:"sv_friction",target:2.5,prior:friction},{name:"sv_stopspeed",target:160,prior:stopSpeed}];
+    const t=Instance.GetGameTime();
+    settingsLive=true;checkSettingsAt=t+.25;
     for(const item of settings){
         if(item.prior===item.target)continue;
-        if(readSetting(item.name)!==item.prior){
-            releaseSettings();return;
-        }
+        if(readSetting(item.name)!==item.prior){releaseSettings();return;}
         changedSettings.push(item);
-        if(!writeSetting(item.name,item.target)){
+        const now=setAndRead(item.name,item.target);
+        if(now!==item.target){
+            if(now===item.prior || now===undefined)item.confirmBy=t+.25;
             Console.Log?.("[VH] Cannot verify "+item.name+"; releasing this pair.");
             releaseSettings();return;
         }
     }
 }
-// Preserve ownership without recapturing our own values or toggling
-// replicated settings during a Tools script reload.
-function controlsSnapshot(){return {changes:changedSettings.slice()};}
+function controlsSnapshot(){
+    return {changes:changedSettings.slice(),settingsLive,checkSettingsAt,returnCount};
+}
 /** @param {ReturnType<typeof controlsSnapshot>|undefined} saved */
 function restoreControls(saved){
-    changedSettings=saved?.changes??[];
+    if(!saved)return;
+    changedSettings=saved.changes??[];
+    settingsLive=saved.settingsLive??changedSettings.length>0;
+    checkSettingsAt=saved.checkSettingsAt??0;returnCount=saved.returnCount??0;
 }
+// FRIC64 end shared ownership.
 /** @param {Runner} s @param {number} t */
 function retireMotion(s,t){
     endView(s);
@@ -5417,12 +5717,10 @@ function nativeStep(s,t){
     render(s,t,p.GetAbsVelocity());
 }
 function stop(transfer=false){
+    if(!transfer)releaseSettings();
     endViews();
     resetGaze();
     if(!transfer)resetRoom(Instance.GetGameTime());
-    if(!transfer){
-        releaseSettings();
-    }
     if (!running) return;
     running=false;ended=true;clearNotice();paintNotice();resetCollectibles();resetAll();
     if(!transfer){
@@ -5861,6 +6159,7 @@ Instance.OnRoundEnd(event=>{
     stopForRound();
 });
 Instance.OnBeginRoundRestart(()=>{
+    releaseSettings(true);
     const t=Instance.GetGameTime();
     if(exitPhase===1 || exitPhase>=4 || (exitPhase && t>=exitDeadline))cancelExit(t,"unmatched restart");
     if(exitPhase===2){exitPhase=3;showTransfer(2,t);}
@@ -5968,6 +6267,7 @@ function raceView(s,t,selected=undefined){
 
 function update() {
     const t=Instance.GetGameTime();
+    serviceSettings(t);
     if((exitPhase || clearAt) && driveExit(t))return;
     if(!running && !ended && t>=bootTimeout) start();
     const frozen=GameRules.IsFreezePeriod() || GameRules.IsTeamIntroPeriod();
@@ -6027,7 +6327,7 @@ function stepPlayers(list,t){
         const slot=c.GetPlayerSlot();
         const controlled=!selected && c.IsControllingBot();
         const p=selected ?? (controlled ? c.GetControlledBotPawn() : c.GetPlayerPawn());
-        if (!p || !active(p) || p.GetPlayerController()!==c) {
+        if (!p || !active(p,selected===p) || p.GetPlayerController()!==c) {
             if (runners.has(slot)) drop(slot);
             continue;
         }
