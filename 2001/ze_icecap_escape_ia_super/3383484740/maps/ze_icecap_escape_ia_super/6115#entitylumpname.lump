@@ -30,6 +30,14 @@
     "connections": [
       {
         "output": "OnStartTouch",
+        "target": "!self",
+        "input": "Disable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
         "target": "[PR#]xiaoxx_teleport_counter",
         "input": "Add",
         "param": "1",
@@ -41,7 +49,7 @@
         "target": "!activator",
         "input": "KeyValue",
         "param": "origin -770.948 -1062.94 297",
-        "delay": 0.5,
+        "delay": 0.20000000298023224,
         "limit": -1
       },
       {
@@ -50,6 +58,14 @@
         "input": "ForceSpawn",
         "param": "",
         "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!self",
+        "input": "Enable",
+        "param": "",
+        "delay": 0.30000001192092896,
         "limit": -1
       }
     ]
@@ -68,6 +84,22 @@
     "hammerUniqueId": "6116",
     "_template_lump_ent_index": "1",
     "connections": [
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]xiaoxx_teleport_trigger",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]xiaoxx_fake",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
       {
         "output": "OnHitMax",
         "target": "!self",

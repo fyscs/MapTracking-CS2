@@ -18,6 +18,22 @@
     "connections": [
       {
         "output": "OnHitMax",
+        "target": "[PR#]giant_teleport_trigger",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]giant_fake",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnHitMax",
         "target": "!self",
         "input": "Kill",
         "param": "",
@@ -54,6 +70,14 @@
     "connections": [
       {
         "output": "OnStartTouch",
+        "target": "!self",
+        "input": "Disable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
         "target": "[PR#]giant_teleport_counter",
         "input": "Add",
         "param": "1",
@@ -65,7 +89,7 @@
         "target": "!activator",
         "input": "KeyValue",
         "param": "origin -1330 -335.473 300",
-        "delay": 0.5,
+        "delay": 0.20000000298023224,
         "limit": -1
       },
       {
@@ -74,6 +98,14 @@
         "input": "ForceSpawn",
         "param": "",
         "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!self",
+        "input": "Enable",
+        "param": "",
+        "delay": 0.30000001192092896,
         "limit": -1
       }
     ]

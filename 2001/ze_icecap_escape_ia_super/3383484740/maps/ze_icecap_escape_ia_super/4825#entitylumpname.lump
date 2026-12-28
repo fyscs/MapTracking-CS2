@@ -30,6 +30,14 @@
     "connections": [
       {
         "output": "OnStartTouch",
+        "target": "!self",
+        "input": "Disable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
         "target": "[PR#]gandalf_teleport_counter",
         "input": "Add",
         "param": "1",
@@ -65,7 +73,15 @@
         "target": "!activator",
         "input": "KeyValue",
         "param": "origin -963 3487.5 151.5",
-        "delay": 0.5,
+        "delay": 0.20000000298023224,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "!self",
+        "input": "Enable",
+        "param": "",
+        "delay": 0.30000001192092896,
         "limit": -1
       }
     ]
@@ -156,6 +172,22 @@
     "hammerUniqueId": "4826",
     "_template_lump_ent_index": "2",
     "connections": [
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]gandalf_teleport_trigger",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]gandalf_fake",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
       {
         "output": "OnHitMax",
         "target": "!self",

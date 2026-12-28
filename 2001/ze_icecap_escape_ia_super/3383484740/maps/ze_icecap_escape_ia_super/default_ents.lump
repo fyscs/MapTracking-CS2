@@ -337,8 +337,7 @@
     "origin": "-1172.000000 -699.682007 407.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "624",
-    "precomputed_vis_clusters": "252 253 254 255 256 257 258 259 260 261 262 263 264 265 266 267 268 275 276 277 278 353 354 355 356 357 358 359 360 361 362 363 365 366 367 368 369 381 382 383 384 387 388 411 412 420 423 424 426 433 439 441 469 470 471 474 475 478 480 481 767 769 778 779"
+    "hammerUniqueId": "624"
   },
   {
     "precomputedsubfrusta": "6",
@@ -608,8 +607,7 @@
     "origin": "-250.968002 -1196.000000 422.048004",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "627",
-    "precomputed_vis_clusters": "252 253 254 255 256 257 258 259 260 261 262 263 264 265 266 267 268 275 276 277 278 353 354 355 356 357 358 359 360 361 362 363 364 365 366 367 368 369 373 375 376 378 379 380 381 382 383 384 385 387 388 411 420 423 424 426 441 469 470 475 478 481 766 767 776 778 779"
+    "hammerUniqueId": "627"
   },
   {
     "precomputedsubfrusta": "6",
@@ -3837,7 +3835,7 @@
     "fadescale": "1",
     "health": "0",
     "classname": "func_button",
-    "origin": "-77.000000 -95.463989 55.000000",
+    "origin": "-110.000000 -95.463989 95.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "1363",
@@ -8106,7 +8104,7 @@
       {
         "output": "OnCase01",
         "target": "[PR#]bgm1",
-        "input": "PlaySound",
+        "input": "FireUser1",
         "param": "",
         "delay": 0,
         "limit": -1
@@ -8114,7 +8112,7 @@
       {
         "output": "OnCase02",
         "target": "[PR#]bgm2",
-        "input": "PlaySound",
+        "input": "FireUser1",
         "param": "",
         "delay": 0,
         "limit": -1
@@ -8122,7 +8120,7 @@
       {
         "output": "OnCase03",
         "target": "[PR#]bgm3",
-        "input": "PlaySound",
+        "input": "FireUser1",
         "param": "",
         "delay": 0,
         "limit": -1
@@ -8130,47 +8128,15 @@
       {
         "output": "OnCase04",
         "target": "[PR#]bgm4",
-        "input": "PlaySound",
+        "input": "FireUser1",
         "param": "",
         "delay": 0,
         "limit": -1
       },
       {
-        "output": "OnCase01",
-        "target": "[PR#]map_music_case",
-        "input": "PickRandomShuffle",
-        "param": "",
-        "delay": 236,
-        "limit": -1
-      },
-      {
-        "output": "OnCase02",
-        "target": "[PR#]map_music_case",
-        "input": "PickRandomShuffle",
-        "param": "",
-        "delay": 254,
-        "limit": -1
-      },
-      {
-        "output": "OnCase03",
-        "target": "[PR#]map_music_case",
-        "input": "PickRandomShuffle",
-        "param": "",
-        "delay": 323,
-        "limit": -1
-      },
-      {
-        "output": "OnCase04",
-        "target": "[PR#]map_music_case",
-        "input": "PickRandomShuffle",
-        "param": "",
-        "delay": 262,
-        "limit": -1
-      },
-      {
         "output": "OnCase05",
         "target": "[PR#]bgm5",
-        "input": "PlaySound",
+        "input": "FireUser1",
         "param": "",
         "delay": 0,
         "limit": -1
@@ -8178,25 +8144,9 @@
       {
         "output": "OnCase06",
         "target": "[PR#]bgm6",
-        "input": "PlaySound",
+        "input": "FireUser1",
         "param": "",
         "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnCase05",
-        "target": "[PR#]map_music_case",
-        "input": "PickRandomShuffle",
-        "param": "",
-        "delay": 246,
-        "limit": -1
-      },
-      {
-        "output": "OnCase06",
-        "target": "[PR#]map_music_case",
-        "input": "PickRandomShuffle",
-        "param": "",
-        "delay": 272,
         "limit": -1
       }
     ]
@@ -8232,7 +8182,33 @@
     "origin": "-195.000000 -1157.000000 404.311432",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "1732"
+    "hammerUniqueId": "1732",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "PlaySound",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "StopSound",
+        "param": "",
+        "delay": 262,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]map_music_case",
+        "input": "PickRandomShuffle",
+        "param": "",
+        "delay": 262,
+        "limit": -1
+      }
+    ]
   },
   {
     "vscripts": "",
@@ -8515,7 +8491,33 @@
     "origin": "-175.000000 -1157.000000 404.311432",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "1760"
+    "hammerUniqueId": "1760",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "PlaySound",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "StopSound",
+        "param": "",
+        "delay": 323,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]map_music_case",
+        "input": "PickRandomShuffle",
+        "param": "",
+        "delay": 323,
+        "limit": -1
+      }
+    ]
   },
   {
     "targetname": "[PR#]bgm2",
@@ -8548,7 +8550,33 @@
     "origin": "-157.000000 -1157.000000 404.311432",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "1761"
+    "hammerUniqueId": "1761",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "PlaySound",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "StopSound",
+        "param": "",
+        "delay": 254,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]map_music_case",
+        "input": "PickRandomShuffle",
+        "param": "",
+        "delay": 254,
+        "limit": -1
+      }
+    ]
   },
   {
     "targetname": "[PR#]bgm1",
@@ -8581,7 +8609,33 @@
     "origin": "-140.000000 -1157.000000 404.311432",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "1762"
+    "hammerUniqueId": "1762",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "PlaySound",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "StopSound",
+        "param": "",
+        "delay": 236,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]map_music_case",
+        "input": "PickRandomShuffle",
+        "param": "",
+        "delay": 236,
+        "limit": -1
+      }
+    ]
   },
   {
     "vscripts": "",
@@ -8846,7 +8900,7 @@
         "target": "[PR#]map_music_case",
         "input": "PickRandom",
         "param": "",
-        "delay": 0,
+        "delay": 3,
         "limit": 1
       },
       {
@@ -10076,8 +10130,7 @@
     "origin": "868.000000 -697.814026 420.537994",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "1978",
-    "precomputed_vis_clusters": "252 253 254 255 256 268 275 276 277 278 353 354 355 356 357 358 359 360 361 362 363 364 365 366 367 368 370 371 372 373 374 375 376 377 378 379 380 381 382 383 384 385 387 388 411 420 423 424 426 469 470 474 475 478 480 481 762 764 766 767 769 776 778 779 784"
+    "hammerUniqueId": "1978"
   },
   {
     "NoInterpolate": "0",
@@ -30499,7 +30552,7 @@
   {
     "NoInterpolate": "0",
     "vscripts": "",
-    "targetname": "[PR#]Genesis_breakwall",
+    "targetname": "[PR#]tunel_breakwall",
     "damagefilter": "",
     "disableshadows": "0",
     "ExplodeDamage": "0.000000",
@@ -30543,7 +30596,7 @@
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4385",
-    "model": "maps/ze_icecap_escape_ia_super/entities/genesis_breakwall_4385.vmdl",
+    "model": "maps/ze_icecap_escape_ia_super/entities/tunel_breakwall_4385.vmdl",
     "connections": [
       {
         "output": "OnBreak",
@@ -36680,7 +36733,7 @@
     "vscripts": "",
     "targetname": "[PR#]misaka_kill",
     "classname": "trigger_hurt",
-    "origin": "166.000000 -4181.500000 2652.599854",
+    "origin": "166.000000 -4181.500000 2692.599854",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4955",
@@ -37104,7 +37157,7 @@
     "vscripts": "",
     "targetname": "[PR#]misaka_phys",
     "classname": "func_physbox",
-    "origin": "160.500000 -4180.500000 2696.699951",
+    "origin": "160.500000 -4180.500000 2736.699951",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "4996",
@@ -37444,30 +37497,6 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5041",
     "connections": [
-      {
-        "output": "OnPlayerPickup",
-        "target": "!activator",
-        "input": "KeyValue",
-        "param": "origin -963 3487.5 151.5",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "[PR#]misaka_teleport_trigger",
-        "input": "Kill",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "[PR#]misaka_fake",
-        "input": "Kill",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
       {
         "output": "OnPlayerPickup",
         "target": "[PR#]misaka_ui2",
@@ -37953,7 +37982,7 @@
     "vscripts": "",
     "targetname": "[PR#]item_goliath_button",
     "classname": "func_button",
-    "origin": "595.500000 -3052.500000 2484.979980",
+    "origin": "595.500000 -3052.500000 2524.979980",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5095",
@@ -38025,7 +38054,7 @@
     "vscripts": "",
     "targetname": "[PR#]item_dohva_attackfireskin",
     "classname": "trigger_hurt",
-    "origin": "-81.990234 -2276.490234 2237.030029",
+    "origin": "-81.990234 -2276.490234 2277.030029",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5108",
@@ -38080,7 +38109,7 @@
     "vscripts": "",
     "targetname": "[PR#]item_dohva_shout_fire",
     "classname": "trigger_hurt",
-    "origin": "201.000000 -2276.490234 2302.099854",
+    "origin": "201.000000 -2276.490234 2342.099854",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5112",
@@ -39471,30 +39500,6 @@
     "connections": [
       {
         "output": "OnPlayerPickup",
-        "target": "!activator",
-        "input": "KeyValue",
-        "param": "origin 79.5 743.5 3.5",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "[PR#]csogiant_teleport_trigger",
-        "input": "Kill",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "[PR#]csogiant_fake",
-        "input": "Kill",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
         "target": "[PR#]item_csogiant_ui",
         "input": "Activate",
         "param": "",
@@ -39666,7 +39671,7 @@
     "vscripts": "",
     "targetname": "[PR#]Item_csogiant_hitbox",
     "classname": "func_physbox",
-    "origin": "-3287.080078 -3732.046875 2655.199951",
+    "origin": "-3287.080078 -3732.046875 2695.199951",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5222",
@@ -39800,7 +39805,7 @@
     "vscripts": "",
     "targetname": "[PR#]item_csogiant_attack1_hurt",
     "classname": "trigger_hurt",
-    "origin": "-3296.580078 -3868.046875 2583.699951",
+    "origin": "-3296.580078 -3868.046875 2623.699951",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5225",
@@ -39826,7 +39831,7 @@
     "vscripts": "",
     "targetname": "[PR#]item_csogiant_attack1_push",
     "classname": "trigger_push",
-    "origin": "-3296.580078 -3868.046875 2583.699951",
+    "origin": "-3296.580078 -3868.046875 2623.699951",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5227",
@@ -39920,7 +39925,7 @@
     "vscripts": "",
     "targetname": "[PR#]item_csogiant_zhend_trigger",
     "classname": "trigger_hurt",
-    "origin": "-3285.580078 -3796.046875 2583.699951",
+    "origin": "-3285.580078 -3796.046875 2623.699951",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5230",
@@ -42838,7 +42843,7 @@
     "vscripts": "",
     "targetname": "[PR#]item_dohva_attackwind",
     "classname": "trigger_hurt",
-    "origin": "-81.990234 -2276.490234 2235.627197",
+    "origin": "-81.990234 -2276.490234 2275.627197",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5650",
@@ -44269,7 +44274,7 @@
     "targetname": "[PR#]wk_shake",
     "vscripts": "",
     "classname": "env_shake",
-    "origin": "570.558655 -3050.949463 2486.015137",
+    "origin": "570.558655 -3050.949463 2526.015137",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5743"
@@ -45173,7 +45178,7 @@
     "vscripts": "",
     "targetname": "[PR#]misaka_text",
     "classname": "point_worldtext",
-    "origin": "219.609131 -4111.012207 2690.020752",
+    "origin": "219.609131 -4111.012207 2730.020752",
     "angles": "0.000000 283.467041 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5786"
@@ -45291,7 +45296,7 @@
     "vscripts": "",
     "targetname": "[PR#]csogiant_text",
     "classname": "point_worldtext",
-    "origin": "-3224.446777 -3810.986572 2488.005371",
+    "origin": "-3224.446777 -3810.986572 2528.005371",
     "angles": "0.000000 189.920013 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5802"
@@ -45529,7 +45534,7 @@
     "targetname": "[PR#]kirito_sonic_par",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "-4240.949707 -1750.901245 1990.381958",
+    "origin": "-4240.949707 -1750.901245 2030.381958",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5848",
@@ -45594,7 +45599,7 @@
     "targetname": "[PR#]dohva_change_button",
     "vscripts": "",
     "classname": "func_button",
-    "origin": "-92.000000 -2267.000000 2251.500000",
+    "origin": "-92.000000 -2267.000000 2291.500000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5889",
@@ -46707,7 +46712,7 @@
     "vscripts": "",
     "targetname": "[PR#]misaka_slay",
     "classname": "trigger_hurt",
-    "origin": "147.259033 -4178.760742 2699.000000",
+    "origin": "147.259033 -4178.760742 2739.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5968",
@@ -46794,7 +46799,7 @@
     "vscripts": "",
     "targetname": "[PR#]csogiant_slay",
     "classname": "trigger_hurt",
-    "origin": "-3282.000000 -3742.000000 2473.000000",
+    "origin": "-3282.000000 -3742.000000 2513.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "5992",
@@ -49055,30 +49060,6 @@
       {
         "output": "OnPlayerPickup",
         "target": "!activator",
-        "input": "KeyValue",
-        "param": "origin -1031.08 -1090.79 288",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "[PR#]alex2_teleport_trigger",
-        "input": "Kill",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "[PR#]alex2_fake",
-        "input": "Kill",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "!activator",
         "input": "keyvalue",
         "param": "health 75000",
         "delay": 1,
@@ -49275,7 +49256,7 @@
     "targetname": "[PR#]alex2_hitbox",
     "vscripts": "",
     "classname": "func_physbox",
-    "origin": "-4193.000000 -346.000000 2004.750000",
+    "origin": "-4193.000000 -346.000000 2044.750000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6067",
@@ -49434,7 +49415,7 @@
     "vscripts": "",
     "targetname": "[PR#]alex2_slay",
     "classname": "trigger_hurt",
-    "origin": "-4141.000000 -346.434204 1956.000000",
+    "origin": "-4141.000000 -346.434204 1996.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6069",
@@ -49564,7 +49545,7 @@
     "parentAttachmentName": "",
     "parentname": "[PR#]alex2_knife",
     "classname": "prop_dynamic",
-    "origin": "-4155.000000 -342.000000 1957.322632",
+    "origin": "-4155.000000 -342.000000 1997.322632",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6071"
@@ -49786,7 +49767,7 @@
     "targetname": "[PR#]alex2_attack1_hurt",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "-4069.500000 -348.500000 1992.000000",
+    "origin": "-4069.500000 -348.500000 2032.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6075",
@@ -50065,7 +50046,7 @@
     "targetname": "[PR#]alex2_attack2_push",
     "vscripts": "",
     "classname": "trigger_push",
-    "origin": "-4112.500000 -348.000031 1990.000000",
+    "origin": "-4112.500000 -348.000031 2030.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6080",
@@ -50094,7 +50075,7 @@
     "vscripts": "",
     "targetname": "[PR#]alex2_attack2_hurt",
     "classname": "trigger_hurt",
-    "origin": "-4094.000000 -348.500000 2007.000000",
+    "origin": "-4094.000000 -348.500000 2047.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6081",
@@ -50234,7 +50215,7 @@
     "targetname": "[PR#]alex_jumpbutton",
     "vscripts": "",
     "classname": "func_button",
-    "origin": "-4135.500000 -352.000000 2034.000000",
+    "origin": "-4135.500000 -352.000000 2074.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6092",
@@ -50618,7 +50599,7 @@
     "targetname": "[PR#]alex2_u_par",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "-4148.000000 -345.000000 2010.549561",
+    "origin": "-4148.000000 -345.000000 2050.549561",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6099"
@@ -50714,7 +50695,7 @@
     "vscripts": "",
     "targetname": "[PR#]alex2_u_par",
     "classname": "info_particle_system",
-    "origin": "-4148.000000 -345.000000 2020.000000",
+    "origin": "-4148.000000 -345.000000 2060.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6100"
@@ -50810,7 +50791,7 @@
     "vscripts": "",
     "targetname": "[PR#]alex2_u_par2",
     "classname": "info_particle_system",
-    "origin": "-4149.000000 -345.000000 1955.000000",
+    "origin": "-4149.000000 -345.000000 1995.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6102"
@@ -51137,7 +51118,7 @@
     "targetname": "[PR#]alex2_u_hurt",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "-4154.250000 -348.000000 2042.000000",
+    "origin": "-4154.250000 -348.000000 2082.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6109",
@@ -51244,7 +51225,7 @@
     "vscripts": "",
     "targetname": "[PR#]alex2_u_par",
     "classname": "info_particle_system",
-    "origin": "-4148.000000 -345.000000 2008.000000",
+    "origin": "-4148.000000 -345.000000 2048.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6110"
@@ -51313,7 +51294,7 @@
     "vscripts": "",
     "targetname": "[PR#]alex2_text",
     "classname": "point_worldtext",
-    "origin": "-4067.000000 -295.000000 1981.000000",
+    "origin": "-4067.000000 -295.000000 2021.000000",
     "angles": "0.000000 279.920013 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6112"
@@ -51472,30 +51453,6 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6119",
     "connections": [
-      {
-        "output": "OnPlayerPickup",
-        "target": "!activator",
-        "input": "KeyValue",
-        "param": "origin -1303 -1090.79 288",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "[PR#]gene_teleport_trigger",
-        "input": "Kill",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "[PR#]gene_fake",
-        "input": "Kill",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
       {
         "output": "OnPlayerPickup",
         "target": "!activator",
@@ -52005,7 +51962,7 @@
     "targetname": "[PR#]gene_attack1_hurt",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "-2973.000000 -298.000000 1911.000000",
+    "origin": "-2973.000000 -298.000000 1951.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6131",
@@ -52138,7 +52095,7 @@
     "vscripts": "",
     "targetname": "[PR#]gene_hitbox",
     "classname": "func_physbox",
-    "origin": "-3010.000000 -305.000000 1917.000000",
+    "origin": "-3010.000000 -305.000000 1957.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6135",
@@ -52268,7 +52225,7 @@
     "parentname": "[PR#]gene_knife",
     "targetname": "[PR#]gene_prop",
     "classname": "prop_dynamic",
-    "origin": "-3017.000000 -303.955933 1869.360352",
+    "origin": "-3017.000000 -303.955933 1909.360352",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6137"
@@ -52838,6 +52795,22 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm5",
+        "input": "StopSound",
+        "param": "",
+        "delay": 255,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm6",
+        "input": "StopSound",
+        "param": "",
+        "delay": 255,
+        "limit": -1
       }
     ]
   },
@@ -52907,7 +52880,7 @@
     "parentname": "[PR#]item_xt300_knife",
     "targetname": "[PR#]item_xt300_model",
     "classname": "prop_dynamic",
-    "origin": "34.798096 -1609.093506 1816.699951",
+    "origin": "34.798096 -1609.093506 1856.699951",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6309"
@@ -53036,7 +53009,7 @@
     "vscripts": "",
     "targetname": "[PR#]Item_xt300_hitbox",
     "classname": "func_physbox",
-    "origin": "33.855957 -1609.678711 1981.199951",
+    "origin": "33.855957 -1609.678711 2021.199951",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6311",
@@ -53112,7 +53085,7 @@
     "vscripts": "",
     "targetname": "[PR#]Item_xt300_gravity_trigger",
     "classname": "trigger_push",
-    "origin": "831.855957 -1740.178711 1946.699951",
+    "origin": "831.855957 -1740.178711 1986.699951",
     "angles": "0.000000 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6315",
@@ -53138,7 +53111,7 @@
     "vscripts": "",
     "targetname": "[PR#]Item_xt300_gravity_trigger",
     "classname": "trigger_push",
-    "origin": "831.855957 -1480.678711 1946.699951",
+    "origin": "831.855957 -1480.678711 1986.699951",
     "angles": "0.000000 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6317",
@@ -53743,7 +53716,7 @@
     "targetname": "[PR#]xt300_slay",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "44.500000 -1611.500000 1852.625000",
+    "origin": "44.500000 -1611.500000 1892.625000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6336",
@@ -54171,7 +54144,7 @@
     "vscripts": "",
     "targetname": "[PR#]item_xt300_at1_push",
     "classname": "trigger_push",
-    "origin": "455.000000 -1612.000000 1994.000000",
+    "origin": "455.000000 -1612.000000 2034.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6343",
@@ -54197,7 +54170,7 @@
     "vscripts": "",
     "targetname": "[PR#]alex2_push",
     "classname": "trigger_push",
-    "origin": "-4128.000000 -340.000000 1987.000000",
+    "origin": "-4128.000000 -340.000000 2027.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6345",
@@ -58311,7 +58284,7 @@
     "vscripts": "",
     "targetname": "[PR#]hason_hitbox",
     "classname": "func_physbox",
-    "origin": "-406.000000 -604.000000 1949.000000",
+    "origin": "-406.000000 -604.000000 1989.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6544",
@@ -58446,7 +58419,7 @@
     "targetname": "[PR#]hason_slay",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "-404.000000 -604.000000 1938.000000",
+    "origin": "-404.000000 -604.000000 1978.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6550",
@@ -58675,7 +58648,7 @@
     "parentAttachmentName": "",
     "parentname": "[PR#]hason_knife",
     "classname": "prop_dynamic",
-    "origin": "-419.000000 -610.000000 1903.000000",
+    "origin": "-419.000000 -610.000000 1943.000000",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6565"
@@ -58711,7 +58684,7 @@
     "vscripts": "",
     "targetname": "[PR#]hason_text",
     "classname": "point_worldtext",
-    "origin": "-352.000000 -572.000000 1937.000000",
+    "origin": "-352.000000 -572.000000 1977.000000",
     "angles": "0.000000 296.707794 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6567"
@@ -58912,7 +58885,7 @@
     "vscripts": "",
     "targetname": "[PR#]gene_slay",
     "classname": "trigger_hurt",
-    "origin": "-2993.439697 -301.185608 1897.360352",
+    "origin": "-2993.439697 -301.185608 1937.360352",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6692",
@@ -60184,7 +60157,7 @@
     "vscripts": "",
     "targetname": "[PR#]xt300_text",
     "classname": "point_worldtext",
-    "origin": "137.000015 -1592.219116 1864.061890",
+    "origin": "137.000015 -1592.219116 1904.061890",
     "angles": "0.000000 269.541687 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6800"
@@ -60212,7 +60185,7 @@
     "vscripts": "",
     "targetname": "[PR#]item_xt300_at1_hurt",
     "classname": "trigger_hurt",
-    "origin": "453.355988 -1611.678711 1993.699951",
+    "origin": "453.355988 -1611.678711 2033.699951",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6313",
@@ -60458,7 +60431,7 @@
     "vscripts": "",
     "targetname": "[PR#]yihu_hitbox",
     "classname": "func_physbox",
-    "origin": "491.000000 -5.000000 1964.605225",
+    "origin": "491.000000 -5.000000 2004.605225",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6809",
@@ -60864,7 +60837,7 @@
     "targetname": "[PR#]yihu_push",
     "vscripts": "",
     "classname": "trigger_push",
-    "origin": "419.000000 -5.499998 1970.500000",
+    "origin": "419.000000 -5.499998 2010.500000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6816",
@@ -61033,7 +61006,7 @@
     "parentname": "[PR#]yihu_knife",
     "targetname": "[PR#]yihu_prop",
     "classname": "prop_dynamic",
-    "origin": "514.000000 -1.999996 1942.000000",
+    "origin": "514.000000 -1.999996 1982.000000",
     "angles": "0.000000 270.000031 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6818"
@@ -61061,7 +61034,7 @@
     "vscripts": "",
     "targetname": "[PR#]yihu_attack1_damage",
     "classname": "trigger_hurt",
-    "origin": "420.083984 -12.000000 1974.000000",
+    "origin": "420.083984 -12.000000 2014.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6819",
@@ -61090,7 +61063,7 @@
     "vscripts": "",
     "targetname": "[PR#]yihu_slay",
     "classname": "trigger_hurt",
-    "origin": "454.000000 6.612793 1962.000000",
+    "origin": "454.000000 6.612793 2002.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6821",
@@ -61189,7 +61162,7 @@
     "targetname": "[PR#]yihu_button",
     "vscripts": "",
     "classname": "func_button",
-    "origin": "413.500000 -0.750000 1971.375000",
+    "origin": "413.500000 -0.750000 2011.375000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6827",
@@ -61371,7 +61344,7 @@
     "targetname": "[PR#]tianchong_maker",
     "vscripts": "",
     "classname": "env_entity_maker",
-    "origin": "423.529297 4.999996 2002.291504",
+    "origin": "423.529297 4.999996 2042.291504",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6835"
@@ -61446,7 +61419,7 @@
     "vscripts": "",
     "targetname": "[PR#]yihu_text",
     "classname": "point_worldtext",
-    "origin": "402.587280 -17.245653 2009.000000",
+    "origin": "402.587280 -17.245653 2049.000000",
     "angles": "0.000000 98.693466 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6837"
@@ -61553,7 +61526,7 @@
     "targetname": "[PR#]canying_maker",
     "vscripts": "",
     "classname": "env_entity_maker",
-    "origin": "508.188171 -3.000000 1941.815552",
+    "origin": "508.188171 -3.000000 1981.815552",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6843"
@@ -61677,7 +61650,7 @@
     "vscripts": "",
     "targetname": "[PR#]yihu_text2",
     "classname": "point_worldtext",
-    "origin": "410.798859 -43.896568 1982.294678",
+    "origin": "410.798859 -43.896568 2022.294678",
     "angles": "0.000000 103.475876 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6846"
@@ -61773,7 +61746,7 @@
     "vscripts": "",
     "targetname": "[PR#]yihu_par2",
     "classname": "info_particle_system",
-    "origin": "493.000000 -1.999914 1951.000000",
+    "origin": "493.000000 -1.999914 1991.000000",
     "angles": "0.000000 180.000061 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6847"
@@ -61795,7 +61768,7 @@
     "targetname": "[PR#]yihu_dilie",
     "vscripts": "",
     "classname": "trigger_push",
-    "origin": "428.250000 -14.624992 1956.250000",
+    "origin": "428.250000 -14.624992 1996.250000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6850",
@@ -62169,7 +62142,7 @@
     "targetname": "[PR#]yihu_topbutton",
     "vscripts": "",
     "classname": "func_button",
-    "origin": "489.250000 -3.000000 2024.875000",
+    "origin": "489.250000 -3.000000 2064.875000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6857",
@@ -62216,7 +62189,7 @@
     "vscripts": "",
     "targetname": "[PR#]yihu_text3",
     "classname": "point_worldtext",
-    "origin": "406.245117 -26.379671 1991.778564",
+    "origin": "406.245117 -26.379671 2031.778564",
     "angles": "0.000000 98.693466 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6858"
@@ -62405,7 +62378,7 @@
     "vscripts": "",
     "targetname": "[PR#]yihu_xuhua_par",
     "classname": "info_particle_system",
-    "origin": "493.000000 -1.999914 1934.000000",
+    "origin": "493.000000 -1.999914 1974.000000",
     "angles": "0.000000 180.000061 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6862"
@@ -62720,7 +62693,7 @@
     "targetname": "[PR#]gene_xili",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "-2935.949707 -305.551758 1909.993896",
+    "origin": "-2935.949707 -305.551758 1949.993896",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6872"
@@ -62816,7 +62789,7 @@
     "vscripts": "",
     "targetname": "[PR#]gene_xili1",
     "classname": "info_particle_system",
-    "origin": "-2935.949707 -305.551758 1912.000000",
+    "origin": "-2935.949707 -305.551758 1952.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6873"
@@ -62949,7 +62922,7 @@
     "targetname": "[PR#]gene_xilipush",
     "vscripts": "",
     "classname": "trigger_push",
-    "origin": "-2798.000000 -291.500000 1922.000000",
+    "origin": "-2798.000000 -291.500000 1962.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6876",
@@ -63059,7 +63032,7 @@
     "targetname": "[PR#]gene_lasermaker",
     "vscripts": "",
     "classname": "env_entity_maker",
-    "origin": "-2546.000000 -299.000000 1908.000000",
+    "origin": "-2546.000000 -299.000000 1948.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6903"
@@ -63168,7 +63141,7 @@
     "targetname": "[PR#]gene_downlaser_maker1",
     "vscripts": "",
     "classname": "env_entity_maker",
-    "origin": "-2955.599854 -304.000000 1893.500000",
+    "origin": "-2955.599854 -304.000000 1933.500000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6910"
@@ -63277,7 +63250,7 @@
     "vscripts": "",
     "targetname": "[PR#]gene_toplaser_maker1",
     "classname": "env_entity_maker",
-    "origin": "-2955.599854 -304.000000 1924.000000",
+    "origin": "-2955.599854 -304.000000 1964.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6912"
@@ -63657,7 +63630,7 @@
     "vscripts": "",
     "targetname": "[PR#]gene_text",
     "classname": "point_worldtext",
-    "origin": "-2944.000000 -263.000000 1919.000000",
+    "origin": "-2944.000000 -263.000000 1959.000000",
     "angles": "0.000000 279.920013 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6923"
@@ -63908,30 +63881,6 @@
       {
         "output": "OnPlayerPickup",
         "target": "!activator",
-        "input": "KeyValue",
-        "param": "origin -963 3487.5 151.5",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "[PR#]tzl_teleport_trigger",
-        "input": "Kill",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "[PR#]tzl_fake",
-        "input": "Kill",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "!activator",
         "input": "alpha",
         "param": "0",
         "delay": 0,
@@ -64034,7 +63983,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_slay",
     "classname": "trigger_hurt",
-    "origin": "-999.000000 -65.109009 1855.199951",
+    "origin": "-999.000000 -65.109009 1895.199951",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6950",
@@ -64211,7 +64160,7 @@
     "parentname": "[PR#]tzl_knife",
     "targetname": "[PR#]tzl_prop",
     "classname": "prop_dynamic",
-    "origin": "-1004.000000 -39.000000 1837.000000",
+    "origin": "-1004.000000 -39.000000 1877.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6954"
@@ -64607,7 +64556,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_hitbox",
     "classname": "func_physbox",
-    "origin": "-996.699585 -42.000000 1869.000000",
+    "origin": "-996.699585 -42.000000 1909.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6959",
@@ -64720,7 +64669,7 @@
     "targetname": "[PR#]tzl_atkpush",
     "vscripts": "",
     "classname": "trigger_push",
-    "origin": "-1004.000000 -130.000000 1856.000000",
+    "origin": "-1004.000000 -130.000000 1896.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6962",
@@ -64743,7 +64692,7 @@
     "targetname": "[PR#]tzl_shuimianzhan_push",
     "vscripts": "",
     "classname": "trigger_push",
-    "origin": "-997.949158 -140.000000 1864.000000",
+    "origin": "-997.949158 -140.000000 1904.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6966",
@@ -64773,7 +64722,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_shuimianzhan_hurt",
     "classname": "trigger_hurt",
-    "origin": "-997.949158 -140.000000 1867.000000",
+    "origin": "-997.949158 -140.000000 1907.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6967",
@@ -64896,7 +64845,7 @@
     "targetname": "[PR#]tzl_longhu_par",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "-1004.112915 -81.999985 1826.000000",
+    "origin": "-1004.112915 -81.999985 1866.000000",
     "angles": "0.000000 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6970"
@@ -64992,7 +64941,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_shuimianzhan_par",
     "classname": "info_particle_system",
-    "origin": "-1004.112915 20.000000 1863.000000",
+    "origin": "-1004.112915 20.000000 1903.000000",
     "angles": "0.000000 89.999969 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6971"
@@ -65193,7 +65142,7 @@
     "targetname": "[PR#]tzl_longhu_hurt",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "-1007.000000 -82.000000 2154.000000",
+    "origin": "-1007.000000 -82.000000 2194.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6977",
@@ -65363,7 +65312,7 @@
     "targetname": "[PR#]tzl_shuiche_par",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "-1003.000000 -85.000000 1818.000000",
+    "origin": "-1003.000000 -85.000000 1858.000000",
     "angles": "-89.999985 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6979"
@@ -65391,7 +65340,7 @@
     "targetname": "[PR#]tzl_shuiche_hurt",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "-1001.000000 -78.499977 1873.499878",
+    "origin": "-1001.000000 -78.499977 1913.499878",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6981",
@@ -65659,7 +65608,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_shuiche_hurt_h",
     "classname": "trigger_hurt",
-    "origin": "-1001.000122 -78.499977 1873.499878",
+    "origin": "-1001.000122 -78.499977 1913.499878",
     "angles": "89.999985 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6985",
@@ -65782,7 +65731,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_shuiche_par_h",
     "classname": "info_particle_system",
-    "origin": "-1003.000000 -85.000000 1818.000000",
+    "origin": "-1003.000000 -85.000000 1858.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6987"
@@ -65947,7 +65896,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_shuiche_push_h",
     "classname": "trigger_push",
-    "origin": "-1016.000000 -179.000000 1885.000000",
+    "origin": "-1016.000000 -179.000000 1925.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6989",
@@ -65970,7 +65919,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_shuiche_push_h",
     "classname": "trigger_push",
-    "origin": "-1016.000000 24.250000 1885.000000",
+    "origin": "-1016.000000 24.250000 1925.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6991",
@@ -65993,7 +65942,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_shuiche_push_h",
     "classname": "trigger_push",
-    "origin": "-913.620117 -78.119141 1885.000000",
+    "origin": "-913.620117 -78.119141 1925.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6993",
@@ -66016,7 +65965,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_shuiche_push_h",
     "classname": "trigger_push",
-    "origin": "-1118.379883 -78.119141 1885.000000",
+    "origin": "-1118.379883 -78.119141 1925.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6995",
@@ -66380,7 +66329,7 @@
     "targetname": "[PR#]tzl_sslz_par1",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "-1005.000000 19.000000 1861.000000",
+    "origin": "-1005.000000 19.000000 1901.000000",
     "angles": "0.000000 90.000000 29.017115",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7002"
@@ -66575,7 +66524,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_sslz_par2",
     "classname": "info_particle_system",
-    "origin": "-1001.000000 19.000000 1860.999756",
+    "origin": "-1001.000000 19.000000 1900.999756",
     "angles": "0.000000 90.000000 -5.687440",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7004"
@@ -66671,7 +66620,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_sslz_par3",
     "classname": "info_particle_system",
-    "origin": "-1001.000244 19.000000 1858.999756",
+    "origin": "-1001.000244 19.000000 1898.999756",
     "angles": "0.000000 90.000000 59.081467",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7005"
@@ -66767,7 +66716,7 @@
     "targetname": "[PR#]tzl_sslz_par4",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "-1002.432129 -79.000000 1839.000000",
+    "origin": "-1002.432129 -79.000000 1879.000000",
     "angles": "-15.724709 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7006"
@@ -66863,7 +66812,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_sslz_par5",
     "classname": "info_particle_system",
-    "origin": "-1002.432129 -79.000000 1839.000000",
+    "origin": "-1002.432129 -79.000000 1879.000000",
     "angles": "29.275290 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7007"
@@ -66891,7 +66840,7 @@
     "targetname": "[PR#]tzl_sslz_hurt",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "-1015.500061 -239.000000 1920.500000",
+    "origin": "-1015.500061 -239.000000 1960.500000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7009",
@@ -66946,7 +66895,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_sslz_hurt2",
     "classname": "trigger_hurt",
-    "origin": "-1015.500061 -76.000000 1920.500000",
+    "origin": "-1015.500061 -76.000000 1960.500000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7010",
@@ -67488,7 +67437,7 @@
     "targetname": "[PR#]tzl_huoshen_par_1",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "-1003.000000 -84.000000 1871.000000",
+    "origin": "-1003.000000 -84.000000 1911.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7017"
@@ -67899,7 +67848,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_huoshen_hurt",
     "classname": "trigger_hurt",
-    "origin": "-1007.000000 -102.000000 2154.000000",
+    "origin": "-1007.000000 -102.000000 2194.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7019",
@@ -67946,7 +67895,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_text",
     "classname": "point_worldtext",
-    "origin": "-960.000000 -105.000000 1872.000000",
+    "origin": "-960.000000 -105.000000 1912.000000",
     "angles": "0.000000 193.475876 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7021"
@@ -68060,7 +68009,7 @@
     "targetname": "[PR#]tzl_button",
     "vscripts": "",
     "classname": "func_button",
-    "origin": "-1001.500000 -97.500000 1883.000000",
+    "origin": "-1001.500000 -97.500000 1923.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7035",
@@ -68495,7 +68444,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_huoshen_par1",
     "classname": "info_particle_system",
-    "origin": "-1005.000000 21.000000 1861.000000",
+    "origin": "-1005.000000 21.000000 1901.000000",
     "angles": "0.000000 90.000000 29.017115",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7045"
@@ -68591,7 +68540,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_huoshen_par2",
     "classname": "info_particle_system",
-    "origin": "-1001.000000 21.000000 1860.999756",
+    "origin": "-1001.000000 21.000000 1900.999756",
     "angles": "0.000000 90.000000 -5.687440",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7046"
@@ -68687,7 +68636,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_huoshen_par3",
     "classname": "info_particle_system",
-    "origin": "-1001.000244 22.000000 1858.999756",
+    "origin": "-1001.000244 22.000000 1898.999756",
     "angles": "0.000000 90.000000 59.081467",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7047"
@@ -68783,7 +68732,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_huoshen_par4",
     "classname": "info_particle_system",
-    "origin": "-1002.432129 -77.000061 1839.000000",
+    "origin": "-1002.432129 -77.000061 1879.000000",
     "angles": "-15.724709 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7048"
@@ -68879,7 +68828,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_huoshen_par5",
     "classname": "info_particle_system",
-    "origin": "-1002.432129 -77.000061 1839.000000",
+    "origin": "-1002.432129 -77.000061 1879.000000",
     "angles": "29.275290 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7049"
@@ -68975,7 +68924,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_huoshen_par4",
     "classname": "info_particle_system",
-    "origin": "-1002.432068 -76.000000 1839.000000",
+    "origin": "-1002.432068 -76.000000 1879.000000",
     "angles": "8.630146 86.816109 -20.340120",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7050"
@@ -69071,7 +69020,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_huoshen_par5",
     "classname": "info_particle_system",
-    "origin": "-1002.432068 -76.000000 1839.000000",
+    "origin": "-1002.432068 -76.000000 1879.000000",
     "angles": "20.229395 111.623817 48.902451",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7051"
@@ -69167,7 +69116,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_huoshen_par_2",
     "classname": "info_particle_system",
-    "origin": "-1000.000000 -84.000000 1871.000000",
+    "origin": "-1000.000000 -84.000000 1911.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7052"
@@ -69195,7 +69144,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_atkdamage",
     "classname": "trigger_hurt",
-    "origin": "-1004.000000 -130.000000 1857.000000",
+    "origin": "-1004.000000 -130.000000 1897.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7056",
@@ -69302,7 +69251,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_slfm_par2",
     "classname": "info_particle_system",
-    "origin": "-986.412048 -32.000000 1834.000000",
+    "origin": "-986.412048 -32.000000 1874.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7059"
@@ -72745,7 +72694,7 @@
     "parentAttachmentName": "",
     "parentname": "[PR#]baha_knife",
     "classname": "prop_dynamic",
-    "origin": "1918.581665 -686.000000 1798.000000",
+    "origin": "1918.581665 -686.000000 1838.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7281"
@@ -73735,7 +73684,7 @@
     "targetname": "[PR#]baha_zhuaji_hurt",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "1929.039062 -459.103088 2142.000000",
+    "origin": "1929.039062 -459.103088 2182.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7299",
@@ -73847,7 +73796,7 @@
     "targetname": "[PR#]baha_fire",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "1924.000122 -728.000000 2176.000000",
+    "origin": "1924.000122 -728.000000 2216.000000",
     "angles": "19.506882 84.189468 -1.946181",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7301"
@@ -73875,7 +73824,7 @@
     "targetname": "[PR#]baha_firehurt",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "1982.000000 -174.000015 1950.000000",
+    "origin": "1982.000000 -174.000015 1990.000000",
     "angles": "0.000000 354.380432 -21.101648",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7303",
@@ -74306,7 +74255,7 @@
     "vscripts": "",
     "targetname": "[PR#]Item_baha_hitbox",
     "classname": "func_physbox",
-    "origin": "1914.000000 -710.000000 1949.200073",
+    "origin": "1914.000000 -710.000000 1989.200073",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7312",
@@ -74393,7 +74342,7 @@
     "targetname": "[PR#]baha_slay",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "1918.000000 -673.000000 1853.000000",
+    "origin": "1918.000000 -673.000000 1893.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7315",
@@ -74480,7 +74429,7 @@
     "targetname": "[PR#]baha_chongci_hurt",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "1903.000000 -669.000000 1920.000000",
+    "origin": "1903.000000 -669.000000 1960.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7317",
@@ -74997,7 +74946,7 @@
     "vscripts": "",
     "targetname": "[PR#]baha_shangtiaohurt",
     "classname": "trigger_hurt",
-    "origin": "1752.000000 -570.000000 1780.000000",
+    "origin": "1752.000000 -570.000000 1820.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7334",
@@ -75104,7 +75053,7 @@
     "vscripts": "",
     "targetname": "[PR#]baha_touchpar",
     "classname": "info_particle_system",
-    "origin": "1910.000000 -669.814026 1850.000000",
+    "origin": "1910.000000 -669.814026 1890.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7337"
@@ -75144,7 +75093,7 @@
     "targetname": "[PR#]baha_topbutton",
     "vscripts": "",
     "classname": "func_button",
-    "origin": "1918.000000 -670.000000 1852.000000",
+    "origin": "1918.000000 -670.000000 1892.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7341",
@@ -75283,7 +75232,7 @@
     "targetname": "[PR#]seph_picktrg",
     "vscripts": "",
     "classname": "trigger_multiple",
-    "origin": "2962.000000 176.000000 1800.000000",
+    "origin": "2962.000000 176.000000 1840.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7352",
@@ -75322,7 +75271,7 @@
     "vscripts": "",
     "targetname": "[PR#]cloud_picktrg",
     "classname": "trigger_multiple",
-    "origin": "2962.000000 -696.000000 1890.000000",
+    "origin": "2962.000000 -696.000000 1930.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7353",
@@ -75377,7 +75326,7 @@
     "vscripts": "",
     "targetname": "[PR#]tzl_huoshen_cdtext",
     "classname": "point_worldtext",
-    "origin": "-986.106689 -111.631721 1878.853027",
+    "origin": "-986.106689 -111.631721 1918.853027",
     "angles": "0.000000 193.475876 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7359"
@@ -75590,7 +75539,7 @@
     "vscripts": "",
     "targetname": "[PR#]ymb_picktrg",
     "classname": "trigger_multiple",
-    "origin": "2138.000000 -4052.000000 1948.000000",
+    "origin": "2138.000000 -4052.000000 1988.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7387",
@@ -75734,7 +75683,7 @@
     "vscripts": "",
     "targetname": "[PR#]ymb_phys",
     "classname": "func_physbox",
-    "origin": "2116.000000 -4046.000000 1967.921753",
+    "origin": "2116.000000 -4046.000000 2007.921753",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7390",
@@ -75823,7 +75772,7 @@
     "targetname": "[PR#]ymb_atkpush",
     "vscripts": "",
     "classname": "trigger_push",
-    "origin": "2190.000000 -4048.000000 1986.500000",
+    "origin": "2190.000000 -4048.000000 2026.500000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7393",
@@ -75852,7 +75801,7 @@
     "vscripts": "",
     "targetname": "[PR#]ymb_atkhurt",
     "classname": "trigger_hurt",
-    "origin": "2190.000000 -4048.000000 1988.000000",
+    "origin": "2190.000000 -4048.000000 2028.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7394",
@@ -76145,7 +76094,7 @@
     "targetname": "[PR#]ymb_par1",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "2057.999756 -4050.000244 1988.083984",
+    "origin": "2057.999756 -4050.000244 2028.083984",
     "angles": "0.000000 180.000031 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7398"
@@ -76241,7 +76190,7 @@
     "vscripts": "",
     "targetname": "[PR#]ymb_par2",
     "classname": "info_particle_system",
-    "origin": "2057.999756 -4050.000244 1988.083740",
+    "origin": "2057.999756 -4050.000244 2028.083740",
     "angles": "0.000000 180.000000 -90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7399"
@@ -76269,7 +76218,7 @@
     "targetname": "[PR#]ymb_slay",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "2138.000000 -4049.000000 1969.000000",
+    "origin": "2138.000000 -4049.000000 2009.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7401",
@@ -76349,7 +76298,7 @@
     "targetname": "[PR#]ymb_u_maker",
     "vscripts": "",
     "classname": "env_entity_maker",
-    "origin": "2198.000000 -4052.000000 1992.000000",
+    "origin": "2198.000000 -4052.000000 2032.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7415"
@@ -76643,7 +76592,7 @@
     "targetname": "[PR#]ymb_button",
     "vscripts": "",
     "classname": "func_button",
-    "origin": "2182.000000 -4053.000000 1994.000000",
+    "origin": "2182.000000 -4053.000000 2034.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7419",
@@ -76721,7 +76670,7 @@
     "targetname": "[PR#]ymb_energy1",
     "vscripts": "",
     "classname": "point_worldtext",
-    "origin": "2190.000000 -4044.782227 1974.000000",
+    "origin": "2190.000000 -4044.782227 2014.000000",
     "angles": "0.000000 270.000000 89.999985",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7423"
@@ -76757,7 +76706,7 @@
     "vscripts": "",
     "targetname": "[PR#]ymb_energy2",
     "classname": "point_worldtext",
-    "origin": "2190.000000 -4056.000000 1974.000000",
+    "origin": "2190.000000 -4056.000000 2014.000000",
     "angles": "0.000000 270.000000 89.999985",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7424"
@@ -76873,7 +76822,7 @@
     "parentname": "[PR#]ymb_knife",
     "targetname": "[PR#]ymb_prop",
     "classname": "prop_dynamic",
-    "origin": "2106.000000 -4054.015381 1944.000000",
+    "origin": "2106.000000 -4054.015381 1984.000000",
     "angles": "0.000000 90.000038 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7431"
@@ -77070,7 +77019,7 @@
     "vscripts": "",
     "targetname": "[PR#]cloud_phys",
     "classname": "func_physbox",
-    "origin": "2950.000000 -692.000000 1906.000000",
+    "origin": "2950.000000 -692.000000 1946.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7437",
@@ -77532,7 +77481,7 @@
     "targetname": "[PR#]cloud_mode1atk_hurt",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "3028.000000 -696.000000 1910.000000",
+    "origin": "3028.000000 -696.000000 1950.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7446",
@@ -77555,7 +77504,7 @@
     "vscripts": "",
     "targetname": "[PR#]cloud_mode1atk_push",
     "classname": "trigger_push",
-    "origin": "3028.000000 -696.000000 1912.000000",
+    "origin": "3028.000000 -696.000000 1952.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7447",
@@ -77578,7 +77527,7 @@
     "targetname": "[PR#]cloud_mode1atk2_push",
     "vscripts": "",
     "classname": "trigger_push",
-    "origin": "3066.000000 -696.000000 1919.000000",
+    "origin": "3066.000000 -696.000000 1959.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7450",
@@ -77607,7 +77556,7 @@
     "vscripts": "",
     "targetname": "[PR#]cloud_mode1atk2_hurt",
     "classname": "trigger_hurt",
-    "origin": "3066.000000 -696.000000 1920.000000",
+    "origin": "3066.000000 -696.000000 1960.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7451",
@@ -77810,7 +77759,7 @@
     "targetname": "[PR#]cloud_mode1_atkpar",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "2872.000000 -691.230103 1904.049316",
+    "origin": "2872.000000 -691.230103 1944.049316",
     "angles": "0.000000 179.999969 -45.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7455"
@@ -77906,7 +77855,7 @@
     "vscripts": "",
     "targetname": "[PR#]cloud_mode1_atk2par",
     "classname": "info_particle_system",
-    "origin": "2904.000000 -691.230103 1904.049316",
+    "origin": "2904.000000 -691.230103 1944.049316",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7456"
@@ -78010,7 +77959,7 @@
     "parentname": "[PR#]cloud_knife",
     "targetname": "[PR#]cloud_prop",
     "classname": "prop_dynamic",
-    "origin": "2934.000000 -697.326172 1880.000000",
+    "origin": "2934.000000 -697.326172 1920.000000",
     "angles": "0.000000 270.000061 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7460"
@@ -78348,7 +78297,7 @@
     "vscripts": "",
     "targetname": "[PR#]cloud_mode1_atk2par",
     "classname": "info_particle_system",
-    "origin": "2904.000000 -691.229980 1904.049316",
+    "origin": "2904.000000 -691.229980 1944.049316",
     "angles": "0.000000 0.000000 -90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7466"
@@ -78370,7 +78319,7 @@
     "targetname": "[PR#]cloud_chongci_pushzm",
     "vscripts": "",
     "classname": "trigger_push",
-    "origin": "3003.000000 -696.000000 1918.000000",
+    "origin": "3003.000000 -696.000000 1958.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7468",
@@ -78435,7 +78384,7 @@
     "vscripts": "",
     "targetname": "[PR#]cloud_chongci_hurtzm",
     "classname": "trigger_hurt",
-    "origin": "3003.000000 -696.000000 1920.000000",
+    "origin": "3003.000000 -696.000000 1960.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7470",
@@ -78814,7 +78763,7 @@
     "targetname": "[PR#]cloud_xiapi_maker",
     "vscripts": "",
     "classname": "env_entity_maker",
-    "origin": "2990.000000 -696.000000 1906.000000",
+    "origin": "2990.000000 -696.000000 1946.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7483"
@@ -78854,7 +78803,7 @@
     "targetname": "[PR#]cloud_modechange",
     "vscripts": "",
     "classname": "func_button",
-    "origin": "2993.000000 -696.000000 1930.000000",
+    "origin": "2993.000000 -696.000000 1970.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7485",
@@ -79618,7 +79567,7 @@
     "targetname": "[PR#]cloud_laser_maker1",
     "vscripts": "",
     "classname": "env_entity_maker",
-    "origin": "2994.000000 -698.000000 1905.205811",
+    "origin": "2994.000000 -698.000000 1945.205811",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7506"
@@ -79639,7 +79588,7 @@
     "vscripts": "",
     "targetname": "[PR#]cloud_laser_maker2",
     "classname": "env_entity_maker",
-    "origin": "2994.000000 -694.000000 1905.205811",
+    "origin": "2994.000000 -694.000000 1945.205811",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7507"
@@ -79675,7 +79624,7 @@
     "targetname": "[PR#]cloud_Text",
     "vscripts": "",
     "classname": "point_worldtext",
-    "origin": "3030.143066 -646.528137 1916.114868",
+    "origin": "3030.143066 -646.528137 1956.114868",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7508"
@@ -79711,7 +79660,7 @@
     "vscripts": "",
     "targetname": "[PR#]cloud_Text2",
     "classname": "point_worldtext",
-    "origin": "3030.143066 -646.986877 1916.083252",
+    "origin": "3030.143066 -646.986877 1956.083252",
     "angles": "0.000000 270.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7509"
@@ -83012,7 +82961,7 @@
     "vscripts": "",
     "targetname": "[PR#]mg_hitbox",
     "classname": "func_physbox",
-    "origin": "3188.000000 -3255.000000 1944.162842",
+    "origin": "3188.000000 -3255.000000 1984.162842",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7804",
@@ -83319,7 +83268,7 @@
     "parentname": "[PR#]mg_knife",
     "targetname": "[PR#]mg_dynamic",
     "classname": "prop_dynamic",
-    "origin": "3197.429443 -3254.754883 1914.830322",
+    "origin": "3197.429443 -3254.754883 1954.830322",
     "angles": "0.000000 270.000031 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7810"
@@ -84103,7 +84052,7 @@
     "vscripts": "",
     "targetname": "[PR#]mg_slay",
     "classname": "trigger_hurt",
-    "origin": "3172.773926 -3250.626953 1935.466309",
+    "origin": "3172.773926 -3250.626953 1975.466309",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7823",
@@ -84190,7 +84139,7 @@
     "vscripts": "",
     "targetname": "[PR#]mg_hurt1",
     "classname": "trigger_hurt",
-    "origin": "3149.376465 -3254.267578 1948.568848",
+    "origin": "3149.376465 -3254.267578 1988.568848",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7825",
@@ -84219,7 +84168,7 @@
     "vscripts": "",
     "targetname": "[PR#]mg_hurt2",
     "classname": "trigger_hurt",
-    "origin": "3149.376465 -3254.267578 1942.068848",
+    "origin": "3149.376465 -3254.267578 1982.068848",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7827",
@@ -84334,7 +84283,7 @@
     "vscripts": "",
     "targetname": "[PR#]mg_par1",
     "classname": "info_particle_system",
-    "origin": "3320.429443 -3261.022461 1979.795166",
+    "origin": "3320.429443 -3261.022461 2019.795166",
     "angles": "0.000000 180.000031 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7829"
@@ -84430,7 +84379,7 @@
     "vscripts": "",
     "targetname": "[PR#]mg_par2",
     "classname": "info_particle_system",
-    "origin": "3674.929443 -3252.522461 1922.795166",
+    "origin": "3674.929443 -3252.522461 1962.795166",
     "angles": "0.000000 180.000031 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7830"
@@ -84458,7 +84407,7 @@
     "vscripts": "",
     "targetname": "[PR#]mg_hurt3",
     "classname": "trigger_hurt",
-    "origin": "3189.929443 -3254.267578 1942.068848",
+    "origin": "3189.929443 -3254.267578 1982.068848",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7831",
@@ -84581,7 +84530,7 @@
     "vscripts": "",
     "targetname": "[PR#]mg_par3",
     "classname": "info_particle_system",
-    "origin": "3631.429443 -3252.522461 1922.795166",
+    "origin": "3631.429443 -3252.522461 1962.795166",
     "angles": "0.000000 180.000031 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7833"
@@ -84677,7 +84626,7 @@
     "vscripts": "",
     "targetname": "[PR#]mg_par3",
     "classname": "info_particle_system",
-    "origin": "3242.429443 -2800.259766 1922.795166",
+    "origin": "3242.429443 -2800.259766 1962.795166",
     "angles": "0.000000 270.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7834"
@@ -84773,7 +84722,7 @@
     "vscripts": "",
     "targetname": "[PR#]mg_par3",
     "classname": "info_particle_system",
-    "origin": "2800.092529 -3252.745117 1922.795166",
+    "origin": "2800.092529 -3252.745117 1962.795166",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7835"
@@ -84869,7 +84818,7 @@
     "vscripts": "",
     "targetname": "[PR#]mg_par3",
     "classname": "info_particle_system",
-    "origin": "3251.731445 -3701.535156 1922.795166",
+    "origin": "3251.731445 -3701.535156 1962.795166",
     "angles": "0.000000 90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7836"
@@ -85343,7 +85292,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par1",
     "classname": "info_particle_system",
-    "origin": "3159.429443 -3254.022461 1943.295166",
+    "origin": "3159.429443 -3254.022461 1983.295166",
     "angles": "0.000000 0.000000 -25.999992",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7844"
@@ -85439,7 +85388,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par2",
     "classname": "info_particle_system",
-    "origin": "3156.429443 -3254.022461 1943.295166",
+    "origin": "3156.429443 -3254.022461 1983.295166",
     "angles": "0.000000 0.000000 -98.999977",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7845"
@@ -85535,7 +85484,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par3",
     "classname": "info_particle_system",
-    "origin": "3159.429443 -3254.022461 1943.295166",
+    "origin": "3159.429443 -3254.022461 1983.295166",
     "angles": "0.000000 0.000000 21.999998",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7846"
@@ -85631,7 +85580,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par4",
     "classname": "info_particle_system",
-    "origin": "3070.929443 -3254.022461 1941.295166",
+    "origin": "3070.929443 -3254.022461 1981.295166",
     "angles": "0.000000 0.000000 -98.999977",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7847"
@@ -85917,7 +85866,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par5",
     "classname": "info_particle_system",
-    "origin": "3186.429443 -3254.022461 2039.295166",
+    "origin": "3186.429443 -3254.022461 2079.295166",
     "angles": "0.000000 0.000000 21.999998",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7850"
@@ -86013,7 +85962,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par5",
     "classname": "info_particle_system",
-    "origin": "3186.429443 -3254.022461 2031.795166",
+    "origin": "3186.429443 -3254.022461 2071.795166",
     "angles": "0.000000 0.000000 21.999998",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7851"
@@ -86041,7 +85990,7 @@
     "vscripts": "",
     "targetname": "[PR#]mg_hurt4",
     "classname": "trigger_hurt",
-    "origin": "3189.929443 -3254.267578 1914.795166",
+    "origin": "3189.929443 -3254.267578 1954.795166",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7852",
@@ -86164,7 +86113,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par6",
     "classname": "info_particle_system",
-    "origin": "3182.929443 -3254.022461 1943.295166",
+    "origin": "3182.929443 -3254.022461 1983.295166",
     "angles": "0.000000 0.000000 -98.999977",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7854"
@@ -86192,7 +86141,7 @@
     "vscripts": "",
     "targetname": "[PR#]mg_hurt5",
     "classname": "trigger_hurt",
-    "origin": "2711.929443 -3262.767578 1914.795166",
+    "origin": "2711.929443 -3262.767578 1954.795166",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7855",
@@ -86504,7 +86453,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par9",
     "classname": "info_particle_system",
-    "origin": "3148.929443 -3254.022461 1935.295166",
+    "origin": "3148.929443 -3254.022461 1975.295166",
     "angles": "0.000000 0.000000 -98.999977",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7860"
@@ -86600,7 +86549,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par9",
     "classname": "info_particle_system",
-    "origin": "3148.929443 -3254.022461 1934.295166",
+    "origin": "3148.929443 -3254.022461 1974.295166",
     "angles": "0.000000 0.000000 -98.999977",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7861"
@@ -86633,7 +86582,7 @@
     "vscripts": "",
     "targetname": "[PR#]feilinh2",
     "classname": "ambient_generic",
-    "origin": "3169.839355 -3256.822266 1939.795166",
+    "origin": "3169.839355 -3256.822266 1979.795166",
     "angles": "0.000000 180.000031 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7872"
@@ -86729,7 +86678,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par10",
     "classname": "info_particle_system",
-    "origin": "3140.929443 -3262.522461 1950.795166",
+    "origin": "3140.929443 -3262.522461 1990.795166",
     "angles": "0.000000 177.999939 -98.999977",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7873"
@@ -86825,7 +86774,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par5",
     "classname": "info_particle_system",
-    "origin": "3186.429443 -3254.022461 1969.795166",
+    "origin": "3186.429443 -3254.022461 2009.795166",
     "angles": "0.000000 0.000000 21.999998",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7874"
@@ -86921,7 +86870,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par5",
     "classname": "info_particle_system",
-    "origin": "3186.429443 -3254.022461 1951.795166",
+    "origin": "3186.429443 -3254.022461 1991.795166",
     "angles": "0.000000 0.000000 21.999998",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7875"
@@ -87017,7 +86966,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par5",
     "classname": "info_particle_system",
-    "origin": "3186.429443 -3254.022461 1936.295166",
+    "origin": "3186.429443 -3254.022461 1976.295166",
     "angles": "0.000000 0.000000 21.999998",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7876"
@@ -87113,7 +87062,7 @@
     "vscripts": "",
     "targetname": "[PR#]flin_par5_1",
     "classname": "info_particle_system",
-    "origin": "3186.429443 -3254.022461 1910.795166",
+    "origin": "3186.429443 -3254.022461 1950.795166",
     "angles": "0.000000 0.000000 21.999998",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "7877"
@@ -91108,7 +91057,7 @@
     "vscripts": "",
     "targetname": "[PR#]item_csogiant_jifei_trigger",
     "classname": "trigger_push",
-    "origin": "-3285.580078 -3795.000000 2583.699951",
+    "origin": "-3285.580078 -3795.000000 2623.699951",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8032",
@@ -91596,7 +91545,7 @@
     "vscripts": "",
     "targetname": "[PR#]item_cloud_slay",
     "classname": "trigger_hurt",
-    "origin": "2954.500000 -691.500000 1925.500000",
+    "origin": "2954.500000 -691.500000 1965.500000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8096",
@@ -93023,7 +92972,7 @@
     "parentname": "[PR#]misaka_knife",
     "targetname": "[PR#]misaka_prop",
     "classname": "prop_dynamic",
-    "origin": "134.000000 -4186.120605 2660.896973",
+    "origin": "134.000000 -4186.120605 2700.896973",
     "angles": "0.000000 90.000053 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8195"
@@ -93259,7 +93208,7 @@
     "targetname": "[PR#]misaka_atk1_maker",
     "vscripts": "",
     "classname": "env_entity_maker",
-    "origin": "192.000000 -4181.020508 2693.684814",
+    "origin": "192.000000 -4181.020508 2733.684814",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8203"
@@ -93434,7 +93383,7 @@
     "targetname": "[PR#]misaka_atk2_par",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "162.000000 -4190.000000 2662.000000",
+    "origin": "162.000000 -4190.000000 2702.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8205"
@@ -93645,7 +93594,7 @@
     "vscripts": "",
     "targetname": "[PR#]misaka_attack2_push",
     "classname": "trigger_push",
-    "origin": "182.000000 -4086.000000 2598.000000",
+    "origin": "182.000000 -4086.000000 2638.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8210",
@@ -93669,7 +93618,7 @@
     "vscripts": "",
     "targetname": "[PR#]misaka_attack2_push",
     "classname": "trigger_push",
-    "origin": "79.620117 -4188.369141 2598.000000",
+    "origin": "79.620117 -4188.369141 2638.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8212",
@@ -93693,7 +93642,7 @@
     "vscripts": "",
     "targetname": "[PR#]misaka_attack2_push",
     "classname": "trigger_push",
-    "origin": "182.000000 -4289.250000 2598.000000",
+    "origin": "182.000000 -4289.250000 2638.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8214",
@@ -93717,7 +93666,7 @@
     "vscripts": "",
     "targetname": "[PR#]misaka_attack2_push",
     "classname": "trigger_push",
-    "origin": "284.379883 -4188.369141 2598.000000",
+    "origin": "284.379883 -4188.369141 2638.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8216",
@@ -93814,7 +93763,7 @@
     "targetname": "[PR#]misaka_railgun",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "156.000000 -4180.000000 2707.267090",
+    "origin": "156.000000 -4180.000000 2747.267090",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8218"
@@ -93837,7 +93786,7 @@
     "vscripts": "",
     "targetname": "[PR#]misaka_shield_push",
     "classname": "trigger_push",
-    "origin": "262.000000 -4180.000000 2598.000000",
+    "origin": "262.000000 -4180.000000 2638.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8219",
@@ -93861,7 +93810,7 @@
     "vscripts": "",
     "targetname": "[PR#]misaka_shield_push",
     "classname": "trigger_push",
-    "origin": "159.620117 -4282.369141 2598.000000",
+    "origin": "159.620117 -4282.369141 2638.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8221",
@@ -93885,7 +93834,7 @@
     "vscripts": "",
     "targetname": "[PR#]misaka_shield_push",
     "classname": "trigger_push",
-    "origin": "262.000000 -4383.250000 2598.000000",
+    "origin": "262.000000 -4383.250000 2638.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8223",
@@ -93909,7 +93858,7 @@
     "vscripts": "",
     "targetname": "[PR#]misaka_shield_push",
     "classname": "trigger_push",
-    "origin": "364.379883 -4282.369141 2598.000000",
+    "origin": "364.379883 -4282.369141 2638.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8225",
@@ -93950,7 +93899,7 @@
     "targetname": "[PR#]misaka_shield_button",
     "vscripts": "",
     "classname": "func_button",
-    "origin": "195.000000 -4179.000000 2690.000000",
+    "origin": "195.000000 -4179.000000 2730.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8228",
@@ -93989,7 +93938,7 @@
     "targetname": "[PR#]misaka_shield_hurt",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "152.000000 -4189.000000 2655.000000",
+    "origin": "152.000000 -4189.000000 2695.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8230",
@@ -94906,7 +94855,7 @@
     "targetname": "[PR#]hason_tuci_tem",
     "vscripts": "",
     "classname": "point_template",
-    "origin": "-412.000000 -607.000000 1905.000000",
+    "origin": "-412.000000 -607.000000 1945.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8359",
@@ -95017,7 +94966,7 @@
     "targetname": "[PR#]hason_tucipush",
     "vscripts": "",
     "classname": "trigger_push",
-    "origin": "-392.500000 -604.000000 1945.500000",
+    "origin": "-392.500000 -604.000000 1985.500000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8362",
@@ -95047,7 +94996,7 @@
     "vscripts": "",
     "targetname": "[PR#]hason_tucihurt",
     "classname": "trigger_hurt",
-    "origin": "-387.000000 -604.000000 1945.500000",
+    "origin": "-387.000000 -604.000000 1985.500000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8363",
@@ -95088,7 +95037,7 @@
     "targetname": "[PR#]hason_tope",
     "vscripts": "",
     "classname": "func_button",
-    "origin": "-412.500000 -599.500000 1987.000000",
+    "origin": "-412.500000 -599.500000 2027.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8367",
@@ -95185,7 +95134,7 @@
     "targetname": "[PR#]hason_,agic_tem",
     "vscripts": "",
     "classname": "point_template",
-    "origin": "-406.000000 -599.000000 2163.000000",
+    "origin": "-406.000000 -599.000000 2203.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8368",
@@ -95208,7 +95157,7 @@
     "targetname": "[PR#]hason_magic_maker",
     "vscripts": "",
     "classname": "env_entity_maker",
-    "origin": "-412.000000 -591.000000 2164.192871",
+    "origin": "-412.000000 -591.000000 2204.192871",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8380"
@@ -95649,7 +95598,7 @@
     "targetname": "[PR#]hason_laser_tem",
     "vscripts": "",
     "classname": "point_template",
-    "origin": "-371.000000 -605.730469 1948.966797",
+    "origin": "-371.000000 -605.730469 1988.966797",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8400",
@@ -95672,7 +95621,7 @@
     "targetname": "[PR#]hason_laser_maker",
     "vscripts": "",
     "classname": "env_entity_maker",
-    "origin": "-366.000000 -603.000000 1948.966797",
+    "origin": "-366.000000 -603.000000 1988.966797",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8401"
@@ -95933,7 +95882,7 @@
     "targetname": "[PR#]csogoliath_speed_par",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "-3288.000000 -3741.000000 2457.984619",
+    "origin": "-3288.000000 -3741.000000 2497.984619",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8410"
@@ -96211,7 +96160,7 @@
     "vscripts": "",
     "targetname": "[PR#]baha_Text",
     "classname": "point_worldtext",
-    "origin": "1883.000000 -606.000000 1850.000000",
+    "origin": "1883.000000 -606.000000 1890.000000",
     "angles": "0.000000 0.000000 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8423"
@@ -96539,30 +96488,6 @@
       {
         "output": "OnPlayerPickup",
         "target": "!activator",
-        "input": "KeyValue",
-        "param": "origin -963 3487.5 151.5",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "[PR#]red_teleport_trigger",
-        "input": "Kill",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "[PR#]red_fake",
-        "input": "Kill",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPlayerPickup",
-        "target": "!activator",
         "input": "setdamagefilter",
         "param": "[PR#]nozombies",
         "delay": 0,
@@ -96863,7 +96788,7 @@
     "vscripts": "",
     "targetname": "[PR#]red_hitbox",
     "classname": "func_physbox",
-    "origin": "-2024.255127 -3347.559326 1844.600708",
+    "origin": "-2024.255127 -3347.559326 1884.600708",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8437",
@@ -96934,7 +96859,7 @@
     "vscripts": "",
     "targetname": "[PR#]red_slay",
     "classname": "trigger_hurt",
-    "origin": "-2015.108643 -3343.563232 1865.216431",
+    "origin": "-2015.108643 -3343.563232 1905.216431",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8441",
@@ -97064,7 +96989,7 @@
     "parentname": "[PR#]red_knife",
     "targetname": "[PR#]red_prop",
     "classname": "prop_dynamic",
-    "origin": "-2029.000000 -3350.000000 1830.000000",
+    "origin": "-2029.000000 -3350.000000 1870.000000",
     "angles": "0.000000 90.000053 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8452"
@@ -97305,7 +97230,7 @@
     "targetname": "[PR#]red_atkpush",
     "vscripts": "",
     "classname": "trigger_push",
-    "origin": "-1948.000000 -3344.000000 1881.500000",
+    "origin": "-1948.000000 -3344.000000 1921.500000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8461",
@@ -97334,7 +97259,7 @@
     "vscripts": "",
     "targetname": "[PR#]red_atkhurt",
     "classname": "trigger_hurt",
-    "origin": "-1946.000000 -3344.000000 1881.500000",
+    "origin": "-1946.000000 -3344.000000 1921.500000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8462",
@@ -97911,7 +97836,7 @@
     "targetname": "[PR#]red_sanlian_push",
     "vscripts": "",
     "classname": "trigger_push",
-    "origin": "-1966.000000 -3342.500000 1877.000000",
+    "origin": "-1966.000000 -3342.500000 1917.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8471",
@@ -97940,7 +97865,7 @@
     "vscripts": "",
     "targetname": "[PR#]red_sanlian_hurt",
     "classname": "trigger_hurt",
-    "origin": "-1966.000000 -3342.500000 1875.000000",
+    "origin": "-1966.000000 -3342.500000 1915.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8472",
@@ -98051,7 +97976,7 @@
     "targetname": "[PR#]red_button",
     "vscripts": "",
     "classname": "func_button",
-    "origin": "-1959.000000 -3346.000000 1882.000000",
+    "origin": "-1959.000000 -3346.000000 1922.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8478",
@@ -98148,7 +98073,7 @@
     "targetname": "[PR#]red_arrow_tem",
     "vscripts": "",
     "classname": "point_template",
-    "origin": "-1946.000000 -3357.000000 1885.000000",
+    "origin": "-1946.000000 -3357.000000 1925.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8485",
@@ -98171,7 +98096,7 @@
     "targetname": "[PR#]red_Arrow_maker",
     "vscripts": "",
     "classname": "env_entity_maker",
-    "origin": "-1946.000000 -3357.000000 1885.000000",
+    "origin": "-1946.000000 -3357.000000 1925.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8486"
@@ -98588,7 +98513,7 @@
     "targetname": "[PR#]red_yuanhuan_par",
     "vscripts": "",
     "classname": "info_particle_system",
-    "origin": "-1997.000000 -3346.835449 1848.234741",
+    "origin": "-1997.000000 -3346.835449 1888.234741",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8506"
@@ -98616,7 +98541,7 @@
     "targetname": "[PR#]red_yuanhuan_hurt",
     "vscripts": "",
     "classname": "trigger_hurt",
-    "origin": "-1959.500000 -3341.500000 1879.000000",
+    "origin": "-1959.500000 -3341.500000 1919.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8508",
@@ -98663,7 +98588,7 @@
     "vscripts": "",
     "targetname": "[PR#]red_text",
     "classname": "point_worldtext",
-    "origin": "-1925.000000 -3301.000000 1876.463867",
+    "origin": "-1925.000000 -3301.000000 1916.463867",
     "angles": "0.000000 277.374023 90.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8509"
@@ -98699,7 +98624,7 @@
     "targetname": "[PR#]red_hudun_text",
     "vscripts": "",
     "classname": "point_worldtext",
-    "origin": "-1922.000000 -3313.741699 1891.354980",
+    "origin": "-1922.000000 -3313.741699 1931.354980",
     "angles": "0.000000 270.000000 89.999985",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "8510"
@@ -98825,6 +98750,30 @@
         "input": "Enable",
         "param": "",
         "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]button_solo2",
+        "input": "Lock",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPressed",
+        "target": "!self",
+        "input": "Lock",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]solo_loser_tp",
+        "input": "Enable",
+        "param": "",
+        "delay": 0.5,
         "limit": -1
       }
     ]
@@ -106514,44 +106463,21 @@
         "param": "",
         "delay": 30,
         "limit": -1
-      }
-    ]
-  },
-  {
-    "wait": "1.000000",
-    "filtername": "[PR#]only human",
-    "spawnflags": "1",
-    "globalname": "",
-    "StartDisabled": "1",
-    "local.scales": "0.000000 0.000000 0.000000",
-    "local.angles": "0.000000 0.000000 0.000000",
-    "local.origin": "0.000000 0.000000 0.000000",
-    "useLocalOffset": "0",
-    "parentAttachmentName": "",
-    "parentname": "",
-    "vscripts": "",
-    "targetname": "[PR#]solo_mode_reset_infect",
-    "classname": "trigger_multiple",
-    "origin": "2566.000000 1536.000000 111.000000",
-    "angles": "0.000000 0.000000 0.000000",
-    "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "9222",
-    "model": "maps/ze_icecap_escape_ia_super/entities/solo_mode_reset_infect_9222.vmdl",
-    "connections": [
+      },
       {
         "output": "OnStartTouch",
         "target": "!activator",
-        "input": "setdamagefilter",
-        "param": "",
+        "input": "keyvalue",
+        "param": "health 200",
         "delay": 0,
         "limit": -1
       },
       {
         "output": "OnStartTouch",
-        "target": "!self",
-        "input": "Kill",
-        "param": "",
-        "delay": 1.5,
+        "target": "!activator",
+        "input": "keyvalue",
+        "param": "max_health 200",
+        "delay": 0,
         "limit": -1
       }
     ]
@@ -106706,7 +106632,33 @@
     "origin": "-213.000000 -1157.000000 404.311432",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "9229"
+    "hammerUniqueId": "9229",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "PlaySound",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "StopSound",
+        "param": "",
+        "delay": 246,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]map_music_case",
+        "input": "PickRandomShuffle",
+        "param": "",
+        "delay": 246,
+        "limit": -1
+      }
+    ]
   },
   {
     "SourceEntityName": "",
@@ -106739,7 +106691,33 @@
     "origin": "-231.000000 -1157.000000 404.311432",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "9230"
+    "hammerUniqueId": "9230",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "PlaySound",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "!self",
+        "input": "StopSound",
+        "param": "",
+        "delay": 272,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]map_music_case",
+        "input": "PickRandomShuffle",
+        "param": "",
+        "delay": 272,
+        "limit": -1
+      }
+    ]
   },
   {
     "targetname": "[PR#]Tram",
@@ -110233,10 +110211,122 @@
     "connections": [
       {
         "output": "OnPressed",
-        "target": "[PR#]filter_ernai67",
-        "input": "TestActivator",
+        "target": "[PR#]Com",
+        "input": "Command",
+        "param": "say \u002B\u002B\u7BA1\u7406\u5458\u9009\u62E9\u4E86\u7EC8\u6781\u514B\u9686\u002B\u002B",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]realrandom_phy",
+        "input": "Break",
         "param": "",
         "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]normal_brush",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]skip_warmup_brush",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]button_clone",
+        "input": "Lock",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]button_all_item",
+        "input": "Lock",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]button_random",
+        "input": "Lock",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]button_r_n_l",
+        "input": "Lock",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]button_skip_warmup",
+        "input": "Lock",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]button_freez",
+        "input": "Lock",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]button_guer",
+        "input": "Lock",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]button_zm",
+        "input": "Lock",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]button_realrandom",
+        "input": "Lock",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "!self",
+        "input": "Disable",
+        "param": "",
+        "delay": 0.10000000149011612,
+        "limit": -1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]ultimate_brush",
+        "input": "Disable",
+        "param": "",
+        "delay": 0.10000000149011612,
         "limit": -1
       }
     ]
@@ -110432,14 +110522,6 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]bgm*",
-        "input": "StopSound",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
         "target": "[PR#]solo_bgm",
         "input": "PlaySound",
         "param": "",
@@ -110448,18 +110530,10 @@
       },
       {
         "output": "OnTrigger",
-        "target": "[PR#]bgm*",
-        "input": "Volume",
-        "param": "0",
-        "delay": 0.009999999776482582,
-        "limit": 1
-      },
-      {
-        "output": "OnTrigger",
-        "target": "[PR#]bgm*",
+        "target": "[PR#]map_music_case",
         "input": "Kill",
         "param": "",
-        "delay": 0.019999999552965164,
+        "delay": 0,
         "limit": 1
       },
       {
@@ -110484,6 +110558,110 @@
         "input": "Command",
         "param": "say \u3010\u5200\u8272\u63D0\u793A\u3011\u7EFF\u5200\u51CF\u901F20%\uFF0C\u7D2B\u5200\u5B9A\u8EAB3\u79D2\u3002",
         "delay": 12,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Genesis_*",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm1",
+        "input": "StopSound",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm2",
+        "input": "StopSound",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm3",
+        "input": "StopSound",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm4",
+        "input": "StopSound",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm5",
+        "input": "StopSound",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm6",
+        "input": "StopSound",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm1",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.009999999776482582,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm2",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.009999999776482582,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm3",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.009999999776482582,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm4",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.009999999776482582,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm5",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.009999999776482582,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]bgm6",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.009999999776482582,
         "limit": 1
       }
     ]
@@ -110879,137 +111057,7 @@
     "origin": "-825.190186 -39.811279 7.500000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
-    "hammerUniqueId": "10316",
-    "connections": [
-      {
-        "output": "OnPass",
-        "target": "[PR#]ymb_trg",
-        "input": "Enable",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]feilin_trg",
-        "input": "Enable",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]Com",
-        "input": "Command",
-        "param": "say \u002B\u002B\u7BA1\u7406\u5458\u9009\u62E9\u4E86\u7EC8\u6781\u514B\u9686\u002B\u002B",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]realrandom_phy",
-        "input": "Break",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]normal_brush",
-        "input": "Enable",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]skip_warmup_brush",
-        "input": "Enable",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]button_clone",
-        "input": "Lock",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]button_all_item",
-        "input": "Lock",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]button_random",
-        "input": "Lock",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]button_r_n_l",
-        "input": "Lock",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]button_skip_warmup",
-        "input": "Lock",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]button_freez",
-        "input": "Lock",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]button_guer",
-        "input": "Lock",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]button_zm",
-        "input": "Lock",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnPass",
-        "target": "[PR#]button_realrandom",
-        "input": "Lock",
-        "param": "",
-        "delay": 0,
-        "limit": 1
-      },
-      {
-        "output": "OnPass",
-        "target": "!self",
-        "input": "Disable",
-        "param": "",
-        "delay": 0.10000000149011612,
-        "limit": -1
-      }
-    ]
+    "hammerUniqueId": "10316"
   },
   {
     "fadescale": "1",
@@ -111060,31 +111108,15 @@
         "input": "PlaySound",
         "param": "",
         "delay": 3,
-        "limit": -1
+        "limit": 1
       },
       {
         "output": "OnPressed",
-        "target": "[PR#]nuke_overtime",
+        "target": "[PR#]zm_nuke",
         "input": "Enable",
         "param": "",
         "delay": 3,
-        "limit": -1
-      },
-      {
-        "output": "OnPressed",
-        "target": "[PR#]admin_nuke",
-        "input": "Enable",
-        "param": "",
-        "delay": 3,
-        "limit": -1
-      },
-      {
-        "output": "OnPressed",
-        "target": "[PR#]nuke",
-        "input": "Enable",
-        "param": "",
-        "delay": 3,
-        "limit": -1
+        "limit": 1
       },
       {
         "output": "OnPressed",
@@ -111092,7 +111124,7 @@
         "input": "Command",
         "param": "say \u5927\u86C7\u9009\u62E9\u5F53\u597D\u4EBA",
         "delay": 0,
-        "limit": -1
+        "limit": 1
       },
       {
         "output": "OnPressed",
@@ -111101,6 +111133,22 @@
         "param": "",
         "delay": 2,
         "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]button_solo1",
+        "input": "Lock",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "!self",
+        "input": "Lock",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   }

@@ -70,6 +70,22 @@
     "connections": [
       {
         "output": "OnHitMax",
+        "target": "[PR#]red_fake",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]red_teleport_trigger",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnHitMax",
         "target": "!self",
         "input": "Kill",
         "param": "",

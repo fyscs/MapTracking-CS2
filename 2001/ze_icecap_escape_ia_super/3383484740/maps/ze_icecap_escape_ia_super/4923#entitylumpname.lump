@@ -112,7 +112,7 @@
     "StartDisabled": "0",
     "clothScale": "1.000000",
     "classname": "prop_dynamic",
-    "origin": "-18.500000 114.000000 2.500000",
+    "origin": "-18.500000 114.000000 42.500000",
     "angles": "-0.000000 -90.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "899",
@@ -132,6 +132,22 @@
     "hammerUniqueId": "4922",
     "_template_lump_ent_index": "2",
     "connections": [
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]csogiant_teleport_trigger",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnHitMax",
+        "target": "[PR#]csogiant_fake",
+        "input": "Kill",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
       {
         "output": "OnHitMax",
         "target": "!self",
