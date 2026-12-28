@@ -74169,7 +74169,7 @@
         "output": "OnEqualTo",
         "target": "[PR#]Item_Zombie_Caina_Compare_Atk",
         "input": "SetValue",
-        "param": "-1",
+        "param": "1",
         "delay": 0,
         "limit": -1
       },
@@ -323930,7 +323930,7 @@
         "output": "OnStartTouch",
         "target": "!activator",
         "input": "Keyvalue",
-        "param": "speed 1.1",
+        "param": "speed 1.2",
         "delay": 15,
         "limit": -1
       },
@@ -329742,7 +329742,7 @@
     ]
   },
   {
-    "filtername": "[PR#]FilterMuilt_NoSkin_Human",
+    "filtername": "[PR#]Filter_Human",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "0",
@@ -329911,7 +329911,7 @@
     ]
   },
   {
-    "filtername": "[PR#]FilterMuilt_NoSkin_Human",
+    "filtername": "[PR#]Filter_Human",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "0",
@@ -381141,6 +381141,22 @@
       {
         "output": "OnStartTouch",
         "target": "[PR#]B14",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 1,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]BXM",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 1,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]LPP",
         "input": "TestActivator",
         "param": "",
         "delay": 1,
