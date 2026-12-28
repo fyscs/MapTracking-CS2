@@ -231,5 +231,172 @@
             <Label class="RbWaitTitle" text="◆ 待抽取词条" />
             <Label class="RbWaitHint" text="按 E 呼出选择界面" />
         </Panel>
+        <Image id="np_crimson" class="NpOverlay NpCrimson" src="s2r://panorama/images/custom_game/neg_perks/np_crimson_png.vtex" hittest="false" />
+        <Panel id="np_layer" class="NpLayer" hittest="false">
+            <Label class="NpDeckTitle" text="本回合人类负面词条" />
+            <Label id="np_countdown" class="NpCountdown" text="{s:Cd}" hittest="false" />
+            <Panel id="np_card_1" class="NpCard NpSlot1" hittest="false">
+                <Panel class="NpRing" hittest="false">
+                    <Panel class="NpReelView" hittest="false">
+                        <Panel class="NpReelStrip" hittest="false">
+                            <Image class="NpIcon NpIcon_sanity NpCell_0" src="s2r://panorama/images/custom_game/neg_perks/sanity_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_flesh NpCell_1" src="s2r://panorama/images/custom_game/neg_perks/flesh_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_fog NpCell_2" src="s2r://panorama/images/custom_game/neg_perks/fog_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_mud NpCell_3" src="s2r://panorama/images/custom_game/neg_perks/mud_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_isolate NpCell_4" src="s2r://panorama/images/custom_game/neg_perks/isolate_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_smiler NpCell_5" src="s2r://panorama/images/custom_game/neg_perks/smiler_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_crimson NpCell_6" src="s2r://panorama/images/custom_game/neg_perks/crimson_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_7" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_8" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_sanity NpCell_9" src="s2r://panorama/images/custom_game/neg_perks/sanity_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_flesh NpCell_10" src="s2r://panorama/images/custom_game/neg_perks/flesh_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_fog NpCell_11" src="s2r://panorama/images/custom_game/neg_perks/fog_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_mud NpCell_12" src="s2r://panorama/images/custom_game/neg_perks/mud_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_isolate NpCell_13" src="s2r://panorama/images/custom_game/neg_perks/isolate_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_smiler NpCell_14" src="s2r://panorama/images/custom_game/neg_perks/smiler_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_crimson NpCell_15" src="s2r://panorama/images/custom_game/neg_perks/crimson_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_16" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_17" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_sanity NpCell_18" src="s2r://panorama/images/custom_game/neg_perks/sanity_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_flesh NpCell_19" src="s2r://panorama/images/custom_game/neg_perks/flesh_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_fog NpCell_20" src="s2r://panorama/images/custom_game/neg_perks/fog_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_mud NpCell_21" src="s2r://panorama/images/custom_game/neg_perks/mud_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_isolate NpCell_22" src="s2r://panorama/images/custom_game/neg_perks/isolate_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_smiler NpCell_23" src="s2r://panorama/images/custom_game/neg_perks/smiler_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_crimson NpCell_24" src="s2r://panorama/images/custom_game/neg_perks/crimson_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_25" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_26" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_sanity NpCell_27" src="s2r://panorama/images/custom_game/neg_perks/sanity_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_flesh NpCell_28" src="s2r://panorama/images/custom_game/neg_perks/flesh_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_fog NpCell_29" src="s2r://panorama/images/custom_game/neg_perks/fog_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_mud NpCell_30" src="s2r://panorama/images/custom_game/neg_perks/mud_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_isolate NpCell_31" src="s2r://panorama/images/custom_game/neg_perks/isolate_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_smiler NpCell_32" src="s2r://panorama/images/custom_game/neg_perks/smiler_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_crimson NpCell_33" src="s2r://panorama/images/custom_game/neg_perks/crimson_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_34" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_35" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                        </Panel>
+                    </Panel>
+                    <Panel class="NpFrame" hittest="false" />
+                    <Panel class="NpPulse" hittest="false" />
+                </Panel>
+                <Panel class="NpMeta" hittest="false">
+                    <Label class="NpName" text="{s:Name}" />
+                    <Label class="NpDesc" text="{s:L1}" />
+                    <Label class="NpDesc" text="{s:L2}" />
+                    <Label class="NpDesc" text="{s:L3}" />
+                    <Label class="NpDesc" text="{s:L4}" />
+                </Panel>
+            </Panel>
+            <Panel id="np_card_2" class="NpCard NpSlot2" hittest="false">
+                <Panel class="NpRing" hittest="false">
+                    <Panel class="NpReelView" hittest="false">
+                        <Panel class="NpReelStrip" hittest="false">
+                            <Image class="NpIcon NpIcon_sanity NpCell_0" src="s2r://panorama/images/custom_game/neg_perks/sanity_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_flesh NpCell_1" src="s2r://panorama/images/custom_game/neg_perks/flesh_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_fog NpCell_2" src="s2r://panorama/images/custom_game/neg_perks/fog_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_mud NpCell_3" src="s2r://panorama/images/custom_game/neg_perks/mud_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_isolate NpCell_4" src="s2r://panorama/images/custom_game/neg_perks/isolate_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_smiler NpCell_5" src="s2r://panorama/images/custom_game/neg_perks/smiler_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_crimson NpCell_6" src="s2r://panorama/images/custom_game/neg_perks/crimson_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_7" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_8" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_sanity NpCell_9" src="s2r://panorama/images/custom_game/neg_perks/sanity_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_flesh NpCell_10" src="s2r://panorama/images/custom_game/neg_perks/flesh_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_fog NpCell_11" src="s2r://panorama/images/custom_game/neg_perks/fog_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_mud NpCell_12" src="s2r://panorama/images/custom_game/neg_perks/mud_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_isolate NpCell_13" src="s2r://panorama/images/custom_game/neg_perks/isolate_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_smiler NpCell_14" src="s2r://panorama/images/custom_game/neg_perks/smiler_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_crimson NpCell_15" src="s2r://panorama/images/custom_game/neg_perks/crimson_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_16" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_17" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_sanity NpCell_18" src="s2r://panorama/images/custom_game/neg_perks/sanity_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_flesh NpCell_19" src="s2r://panorama/images/custom_game/neg_perks/flesh_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_fog NpCell_20" src="s2r://panorama/images/custom_game/neg_perks/fog_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_mud NpCell_21" src="s2r://panorama/images/custom_game/neg_perks/mud_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_isolate NpCell_22" src="s2r://panorama/images/custom_game/neg_perks/isolate_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_smiler NpCell_23" src="s2r://panorama/images/custom_game/neg_perks/smiler_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_crimson NpCell_24" src="s2r://panorama/images/custom_game/neg_perks/crimson_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_25" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_26" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_sanity NpCell_27" src="s2r://panorama/images/custom_game/neg_perks/sanity_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_flesh NpCell_28" src="s2r://panorama/images/custom_game/neg_perks/flesh_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_fog NpCell_29" src="s2r://panorama/images/custom_game/neg_perks/fog_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_mud NpCell_30" src="s2r://panorama/images/custom_game/neg_perks/mud_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_isolate NpCell_31" src="s2r://panorama/images/custom_game/neg_perks/isolate_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_smiler NpCell_32" src="s2r://panorama/images/custom_game/neg_perks/smiler_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_crimson NpCell_33" src="s2r://panorama/images/custom_game/neg_perks/crimson_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_34" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_35" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                        </Panel>
+                    </Panel>
+                    <Panel class="NpFrame" hittest="false" />
+                    <Panel class="NpPulse" hittest="false" />
+                </Panel>
+                <Panel class="NpMeta" hittest="false">
+                    <Label class="NpName" text="{s:Name}" />
+                    <Label class="NpDesc" text="{s:L1}" />
+                    <Label class="NpDesc" text="{s:L2}" />
+                    <Label class="NpDesc" text="{s:L3}" />
+                    <Label class="NpDesc" text="{s:L4}" />
+                </Panel>
+            </Panel>
+            <Panel id="np_card_3" class="NpCard NpSlot3" hittest="false">
+                <Panel class="NpRing" hittest="false">
+                    <Panel class="NpReelView" hittest="false">
+                        <Panel class="NpReelStrip" hittest="false">
+                            <Image class="NpIcon NpIcon_sanity NpCell_0" src="s2r://panorama/images/custom_game/neg_perks/sanity_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_flesh NpCell_1" src="s2r://panorama/images/custom_game/neg_perks/flesh_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_fog NpCell_2" src="s2r://panorama/images/custom_game/neg_perks/fog_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_mud NpCell_3" src="s2r://panorama/images/custom_game/neg_perks/mud_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_isolate NpCell_4" src="s2r://panorama/images/custom_game/neg_perks/isolate_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_smiler NpCell_5" src="s2r://panorama/images/custom_game/neg_perks/smiler_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_crimson NpCell_6" src="s2r://panorama/images/custom_game/neg_perks/crimson_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_7" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_8" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_sanity NpCell_9" src="s2r://panorama/images/custom_game/neg_perks/sanity_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_flesh NpCell_10" src="s2r://panorama/images/custom_game/neg_perks/flesh_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_fog NpCell_11" src="s2r://panorama/images/custom_game/neg_perks/fog_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_mud NpCell_12" src="s2r://panorama/images/custom_game/neg_perks/mud_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_isolate NpCell_13" src="s2r://panorama/images/custom_game/neg_perks/isolate_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_smiler NpCell_14" src="s2r://panorama/images/custom_game/neg_perks/smiler_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_crimson NpCell_15" src="s2r://panorama/images/custom_game/neg_perks/crimson_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_16" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_17" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_sanity NpCell_18" src="s2r://panorama/images/custom_game/neg_perks/sanity_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_flesh NpCell_19" src="s2r://panorama/images/custom_game/neg_perks/flesh_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_fog NpCell_20" src="s2r://panorama/images/custom_game/neg_perks/fog_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_mud NpCell_21" src="s2r://panorama/images/custom_game/neg_perks/mud_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_isolate NpCell_22" src="s2r://panorama/images/custom_game/neg_perks/isolate_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_smiler NpCell_23" src="s2r://panorama/images/custom_game/neg_perks/smiler_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_crimson NpCell_24" src="s2r://panorama/images/custom_game/neg_perks/crimson_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_25" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_26" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_sanity NpCell_27" src="s2r://panorama/images/custom_game/neg_perks/sanity_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_flesh NpCell_28" src="s2r://panorama/images/custom_game/neg_perks/flesh_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_fog NpCell_29" src="s2r://panorama/images/custom_game/neg_perks/fog_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_mud NpCell_30" src="s2r://panorama/images/custom_game/neg_perks/mud_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_isolate NpCell_31" src="s2r://panorama/images/custom_game/neg_perks/isolate_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_smiler NpCell_32" src="s2r://panorama/images/custom_game/neg_perks/smiler_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_crimson NpCell_33" src="s2r://panorama/images/custom_game/neg_perks/crimson_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_34" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                            <Image class="NpIcon NpIcon_rot NpCell_35" src="s2r://panorama/images/custom_game/neg_perks/rot_png.vtex" hittest="false" />
+                        </Panel>
+                    </Panel>
+                    <Panel class="NpFrame" hittest="false" />
+                    <Panel class="NpPulse" hittest="false" />
+                </Panel>
+                <Panel class="NpMeta" hittest="false">
+                    <Label class="NpName" text="{s:Name}" />
+                    <Label class="NpDesc" text="{s:L1}" />
+                    <Label class="NpDesc" text="{s:L2}" />
+                    <Label class="NpDesc" text="{s:L3}" />
+                    <Label class="NpDesc" text="{s:L4}" />
+                </Panel>
+            </Panel>
+        </Panel>
+        <Panel id="np_warn" class="NpWarn" hittest="false">
+            <Label class="NpWarnText" text="有什么东西正在靠近你们......" />
+        </Panel>
     </Panel>
 </root>

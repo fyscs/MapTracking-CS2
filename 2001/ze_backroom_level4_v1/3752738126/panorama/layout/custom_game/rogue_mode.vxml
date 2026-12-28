@@ -39,12 +39,20 @@
                 </Panel>
                 <Label class="RgiTitle" text="模式与词条说明" />
                 <Panel class="RgiMainTabs" hittest="false">
+                    <Button id="rgi_tab_news" class="RgiMainTab">
+                        <Label class="RgiMainTabLabel" text="今日更新" />
+                        <Panel class="RgiMainTabBar" hittest="false" />
+                    </Button>
                     <Button id="rgi_tab_mode" class="RgiMainTab">
                         <Label class="RgiMainTabLabel" text="模式说明" />
                         <Panel class="RgiMainTabBar" hittest="false" />
                     </Button>
                     <Button id="rgi_tab_buff" class="RgiMainTab">
                         <Label class="RgiMainTabLabel" text="词条图鉴" />
+                        <Panel class="RgiMainTabBar" hittest="false" />
+                    </Button>
+                    <Button id="rgi_tab_neg" class="RgiMainTab">
+                        <Label class="RgiMainTabLabel" text="负面词条" />
                         <Panel class="RgiMainTabBar" hittest="false" />
                     </Button>
                 </Panel>

@@ -10,8 +10,8 @@
 //   1) 放一个 point_script：
 //        targetname = test_room_script
 //        cs_script  = maps/scripts/test_room.js
-//   2) 放 9 个 func_button（一模一式），每个 OnPressed → test_room_script : RunScriptInput :
-//        tr_warmup / tr_normal / tr_buffs / tr_speed / tr_grenade / tr_crazy / tr_chicken / tr_shinjuku / tr_block
+//   2) 放 8 个 func_button（一模一式），每个 OnPressed → test_room_script : RunScriptInput :
+//        tr_warmup / tr_buffs / tr_speed / tr_grenade / tr_crazy / tr_chicken / tr_shinjuku / tr_block
 //   3) 不用解锁按钮：选关只影响平局后的下一局，下下局自动恢复随机。
 //      （tr_unlock 保留作调试备用，正常玩不用放这个按钮）
 //
@@ -31,7 +31,6 @@ const DRAW_DELAY = 0.0;                 // 平局结束前的延迟秒数（0 = 
 // 与 rogue_mode.js 的 MODE_LABEL 保持一致
 const MODES = [
     ["warmup",   "热身"],
-    ["normal",   "普通模式"],
     ["buffs",    "词条模式"],
     ["speed",    "急速模式"],
     ["grenade",  "手雷模式"],
@@ -100,7 +99,7 @@ function UnlockAndDraw() {
     Console.Log("[test_room] 已清除选关状态 → 下一局恢复按权重随机抽签");
 }
 
-// 9 个一模一式按钮输入
+// 8 个一模一式按钮输入
 for (const [mode, label] of MODES) {
     Instance.OnScriptInput("tr_" + mode, () => LockAndDraw(mode, label));
 }
@@ -119,6 +118,6 @@ try {
 }
 
 Instance.OnActivate(() => {
-    Console.Log("[test_room] 调关房脚本已激活：9 个按钮 tr_<mode>（平局后下一局生效，下下局恢复随机）；"
+    Console.Log("[test_room] 调关房脚本已激活：8 个按钮 tr_<mode>（平局后下一局生效，下下局恢复随机）；"
         + "目标模式脚本 targetname = " + MODE_SCRIPT);
 });

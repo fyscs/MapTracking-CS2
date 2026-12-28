@@ -109,16 +109,6 @@
     background-color: #cfd8e3;
     opacity: 0.22;
 }
-.RgmBox.RgmNormal .RgmMode {
-    color: #e9eef3;
-}
-.RgmBox.RgmNormal .RgmCd {
-    color: #e9eef3;
-}
-.RgmBox.RgmNormal .RgmLine {
-    background-color: #ffffff;
-    opacity: 0.26;
-}
 .RgmBox.RgmBuffs .RgmMode {
     color: #f2dda9;
 }
@@ -160,9 +150,6 @@
 }
 .RgmBox.RgmWarmup .RgmDesc {
     color: #cfd8e3b8;
-}
-.RgmBox.RgmNormal .RgmDesc {
-    color: #e9eef3c8;
 }
 .RgmBox.RgmBuffs .RgmDesc {
     color: #f2dda9c8;
@@ -381,9 +368,6 @@
 .RgmToast.RgmWarmup {
     color: #cfd8e3;
 }
-.RgmToast.RgmNormal {
-    color: #ffd6c8;
-}
 .RgmToast.RgmGrenade {
     color: #ffb86b;
 }
@@ -576,6 +560,12 @@
 }
 .RgiRoot.RgiGold .RgiBox {
     border-top-color: #e8c46acc;
+}
+.RgiRoot.RgiNeg .RgiBox {
+    border-top-color: #ff7a7acc;
+}
+.RgiRoot.RgiNews .RgiBox {
+    border-top-color: #7fe3ffcc;
 }
 .RgiRoot.Show .RgiBox {
     animation-name: rgi_box_in;
@@ -792,6 +782,20 @@
 .RgiRoot.RgiGold .RgiSubTab.Active .RgiSubLabel {
     color: #e8c46a;
 }
+.RgiRoot.RgiNeg .RgiSubTab.Active {
+    background-color: #ff7a7a24;
+    border-color: #ff7a7ab8;
+}
+.RgiRoot.RgiNeg .RgiSubTab.Active .RgiSubLabel {
+    color: #ff9d9d;
+}
+.RgiRoot.RgiNews .RgiSubTab.Active {
+    background-color: #7fe3ff24;
+    border-color: #7fe3ffb8;
+}
+.RgiRoot.RgiNews .RgiSubTab.Active .RgiSubLabel {
+    color: #7fe3ff;
+}
 .RgiPageName {
     horizontal-align: left;
     margin-top: 14px;
@@ -828,6 +832,14 @@
 .RgiRoot.RgiGold .RgiPageName {
     color: #e8c46a;
     border-left-color: #e8c46a;
+}
+.RgiRoot.RgiNeg .RgiPageName {
+    color: #ff8a8a;
+    border-left-color: #ff8a8a;
+}
+.RgiRoot.RgiNews .RgiPageName {
+    color: #7fe3ff;
+    border-left-color: #7fe3ff;
 }
 .RgiTable {
     width: 100%;
@@ -949,6 +961,18 @@
 .RgiRoot.RgiGold .RgiDesc {
     color: #f3e6c4;
 }
+.RgiRoot.RgiNeg .RgiName {
+    color: #ff8a8a;
+}
+.RgiRoot.RgiNeg .RgiDesc {
+    color: #ffdada;
+}
+.RgiRoot.RgiNews .RgiName {
+    color: #7fe3ff;
+}
+.RgiRoot.RgiNews .RgiDesc {
+    color: #d9f4ff;
+}
 .RgiRoot.RgiCommon .RgiTeam,.RgiRoot.RgiRare .RgiTeam,.RgiRoot.RgiEpic .RgiTeam,.RgiRoot.RgiGold .RgiTeam {
     color: #a9d1ff;
 }
@@ -960,6 +984,15 @@
 }
 .RgiRoot.RgiMode .RgiTeam {
     color: #ffd166;
+}
+.RgiRoot.RgiNeg .RgiTeam {
+    color: #ff9d9d;
+}
+.RgiRoot.RgiNeg .RgiRow.Z .RgiTeam {
+    color: #ffb0b0;
+}
+.RgiRoot.RgiNews .RgiTeam {
+    color: #9fe9ff;
 }
 .RgiFooter {
     flow-children: right;
