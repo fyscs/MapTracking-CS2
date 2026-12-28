@@ -12,6 +12,7 @@ import { Entity, Instance, Entities } from "cs_script/point_script";
 const CONFIG = {
     duration: 5,
     cd: 20,
+    skillCd: 2,
     damage: 20
 }
 
@@ -20,6 +21,20 @@ let suffix = 0;
 let glowPlayers = new Set();
 let isMainRunning = false;
 let cd = 0;
+let skillMode = false;
+/** @type {Entity|undefined} */
+let vomitRelay = undefined;
+
+Instance.OnScriptInput("SkillModeOn", () => {
+    skillMode = true;
+    // 如果当前正处于普通模式的 20 秒喷吐冷却中，开启技能后立即缩短为 2 秒
+    if (cd > CONFIG.skillCd && vomitRelay && vomitRelay.IsValid()) {
+        cd = CONFIG.skillCd;
+        vomitRelay.FireInput({ input: "CancelPending", delay: CONFIG.skillCd });
+        vomitRelay.FireInput({ input: "Enable", delay: CONFIG.skillCd });
+    }
+});
+Instance.OnScriptInput("SkillModeOff", () => { skillMode = false; });
 
 Instance.OnScriptInput("BecomeBoomer", (inputData) => {
     boomer = inputData.activator;
@@ -35,8 +50,16 @@ Instance.OnScriptInput("BecomeBoomer", (inputData) => {
     });
 });
 
-Instance.OnScriptInput("ShowCd", () => {
-    cd = CONFIG.cd;
+Instance.OnScriptInput("ShowCd", (inputData) => {
+    cd = skillMode ? CONFIG.skillCd : CONFIG.cd;
+    const relay = inputData.caller;
+    if (relay && relay.IsValid()) {
+        vomitRelay = relay;
+        if (skillMode) {
+            // 地图的喷吐 relay 原本会在 20 秒后重新启用，技能模式下由脚本提前到 2 秒
+            relay.FireInput({ input: "Enable", delay: CONFIG.skillCd });
+        }
+    }
     if (isMainRunning) return;
     isMainRunning = true;
     Main();

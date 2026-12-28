@@ -21,7 +21,9 @@ const CONFIG = {
     perPounceCD: 1,         // 每次飞扑累计的CD
     pouncePushedCD: 10,     // 被推开后的CD惩罚
     maxAbsPounceTimes: 8,   // 一次性最多可飞扑的实际次数（不包含落地刷新次数）
-    maxHealth: 10000        // 最大生命值
+    maxHealth: 10000,       // 最大生命值
+    skillAlpha: 50,         // 技能模式下模型 Alpha
+    skillAttackAlpha: 150   // 技能模式下扑倒人类时的模型 Alpha
 }
 
 const state = {
@@ -42,6 +44,18 @@ const state = {
 let hunter = /** @type {CSPlayerPawn|undefined} */ (undefined);
 let pounced = /** @type {CSPlayerPawn|undefined} */ (undefined);
 let suffix = 0;
+let skillMode = false;
+
+Instance.OnScriptInput("SkillModeOn", () => {
+    skillMode = true;
+    // 无限飞扑：清空飞扑次数带来的冷却
+    state.pounceCD = 0;
+    UpdateHunterAlpha();
+});
+Instance.OnScriptInput("SkillModeOff", () => {
+    skillMode = false;
+    UpdateHunterAlpha();
+});
 
 Instance.OnScriptInput("BecomeHunter", (inputData) => {
     hunter = /** @type {CSPlayerPawn} */ (inputData.activator);
@@ -49,8 +63,36 @@ Instance.OnScriptInput("BecomeHunter", (inputData) => {
     if (relayName?.startsWith("hunter_relay")) {
         suffix = Number(relayName.slice(13));
     }
+    UpdateHunterAlpha();
     Instance.SetNextThink(Instance.GetGameTime());
 });
+
+/**
+ * 技能模式下将 Hunter 身体模型设置为半透明（平时 Alpha 50，扑倒人类时 Alpha 150），关闭时恢复
+ */
+function UpdateHunterAlpha() {
+    const model = Entities.FindByName("hunter_model_" + suffix)[0];
+    if (!model || !model.IsValid()) return;
+    let alpha = 255;
+    if (skillMode) alpha = state.isAttacking ? CONFIG.skillAttackAlpha : CONFIG.skillAlpha;
+    model.FireInput({ input: "Alpha", value: alpha });
+}
+
+/**
+ * 当前生效的最大飞扑次数（技能模式无限）
+ * @returns {number}
+ */
+function GetMaxPounceTimes() {
+    return skillMode ? Infinity : CONFIG.maxPounceTimes;
+}
+
+/**
+ * 当前生效的最大实际飞扑次数（技能模式无限）
+ * @returns {number}
+ */
+function GetMaxAbsPounceTimes() {
+    return skillMode ? Infinity : CONFIG.maxAbsPounceTimes;
+}
 
 Instance.OnScriptInput("Attack", (inputData) => {
     const player = /** @type {CSPlayerPawn|undefined} */ (inputData.activator);
@@ -63,6 +105,7 @@ Instance.OnScriptInput("Attack", (inputData) => {
     // 命中玩家时将其扑倒
     CancelPounceAndResetAbsTimes();
     state.isAttacking = true;
+    UpdateHunterAlpha();
     pounced = player;
     hunter.Teleport({ position: playerPosition, velocity: { x: 0, y: 0, z: 0 } });
     pounced.Teleport({ velocity: { x: 0, y: 0, z: 0 } });
@@ -274,7 +317,7 @@ function UpdateState(player) {
                     ignorePlayers: true
                 });
                 if (result.didHit && result.hitEntity && result.hitEntity.IsValid()) {
-                    if (state.absPounceTimes < CONFIG.maxAbsPounceTimes) {
+                    if (state.absPounceTimes < GetMaxAbsPounceTimes()) {
 
                         // 接触面小于45度时重置飞扑状态
                         if (result.normal.z >= 0.5) {
@@ -285,7 +328,7 @@ function UpdateState(player) {
                         } else {
 
                             // 次数未耗尽时才可扒墙
-                            if (state.pounceTimes < CONFIG.maxPounceTimes) {
+                            if (state.pounceTimes < GetMaxPounceTimes()) {
                                 state.isClimbing = true;
                                 ShowHudHint(player);
                                 player.Teleport({ velocity: { x: 0, y: 0, z: 0 } });
@@ -297,7 +340,7 @@ function UpdateState(player) {
                     }
 
                     // 判断飞扑次数，超出则重置状态并进入CD
-                    if (state.absPounceTimes >= CONFIG.maxAbsPounceTimes || state.pounceTimes >= CONFIG.maxPounceTimes) {
+                    if (state.absPounceTimes >= GetMaxAbsPounceTimes() || state.pounceTimes >= GetMaxPounceTimes()) {
                         CancelPounceAndResetAbsTimes();
                         Entities.FireInput({ name: "hunter_model_" + suffix, input: "SetAnimationLooping", value: "a_RunN_fix" });
                         Entities.FireInput({ name: "hunter_model_" + suffix, input: "SetIdleAnimationLooping", value: "a_RunN_fix" });
@@ -321,14 +364,20 @@ function ShowHudHint(player) {
         else duckDurationText = "------------------------------";
     }
     
-    const readyNum = CONFIG.maxPounceTimes - state.pounceTimes;
-    const remainAbsPounceNum = CONFIG.maxAbsPounceTimes - state.absPounceTimes;
-    if (remainAbsPounceNum > readyNum) {
-        const pounceTimesText = "■".repeat(readyNum) + '□'.repeat(remainAbsPounceNum - readyNum);
-        text = `${pounceTimesText}\n[${duckDurationText}]`;
+    if (skillMode) {
+        // 技能模式无限飞扑，不显示次数限制
+        text = `∞\n[${duckDurationText}]`;
     } else {
-        const pounceTimesText = "■".repeat(remainAbsPounceNum);
-        text = `${pounceTimesText}\n[${duckDurationText}]`;
+        // 技能关闭时次数可能暂时超过原本上限，做一下钳制避免 repeat 负数报错
+        const readyNum = Math.max(0, CONFIG.maxPounceTimes - state.pounceTimes);
+        const remainAbsPounceNum = Math.max(0, CONFIG.maxAbsPounceTimes - state.absPounceTimes);
+        if (remainAbsPounceNum > readyNum) {
+            const pounceTimesText = "■".repeat(readyNum) + '□'.repeat(remainAbsPounceNum - readyNum);
+            text = `${pounceTimesText}\n[${duckDurationText}]`;
+        } else {
+            const pounceTimesText = "■".repeat(remainAbsPounceNum);
+            text = `${pounceTimesText}\n[${duckDurationText}]`;
+        }
     }
     
     Entities.FireInput({ name: "hunter_hudhint_" + suffix, input: "SetMessage", value: text });
@@ -343,6 +392,7 @@ function ShowHudHint(player) {
 function CancelAttack(pounced, hunter) {
     state.isAttacking = false;
     state.attackDuration = 0;
+    UpdateHunterAlpha();
     Entities.FireInput({ name: "hunter_model_" + suffix, input: "StopGlowing" });
     Entities.FireInput({ name: "hunter_model_" + suffix, input: "SetAnimationLooping", value: "a_RunN_fix" });
     Entities.FireInput({ name: "hunter_model_" + suffix, input: "SetIdleAnimationLooping", value: "a_RunN_fix" });
@@ -379,7 +429,8 @@ function Pounce(player) {
  * 取消飞扑并重置各状态
  */
 function CancelPounce() {
-    state.pounceCD = state.absPounceTimes * CONFIG.perPounceCD;
+    // 技能模式：无限飞扑不进入冷却；关闭技能后即使次数超出上限也把冷却封顶到正常最大值
+    state.pounceCD = skillMode ? 0 : Math.min(state.absPounceTimes, CONFIG.maxAbsPounceTimes) * CONFIG.perPounceCD;
     state.climbDuration = 0;
     state.isPouncing = false;
     state.isClimbing = false;

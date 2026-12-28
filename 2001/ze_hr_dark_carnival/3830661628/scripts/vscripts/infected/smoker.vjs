@@ -42,6 +42,23 @@ const state = {
 let smoker = /** @type {CSPlayerPawn|undefined} */ (undefined);
 let dragged = /** @type {CSPlayerPawn|undefined} */ (undefined);
 let suffix = 0;
+let skillMode = false;
+
+Instance.OnScriptInput("SkillModeOn", () => {
+    skillMode = true;
+    // 已在勾人状态时立刻解除定身
+    if (smoker && smoker.IsValid() && (state.isDraging || state.isAttacking)) {
+        smoker.FireInput({ input: "KeyValue", value: "movetype 2" });
+    }
+});
+
+Instance.OnScriptInput("SkillModeOff", () => {
+    skillMode = false;
+    // 关闭技能后恢复原本的定身逻辑
+    if (smoker && smoker.IsValid() && (state.isDraging || state.isAttacking)) {
+        smoker.FireInput({ input: "KeyValue", value: "movetype 0" });
+    }
+});
 
 Instance.OnScriptInput("BecomeSmoker", (inputData) => {
     smoker = /** @type {CSPlayerPawn} */ (inputData.activator);
@@ -141,7 +158,8 @@ function UpdateState(smoker) {
         state.dragTargets[0] = Entities.FindByName("smoker_tongue_particle_" + suffix)[0].GetAbsOrigin();
         UpdateTonguePhyPosition();
 
-        // 设置模型朝向
+        // 设置模型朝向（技能模式可自由移动时跟随视角转向）
+        if (skillMode) state.modelAngles.yaw = smoker.GetEyeAngles().yaw;
         const model = Entities.FindByName("smoker_model_" + suffix)[0];
         if (model && model.IsValid()) model.Teleport({ angles: state.modelAngles });
 
@@ -219,7 +237,8 @@ function UpdateState(smoker) {
         ApplyTonguePhyAndParticle();
         UpdateTonguePhyPosition();
 
-        // 设置模型位置与朝向
+        // 设置模型位置与朝向（技能模式可自由移动时跟随视角转向）
+        if (skillMode) state.modelAngles.yaw = smoker.GetEyeAngles().yaw;
         const model = Entities.FindByName("smoker_model_" + suffix)[0];
         if (model && model.IsValid()) model.Teleport({ angles: state.modelAngles });
         const tongue = Entities.FindByName("smoker_tongue_model_" + suffix)[0];
@@ -284,7 +303,8 @@ function UpdateState(smoker) {
             state.modelAngles.yaw = angles.yaw;
             dragged = /** @type {CSPlayerPawn} */ (result.hitEntity);
             state.dragTargets.length = 2;
-            smoker.FireInput({ input: "KeyValue", value: "movetype 0" });
+            // 技能模式：勾中人类后不将 Smoker 定身，保留自由移动
+            if (!skillMode) smoker.FireInput({ input: "KeyValue", value: "movetype 0" });
             dragged.FireInput({ input: "AddContext", value: "player_controlled:1" });
             const draggedController = dragged.GetPlayerController();
             if (draggedController && draggedController.IsValid()) Console.ServerCommand(`say **>> ${Sanitize(draggedController.GetPlayerName())} <<被Smoker缠住了，射击舌头或使用匕首重击来解救你的队友**`);

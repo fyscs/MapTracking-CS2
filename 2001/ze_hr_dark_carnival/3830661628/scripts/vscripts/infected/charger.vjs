@@ -18,6 +18,7 @@ const CONFIG = {
     chargeAccelerate: 2000,     // 冲刺加速度
     maxChargeSpeed: 800,        // 最大冲刺速度
     pushSpeed: 600,             // 推力
+    skillPushMultiplier: 2,     // 技能模式击飞力度倍率
     maxHealth: 10000            // 最大生命值
 }
 
@@ -34,6 +35,10 @@ const state = {
 let charger = /** @type {CSPlayerPawn|undefined} */ (undefined);
 let caught = /** @type {CSPlayerPawn|undefined} */ (undefined);
 let suffix = 0;
+let skillMode = false;
+
+Instance.OnScriptInput("SkillModeOn", () => { skillMode = true; });
+Instance.OnScriptInput("SkillModeOff", () => { skillMode = false; });
 
 Instance.OnScriptInput("BecomeCharger", (inputData) => {
     charger = /** @type {CSPlayerPawn} */ (inputData.activator);
@@ -62,7 +67,8 @@ Instance.OnScriptInput("Push", (inputData) => {
     if (!player || !player.IsValid()) return;
     const angles = { ...state.chargeAngles };
     angles.pitch = -45;
-    player.Teleport({ velocity: VectorScale(AnglesToVector(angles), CONFIG.pushSpeed) });
+    const pushSpeed = CONFIG.pushSpeed * (skillMode ? CONFIG.skillPushMultiplier : 1);
+    player.Teleport({ velocity: VectorScale(AnglesToVector(angles), pushSpeed) });
 });
 
 Instance.OnRoundStart(() => {
@@ -105,6 +111,14 @@ function UpdateState(charger) {
         if (state.chargeDuration >= CONFIG.maxChargeDuration) {
             CancelCharge(charger);
             return;
+        }
+
+        // 技能模式：冲撞过程中跟随玩家视角转向
+        if (skillMode) {
+            const eyeAngles = charger.GetEyeAngles();
+            state.chargeAngles.yaw = eyeAngles.yaw;
+            state.chargeAngles.pitch = 0;
+            state.chargeAngles.roll = 0;
         }
 
         // 障碍物检测

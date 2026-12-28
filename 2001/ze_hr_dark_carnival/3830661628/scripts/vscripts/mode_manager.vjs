@@ -17,14 +17,38 @@ const Mode = {
 
 const CONFIG = {
     TANK_DEFEND_TIME_OUT_DELAY: 60,
-    TANK_DEFEND_TANK_TIME_OUT_DIE_DELAY: 30
+    TANK_DEFEND_TANK_TIME_OUT_DIE_DELAY: 30,
+    HUMAN_BASE_MAX_HEALTH: 100,
+    HUMAN_SKILL_HEALTH_MULTIPLIER: 3,
+    HUMAN_SKILL_HEALTH_CHECK_INTERVAL: 1,
+    ACID_SLOW_MULTIPLIER: 0.7,
+    ACID_SLOW_DURATION: 1
 }
+
+/** 需要接收技能模式开关的脚本实体名前缀（同时兼容 point_template 生成的带后缀特感脚本） */
+const SKILL_MODE_SCRIPT_PREFIXES = [
+    "infected_manager_script",
+    "boomer_script",
+    "charger_script",
+    "hunter_script",
+    "jockey_script",
+    "smoker_script",
+    "spitter_script",
+    "tank_script"
+];
 
 let currentMode = Mode.TANK;
 let isTankDefend = false;
 /** @type {Entity|undefined} */
 let currentBranch = undefined;
 let tankDefendTimeOutTaskId = 0;
+let skillMode = false;
+/** @type {Set<Entity>} 已被技能模式提升过热血的玩家 */
+const skillHealthPlayers = new Set();
+/** @type {Set<Entity>} 被观察到已死亡、等待重生后重新套用技能血量的玩家 */
+const skillHealthDeadPlayers = new Set();
+let humanHealthLoopTaskId = 0;
+let isHumanHealthLoopRunning = false;
 
 Instance.OnRoundStart(() => {
     CancelDelay(tankDefendTimeOutTaskId);
@@ -32,6 +56,13 @@ Instance.OnRoundStart(() => {
     isTankDefend = false;
     Entities.FireInput({ name: "deinfect_script", input: "RunScriptInput", value: "Enable" });
     Console.ServerCommand("zr_infect_spawn_mz_ratio 4");
+    if (skillMode) {
+        // 新一局玩家会在重置后重新生成，延迟一下再套用人类技能
+        Delay(0.5, () => {
+            if (skillMode) BuffAllHumans(true);
+        });
+        StartHumanHealthLoop();
+    }
 });
 
 Instance.OnScriptInput("Activate", () => {
@@ -44,15 +75,220 @@ Instance.OnScriptInput("Activate", () => {
 
 Instance.OnScriptInput("NormalMode", () => {
     currentMode = Mode.NORMAL;
+    SetSkillMode(false);
+});
+
+Instance.OnScriptInput("UninfectedMode", () => {
+    currentMode = Mode.UNINFECTED;
+    SetSkillMode(false);
 });
 
 Instance.OnScriptInput("TankMode", () => {
     currentMode = Mode.TANK;
+    SetSkillMode(false);
 });
 
 Instance.OnScriptInput("SkillMode", () => {
     currentMode = Mode.SKILL;
+    SetSkillMode(true);
 });
+
+Instance.OnScriptInput("SkillModeToggle", () => {
+    if (currentMode !== Mode.SKILL) {
+        currentMode = Mode.SKILL;
+        SetSkillMode(true);
+        Console.ServerCommand("say **特感已获得特殊技能加成**");
+    } else {
+        currentMode = Mode.TANK;
+        SetSkillMode(false);
+        Console.ServerCommand("say **已关闭特感特殊技能加成**");
+    }
+});
+
+// Spitter 酸液伤害区域（trigger_hurt）每次触发 OnHurtPlayer 都会调用到这里
+Instance.OnScriptInput("AcidSlow", (inputData) => {
+    if (!skillMode) return;
+    const player = inputData.activator;
+    if (!player || !player.IsValid() || !player.IsAlive() || player.GetTeamNumber() !== 3) return;
+    Entities.FireInput({
+        name: "speed_manager_script",
+        input: "RunScriptInput",
+        value: `Speed(${CONFIG.ACID_SLOW_MULTIPLIER.toFixed(1)}, ${CONFIG.ACID_SLOW_DURATION})`,
+        activator: player,
+        caller: player
+    });
+});
+
+// 重新生成 / 切换阵营 / 回合重置时同步人类技能血量
+Instance.OnPlayerReset((event) => {
+    const player = event.player;
+    if (!player || !player.IsValid()) return;
+    Delay(0.2, () => {
+        if (!player.IsValid()) return;
+        if (player.GetTeamNumber() !== 3) {
+            // 变成僵尸后不再由技能模式管理血量，避免干扰僵尸低血量逻辑
+            skillHealthPlayers.delete(player);
+            return;
+        }
+        if (skillMode) BuffHuman(player, true);
+        else RestoreHuman(player);
+    });
+});
+
+/**
+ * 切换技能对抗模式并同步给所有特感 / 人类相关脚本
+ * @param {boolean} enabled
+ */
+function SetSkillMode(enabled) {
+    skillMode = enabled;
+    BroadcastSkillMode();
+    if (enabled) {
+        // 中途开启时按当前血量翻 3 倍（新生成/重生的玩家在 OnPlayerReset 或轮询中补满）
+        BuffAllHumans(false);
+        StartHumanHealthLoop();
+    } else {
+        StopHumanHealthLoop();
+        RestoreAllHumans();
+    }
+}
+
+/**
+ * 通知各脚本当前的技能模式状态（通配符同时覆盖地图上的脚本模板与本局生成的特感脚本）
+ */
+function BroadcastSkillMode() {
+    const value = skillMode ? "SkillModeOn" : "SkillModeOff";
+    for (const prefix of SKILL_MODE_SCRIPT_PREFIXES) {
+        Entities.FireInput({ name: prefix + "*", input: "RunScriptInput", value });
+    }
+}
+
+/**
+ * 给全部人类套用 / 刷新技能血量
+ * @param {boolean} fullHeal 是否直接回满
+ */
+function BuffAllHumans(fullHeal) {
+    const players = Entities.FindByClass("player");
+    for (const player of players) {
+        if (!player.IsValid()) continue;
+        if (player.GetTeamNumber() === 3) BuffHuman(player, fullHeal);
+        else skillHealthPlayers.delete(player);
+    }
+}
+
+/**
+ * 人类技能：最大生命值与当前生命值翻 3 倍
+ * @param {Entity} player
+ * @param {boolean} fullHeal
+ */
+function BuffHuman(player, fullHeal) {
+    if (!player || !player.IsValid()) return;
+    if (player.GetTeamNumber() !== 3) return;
+    if (!player.IsAlive()) return;
+    const targetMaxHealth = CONFIG.HUMAN_BASE_MAX_HEALTH * CONFIG.HUMAN_SKILL_HEALTH_MULTIPLIER;
+    if (skillHealthPlayers.has(player)) {
+        if (player.GetMaxHealth() !== targetMaxHealth) player.SetMaxHealth(targetMaxHealth);
+        // 重生后只补满一次，平时受到伤害不自动回血
+        if (skillHealthDeadPlayers.has(player)) {
+            skillHealthDeadPlayers.delete(player);
+            player.SetHealth(targetMaxHealth);
+        } else if (fullHeal) {
+            player.SetHealth(targetMaxHealth);
+        }
+        return;
+    }
+    skillHealthPlayers.add(player);
+    const health = player.GetHealth();
+    player.SetMaxHealth(targetMaxHealth);
+    if (fullHeal) player.SetHealth(targetMaxHealth);
+    else player.SetHealth(Math.min(Math.max(health, 1) * CONFIG.HUMAN_SKILL_HEALTH_MULTIPLIER, targetMaxHealth));
+}
+
+/**
+ * 还原人类血量
+ * @param {Entity} player
+ */
+function RestoreHuman(player) {
+    const wasBuffed = skillHealthPlayers.delete(player);
+    skillHealthDeadPlayers.delete(player);
+    if (!wasBuffed || !player || !player.IsValid()) return;
+    if (player.GetTeamNumber() !== 3) return;
+    player.SetMaxHealth(CONFIG.HUMAN_BASE_MAX_HEALTH);
+    if (player.GetHealth() > CONFIG.HUMAN_BASE_MAX_HEALTH) player.SetHealth(CONFIG.HUMAN_BASE_MAX_HEALTH);
+}
+
+/**
+ * 还原全部被技能模式影响的人类血量
+ */
+function RestoreAllHumans() {
+    for (const player of [...skillHealthPlayers]) RestoreHuman(player);
+    skillHealthPlayers.clear();
+    skillHealthDeadPlayers.clear();
+}
+
+/**
+ * 开启人类血量轮询检查
+ */
+function StartHumanHealthLoop() {
+    if (isHumanHealthLoopRunning) return;
+    isHumanHealthLoopRunning = true;
+    humanHealthLoopTaskId = Delay(CONFIG.HUMAN_SKILL_HEALTH_CHECK_INTERVAL, HumanHealthLoop);
+}
+
+/**
+ * 关闭人类血量轮询检查
+ */
+function StopHumanHealthLoop() {
+    CancelDelay(humanHealthLoopTaskId);
+    humanHealthLoopTaskId = 0;
+    isHumanHealthLoopRunning = false;
+}
+
+/**
+ * 轮询检查：给新生成 / 重生的人类套用技能血量，不覆盖正常受到的伤害
+ */
+function EnforceHumanHealth() {
+    const players = Entities.FindByClass("player");
+    for (const player of players) {
+        if (!player.IsValid()) continue;
+        if (player.GetTeamNumber() !== 3) {
+            skillHealthPlayers.delete(player);
+            skillHealthDeadPlayers.delete(player);
+            continue;
+        }
+        if (!player.IsAlive()) {
+            if (skillHealthPlayers.has(player)) skillHealthDeadPlayers.add(player);
+            continue;
+        }
+        if (!skillHealthPlayers.has(player)) {
+            BuffHuman(player, false);
+        } else if (player.GetMaxHealth() !== CONFIG.HUMAN_BASE_MAX_HEALTH * CONFIG.HUMAN_SKILL_HEALTH_MULTIPLIER) {
+            // 游戏重置了最大生命值（如重生），重新套用
+            BuffHuman(player, true);
+        } else if (skillHealthDeadPlayers.has(player)) {
+            skillHealthDeadPlayers.delete(player);
+            player.SetHealth(CONFIG.HUMAN_BASE_MAX_HEALTH * CONFIG.HUMAN_SKILL_HEALTH_MULTIPLIER);
+        }
+    }
+    for (const player of [...skillHealthPlayers]) {
+        if (!player.IsValid() || player.GetTeamNumber() !== 3) {
+            skillHealthPlayers.delete(player);
+            skillHealthDeadPlayers.delete(player);
+        }
+    }
+}
+
+/**
+ * 人类技能血量轮询循环
+ */
+function HumanHealthLoop() {
+    humanHealthLoopTaskId = 0;
+    if (!skillMode) {
+        isHumanHealthLoopRunning = false;
+        return;
+    }
+    EnforceHumanHealth();
+    humanHealthLoopTaskId = Delay(CONFIG.HUMAN_SKILL_HEALTH_CHECK_INTERVAL, HumanHealthLoop);
+}
 
 Instance.OnScriptInput("TankDefendOn", (inputData) => {
     const branch = inputData.caller;

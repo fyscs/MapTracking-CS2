@@ -28,6 +28,7 @@ let enableInfected = true;
 let isMainRunning = false;
 let infectedLoopTaskId = 0;
 let infectedBalanceInterval = 0;
+let skillMode = false;
 
 const infected = new Map();
 
@@ -148,12 +149,66 @@ function ShowPrePanelForPlayer(slot, type) {
     if (!layout) return;
     layout.SetDialogVariableStringForPlayer(slot, "pre_panel", "pre_title", "你被抽选为 " + type + "！");
     layout.SetDialogVariableStringForPlayer(slot, "pre_panel", "pre_hint", "躲避人类视线后使用[鼠标右键]成为 " + type + "！");
+    // 技能对抗模式开启时，同时展示该特感的技能效果
+    const skillText = skillMode ? GetSkillDescription(type) : "";
+    layout.SetDialogVariableStringForPlayer(slot, "pre_panel", "pre_skill", skillText);
+    layout.SetHasClassForPlayer(slot, "pre_skill", "Hidden", skillText.length === 0);
     for (const t of panelImageTypes) {
         layout.SetHasClassForPlayer(slot, "pre_img_" + t, "Hidden", t.toLowerCase() !== String(type).toLowerCase());
     }
     layout.SetHasClassForPlayer(slot, "pre_panel", "Hidden", false);
     // 预特感面板仅提示，不呼出鼠标（不启用输入捕获）
 }
+
+/**
+ * 获取特感对应的技能描述（技能对抗模式）
+ * @param {string} type
+ * @returns {string}
+ */
+function GetSkillDescription(type) {
+    switch (String(type).toLowerCase()) {
+        case "boomer":
+            return "技能：喷吐冷却降低至 2 秒";
+        case "charger":
+            return "技能：冲撞时可转向，击飞力度翻倍";
+        case "hunter":
+            return "技能：无限飞扑，身体半透明";
+        case "jockey":
+            return "技能：骑乘时控制速度翻倍";
+        case "smoker":
+            return "技能：勾中人类后仍可自由移动";
+        case "spitter":
+            return "技能：酸液附带减速效果";
+        case "tank":
+            return "技能：暂无";
+        default:
+            return "";
+    }
+}
+
+/**
+ * 技能模式开关变化时，刷新当前正在显示的预特感面板
+ */
+function RefreshPrePanels() {
+    infected.forEach((state, player) => {
+        if (!state.isPreInfected || !player.IsValid()) return;
+        const controller = player.GetPlayerController();
+        if (controller && controller.IsValid()) {
+            const slot = controller.GetPlayerSlot();
+            ShowPrePanelForPlayer(slot, state.type);
+        }
+    });
+}
+
+Instance.OnScriptInput("SkillModeOn", () => {
+    skillMode = true;
+    RefreshPrePanels();
+});
+
+Instance.OnScriptInput("SkillModeOff", () => {
+    skillMode = false;
+    RefreshPrePanels();
+});
 
 /** @param {number} slot */
 function HideAllPanelsForPlayer(slot) {
@@ -596,8 +651,8 @@ function BecomeInfected(player) {
     if (state.isPreInfected) Entities.FireInput({ name: "speed_manager_script", input: "RunScriptInput", value: "Speed(0.67, 0)", activator: player });
     state.isInfected = true;
     state.isPreInfected = false;
-    if (state.type === "Tank") player.Teleport({ velocity: { x: 0, y: 0, z: 0 } });
-    else player.Teleport({ position: { x: 0, y: 0, z: -3568 } });
+    if (state.type === "Tank") player.Teleport({ position: { x: 0, y: 0, z: -3568 } });
+    else player.Teleport({ velocity: { x: 0, y: 0, z: 0 } });
     player.GiveNamedItem("weapon_knife", true);
     player.FireInput({ input: "KeyValue", value: "gravity 1" });
     player.FireInput({ input: "SetDamageFilter", value: "" });
@@ -611,6 +666,12 @@ function BecomeInfected(player) {
         if (entityName.startsWith(typeLow + "_relay")) {
             entity.FireInput({ input: "Trigger", activator: player });
             break;
+        }
+    }
+    // 新生成的特感脚本不会继承之前的模式广播，延迟向其补发当前技能模式状态
+    for (const entity of entities) {
+        if (entity.GetEntityName().startsWith(typeLow + "_script")) {
+            entity.FireInput({ input: "RunScriptInput", value: skillMode ? "SkillModeOn" : "SkillModeOff", delay: 0.1 });
         }
     }
     const playerController = player.GetPlayerController();

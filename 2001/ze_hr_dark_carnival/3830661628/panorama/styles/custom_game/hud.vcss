@@ -167,7 +167,7 @@
 }
 .PrePanel {
     width: 540px;
-    height: 240px;
+    height: fit-children;
     horizontal-align: center;
     vertical-align: bottom;
     margin-bottom: 100px;
@@ -178,6 +178,7 @@
 }
 .PreBody {
     width: 100%;
+    height: fit-children;
     padding: 14px 16px;
     background-color: #18100cd9;
     flow-children: down;
@@ -206,6 +207,14 @@
 .PreHint {
     color: #d8c9a3ff;
     font-size: 18;
+    text-align: center;
+    letter-spacing: 2px;
+    margin-top: 6px;
+}
+.PreSkill {
+    color: #7ce07cff;
+    font-size: 18;
+    font-weight: bold;
     text-align: center;
     letter-spacing: 2px;
     margin-top: 6px;

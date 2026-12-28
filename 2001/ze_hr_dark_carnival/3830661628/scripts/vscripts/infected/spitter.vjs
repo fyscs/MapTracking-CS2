@@ -149,6 +149,9 @@ function SpawnHurt(position) {
             for (let i = 0; i < 10; i++) {
                 entity.FireInput({ input: "SetScale", value: 1 + i / 10, delay: i / 10 });
             }
+            // 技能模式下酸液减速：伤害区域每 0.5 秒伤害一次并触发 OnHurtPlayer，
+            // 交给常驻的 mode_manager_script 判断模式并调用 speed_manager 管理减速
+            entity.FireInput({ input: "AddOutPut", value: "OnHurtPlayer>mode_manager_script>RunScriptInput>AcidSlow>0>-1" });
         }
         entity.FireInput({ input: "Kill", delay: 7.5 });
     }

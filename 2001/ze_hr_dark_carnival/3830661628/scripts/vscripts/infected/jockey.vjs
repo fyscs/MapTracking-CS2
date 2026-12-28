@@ -18,7 +18,9 @@ const CONFIG = {
     jockeyAccelerate: 1920 * timeDelta,     // jockey的移动加速度
     pouncePushedCD: 10,                     // 被推开后的CD惩罚
     damage: 5,                              // 伤害（每秒）
-    maxHealth: 10000                        // 最大血量值
+    maxHealth: 10000,                       // 最大血量值
+    maxRideSpeed: 250,                      // 骑乘时的最大水平速度
+    skillSpeedMultiplier: 2                 // 技能模式骑乘控制速度倍率
 }
 
 const state = {
@@ -33,6 +35,10 @@ const state = {
 let jockey = /** @type {CSPlayerPawn|undefined} */ (undefined);
 let pounced = /** @type {CSPlayerPawn|undefined} */ (undefined);
 let suffix = 0;
+let skillMode = false;
+
+Instance.OnScriptInput("SkillModeOn", () => { skillMode = true; });
+Instance.OnScriptInput("SkillModeOff", () => { skillMode = false; });
 
 Instance.OnScriptInput("BecomeJockey", (inputData) => {
     jockey = /** @type {CSPlayerPawn} */ (inputData.activator);
@@ -139,11 +145,15 @@ function UpdateState(player) {
         const velocity = pounced.GetAbsVelocity();
         const jockeyKeyDirection = GetAbsKeyDirection(player);
         const pouncedKeyDirection = GetAbsKeyDirection(pounced);
-        const accelerate = VectorAdd(VectorScale(jockeyKeyDirection, CONFIG.jockeyAccelerate), VectorScale(pouncedKeyDirection, CONFIG.pouncedAccelerate));
+        const speedMultiplier = skillMode ? CONFIG.skillSpeedMultiplier : 1;
+        const accelerate = VectorAdd(
+            VectorScale(jockeyKeyDirection, CONFIG.jockeyAccelerate * speedMultiplier),
+            VectorScale(pouncedKeyDirection, CONFIG.pouncedAccelerate * speedMultiplier)
+        );
         const newVelocity = VectorAdd(VectorScale(velocity, 0.9), accelerate);
         newVelocity.z = velocity.z;
-        LimitHorizontalMagnitude(newVelocity, 250);
-        pounced.Teleport({ velocity: newVelocity });
+        const limitedVelocity = LimitHorizontalMagnitude(newVelocity, CONFIG.maxRideSpeed * speedMultiplier);
+        pounced.Teleport({ velocity: limitedVelocity });
         player.Teleport({ position: pounced.GetAbsOrigin() });
 
         // 伤害判定
