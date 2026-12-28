@@ -1852,7 +1852,7 @@
       {
         "output": "OnTrigger",
         "target": "[PR#]special_zm_floor_model",
-        "input": "Kill",
+        "input": "Disable",
         "param": "",
         "delay": 0,
         "limit": -1
@@ -1863,6 +1863,22 @@
         "input": "Enable",
         "param": "",
         "delay": 3,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Ending_last_hold_wall2",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Ending_last_hold_wall",
+        "input": "Enable",
+        "param": "",
+        "delay": 0,
         "limit": -1
       }
     ]

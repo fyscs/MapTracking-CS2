@@ -60,7 +60,6 @@ Instance.OnRoundStart(() =>
 	cinStop();
 	Entities.FireInput({ name: CMD, input: "FireUser1" });
 	Entities.FireInput({ name: "Map_Fade", input: "Fade" });
-	Entities.FireInput({ name: CMD, input: "Command", value: "say **Type MAT_COLORCORRECTION 1 in console for better visuals**", delay: 3.0 });
 });
 
 Instance.OnScriptInput("Knife_Stripper", ({ activator }) =>
@@ -81,8 +80,8 @@ Instance.OnScriptInput("Func_Wall_Fix", () =>
 	Entities.FireInput({ name: "Ending_boss1_laser_Side_Walls2", input: "Disable" });
 	Entities.FireInput({ name: "Ending_boss1_laser_Side_Walls3", input: "Disable" });
 	Entities.FireInput({ name: "Ending_boss1_laser_floor", input: "Disable" });
-	Entities.FireInput({ name: "Ending_last_hold_wall", input: "Enable" });
-	Entities.FireInput({ name: "Ending_last_hold_wall2", input: "Enable" });
+	Entities.FireInput({ name: "Ending_last_hold_wall", input: "Disable" });
+	Entities.FireInput({ name: "Ending_last_hold_wall2", input: "Disable" });
 	Entities.FireInput({ name: "Omisace_main_temple_wall_001_wall", input: "Enable" });
 	Entities.FireInput({ name: "Random_event_bridge_physbox_crack", input: "Disable" });
 	Entities.FireInput({ name: "Fix_Random_event_imperial_army_wall", input: "Kill" });

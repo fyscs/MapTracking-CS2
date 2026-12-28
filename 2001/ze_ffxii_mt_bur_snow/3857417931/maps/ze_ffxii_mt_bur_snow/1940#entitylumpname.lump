@@ -95,7 +95,7 @@
         "target": "[PR#]Item_Cortahombres_ambient",
         "input": "StartSound",
         "param": "",
-        "delay": 0,
+        "delay": 0.019999999552965164,
         "limit": -1
       },
       {
@@ -137,6 +137,14 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Item_Cortahombres_ambient",
+        "input": "StopSound",
+        "param": "",
+        "delay": 0,
+        "limit": -1
       }
     ]
   },

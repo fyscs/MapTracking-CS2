@@ -125,7 +125,7 @@
       {
         "output": "OnTrigger",
         "target": "[PR#]item_shock_ambient",
-        "input": "StartSound",
+        "input": "StopSound",
         "param": "",
         "delay": 0,
         "limit": -1
@@ -137,6 +137,14 @@
         "param": "",
         "delay": 0,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]item_shock_ambient",
+        "input": "StartSound",
+        "param": "",
+        "delay": 0.019999999552965164,
+        "limit": -1
       }
     ]
   },
@@ -536,7 +544,7 @@
     "parentname": "[PR#]Weapon_shock",
     "targetname": "[PR#]Weapon_shock_model",
     "classname": "prop_dynamic",
-    "origin": "-13.799805 -9.000000 19.000000",
+    "origin": "-13.799805 -9.000000 3.000000",
     "angles": "-0.000000 -171.999985 137.999985",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "6615",

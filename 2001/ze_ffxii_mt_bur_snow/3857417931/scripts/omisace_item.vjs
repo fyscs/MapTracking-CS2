@@ -5,7 +5,7 @@ import { Instance, Entities, Console, CSPlayerPawn, CSInputs } from "cs_script/p
 
 const DEBUG = true;
 
-const RESCAN_INTERVAL = 1.0;
+const RESCAN_INTERVAL = 0.2;
 
 const ITEM_RELAYS = {
 	"Weapon_aqua":             "Item_aqua_Relay",
@@ -76,6 +76,34 @@ function scanItems()
 			register(weaponName, weapon, relay);
 	}
 }
+
+function itemKeyFor(name)
+{
+	if (ITEM_RELAYS[name])
+		return name;
+
+	let best;
+	for (const key of Object.keys(ITEM_RELAYS))
+	{
+		if (name.startsWith(key) && (!best || key.length > best.length))
+			best = key;
+	}
+	return best;
+}
+
+Instance.OnWeaponPickup(({ weapon }) =>
+{
+	if (!weapon?.IsValid() || isRegistered(weapon))
+		return;
+
+	const key = itemKeyFor(weapon.GetEntityName());
+	if (!key)
+		return;
+
+	const relay = findValid(ITEM_RELAYS[key], (cls) => cls === "logic_relay");
+	if (relay)
+		register(key, weapon, relay);
+});
 
 Instance.OnActivate(scanItems);
 
