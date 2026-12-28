@@ -662,7 +662,7 @@
   },
   {
     "wait": "1.000000",
-    "filtername": "[PR#]Filter_Zombies",
+    "filtername": "[PR#]FilterMuilt_NoItem_Zombie",
     "spawnflags": "268439553",
     "globalname": "",
     "StartDisabled": "1",
@@ -701,6 +701,41 @@
         "delay": 0,
         "limit": -1
       },
+      {
+        "output": "OnStartTouch",
+        "target": "!activator",
+        "input": "Keyvalue",
+        "param": "speed 1",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "wait": "1.000000",
+    "filtername": "[PR#]Filter_Item_ZM",
+    "spawnflags": "268439553",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "[PR#]ZombieItem_Watcher_Part_Shield",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]ZombieItem_Watcher_Shield_Tri",
+    "classname": "trigger_multiple",
+    "origin": "-2.000000 -1.000000 102.000000",
+    "angles": "-0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "27076",
+    "model": "maps/ze_backrooms_insomnia/entities/zombieitem_watcher_shield_tri_27076.vmdl",
+    "_template_lump_ent_index": "7",
+    "connections": [
       {
         "output": "OnStartTouch",
         "target": "!activator",
