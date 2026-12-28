@@ -20,6 +20,8 @@ function findConnectedPlayerByName(name) {
 
 // ===== 表情系統 (由 emoji.js 掛在 map_emoji 實體上，冷卻 20 秒由 emoji.js 控制) =====
 const EMOJI_SCRIPT_ENTITY = "map_emoji";
+// 只有 admin 可以播放的表情 (有聲音，太吵)
+const ADMIN_ONLY_EMOJIS = new Set(["usegif0"]);
 
 // ===== 更换模型 (admin / svip / vip，且必須是 CT)：聊天輸入 @更换模型lily 或 @lily =====
 // 模型必須已在地圖中預載 (例如地圖裡放一個用此模型的 prop_dynamic)，否則會變成透明/錯誤模型
@@ -69,16 +71,17 @@ function handleModelChat(text, pawn) {
     Instance.EntFireAtTarget({ target: pawn, input: "Alpha", value: "255" });
 }
 
-// @表情1 ~ @表情9 -> use1 ~ use9；@gif / @gif1 ~ @gif5 -> usegif1 ~ usegif5
-// noCooldown = true (admin)：送 use1_nocd 等，不受也不觸發冷卻；svip / vip 共用 emoji.js 的 20 秒冷卻
-function handleEmojiChat(text, noCooldown = false) {
+// @表情1 ~ @表情9 -> use1 ~ use9；@gif0 ~ @gif7 -> usegif0 ~ usegif7 (只打 @gif = gif1)
+// isAdmin = true：送 use1_nocd 等，不受也不觸發冷卻；svip / vip 共用 emoji.js 的 20 秒冷卻
+function handleEmojiChat(text, isAdmin = false) {
     const t = text.trim();
     let input = null;
     const m = t.match(/^@表情([1-9])$/);
     if (m) input = `use${m[1]}`;
-    else if (/^@gif([1-5])?$/i.test(t)) input = `usegif${t.match(/^@gif([1-5])?$/i)[1] ?? 1}`;
+    else if (/^@gif([0-7])?$/i.test(t)) input = `usegif${t.match(/^@gif([0-7])?$/i)[1] ?? 1}`;
     if (!input) return;
-    if (noCooldown) input += "_nocd";
+    if (!isAdmin && ADMIN_ONLY_EMOJIS.has(input)) return;
+    if (isAdmin) input += "_nocd";
 
     Instance.EntFireAtName({
         name: EMOJI_SCRIPT_ENTITY,

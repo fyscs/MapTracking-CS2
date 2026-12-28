@@ -251,7 +251,7 @@ function updateHud(t) {
     if (hudSlot < 0) return;
     const left = cdUntil - t, full = energy >= ENERGY_MAX;
     hudText(layout, HUD_HP, `HP ${Math.max(hp, 0)}/${HP_MAX}`, hp > HP_LOW);
-    hudText(layout, HUD_CD, left > 0 ? `右键/冲刺 ${left.toFixed(1)}s` : "右键/冲刺 就绪", left <= 0);
+    hudText(layout, HUD_CD, left > 0 ? `右键无敌/shift冲刺 ${left.toFixed(1)}s` : "右键无敌/shift冲刺 就绪", left <= 0);
     hudText(layout, HUD_ENERGY, `能量 ${energy}/${ENERGY_MAX}${full ? " [E]" : ""}`, full);
 }
 

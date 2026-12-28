@@ -13,15 +13,25 @@ const SHOW_SEC = 4;
 // 個別圖片的顯示秒數 (沒列出的用 SHOW_SEC)
 const SHOW_SEC_BY_PANEL = {
     emoji_gif1: 5,
+    emoji_gif6: 12.5,
+    emoji_gif7: 7.2,
 };
 // sprite sheet 動畫設定：frames = 總格數，fps = 每秒幾格
 // (對應 CSS 的 .EmojiGif1.Frame00 ~ Frame74；原 GIF 的每格間隔可換算成 fps)
+// once: true = 只播一輪，播完最後一格就關閉 (不看 SHOW_SEC)
 const GIF_CONFIG = {
+    emoji_gif0: { frames: 153, fps: 15, once: true },
     emoji_gif1: { frames: 75, fps: 15 },
     emoji_gif2: { frames: 5, fps: 33 },
     emoji_gif3: { frames: 24, fps: 12 },
     emoji_gif4: { frames: 11, fps: 12 },
     emoji_gif5: { frames: 12, fps: 12 },
+    emoji_gif6: { frames: 125, fps: 10 },
+    emoji_gif7: { frames: 72, fps: 10 },
+};
+// 圖片播放時的音效：面板 id -> Hammer 裡 point_soundevent 的 targetname
+const SOUND_ENTITY = {
+    emoji_gif0: 'emoji_gif0_sound',
 };
 // 顯示用的 CSS class (定義在 neron_emoji.css)
 const VISIBLE_CLASS = 'EmojiVisible';
@@ -39,11 +49,14 @@ const EMOJIS = {
     use7: 'emoji_7',
     use8: 'emoji_8',
     use9: 'emoji_9',
+    usegif0: 'emoji_gif0',
     usegif1: 'emoji_gif1',   // sprite sheet 動畫
     usegif2: 'emoji_gif2',
     usegif3: 'emoji_gif3',
     usegif4: 'emoji_gif4',
     usegif5: 'emoji_gif5',
+    usegif6: 'emoji_gif6',
+    usegif7: 'emoji_gif7',
     usekaf: 'emoji_kaf',
 };
 
@@ -57,8 +70,16 @@ function getHud() {
     return Instance.FindEntityByName(HUD_ENTITY_NAME);
 }
 
+function fireSound(panelId, input) {
+    const name = SOUND_ENTITY[panelId];
+    if (name)
+        Instance.EntFireAtName({ name, input });
+}
+
 function hideAll() {
     ++showRequestId;
+    for (const panelId of Object.keys(SOUND_ENTITY))
+        fireSound(panelId, 'StopSound');
     const hud = getHud();
     if (!hud)
         return;
@@ -77,6 +98,7 @@ async function playGif(panelId, startGeneration, requestId) {
     const frameTime = 1 / cfg.fps;
     let frame = 0;
     let prev = -1;
+    const startTime = Instance.GetGameTime();
     while (startGeneration === generation && requestId === showRequestId) {
         const hud = getHud();
         if (!hud)
@@ -85,8 +107,24 @@ async function playGif(panelId, startGeneration, requestId) {
             hud.SetHasClass(panelId, frameClass(prev), false);
         hud.SetHasClass(panelId, frameClass(frame), true);
         prev = frame;
-        frame = (frame + 1) % cfg.frames;
-        await Instance.Delay(frameTime);
+        if (cfg.once) {
+            // 依實際經過時間換格，跟音效保持同步 (逐格累加延遲會越播越慢)
+            await Instance.Delay(Math.max(startTime + (frame + 1) * frameTime - Instance.GetGameTime(), 0.01));
+            const next = Math.max(Math.floor((Instance.GetGameTime() - startTime) * cfg.fps + 0.01), frame + 1);
+            frame = next >= cfg.frames ? 0 : next;
+        } else {
+            frame = (frame + 1) % cfg.frames;
+            await Instance.Delay(frameTime);
+        }
+        // 只播一輪：最後一格顯示完就關閉，淡出結束後才清掉最後一格 (避免閃回第一格)
+        if (cfg.once && frame === 0) {
+            if (startGeneration === generation && requestId === showRequestId) {
+                ++showRequestId;
+                getHud()?.SetHasClass(panelId, VISIBLE_CLASS, false);
+                await Instance.Delay(0.3);
+            }
+            break;
+        }
     }
     if (prev >= 0)
         getHud()?.SetHasClass(panelId, frameClass(prev), false);
@@ -123,6 +161,7 @@ async function useEmoji(panelId, noCooldown = false) {
     const requestId = showRequestId;
 
     hud.SetHasClass(panelId, VISIBLE_CLASS, true);
+    fireSound(panelId, 'StartSound');
     if (GIF_CONFIG[panelId])
         void playGif(panelId, startGeneration, requestId);
 
@@ -131,6 +170,10 @@ async function useEmoji(panelId, noCooldown = false) {
         cooldownLeft = COOLDOWN_SEC;
         void runCooldown(startGeneration);
     }
+
+    // 只播一輪的 gif 由 playGif 播完後自己關閉
+    if (GIF_CONFIG[panelId]?.once)
+        return;
 
     // 顯示一段時間後隱藏
     await Instance.Delay(SHOW_SEC_BY_PANEL[panelId] ?? SHOW_SEC);
