@@ -78,18 +78,8 @@ function LogInput(name) {
 }
 
 function Paint(layouts, want) {
-    // 各玩家各自有一份 custom_hud_layout 状态：能按玩家设就同时按玩家设一遍，
-    // 只有全局 SetHasClass 的布局（开场 / 字幕）再走全局。
-    const slots = [];
-    try {
-        for (const c of Instance.GetAllPlayerControllers()) {
-            if (c && c.IsValid() && c.IsConnected()) {
-                slots.push(c.GetPlayerSlot());
-            }
-        }
-    } catch (err) {
-        // 没有玩家/接口异常时仍走全局
-    }
+    // 白屏是地图事件触发的全服闪动：只对基础布局实体（每组0）走全局 SetHasClass，
+    // 不按玩家写 ForPlayer 状态；其余按 4 人拆分出来的 HUD 副本不重复显示白屏，避免叠层变白。
     for (const layout of layouts) {
         try {
             if (typeof layout.SetHasClass === "function") {
@@ -97,15 +87,6 @@ function Paint(layouts, want) {
             }
         } catch (err) {
             Console.Log("[white_screen] 切换 ws_white 失败：" + err);
-        }
-        if (typeof layout.SetHasClassForPlayer === "function") {
-            for (const slot of slots) {
-                try {
-                    layout.SetHasClassForPlayer(slot, PANEL_ID, "Show", want);
-                } catch (err) {
-                    Console.Log("[white_screen] 切换 ws_white（slot " + slot + "）失败：" + err);
-                }
-            }
         }
     }
 }

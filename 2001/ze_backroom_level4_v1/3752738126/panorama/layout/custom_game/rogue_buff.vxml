@@ -227,9 +227,14 @@
                 <Label class="RbRowCount" text="{s:Count}" />
             </Panel>
         </Panel>
-        <Panel id="rb_wait" class="RbWait" hittest="false">
-            <Label class="RbWaitTitle" text="◆ 待抽取词条" />
-            <Label class="RbWaitHint" text="按 E 呼出选择界面" />
+        <Panel id="rb_badge" class="RbBadge" hittest="false">
+            <Panel class="RbBadgeFace RbBadgeTeam" hittest="false">
+                <Label class="RbBadgeText" text="可抽取" />
+            </Panel>
+            <Panel class="RbBadgeFace RbBadgeMeg" hittest="false">
+                <Image class="RbBadgeMegImg" src="s2r://panorama/images/custom_game/neg_perks/meg_logo_light_png.vtex" hittest="false" />
+            </Panel>
+            <Panel class="RbBadgeRing" hittest="false" />
         </Panel>
         <Image id="np_crimson" class="NpOverlay NpCrimson" src="s2r://panorama/images/custom_game/neg_perks/np_crimson_png.vtex" hittest="false" />
         <Panel id="np_layer" class="NpLayer" hittest="false">
@@ -397,6 +402,35 @@
         </Panel>
         <Panel id="np_warn" class="NpWarn" hittest="false">
             <Label class="NpWarnText" text="有什么东西正在靠近你们......" />
+        </Panel>
+        <Panel id="np_tvglitch" class="NpTvGlitch" hittest="false">
+            <Panel class="NpTvDim" hittest="false" />
+            <Panel class="NpTvTint NpTvTintCyan" hittest="false" />
+            <Panel class="NpTvTint NpTvTintMagenta" hittest="false" />
+            <Panel class="NpTvRoll" hittest="false" />
+            <Panel class="NpTvRoll NpTvRoll2" hittest="false" />
+            <Panel class="NpTvScan" hittest="false" />
+            <Panel class="NpTvScan NpTvScan2" hittest="false" />
+            <Panel class="NpTvBand NpTvBand1" hittest="false" />
+            <Panel class="NpTvBand NpTvBand2" hittest="false" />
+            <Panel class="NpTvBand NpTvBand3" hittest="false" />
+            <Panel class="NpTvBand NpTvBand4" hittest="false" />
+            <Panel class="NpTvBand NpTvBand5" hittest="false" />
+            <Panel class="NpTvBand NpTvBand6" hittest="false" />
+            <Panel class="NpTvBand NpTvBand7" hittest="false" />
+            <Panel class="NpTvBand NpTvBand8" hittest="false" />
+            <Panel class="NpTvSnow NpTvSnow1" hittest="false" />
+            <Panel class="NpTvSnow NpTvSnow2" hittest="false" />
+            <Panel class="NpTvSnow NpTvSnow3" hittest="false" />
+            <Panel class="NpTvSnow NpTvSnow4" hittest="false" />
+            <Panel class="NpTvSnow NpTvSnow5" hittest="false" />
+            <Panel class="NpTvSnow NpTvSnow6" hittest="false" />
+            <Panel class="NpTvSnow NpTvSnow7" hittest="false" />
+            <Panel class="NpTvSnow NpTvSnow8" hittest="false" />
+            <Panel class="NpTvSnow NpTvSnow9" hittest="false" />
+            <Panel class="NpTvSnow NpTvSnow10" hittest="false" />
+            <Panel class="NpTvSnow NpTvSnow11" hittest="false" />
+            <Panel class="NpTvSnow NpTvSnow12" hittest="false" />
         </Panel>
     </Panel>
 </root>

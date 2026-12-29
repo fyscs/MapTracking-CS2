@@ -166,10 +166,10 @@
     color: #f7e3b4;
 }
 .RgList {
-    width: 580px;
+    width: 520px;
     horizontal-align: right;
     vertical-align: bottom;
-    margin-right: -2px;
+    margin-right: 8px;
     margin-bottom: 48px;
     flow-children: right;
     visibility: collapse;
@@ -451,6 +451,7 @@
     border: 1px solid #e8c46a55;
     border-radius: 6px;
     visibility: collapse;
+    z-index: 1;
 }
 .RgPanel.Show {
     visibility: visible;
@@ -520,6 +521,21 @@
 }
 .RgPanelBtn:hover {
     background-color: #e8c46a40;
+}
+.RgPanel.PieceOnly {
+    background-color: transparent;
+    border-color: transparent;
+    z-index: 2;
+}
+.RgPanel.PieceOnly .RgPanelTitle,.RgPanel.PieceOnly .RgPanelHint,.RgPanel.PieceOnly .RgPanelSec.Gold,.RgPanel.PieceOnly .RgPanelSec.Normal {
+    color: transparent;
+    text-shadow: none;
+}
+.RgPanelBtn.Ghost {
+    background-color: transparent;
+}
+.RgPanelBtn.Ghost:hover {
+    background-color: transparent;
 }
 .RgPanelBtnLabel {
     font-family: Stratum2, Noto Sans SC;

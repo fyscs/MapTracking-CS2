@@ -183,12 +183,12 @@ const INTRO_PAGES = [
             { t: "新增", n: "抽取与生效规则", d: "每局从 9 条中随机抽 3 条，滚动揭晓并常驻左侧；10 秒倒计时后正式生效" },
             { t: "新增", n: "9 条负面词条", d: "悲尸循环 / 血肉渴望 / 究极硬化 / 致命迷雾 / 泥泞陷阱 / 孤立效应 / 笑魇追击 / 绛红之伤 / 物资霉变" },
             { t: "新增", n: "究极硬化", d: "僵尸血量全局提升至 5000 万，全程生效，可与僵尸血量词条叠加" },
-            { t: "新增", n: "笑魇追击", d: "血量 2000、移速 200、每次啃噬 10 血、攻击间隔 0.7 秒、同时上限 6 只" },
+            { t: "新增", n: "笑魇追击", d: "血量 3500、移速 200、每次啃噬 10 血、攻击间隔 0.7 秒、同时上限 6 只" },
             { t: "新增", n: "负面词条图鉴", d: "!intro 新增「负面词条」页，可查看全部 9 条效果与数值" },
             { t: "调整", n: "词条 / 疯狂模式枪械伤害", d: "人类默认基础枪械伤害 -20%，所有词条增伤只按削减后的基础伤害计算" },
             { t: "调整", n: "血量增益词条", d: "白蓝紫金血量增益全部 ×3，可叠加；僵尸血量无上限" },
             { t: "调整", n: "不朽尸躯 / 增幅狂暴", d: "不朽尸躯每层 +300% 基础最大生命；增幅狂暴每层 +420%（总 5.2 倍），均可叠加" },
-            { t: "调整", n: "超级血牛", d: "最大生命提升至 3100（可叠加：每层 +3000 最大生命）" },
+            { t: "调整", n: "超级血牛", d: "最大生命固定为 1100（不叠加）" },
         ],
     },
     {
@@ -198,7 +198,7 @@ const INTRO_PAGES = [
             { t: "权重 70", n: "词条模式", d: "抽签全开：普通池三选一 + 金色池单卡面板（金色必中，1 条金色槽位，金色机无可刷新）" },
             { t: "权重 7", n: "急速模式", d: "只出带「地速加成」的词条（僵尸金色可抽到增幅狂暴）；地速只保留最高档，低品质地速词条默认失效" },
             { t: "权重 20", n: "疯狂模式", d: "普通词条只出紫色；金色必中，金色槽位 +1（可同时拿 2 条金色）；每台词条机都能刷新 2 次（不分金色和普通）" },
-            { t: "权重 7", n: "小鸡VS血牛", d: "抽签关闭；30 秒后生效：人类＝超级血牛（3100 血、每 2 秒回 1 血、手雷 +500 伤害），僵尸＝自爆小鸡（上限 30、冷却 50 秒、地速 250，可爬斜坡/跃上约 3 米高台）" },
+            { t: "权重 7", n: "小鸡VS血牛", d: "抽签关闭；30 秒后生效：人类＝超级血牛（固定 1100 血、每 2 秒回 1 血、手雷 +500 伤害），僵尸＝自爆小鸡（上限 30、冷却 50 秒、地速 250，可爬斜坡/跃上约 3 米高台）" },
             { t: "权重 7", n: "刀锋对决", d: "抽签关闭，立即生效：人类＝赛博武士刀＋喷气背包，僵尸＝增幅狂暴＋词条免疫" },
             { t: "权重 7", n: "手雷模式", d: "抽签关闭；只能用手枪；按存活 CT 人数补投掷物（高爆 80%/诱饵 20%）：20 人 1 秒 1 枚、30 人 2 秒、40 人 5 秒、50 人 7 秒；补足 10000 金；僵尸地速 310" },
             { t: "权重 7", n: "方块模式", d: "抽签关闭；30 秒后随机 2 人类（蓝）得创造者：持刀左键放置 / E 消除（冷却 0.5 秒、上限 40、耐久 5、80 秒未被打掉自动消失）；僵尸左键爪击可挠方块（5 次破坏）；随机 2 僵尸（红）得金色 TNT：E 放置（冷却 15 秒）、4 秒后爆炸摧毁 3×3×3 方块并 800 击退人类" },
@@ -224,7 +224,7 @@ const INTRO_PAGES = [
             { t: "人类", n: "子弹恢复1级", d: "射击 15% 概率不扣弹并 +1 发" },
             { t: "人类", n: "疾行1级", d: "地速 x1.06" },
             { t: "人类", n: "伤害减免1级", d: "受到伤害 -25%（僵尸抓伤也算）" },
-            { t: "人类", n: "生命恢复1级", d: "每秒回复 3 点生命（可叠加）" },
+            { t: "人类", n: "生命恢复1级", d: "每 3 秒回复 3 点生命" },
             { t: "人类", n: "投掷物增伤1级", d: "投掷物伤害 x2.5（高爆手雷 / 燃烧瓶等，可叠加）" },
             { t: "人类", n: "枪械增伤1级", d: "所有枪械子弹伤害 x1.15" },
             { t: "人类", n: "暴击强化1级", d: "每发 25% 概率 x2.8 伤害" },
@@ -250,7 +250,7 @@ const INTRO_PAGES = [
             { t: "人类", n: "暴击强化2级", d: "每发 35% 概率 x3 伤害" },
             { t: "人类", n: "爆头强化", d: "爆头伤害 x1.8" },
             { t: "人类", n: "伤害减免2级", d: "受到伤害 -38%（僵尸抓伤也算）" },
-            { t: "人类", n: "生命恢复2级", d: "每秒回复 6 点生命（可叠加）" },
+            { t: "人类", n: "生命恢复2级", d: "每 2 秒回复 4 点生命" },
             { t: "人类", n: "手雷补给1级", d: "每 6 秒补 1 颗高爆手雷（可叠加：每层独立生效，叠加提速）" },
             { t: "人类", n: "电圈雷补给", d: "每 10 秒补 1 颗诱饵弹（EXG 电圈雷，可叠加存雷）" },
             { t: "人类", n: "投掷物增伤2级", d: "投掷物伤害 x4.5（高爆手雷 / 燃烧瓶等，可叠加）" },
@@ -298,17 +298,17 @@ const INTRO_PAGES = [
             { t: "人类", n: "手雷补给2级", d: "每 2 秒补一颗高爆手雷（可叠加：每层独立生效，叠加提速）" },
             { t: "人类", n: "疾风", d: "地速 x1.40（不与其他加速叠加）" },
             { t: "人类", n: "玻璃大炮", d: "AWP 每枪 1 颗弹丸必造成 25000（25% 翻倍 50000）；每发随机扣 2~9 生命（最低保留 2 点）" },
-            { t: "人类", n: "67连射", d: "R8 每枪 2 颗弹丸必造成 16767（25% 翻倍 33534）；每发 3% 概率炸膛受到 45 点伤害（可能致死）" },
+            { t: "人类", n: "67连射", d: "R8 每枪 2 颗弹丸必造成 16767（25% 翻倍 33534）；每发 3% 概率炸膛扣除 85 点生命（可能致死）" },
             { t: "人类", n: "核弹手雷", d: "获得 3 枚核弹手雷：中心 25000 伤害、随距离衰减（最外围 2500）；扔完消失（可叠加：每层追加 3 枚）" },
-            { t: "人类", n: "超级血牛", d: "最大生命提升至 3100（可叠加：每层 +3000）；小鸡VS血牛模式中每 2 秒回 1 血；无法购买手枪/冲锋枪/霰弹枪/手雷以外的武器" },
+            { t: "人类", n: "超级血牛", d: "最大生命固定为 1100（不叠加）；小鸡VS血牛模式中每 2 秒回 1 血；无法购买手枪/冲锋枪/霰弹枪/手雷以外的武器" },
             { t: "人类", n: "赛博武士刀", k: "E", d: "按 E 左右挥砍，每次 2500 伤害并击退（冷却 0.5 秒）；刀杀可重置喷气冷却" },
             { t: "僵尸", n: "不灭尸王", d: "人类词条增伤 -75%，基础枪械/手雷伤害 -35%；护甲上限为最大生命 20%，每 2 秒回满护甲；血量 <20% 时立刻回满（冷却 10 秒）", z: true },
             { t: "僵尸", n: "不朽尸躯", d: "最大生命 +300% 基础最大生命，获得时回满生命（可叠加、无上限）", z: true },
-            { t: "僵尸", n: "增幅狂暴", k: "E", d: "每层永久 +420% 基础最大生命（总 5.2 倍，可叠加）；按 E 开启 1.4 倍地速 8 秒（冷却 20 秒）；开启后前 1 秒无敌，期间免疫 90% 词条伤害、50% 基础枪械伤害", z: true },
+            { t: "僵尸", n: "增幅狂暴", k: "E", d: "每层永久 +420% 基础最大生命（总 5.2 倍，可叠加）；按 E 开启 1.4 倍地速 8 秒（冷却 20 秒）；开启后前 0.5 秒无敌，无敌结束后 2 秒内只能被击打定身（不受伤害）；开启期间免疫 100% 词条伤害、50% 基础枪械伤害", z: true },
             { t: "僵尸", n: "三段跳", d: "空中可再跳两次（三段跳）", z: true },
             { t: "僵尸", n: "自爆小鸡", k: "E", d: "按 E 放 2 只自爆小鸡追向最近人类（35% 概率额外多 1 只，同时最多 3 只），接触/被击毙都会自爆（被击毙伤害 -70%）；会爬斜坡并可跃上约 3 米高台", z: true },
             { t: "僵尸", n: "暗影芭比", k: "E", d: "按 E 高透明隐身 10 秒（仍可见，冷却 30 秒）；地速固定 290，无视其他加速；自带 40% 词条免伤和 20% 基础免伤", z: true },
-            { t: "僵尸", n: "荆棘护甲", k: "E", d: "按 E 开启 3 秒：期间全身变黄并免疫 90% 词条伤害、50% 基础枪械伤害，命中子弹 20% 概率反弹 4 点生命给开枪者，冷却 30 秒", z: true },
+            { t: "僵尸", n: "荆棘护甲", k: "E", d: "按 E 开启 5 秒：期间全身变黄并免疫 90% 词条伤害、50% 基础枪械伤害，命中子弹 20% 概率反弹 1 点生命给开枪者（25% 概率翻倍为 2 点），冷却 30 秒", z: true },
             { t: "僵尸", n: "TNT", k: "E", d: "方块模式限定：随机 2 名僵尸获得；按 E 在整齐方块区域放置 TNT（冷却 15 秒），4 秒后爆炸摧毁 3×3×3 方块并 800 击退范围内人类", z: true },
         ],
     },
@@ -321,9 +321,9 @@ const INTRO_PAGES = [
             { t: "僵尸", n: "血肉渴望", d: "感染人类时 50% 概率直接同化致死；同化后 10 秒感染体移速 +15%、血量 +30000万", z: true },
             { t: "僵尸", n: "究极硬化", d: "僵尸血量全局提升至 5000 万，全程生效，可与僵尸血量词条叠加", z: true },
             { t: "全球", n: "致命迷雾", d: "每 10 秒持续起雾 5 秒；雾中能见度 15 米，感染体减伤 20%" },
-            { t: "人类", n: "泥泞陷阱", d: "每 20 秒随机拖住你 2 次：地速跌至 50，持续 2 秒" },
+            { t: "人类", n: "泥泞陷阱", d: "每 40 秒随机拖住你 2 次：地速跌至 50，持续 2 秒" },
             { t: "人类", n: "孤立效应", d: "每分钟挑中至多 15 人，触发时间错开；被孤立者 3 秒内强制切刀、无法开枪" },
-            { t: "人类", n: "笑魇追击", d: "每分钟从阴影角落刷新 1 只笑魇（上限 6 只）：200 移速、接触 10 血、2000 血可击碎；存活时黑雾不散" },
+            { t: "人类", n: "笑魇追击", d: "每分钟从阴影角落刷新 1 只笑魇（上限 6 只）：200 移速、接触 10 血、3500 血可击碎；存活时黑雾不散" },
             { t: "人类", n: "绛红之伤", d: "每 60 秒牵引 1 人失控 5 秒；全员视野泛起忽明忽暗的绛红噪点" },
             { t: "人类", n: "物资霉变", d: "每 30 秒半数人类丢 1 枚投掷物；每 3 秒 -1 子弹；开火 50% 额外 -1 发；治疗针 50% 失效" },
         ],
@@ -525,24 +525,209 @@ function LogThrottled(map, slot, now, interval, text) {
 }
 
 // ------------------------------------------------------------------ 布局
+// ===== HUD 拆分路由：每 4 个玩家共用一个 custom_hud_layout =====
+// 主布局：rb_mode_hud（组0：slot 0~3）、rb_mode_hud_g1 ~ rb_mode_hud_g15（每组 4 人）。
+// 根面板默认 visibility: collapse，只有属于该组实体的玩家会被挂 .On 显示，避免 16 份布局叠显。
+const MODE_GROUP_SIZE = 4;
+const MODE_GROUP_COUNT = 16;
+const MODE_ROOT_ID = "rgm_root";
+const INTRO_LAYOUT_NAME = "rb_mode_intro";
+const modeGroupEnts = new Array(MODE_GROUP_COUNT).fill(null);
+const modeIntroGroupEnts = new Array(MODE_GROUP_COUNT).fill(null);
+const modeEnableSeen = new Array(MODE_GROUP_COUNT).fill(null);
+let modeBootstrapDone = false;
+
+function ModeHudEntAlive(ent) {
+    if (!ent || typeof ent.SetHasClassForPlayer !== "function") {
+        return false;
+    }
+    if (typeof ent.IsValid === "function") {
+        try {
+            if (!ent.IsValid()) {
+                return false;
+            }
+        } catch (err) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function ModeGroupIndex(slot) {
+    const s = slot | 0;
+    if (s <= 0) {
+        return 0;
+    }
+    if (s >= MODE_GROUP_COUNT * MODE_GROUP_SIZE) {
+        return MODE_GROUP_COUNT - 1;
+    }
+    return s >> 2;
+}
+
+function FindModeGroupEnt(groupIdx) {
+    const cached = modeGroupEnts[groupIdx];
+    if (cached) {
+        return cached;
+    }
+    const names = [];
+    if (groupIdx > 0) {
+        names.push(LAYOUT_NAME + "_g" + groupIdx);
+    }
+    names.push(LAYOUT_NAME);   // 旧地图兜底：组实体还没随 vmap 放入时退回基础实体
+    for (const name of names) {
+        try {
+            const found = Entities.FindByName(name);
+            const ent = found && found.length > 0 ? found[0] : null;
+            if (ModeHudEntAlive(ent)) {
+                modeGroupEnts[groupIdx] = ent;
+                return ent;
+            }
+        } catch (err) {
+            modeGroupEnts[groupIdx] = null;
+        }
+    }
+    return null;
+}
+
+// !intro 说明面板独立成一份布局（rogue_mode_intro.vxml，32 个 id，避免超过单实体 m_vecPanelIds 上限）。
+// 同样按 4 人一组 16 份实体：rb_mode_intro（组0）+ rb_mode_intro_g1 ~ _g15。
+function FindModeIntroGroupEnt(groupIdx) {
+    const cached = modeIntroGroupEnts[groupIdx];
+    if (cached) {
+        return cached;
+    }
+    const name = groupIdx > 0 ? (INTRO_LAYOUT_NAME + "_g" + groupIdx) : INTRO_LAYOUT_NAME;
+    try {
+        const found = Entities.FindByName(name);
+        if (found && found.length > 0) {
+            for (const cand of found) {
+                if (ModeHudEntAlive(cand)) {
+                    modeIntroGroupEnts[groupIdx] = cand;
+                    return cand;
+                }
+            }
+        }
+    } catch (err) {
+        // 找不到时走旧图兜底
+    }
+    // 旧地图兜底：rgi_* 还在 rb_mode_hud 的布局里；不缓存，避免初始化时序导致永远回退
+    return FindModeGroupEnt(groupIdx);
+}
+
+function IsIntroPanelId(panelId) {
+    return typeof panelId === "string" && panelId.indexOf("rgi_") === 0;
+}
+
+function ModeEnsureSlotEnabled(groupIdx, ent, slot) {
+    if (!ent) {
+        return;
+    }
+    let seen = modeEnableSeen[groupIdx];
+    if (!seen) {
+        seen = new Set();
+        modeEnableSeen[groupIdx] = seen;
+    }
+    if (seen.has(slot)) {
+        return;
+    }
+    seen.add(slot);
+    try {
+        ent.SetHasClassForPlayer(slot, MODE_ROOT_ID, "On", true);
+    } catch (err) {
+        seen.delete(slot);
+    }
+}
+
+function ModeBootstrapAllSlots() {
+    if (modeBootstrapDone) {
+        return;
+    }
+    modeBootstrapDone = true;
+    try {
+        for (const c of Instance.GetAllPlayerControllers()) {
+            if (!c || !c.IsValid() || (typeof c.IsConnected === "function" && !c.IsConnected())) {
+                continue;
+            }
+            const slot = c.GetPlayerSlot();
+            const g = ModeGroupIndex(slot);
+            const ent = FindModeGroupEnt(g);
+            if (ent) {
+                ModeEnsureSlotEnabled(g, ent, slot);
+            }
+        }
+    } catch (err) {
+        // 初始化拿不到玩家列表时，后续 PushHud 逐人写入会自动启用
+    }
+}
+
+const modeHudRouter = {
+    IsValid() {
+        return !!FindModeGroupEnt(0);
+    },
+    SetHasClassForPlayer(slot, panelId, className, value) {
+        const g = ModeGroupIndex(slot);
+        if (IsIntroPanelId(panelId)) {
+            const introEnt = FindModeIntroGroupEnt(g);
+            if (introEnt) {
+                introEnt.SetHasClassForPlayer(slot, panelId, className, value);
+            }
+            return;
+        }
+        const ent = FindModeGroupEnt(g);
+        if (!ent) {
+            return;
+        }
+        ModeEnsureSlotEnabled(g, ent, slot);
+        ent.SetHasClassForPlayer(slot, panelId, className, value);
+    },
+    SetDialogVariableStringForPlayer(slot, panelId, varName, value) {
+        const g = ModeGroupIndex(slot);
+        if (IsIntroPanelId(panelId)) {
+            const introEnt = FindModeIntroGroupEnt(g);
+            if (introEnt) {
+                introEnt.SetDialogVariableStringForPlayer(slot, panelId, varName, value);
+            }
+            return;
+        }
+        const ent = FindModeGroupEnt(g);
+        if (!ent) {
+            return;
+        }
+        ModeEnsureSlotEnabled(g, ent, slot);
+        ent.SetDialogVariableStringForPlayer(slot, panelId, varName, value);
+    },
+    SetInputCaptureEnabled(slot, enabled) {
+        const g = ModeGroupIndex(slot);
+        const modeEnt = FindModeGroupEnt(g);
+        if (modeEnt) {
+            ModeEnsureSlotEnabled(g, modeEnt, slot);
+        }
+        const ent = FindModeIntroGroupEnt(g);
+        if (!ent || typeof ent.SetInputCaptureEnabled !== "function") {
+            return;
+        }
+        ent.SetInputCaptureEnabled(slot, enabled);
+    },
+    IsInputCaptureEnabled(slot) {
+        const ent = FindModeIntroGroupEnt(ModeGroupIndex(slot));
+        if (ent && typeof ent.IsInputCaptureEnabled === "function") {
+            try {
+                return !!ent.IsInputCaptureEnabled(slot);
+            } catch (err) {
+                return false;
+            }
+        }
+        return false;
+    },
+};
+
 function GetLayout() {
-    if (layoutEntity && typeof layoutEntity.SetHasClassForPlayer === "function"
-        && typeof layoutEntity.IsValid === "function" && layoutEntity.IsValid()) {
+    if (FindModeGroupEnt(0)) {
+        layoutEntity = modeHudRouter;
+        ModeBootstrapAllSlots();
         return layoutEntity;
     }
     layoutEntity = null;
-    try {
-        const found = Entities.FindByName(LAYOUT_NAME);
-        const ent = found && found.length > 0 ? found[0] : null;
-        if (ent && typeof ent.SetHasClassForPlayer === "function") {
-            layoutEntity = ent;
-            hudDirty = true;
-            Console.Log("[rogue_mode] 已连上模式 HUD：" + LAYOUT_NAME);
-            return layoutEntity;
-        }
-    } catch (err) {
-        layoutEntity = null;
-    }
     const now = Instance.GetGameTime();
     if (now - lastLayoutWarnAt >= 5.0) {
         lastLayoutWarnAt = now;
@@ -1131,8 +1316,12 @@ function EnterMode(mode, withRoll, now) {
     // 方块模式开关：进入时开，离开时关（滚动阶段也开，buff 侧自行等 30s 授予）
     if (mode === MODE_BLOCK && currentMode !== MODE_BLOCK) {
         FireBlockParam(true);
+        if (!withRoll) {
+            StartBlockMusic(now);      // 调关房等直入方块模式：立即自动播 Haggstrom（随机滚轮落定时在 TickMain 播）
+        }
     } else if (mode !== MODE_BLOCK && currentMode === MODE_BLOCK) {
         FireBlockParam(false);
+        StopBlockMusic("切换到 " + (MODE_LABEL[mode] || mode));
     }
     // 方块模式：进入时起 30 秒「生效倒计时」，离开时清掉对应文本
     if (mode === MODE_BLOCK) {
@@ -1177,6 +1366,7 @@ function OnRoundBegan() {
     const now = Instance.GetGameTime();
     warmupEndedAt = -1;
     ClearPerRoundState();
+    PhudReset("新回合开始");
     // 调关房选关（配合 test_room.js 的平局）：按按钮时只登记 lockedMode、不切模式，当前回合正常平局结束。
     // 平局后的第一次 OnRoundStart（下一局）消费选关 → 进入选定模式；2 秒内的重复触发视为同一回合；
     // 选定模式玩完、再下一次 OnRoundStart（下下局）清掉选关，走下面的正常随机流程。
@@ -1450,6 +1640,574 @@ function TickGrenadeMode(c, slot, pawn, now) {
     }
 }
 
+// ------------------------------------------------------------------ 触发提示 HUD + 音乐提示
+// 地图原本发给 cmd 的 88 条 chat「say ...」输出已全部改接到 rb_mode_script 的 RunScriptInput（phud_msg_0..87），
+// musicbutton3 另接 phud_msg_88（The Other Side），musicbutton4 接 phud_msg_89（Haggstrom），
+// 由本模块在屏幕准星下方居中显示；原聊天栏不再刷屏。
+//   - 普通提示保留 5 秒；含「数字+秒/s」的倒计时提示常驻并每秒 -1，归零（含地图直接发来的 0 秒/0s）立即移除、不留残余，直接腾出槽位给下一个触发提示
+//   - 同一倒计时家族（文本数字替换为 #）刷新原槽，不新增
+//   - 多条触发（同时或随后出现）竖向排列居中（最多 5 条），每条各自显示触发者名字（不写「触发人」前缀）
+//   - 每条提示的横线上方显示该条触发者名字，整体随全局 HUD 透明度（75%）
+//   - 「正在播放：xxx / 正在播放-xxx」分流到音乐提示（底部中轴圆形图标左侧横线上方，跟随阵营色）
+const PHUD_SLOT_COUNT = 5;
+const PHUD_HOLD_SECONDS = 5.0;
+const PHUD_SIMULTANEOUS_WINDOW = 0.25;
+const PHUD_PUSH_HEARTBEAT = 3.0;
+// 倒计时数字用黄色 / 红色和其他文字区分（只改颜色，字号不变）；最后 5 秒切红
+const PHUD_CD_FINAL_SECONDS = 5;
+const phudPrompts = [];
+const phudSlotKeep = [];         // 槽位上次显示内容：隐藏/移除时保留文本，让淡出动画期间仍有字可看
+let phudLastTriggerAt = -1e9;
+let phudSerial = 0;
+let phudTrack = "";
+let phudMusicStopAt = 0;          // 非循环曲目（My Demons 112s）播完自动关闭音乐提示
+let phudLayoutRef = null;
+let phudLastPushAt = -100;
+const phudPlayerSig = new Map();    // slot -> 上次已下发的组合签名（提示栈 + 音乐 + 阵营）
+
+const PHUD_MESSAGE_TABLE = [
+    ["phud_msg_0", "门开还有5秒，继续防守！"],
+    ["phud_msg_1", "门开还有25秒，继续防守！"],
+    ["phud_msg_2", "门已打开，请出门继续防守，寻找出路"],
+    ["phud_msg_3", "门开还有4秒，继续防守！"],
+    ["phud_msg_4", "门开还有3秒，继续防守！"],
+    ["phud_msg_5", "门开还有2秒，继续防守！"],
+    ["phud_msg_6", "门开还有1秒，继续防守！"],
+    ["phud_msg_7", "传送门开还剩20秒"],
+    ["phud_msg_8", "传送门开还剩5秒"],
+    ["phud_msg_9", "传送门开还剩4秒"],
+    ["phud_msg_10", "传送门开还剩3秒"],
+    ["phud_msg_11", "传送门开还剩2秒"],
+    ["phud_msg_12", "传送门开还剩1秒"],
+    ["phud_msg_13", "传送门已开，请赶快撤退！"],
+    ["phud_msg_14", "传送门已关闭"],
+    ["phud_msg_15", "请在任意防守位坚持110秒"],
+    ["phud_msg_16", "僵尸已传送，门已打开，请立刻撤离！"],
+    ["phud_msg_17", "僵尸头顶传送了！"],
+    ["phud_msg_18", "防守到传送门开，门开还有40s"],
+    ["phud_msg_19", "防守到传送门开，门开还有5s"],
+    ["phud_msg_20", "防守到传送门开，门开还有2s"],
+    ["phud_msg_21", "防守到传送门开，门开还有1s"],
+    ["phud_msg_22", "门开了！润！"],
+    ["phud_msg_23", "防守到传送门开，门开还有3s"],
+    ["phud_msg_24", "防守到传送门开，门开还有4s"],
+    ["phud_msg_25", "已清理未吃传送的人类"],
+    ["phud_msg_26", "僵尸被困还有3s"],
+    ["phud_msg_27", "僵尸被困还有2s"],
+    ["phud_msg_28", "僵尸被困还有1s"],
+    ["phud_msg_29", "僵尸被困还有0s"],
+    ["phud_msg_30", "找到ID卡了，门还有30s开，继续防守"],
+    ["phud_msg_31", "门还有5s开"],
+    ["phud_msg_32", "门还有2s开"],
+    ["phud_msg_33", "门还有1s开"],
+    ["phud_msg_34", "门已经打开，请在门后防守"],
+    ["phud_msg_35", "没有路了......"],
+    ["phud_msg_36", "门还有3s开"],
+    ["phud_msg_37", "门还有4s开"],
+    ["phud_msg_38", "僵尸侧路已开，再守20秒"],
+    ["phud_msg_39", "这个锤子或许能用来开路！给我点时间（还有20s)"],
+    ["phud_msg_40", "这个墙壁还有15s砸碎"],
+    ["phud_msg_41", "这个墙壁还有3s砸碎"],
+    ["phud_msg_42", "这个墙壁还有2s砸碎"],
+    ["phud_msg_43", "这个墙壁还有1s砸碎"],
+    ["phud_msg_44", "快跑！!千万别回头！！"],
+    ["phud_msg_45", "僵尸被阻拦3秒"],
+    ["phud_msg_46", "僵尸被阻拦2秒"],
+    ["phud_msg_47", "僵尸被阻拦1秒"],
+    ["phud_msg_48", "僵尸被阻拦0秒"],
+    ["phud_msg_49", "僵尸已传送至下方"],
+    ["phud_msg_50", "最后的一道传送门，防守20秒"],
+    ["phud_msg_51", "最后的一道传送门，防守3秒"],
+    ["phud_msg_52", "最后的一道传送门，防守2秒"],
+    ["phud_msg_53", "最后的一道传送门，防守1秒"],
+    ["phud_msg_54", "进门！"],
+    ["phud_msg_55", "别贴门了，回头守25秒"],
+    ["phud_msg_56", "NMD别贴门了，回头守10秒"],
+    ["phud_msg_57", "快来贴门，回头守3秒"],
+    ["phud_msg_58", "快来贴门，回头守2秒"],
+    ["phud_msg_59", "撤退，别假摔了！"],
+    ["phud_msg_60", "快来贴门，回头守1秒"],
+    ["phud_msg_61", "所有僵尸已传送至此"],
+    ["phud_msg_62", "你来了，吃点披萨好好歇一会吧"],
+    ["phud_msg_63", "开始买雷了！不买就追屁股了！"],
+    ["phud_msg_64", "僵尸传了！！丢雷！"],
+    ["phud_msg_65", "请找到ID卡，打开后面的门"],
+    ["phud_msg_66", "CEO办公室里应该有可以开路的方法"],
+    ["phud_msg_67", "红光的地方不是路，不要去！"],
+    ["phud_msg_68", "再守25秒，现在往后面跳会加两万血"],
+    ["phud_msg_69", "再守3秒，现在往后面跳会加两万血"],
+    ["phud_msg_70", "再守2秒，现在往后面跳会加两万血"],
+    ["phud_msg_71", "再守1秒，现在往后面跳会加两万血"],
+    ["phud_msg_72", "就是现在，往后面跳！"],
+    ["phud_msg_73", "正在播放：snowfall"],
+    ["phud_msg_74", "正在播放：falling"],
+    ["phud_msg_75", "这个门还有15秒开，小心侧路的僵尸！"],
+    ["phud_msg_76", "这个门还有3秒开，小心侧路的僵尸！"],
+    ["phud_msg_77", "这个门还有2秒开，小心侧路的僵尸！"],
+    ["phud_msg_78", "这个门还有1秒开，小心侧路的僵尸！"],
+    ["phud_msg_79", "门已开，快跑！"],
+    ["phud_msg_80", "请在任意地点防守110秒"],
+    ["phud_msg_81", "僵尸已传送，请尽快撤离！"],
+    ["phud_msg_82", "僵尸上方已传送"],
+    ["phud_msg_83", "门还有5秒开启"],
+    ["phud_msg_84", "门开了"],
+    ["phud_msg_85", "开启OBJ模式"],
+    ["phud_msg_86", "正在播放-My demons"],
+    ["phud_msg_87", "你们才是真正的OBJ高手"],
+    ["phud_msg_88", "正在播放：The Other Side"],
+    ["phud_msg_89", "正在播放：Haggstrom"],
+];
+
+function PhudParseCountdown(text) {
+    const m = /(\d+)\s*(?:秒|[sS])/.exec(text);
+    if (!m) {
+        return null;
+    }
+    return {
+        value: parseInt(m[1], 10),
+        index: m.index,
+        length: m[1].length,
+    };
+}
+
+function PhudFamilyKey(text, cd) {
+    if (cd) {
+        return "cd|" + text.slice(0, cd.index) + "#" + text.slice(cd.index + cd.length);
+    }
+    return "tx|" + text;
+}
+
+function PhudParseMusic(text) {
+    if (text.indexOf("正在播放") !== 0) {
+        return null;
+    }
+    let rest = text.slice(4);
+    while (rest.length > 0) {
+        const ch = rest.charAt(0);
+        if (ch === "：" || ch === ":" || ch === "-" || ch === "—" || ch === " " || ch === "　") {
+            rest = rest.slice(1);
+        } else {
+            break;
+        }
+    }
+    rest = rest.trim();
+    return rest.length > 0 ? rest : null;
+}
+
+function PhudRenderPlainText(p) {
+    if (p.cdIndex >= 0) {
+        return p.template.slice(0, p.cdIndex) + String(p.remaining) + p.template.slice(p.cdIndex + p.cdLen);
+    }
+    return p.template;
+}
+
+function PhudRenderParts(p) {
+    if (p.cdIndex >= 0) {
+        return {
+            pre: p.template.slice(0, p.cdIndex),
+            num: String(p.remaining),
+            suf: p.template.slice(p.cdIndex + p.cdLen),
+            plain: PhudRenderPlainText(p),
+            final: p.remaining <= PHUD_CD_FINAL_SECONDS,
+        };
+    }
+    return { pre: p.template, num: "", suf: "", plain: p.template, final: false };
+}
+
+function PhudApply(p, text, cd, trigger, now) {
+    p.template = text;
+    p.trigger = trigger;
+    if (cd) {
+        p.isCountdown = true;
+        p.cdIndex = cd.index;
+        p.cdLen = cd.length;
+        p.remaining = cd.value;
+        p.nextTickAt = now + 1.0;
+        p.expiresAt = 0;            // 倒计时提示只由 remaining 归零时立即移除，不在 0 秒停留
+    } else {
+        p.isCountdown = false;
+        p.cdIndex = -1;
+        p.cdLen = 0;
+        p.remaining = 0;
+        p.nextTickAt = 0;
+        p.expiresAt = now + PHUD_HOLD_SECONDS;
+    }
+    phudSerial += 1;
+    p.serial = phudSerial;
+}
+
+function PhudTrimToMax() {
+    while (phudPrompts.length > PHUD_SLOT_COUNT) {
+        let idx = -1;
+        for (let i = 0; i < phudPrompts.length; ++i) {
+            if (!phudPrompts[i].isCountdown || phudPrompts[i].remaining <= 0) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx < 0) {
+            idx = 0;
+        }
+        phudPrompts.splice(idx, 1);
+    }
+}
+
+function PhudAdd(text, cd, family, trigger, now) {
+    const p = {
+        template: "",
+        family: family,
+        trigger: trigger,
+        isCountdown: false,
+        cdIndex: -1,
+        cdLen: 0,
+        remaining: 0,
+        nextTickAt: 0,
+        expiresAt: 0,
+        serial: 0,
+    };
+    PhudApply(p, text, cd, trigger, now);
+    phudPrompts.push(p);
+    PhudTrimToMax();
+}
+
+function PhudReceive(text, trigger, now) {
+    const raw = String(text || "").replace(/\s+/g, " ").trim();
+    if (!raw) {
+        return;
+    }
+    const trig = String(trigger || "系统");
+    const music = PhudParseMusic(raw);
+    if (music !== null) {
+        const lowerMusic = music.toLowerCase();
+        if (phudTrack !== music) {
+            phudTrack = music;
+            Console.Log("[rogue_mode] 音乐提示 → 正在播放：" + music);
+        }
+        // My Demons 混剪音频 112.0s 播完即停：到时自动关闭「正在播放」；snowfall/falling 为循环曲，切歌时由新曲目覆盖
+        if (lowerMusic.indexOf("my demons") >= 0) {
+            phudMusicStopAt = now + 112.0;
+        } else {
+            phudMusicStopAt = 0;
+        }
+        return;
+    }
+
+    const simultaneous = (now - phudLastTriggerAt) <= PHUD_SIMULTANEOUS_WINDOW;
+    phudLastTriggerAt = now;
+    const cd = PhudParseCountdown(raw);
+    const family = PhudFamilyKey(raw, cd);
+
+    if (cd) {
+        if (cd.value <= 0) {
+            // 倒计时已归零（地图直接发来「0秒 / 0s」）：只撤掉同家族的倒计时、立即清零消失；
+            // 其他还在计数的长倒计时不受影响（短倒计时归零不能顺手把长倒计时也顶掉）
+            for (let i = phudPrompts.length - 1; i >= 0; --i) {
+                const q = phudPrompts[i];
+                if (q.isCountdown && q.family === family) {
+                    phudPrompts.splice(i, 1);
+                }
+            }
+            return;
+        }
+        // 同一倒计时家族：刷新原槽位，不新增也不拆行；其他倒计时里只有比新值短（或相等）的才顶掉，
+        // 还在计数的长倒计时保留继续走
+        for (const p of phudPrompts) {
+            if (p.family === family && p.isCountdown) {
+                for (let i = phudPrompts.length - 1; i >= 0; --i) {
+                    const q = phudPrompts[i];
+                    if (q !== p && q.isCountdown && q.remaining <= cd.value) {
+                        phudPrompts.splice(i, 1);
+                    }
+                }
+                PhudApply(p, raw, cd, trig, now);
+                return;
+            }
+        }
+        // 新倒计时一出现：只顶掉比它短（或相等）的旧倒计时，还在计数的长倒计时保留继续计数；
+        // 这样短倒计时出现不会顶掉长倒计时，同一时段的短倒计时之间也不会叠在一起
+        for (let i = phudPrompts.length - 1; i >= 0; --i) {
+            const q = phudPrompts[i];
+            if (q.isCountdown && q.remaining <= cd.value) {
+                phudPrompts.splice(i, 1);
+            }
+        }
+        PhudAdd(raw, cd, family, trig, now);
+        return;
+    }
+
+    // 相同普通文本已在显示：刷新停留时间与触发人
+    for (const p of phudPrompts) {
+        if (!p.isCountdown && p.template === raw) {
+            PhudApply(p, raw, null, trig, now);
+            return;
+        }
+    }
+
+    if (phudPrompts.length === 0 || simultaneous) {
+        PhudAdd(raw, null, family, trig, now);
+        return;
+    }
+
+    // 保留正在走的倒计时；其余旧普通提示一律清掉后再加入新提示
+    let hasPersistent = false;
+    for (const p of phudPrompts) {
+        if (p.isCountdown && p.remaining > 0) {
+            hasPersistent = true;
+            break;
+        }
+    }
+    if (hasPersistent) {
+        for (let i = phudPrompts.length - 1; i >= 0; --i) {
+            const p = phudPrompts[i];
+            if (!(p.isCountdown && p.remaining > 0)) {
+                phudPrompts.splice(i, 1);
+            }
+        }
+    } else {
+        phudPrompts.length = 0;
+    }
+    PhudAdd(raw, null, family, trig, now);
+}
+
+function PhudReset(reason) {
+    const had = phudPrompts.length > 0;
+    phudPrompts.length = 0;
+    phudLastTriggerAt = -1e9;
+    phudSerial += 1;
+    // 立即把隐藏状态推给所有玩家，不等下一帧 tick；音乐提示（当前播放曲目）不在此重置范围内
+    try {
+        PhudPush(Instance.GetGameTime(), true);
+    } catch (err) {
+        // 忽略
+    }
+    if (had) {
+        Console.Log("[rogue_mode] 触发提示 HUD 已重置：" + (reason || ""));
+    }
+}
+
+function PhudTick(now) {
+    // 识别到音乐播完：清空曲目，让「正在播放」随下一次 PhudPush 淡出关闭
+    if (phudTrack && phudMusicStopAt > 0 && now >= phudMusicStopAt) {
+        phudTrack = "";
+        phudMusicStopAt = 0;
+        phudSerial += 1;
+        Console.Log("[rogue_mode] 音乐提示 → 曲目播完，关闭「正在播放」");
+    }
+    for (let i = phudPrompts.length - 1; i >= 0; --i) {
+        const p = phudPrompts[i];
+        if (p.isCountdown) {
+            if (p.remaining > 0 && now >= p.nextTickAt) {
+                while (p.remaining > 0 && now >= p.nextTickAt) {
+                    p.remaining -= 1;
+                    p.nextTickAt += 1.0;
+                }
+                if (p.remaining <= 0) {
+                    // 倒计时归零：立刻移除、不留残余，直接把提示槽位让给下一个触发提示
+                    phudPrompts.splice(i, 1);
+                }
+            }
+            continue;
+        }
+        if (p.expiresAt > 0 && now >= p.expiresAt) {
+            phudPrompts.splice(i, 1);
+        }
+    }
+}
+
+function PhudPush(now, force) {
+    const layout = GetLayout();
+    if (!layout) {
+        return;
+    }
+    if (phudLayoutRef !== layout) {
+        phudLayoutRef = layout;
+        phudPlayerSig.clear();
+        phudLastPushAt = -100;
+    }
+    const heartbeat = force || (now - phudLastPushAt >= PHUD_PUSH_HEARTBEAT);
+    if (heartbeat) {
+        phudPlayerSig.clear();
+    }
+
+    const count = phudPrompts.length;
+    const stackShown = count > 0;
+    const wholeHide = count === 0;
+    const single = count === 1;
+    const multi = count > 1;
+    const many = count >= 3;
+    // 每条提示各自显示触发者名字（不写「触发人」前缀）；按 phudPrompts 顺序（先出现在上、随后出现依次向下）排列
+    const slotData = [];
+    let stackSig = (stackShown ? "S" : "-") + (multi ? "M" : "-") + (many ? "Y" : "-");
+    for (let i = 0; i < PHUD_SLOT_COUNT; ++i) {
+        const p = i < count ? phudPrompts[i] : null;
+        if (p) {
+            const parts = PhudRenderParts(p);
+            slotData.push({ name: String(p.trigger || "系统"), pre: parts.pre, num: parts.num, suf: parts.suf, plain: parts.plain, long: parts.plain.length > 19, final: parts.final });
+        } else {
+            slotData.push(null);
+        }
+        stackSig += "|" + (p ? (p.serial + ":" + slotData[i].name + ":" + slotData[i].plain) : "");
+    }
+    const musicSig = phudTrack ? ("T:" + phudTrack) : "-";
+    const baseSig = stackSig + "||" + musicSig;
+
+    for (const c of Instance.GetAllPlayerControllers()) {
+        if (!c || !c.IsValid() || !c.IsConnected()) {
+            continue;
+        }
+        const slot = c.GetPlayerSlot();
+        let isT = false;
+        try {
+            isT = c.GetTeamNumber() === TEAM_ZOMBIE;
+        } catch (err) {
+            isT = false;
+        }
+        const sig = baseSig + "||" + (isT ? "T" : "CT");
+        if (!heartbeat && phudPlayerSig.get(slot) === sig) {
+            continue;
+        }
+        try {
+            layout.SetHasClassForPlayer(slot, "phud_stack", "Show", stackShown);
+            layout.SetHasClassForPlayer(slot, "phud_stack", "Single", single);
+            layout.SetHasClassForPlayer(slot, "phud_stack", "Multi", multi);
+            layout.SetHasClassForPlayer(slot, "phud_stack", "Many", many);
+            // 整组提示消失时不动槽位：保留文字和 .Show，让 .PhudStack 的 opacity/transform 过渡把整组字真正淡出；
+            // 否则先把槽位 visibility: collapse 会瞬间消失，看不到消失动画。
+            if (!wholeHide) {
+                for (let i = 0; i < PHUD_SLOT_COUNT; ++i) {
+                    const id = "phud_slot_" + i;
+                    const d = slotData[i];
+                    const on = i < count;
+                    layout.SetDialogVariableStringForPlayer(slot, id, "PhudName", d ? d.name : "");
+                    layout.SetDialogVariableStringForPlayer(slot, id, "MsgPre", d ? d.pre : "");
+                    layout.SetDialogVariableStringForPlayer(slot, id, "MsgNum", d ? d.num : "");
+                    layout.SetDialogVariableStringForPlayer(slot, id, "MsgSuf", d ? d.suf : "");
+                    layout.SetHasClassForPlayer(slot, id, "Show", on);
+                    layout.SetHasClassForPlayer(slot, id, "Long", d ? d.long : false);
+                    layout.SetHasClassForPlayer(slot, id, "CdFinal", d ? d.final : false);
+                }
+            }
+            if (phudTrack) {
+                layout.SetDialogVariableStringForPlayer(slot, "phud_music", "Track", phudTrack);
+                layout.SetHasClassForPlayer(slot, "phud_music", "Show", true);
+                layout.SetHasClassForPlayer(slot, "phud_music", "TeamT", isT);
+                layout.SetHasClassForPlayer(slot, "phud_music", "TeamCT", !isT);
+            } else {
+                layout.SetHasClassForPlayer(slot, "phud_music", "Show", false);
+                layout.SetHasClassForPlayer(slot, "phud_music", "TeamT", false);
+                layout.SetHasClassForPlayer(slot, "phud_music", "TeamCT", true);
+            }
+            phudPlayerSig.set(slot, sig);
+        } catch (err) {
+            // 单个玩家写入失败不打断其他玩家
+        }
+    }
+    if (heartbeat) {
+        phudLastPushAt = now;
+    }
+}
+
+function PhudNameFromEvent(event) {
+    try {
+        // 优先 activator（触发器/按钮的触发玩家），再兜底 caller；任一取到玩家名即可
+        const cands = event ? [event.activator, event.caller] : [];
+        for (const raw of cands) {
+            const c = ControllerOf(raw);
+            if (c && typeof c.GetPlayerName === "function") {
+                const nm = c.GetPlayerName();
+                if (nm) {
+                    return String(nm);
+                }
+            }
+        }
+    } catch (err) {
+        // 拿不到触发人就退回「系统」
+    }
+    return "系统";
+}
+
+// 把 88 条原本的 chat「say ...」+ 新增 music3（The Other Side）/ musicbutton4（Haggstrom）逐条注册为 RunScriptInput 回调
+for (const [phudInputName, phudInputText] of PHUD_MESSAGE_TABLE) {
+    Instance.OnScriptInput(phudInputName, (event) => {
+        PhudReceive(phudInputText, PhudNameFromEvent(event), Instance.GetGameTime());
+    });
+}
+
+// 地图/外部脚本如果知道音乐已停，可直接发 phud_music_stop 关闭「正在播放」
+Instance.OnScriptInput("phud_music_stop", () => {
+    phudTrack = "";
+    phudMusicStopAt = 0;
+    phudSerial += 1;
+    try {
+        PhudPush(Instance.GetGameTime(), true);
+    } catch (err) {
+        // 忽略
+    }
+});
+
+// ------------------------------------------------------------------ 方块模式专属 BGM：Haggstrom（audio5）
+// 随机到方块模式（滚轮落定 / 调关房直入）自动触发：停掉默认曲（audio1）、falling（audio2）、The Other Side（audio4），
+// 再播 audio5 并把「正在播放：Haggstrom」同步到音乐提示；离开方块模式时停掉并撤回音乐提示。
+// 逃亡路 exitmusic1（Hammer 接线）会直接 StopSound audio5 / audio4 / audio2 并 RunScriptInput phud_music_stop。
+const BLOCK_MUSIC_ENTITY = "audio5";            // point_soundevent，soundname = haggstrom
+const BLOCK_MUSIC_TRACK = "Haggstrom";
+const MODE_MUSIC_SOUND_ENTITIES = ["audio1", "audio2", "audio4"];   // 切到方块模式时要停掉的其他曲目音源
+
+function FireSoundEntityInput(entityName, inputName) {
+    let ok = false;
+    try {
+        const found = Entities.FindByName(entityName);
+        if (found) {
+            for (const e of found) {
+                if (e && typeof e.IsValid === "function" && e.IsValid() && typeof e.FireInput === "function") {
+                    e.FireInput({ input: inputName });
+                    ok = true;
+                }
+            }
+        }
+    } catch (err) {
+        // 忽略单个音源失败
+    }
+    return ok;
+}
+
+function StartBlockMusic(now) {
+    try {
+        for (const other of MODE_MUSIC_SOUND_ENTITIES) {
+            FireSoundEntityInput(other, "StopSound");
+        }
+        FireSoundEntityInput(BLOCK_MUSIC_ENTITY, "StopSound");
+        const ok = FireSoundEntityInput(BLOCK_MUSIC_ENTITY, "StartSound");
+        Console.Log("[rogue_mode] 方块模式 → 自动播放 " + BLOCK_MUSIC_TRACK + "（" + BLOCK_MUSIC_ENTITY
+            + " " + (ok ? "StartSound 已发送" : "找不到音源，StartSound 失败") + "）");
+        if (ok) {
+            PhudReceive("正在播放：" + BLOCK_MUSIC_TRACK, "系统", now);
+            try {
+                PhudPush(now, true);
+            } catch (err) {
+                // 忽略
+            }
+        }
+    } catch (err) {
+        Console.Log("[rogue_mode] 方块模式自动播放音乐失败：" + err);
+    }
+}
+
+function StopBlockMusic(reason) {
+    FireSoundEntityInput(BLOCK_MUSIC_ENTITY, "StopSound");
+    if (phudTrack === BLOCK_MUSIC_TRACK) {
+        phudTrack = "";
+        phudMusicStopAt = 0;
+        phudSerial += 1;
+        try {
+            PhudPush(Instance.GetGameTime(), true);
+        } catch (err) {
+            // 忽略
+        }
+    }
+    Console.Log("[rogue_mode] 方块模式音乐已停止（" + (reason || "") + "）");
+}
+
 // ------------------------------------------------------------------ 主循环
 function Tick() {
     const now = Instance.GetGameTime();
@@ -1578,6 +2336,9 @@ function TickMain(now) {
             landUntil = now + LAND_SECONDS;
             hudDirty = true;
             Console.Log("[rogue_mode] 模式选择落定 → " + hudModeText);
+            if (finalMode === MODE_BLOCK) {
+                StartBlockMusic(now);  // 随机到方块模式：落定即自动触发 Haggstrom，同步「正在播放」提示
+            }
         }
     } else if (hudLand && now >= landUntil) {
         hudLand = false;
@@ -1683,6 +2444,10 @@ function TickMain(now) {
     // 无法抽取提示（到时自动收起）
     PushDenyHud(now);
 
+    // 触发提示 HUD（层级广播）逐秒倒计时/到时移除 + 音乐提示/逐玩家阵营同步
+    PhudTick(now);
+    PhudPush(now, false);
+
     // HUD 推送（有变化立即推，否则每秒兜底重推一次）
     PushHud(false, now);
 }
@@ -1690,6 +2455,11 @@ function TickMain(now) {
 // ------------------------------------------------------------------ 生命周期 / 事件
 Instance.OnRoundStart(() => {
     OnRoundBegan();
+});
+
+// 回合无论因何结束（团灭 / 时间到 / 平局 / 强制结束 / 投降 / 地图脚本判定等），都清空触发提示 HUD
+Instance.OnRoundEnd(() => {
+    PhudReset("回合结束");
 });
 
 // 购买 / 拾取到主武器时立即清除（不等下一次背包扫描）
@@ -1778,6 +2548,7 @@ function ForceRoundWin(team) {
             reason = (CSRoundEndReason && CSRoundEndReason.TERRORISTS_WIN !== undefined) ? CSRoundEndReason.TERRORISTS_WIN : 9;
         }
         GameRules.TerminateRound(reason, 0.0);
+        PhudReset("强制结束回合");
         Console.Log("[rogue_mode] 调试：强制 " + label + " 胜利（TerminateRound reason=" + reason + "）");
     } catch (err) {
         Console.Log("[rogue_mode] 强制 " + label + " 胜利失败：" + err);
@@ -1876,6 +2647,7 @@ Instance.OnScriptReload({
         tickStarted = false;
         layoutEntity = null;
         hudDirty = true;
+        PhudReset("脚本热重载");
         Console.Log("[rogue_mode] 脚本热重载：重新启动 tick 循环");
         // 热重载后清理可能残留的 !intro 面板（并释放鼠标）
         introPage.clear();
