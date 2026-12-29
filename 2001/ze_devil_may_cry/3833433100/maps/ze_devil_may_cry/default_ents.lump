@@ -326232,6 +326232,14 @@
         "param": "",
         "delay": 1,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act5_Final_Timer_Detect",
+        "input": "Enable",
+        "param": "",
+        "delay": 1,
+        "limit": 1
       }
     ]
   },
@@ -327030,6 +327038,14 @@
       {
         "output": "OnTrigger",
         "target": "[PR#]Act5_Final_Tri_Detect",
+        "input": "Enable",
+        "param": "",
+        "delay": 1,
+        "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act5_Final_Timer_Detect",
         "input": "Enable",
         "param": "",
         "delay": 1,
@@ -370963,6 +370979,14 @@
         "param": "ACT5",
         "delay": 15,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act5_Final_R_Detect",
+        "input": "Kill",
+        "param": "",
+        "delay": 0.009999999776482582,
+        "limit": 1
       }
     ]
   },
@@ -381157,6 +381181,14 @@
       {
         "output": "OnStartTouch",
         "target": "[PR#]LPP",
+        "input": "TestActivator",
+        "param": "",
+        "delay": 1,
+        "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]HXXH",
         "input": "TestActivator",
         "param": "",
         "delay": 1,
@@ -394340,6 +394372,14 @@
         "param": "",
         "delay": 1,
         "limit": 1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act5_Final_Timer_Detect",
+        "input": "Enable",
+        "param": "",
+        "delay": 1,
+        "limit": 1
       }
     ]
   },
@@ -406901,5 +406941,124 @@
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "22005",
     "model": "maps/ze_devil_may_cry/entities/act5_lmao2_22005.vmdl"
+  },
+  {
+    "InitialDelay": "0.000000",
+    "RefireTime": "1.000000",
+    "UpperRandomBound": "0.000000",
+    "LowerRandomBound": "0.000000",
+    "PauseAfterFiring": "0",
+    "UseRandomTime": "0",
+    "spawnflags": "0",
+    "StartDisabled": "1",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]Act5_Final_Timer_Detect",
+    "vscripts": "",
+    "classname": "logic_timer",
+    "origin": "10047.000000 -14456.000000 -10932.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "22010",
+    "connections": [
+      {
+        "output": "OnTimer",
+        "target": "[PR#]Act5_Final_Counter_Detect",
+        "input": "Subtract",
+        "param": "1",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "max": "3",
+    "min": "0",
+    "startvalue": "3",
+    "StartDisabled": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]Act5_Final_Counter_Detect",
+    "vscripts": "",
+    "classname": "math_counter",
+    "origin": "10047.001953 -14477.000000 -10932.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "22011",
+    "connections": [
+      {
+        "output": "OnHitMin",
+        "target": "[PR#]Act5_Final_R_Detect",
+        "input": "Trigger",
+        "param": "",
+        "delay": 0,
+        "limit": 1
+      }
+    ]
+  },
+  {
+    "wait": "0.500000",
+    "filtername": "[PR#]Filter_Human",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "0.000000 0.000000 0.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "vscripts": "",
+    "targetname": "[PR#]Act5_Final_Tri_Detect",
+    "classname": "trigger_multiple",
+    "origin": "10196.000000 -13916.000000 -11194.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "22012",
+    "model": "maps/ze_devil_may_cry/entities/act5_final_tri_detect_22012.vmdl",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act5_Final_Counter_Detect",
+        "input": "Add",
+        "param": "3",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
+  },
+  {
+    "spawnflags": "0",
+    "health": "0",
+    "target": "",
+    "PassthroughCaller": "0",
+    "FastRetrigger": "0",
+    "TriggerOnce": "0",
+    "StartDisabled": "0",
+    "add_modifier": "",
+    "add_attribute": "",
+    "ResponseContext": "",
+    "targetname": "[PR#]Act5_Final_R_Ifhefkingdiebeforewin",
+    "vscripts": "",
+    "classname": "logic_relay",
+    "origin": "10047.003906 -14501.000000 -10932.000000",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "22014",
+    "connections": [
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]Act5_CutsenceEnd_R",
+        "input": "Trigger",
+        "param": "",
+        "delay": 6,
+        "limit": 1
+      }
+    ]
   }
 ]
