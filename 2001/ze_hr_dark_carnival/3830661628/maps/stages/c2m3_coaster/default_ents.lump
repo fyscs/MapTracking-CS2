@@ -16996,7 +16996,7 @@
       {
         "output": "OnTrigger",
         "target": "[PR#]brush_clip_onslaught",
-        "input": "Kill",
+        "input": "Disable",
         "param": "",
         "delay": 10,
         "limit": -1
@@ -18330,7 +18330,7 @@
       {
         "output": "OnTrigger",
         "target": "[PR#]brush_clip_onslaught",
-        "input": "Kill",
+        "input": "Disable",
         "param": "",
         "delay": 10,
         "limit": -1
@@ -50131,8 +50131,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics",
-    "origin": "-785.930481 1773.157471 7.575713",
-    "angles": "-0.719348 15.002998 -1.245803",
+    "origin": "-785.929871 1773.157471 7.575701",
+    "angles": "-0.718625 15.004009 -1.244621",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "11120"
   },
@@ -50219,8 +50219,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics",
-    "origin": "-781.999023 1802.052124 7.271232",
-    "angles": "-1.390571 0.052293 -0.143435",
+    "origin": "-781.998047 1802.051514 7.270886",
+    "angles": "-1.391489 0.054094 -0.145086",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "11121"
   },
@@ -50307,8 +50307,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics",
-    "origin": "-785.347473 1788.296021 22.307676",
-    "angles": "-1.074436 359.855682 -0.836712",
+    "origin": "-785.340698 1788.282715 22.306870",
+    "angles": "-1.064352 359.842316 -0.833413",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "11122"
   },
@@ -50395,8 +50395,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics",
-    "origin": "-556.788147 982.037598 4.690906",
-    "angles": "-0.458068 265.506531 -0.093505",
+    "origin": "-556.789001 982.042480 4.691866",
+    "angles": "-0.444458 265.502716 -0.105266",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "11123"
   },
@@ -50483,8 +50483,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics",
-    "origin": "-556.745239 982.323425 28.434633",
-    "angles": "-0.457797 265.382782 179.907883",
+    "origin": "-556.759827 982.298157 28.436483",
+    "angles": "-0.444752 265.423492 179.895737",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "11124"
   },
@@ -50570,8 +50570,8 @@
     "parentname": "",
     "targetname": "",
     "classname": "prop_physics",
-    "origin": "-555.498413 945.323792 32.611755",
-    "angles": "-0.966542 175.260056 -51.368210",
+    "origin": "-555.578979 945.360413 32.683823",
+    "angles": "-0.962022 175.112396 -51.575710",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "11125"
   },
@@ -60690,6 +60690,14 @@
         "output": "OnMapSpawn",
         "target": "[PR#]door_clip",
         "input": "Disable",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]brush_clip_onslaught",
+        "input": "Enable",
         "param": "",
         "delay": 0,
         "limit": -1

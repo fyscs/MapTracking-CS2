@@ -202,6 +202,8 @@ function RefreshPrePanels() {
 
 Instance.OnScriptInput("SkillModeOn", () => {
     skillMode = true;
+    // 技能对抗模式关闭特感复活平衡间隔，并清空已累计的平衡时长
+    infectedBalanceInterval = 0;
     RefreshPrePanels();
 });
 
@@ -311,7 +313,7 @@ Instance.OnScriptInput("Activate", () => {
             ShowChoosePanelIfEligible(player);
         }
     }
-    Console.ServerCommand(`say **当前特感刷新间隔额外平衡时长为 ${infectedBalanceInterval} 秒**`);
+    Console.ServerCommand(`say **当前特感刷新间隔额外平衡时长为 ${GetEffectiveBalanceInterval()} 秒**`);
     Console.ServerCommand('say **在聊天框中输入"!tank"有概率成为本关Tank**');
     InfectedLoop();
 });
@@ -372,6 +374,11 @@ Instance.OnRoundStart(() => {
 });
 
 Instance.OnRoundEnd((event) => {
+    // 技能对抗模式下不累计特感复活平衡间隔
+    if (skillMode) {
+        infectedBalanceInterval = 0;
+        return;
+    }
     if (event.winningTeam === 2) {
         infectedBalanceInterval = Math.min(infectedBalanceInterval + CONFIG.INFECTED_BALANCE_INTERVAL_PER_HUMAN_FAIL, CONFIG.MAX_INFECTED_BALANCE_INTERVAL);
     } else if (event.winningTeam === 3) {
@@ -511,6 +518,14 @@ function GetInfectedCount() {
 }
 
 /**
+ * 获取当前实际生效的特感复活平衡间隔（技能对抗模式下强制为 0）
+ * @returns {number}
+ */
+function GetEffectiveBalanceInterval() {
+    return skillMode ? 0 : infectedBalanceInterval;
+}
+
+/**
  * 特感定时器
  */
 function InfectedLoop() {
@@ -521,7 +536,7 @@ function InfectedLoop() {
         if (player.IsValid() && player.GetTeamNumber() === 3) humanCount++;
     }
     const infectedInterval = Math.max(
-        CONFIG.INFECTED_INTERVAL_BASE - playersCount * CONFIG.INFECTED_INTERVAL_DECAY_PER_PLAYER - humanCount * CONFIG.INFECTED_INTERVAL_DECAY_PER_HUMAN + infectedBalanceInterval,
+        CONFIG.INFECTED_INTERVAL_BASE - playersCount * CONFIG.INFECTED_INTERVAL_DECAY_PER_PLAYER - humanCount * CONFIG.INFECTED_INTERVAL_DECAY_PER_HUMAN + GetEffectiveBalanceInterval(),
         CONFIG.MIN_INFECTED_INTERVAL
     );
     const maxInfected = CONFIG.MAX_INFECTED_BASE + Math.floor(playersCount * CONFIG.MAX_INFECTED_ADDTIONAL_PER_PLAYER);
