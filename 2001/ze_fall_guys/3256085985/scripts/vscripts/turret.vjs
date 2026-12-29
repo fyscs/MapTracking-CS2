@@ -42,6 +42,13 @@ const CFG = {
     RIDER_NAME: "bullsquid_model_player",  // Player-controlled Bullsquid model
     RIDER_SCRIPT: "fg_squid_ride",         // Ride script receiving rider_hit_<n>
     ROCKET_NAME: "rl_rocket_model",        // Launcher projectiles are also targets.
+    ROCKET_RANGE: 1800,
+    ROCKET_ASSIST_RANGE: 560,
+    PILOT_DAMAGE: [30, 34, 38, 108, 50],
+    PILOT_INTERVAL: [0.10, 0.10, 0.10, 0.25, 0.10],
+    INTERCEPT_DAMAGE: [15, 20, 30, 30, 30],
+    INTERCEPT_INTERVAL: 0.20,
+    INTERCEPT_ACCURACY: [0.84, 0.89, 0.84, 0.87, 0.89],
     PLAYER_ROCKET_PHYS: "rocket_phybox",
     ROCKET_SCRIPT: "fg_rl",    // Projectile script receiving damage directly
     SQUID_SCRIPT: "fg_squid",  // Bullsquid point_script receiving damage reports
@@ -95,6 +102,10 @@ const LEVELS = [
 const OWNED = new Map();  // playerSlot -> [rec|null, rec|null, rec|null]
 // Capture ownership once at spawn, including for a lethal hit that removes the hull.
 let rewardOwners = new WeakMap();
+const spentRockets = new WeakSet();
+Instance.OnScriptInput("LauncherRocketSpent", ev => {
+    if (EntValid(ev?.activator)) spentRockets.add(ev.activator);
+});
 Instance.OnScriptInput("RegisterRewardOwner", ({activator, caller}) => {
     if (EntValid(activator) && EntValid(caller) && caller.GetPlayerSlot)
         rewardOwners.set(activator, caller);
@@ -1063,7 +1074,7 @@ function EntNameOf(e) {
 }
 
 function IsRocket(e) {
-    if (!EntValid(e)) return false;
+    if (!EntValid(e) || spentRockets.has(e)) return false;
 
     const name = EntNameOf(e);
     if (!name) return false;
@@ -1105,19 +1116,35 @@ function RiderTargets() {
 
     return out;
 }
-function FindTarget(rec) {
-    const eye = { x: rec.pos.x, y: rec.pos.y, z: rec.pos.z + CFG.AIM_HEIGHT };
-
-    // Prioritize incoming projectiles within range.
-    const rockets = RocketTargets();
-
-    for (let k = 0; k < rockets.length; k++) {
-        const rk = rockets[k];
-        if (!IsRocket(rk)) continue;
-
-        const ro = Origin(rk);
-        if (ro && Dist(eye, ro) <= CFG.RANGE * 1.5) return rk;
+function RocketSnapshot() {
+    const targets = [];
+    for (const ent of RocketTargets()) {
+        const pos = Origin(ent);
+        if (pos) targets.push({ ent, pos, pilot: IsPlayerRocketPhys(ent), assigned: 0 });
     }
+    return targets;
+}
+
+// Prefer nearby threats and share the load. Piloted hulls require concentrated fire.
+function SelectRocket(eye, rockets, preferPilot) {
+    let best = null, score = Infinity;
+    for (const rk of rockets) {
+        const distance = Dist(eye, rk.pos);
+        if (distance > CFG.ROCKET_RANGE) continue;
+        if (!rk.pilot && rk.assigned >= (distance <= CFG.ROCKET_ASSIST_RANGE ? 2 : 1)) continue;
+        const cost = distance + (rk.pilot === preferPilot ? 0 : 900) +
+            rk.assigned * (rk.pilot ? 60 : 320);
+        if (cost < score) { best = rk; score = cost; }
+    }
+    if (!best) return null;
+    best.assigned++;
+    return best.ent;
+}
+
+function FindTarget(rec, rockets = RocketSnapshot(), preferPilot = false) {
+    const eye = { x: rec.pos.x, y: rec.pos.y, z: rec.pos.z + CFG.AIM_HEIGHT };
+    const incoming = SelectRocket(eye, rockets, preferPilot);
+    if (incoming && IsRocket(incoming)) return incoming;
 
     const squids = EntsByName(CFG.SQUID_NAME).concat(RiderTargets());
 
@@ -1173,8 +1200,8 @@ function AimAt(rec, target, dt) {
 
 // Hit probability scales with level and decreases with distance.
 // Play firing effects even when the shot misses.
-function HitChance(rec, target) {
-    const base = CFG.ACCURACY[Clamp(rec.lvl, 1, CFG.ACCURACY.length) - 1] || 0.8;
+function HitChance(rec, target, accuracy = CFG.ACCURACY) {
+    const base = accuracy[Clamp(rec.lvl, 1, accuracy.length) - 1] || 0.8;
 
     const pos = Origin(target);
     const dist = pos ? Dist(rec.pos, pos) : 0;
@@ -1187,24 +1214,27 @@ function HitChance(rec, target) {
 function Shoot(rec, target, owner) {
     // Player rocket hulls pay for actual damage. Launcher rockets pay on interception.
     if (IsRocket(target)) {
-        const stR = LevelStats(rec.lvl);
-
         FireEffects(rec);
 
-        if (Math.random() > HitChance(rec, target)) { Log("турель " + rec.idx + ": промах по ракете"); return; }
+        const pilot = IsPlayerRocketPhys(target);
+        if (Math.random() > HitChance(rec, target, pilot ? CFG.ACCURACY : CFG.INTERCEPT_ACCURACY)) {
+            Log("турель " + rec.idx + ": промах по ракете");
+            return;
+        }
 
-        if (IsPlayerRocketPhys(target)) {
+        if (pilot) {
             try {
+                const damage = CFG.PILOT_DAMAGE[rec.lvl - 1];
                 const creator = rewardOwners.get(target);
                 const before = target.GetHealth();
                 target.TakeDamage({
-                    damage: stR.damage,
+                    damage,
                     damageTypes: CFG.DMG_BITS,
                     inflictor: rec.ent,
                     attacker: EntValid(owner) ? owner : rec.ent,
                 });
                 const after = EntValid(target) ? Math.max(0, target.GetHealth()) : 0;
-                const dealt = Math.floor(Math.min(stR.damage, before - after));
+                const dealt = Math.floor(Math.min(damage, before - after));
                 if (dealt > 0 && EntValid(owner) && TeamOf(owner) === CFG.TEAM_CT) {
                     const shop = EntByName(CFG.SHOP_NAME);
                     if (shop) Instance.EntFireAtTarget({
@@ -1220,7 +1250,7 @@ function Shoot(rec, target, owner) {
         const rocketScript = EntByName(CFG.ROCKET_SCRIPT);
         if (!rocketScript) { Log("нет " + CFG.ROCKET_SCRIPT + " — урон по ракете не уходит"); return; }
 
-        const bucketR = Math.max(5, Math.min(500, Math.ceil(stR.damage / 5) * 5));
+        const bucketR = CFG.INTERCEPT_DAMAGE[rec.lvl - 1];
 
         try {
             Instance.EntFireAtTarget({
@@ -1324,6 +1354,7 @@ function Think() {
     UseActions();
 
     let carrying = false;
+    let rockets = null, gunIndex = 0;
 
     for (const [slot, list] of OWNED) {
         const owner = OwnerPawn(slot);
@@ -1367,15 +1398,22 @@ function Think() {
                 continue;
             }
 
-            const target = FindTarget(rec);
+            if (!rockets) rockets = RocketSnapshot();
+            const target = FindTarget(rec, rockets, gunIndex++ % 3 === 1);
             if (!target) continue;
 
             AimAt(rec, target, dt);
 
             if (now < rec.nextFire) continue;
 
+            const intercept = IsRocket(target);
+            const pilot = intercept && IsPlayerRocketPhys(target);
             Shoot(rec, target, owner);
-            rec.nextFire = now + LevelStats(rec.lvl).rate;
+            // Carry at most one think of jitter, never bank shots while idle.
+            rec.nextFire = intercept
+                ? (now - rec.nextFire <= dt ? rec.nextFire : now) +
+                    (pilot ? CFG.PILOT_INTERVAL[rec.lvl - 1] : CFG.INTERCEPT_INTERVAL)
+                : now + LevelStats(rec.lvl).rate;
         }
     }
 

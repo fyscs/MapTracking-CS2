@@ -25,6 +25,7 @@ const CFG = {
     ROCKET_TEMPLATE: "fg_rocket_tpl",  // Prefer a fresh template instance.
     ROCKET_PHYS: "rocket_phybox",
     HP_PER_CT: 23,
+    PICKUP_COOLDOWN: 6,
     PILOT_NAME: "fg_rocket_pilot",  // Legacy single-entity fallback
     PILOT_NAMES: [                  // Choose a random pilot exit from this list.
         "fg_rocket_pilot_01",
@@ -94,6 +95,7 @@ const CFG = {
 
 // Each active flight has its own pilot, camera, rocket and speed.
 const FLIGHTS = [];
+let nextPickup = new WeakMap();
 
 // Removal queue entries { garbage: [], at }
 const SCHEDULED = [];
@@ -682,6 +684,7 @@ function RocketStart(pawn) {
     const pitch = clamp(eye.pitch || 0, CFG.MIN_PITCH, CFG.MAX_PITCH);
 
     const controller = pawn.GetPlayerController();
+    if (Instance.GetGameTime() < (nextPickup.get(controller) ?? 0)) return;
     const pick = SpawnRocket(start, yaw, pitch);
     if (!pick) return;
     if (!ActiveRider(pawn, controller) || FindFlightByRider(pawn)) {
@@ -787,6 +790,7 @@ function RocketStart(pawn) {
         cleanupAt: 0,
     };
     FLIGHTS.push(flight);
+    nextPickup.set(controller, flight.startTime + CFG.PICKUP_COOLDOWN);
     watchTrack("pilot", flight.rocket);
 
     if (EntValid(flight.phys)) {
@@ -892,6 +896,7 @@ function StopFlight(f, reason, hard) {
 
 // Reset all cameras, restore player models and remove rockets.
 function ResetAll(reason) {
+    nextPickup = new WeakMap();
     for (let i = FLIGHTS.length - 1; i >= 0; i--) {
         StopFlight(FLIGHTS[i], reason, true);
     }

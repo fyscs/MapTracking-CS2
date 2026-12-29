@@ -39,12 +39,13 @@ const CFG = {
     BASE_SPEED: 420,
     SPD_MULT: [1, 1.25, 1.5, 2],
     DMG_MULT: [1, 1.25, 1.5, 2],
-    HP_MULT: [1, 1.5, 2, 2.5],
-    BASE_HP: 5,
+    HP_MULT: [1, 1.5, 2.25, 3],
+    BASE_HP: 20,
     MAX_TOTAL: 64,  // Maximum concurrent projectiles across the map
     BLAST_RADIUS: 300,
     BASE_DAMAGE: 150,
-    TURRET_DAMAGE: 400,
+    TURRET_DAMAGE: [300, 330, 360, 400],
+    MAX_TRAIN_SPEED: [1100, 1200, 1350, 1500],
 
     ROUTE_MIN: 3,        // Minimum route node count
     ROUTE_MAX: 10,       // Maximum node count
@@ -190,18 +191,6 @@ function TurretTargets() {
     return out;
 }
 
-function NearestTurret(pos) {
-    const arr = TurretTargets();
-    let best = null, bestD = 1e9;
-
-    for (let i = 0; i < arr.length; i++) {
-        const d = Dist(Origin(arr[i]), pos);
-        if (d < bestD) { bestD = d; best = arr[i]; }
-    }
-
-    return best;
-}
-
 function NearestCT(pos) {
     const players = AllPlayers();
     let best = null, bestD = 1e9;
@@ -218,12 +207,13 @@ function NearestCT(pos) {
     return best;
 }
 
-// Prefer turrets, then living CTs.
-function PickTarget(pos) {
-    const turret = NearestTurret(pos);
-    if (turret) return turret;
-
-    return NearestCT(pos);
+function PickTarget(rocket) {
+    const guns = TurretTargets();
+    if (guns.length) {
+        rocket.gun = guns[Math.floor(Math.random() * guns.length)];
+        return Origin(rocket.gun);
+    }
+    return Origin(NearestCT(rocket.pos));
 }
 
 /* Launch */
@@ -287,7 +277,8 @@ function SpawnRocket(model, code, creator) {
         effects: [relay, Sibling(CFG.EXP_PART, suffix), Sibling(CFG.EXPLOSION, suffix)],
         expires: Instance.GetGameTime() + 60,
 
-        pos: { x: pos.x, y: pos.y, z: pos.z },
+        pos: Origin(train) || pos,
+        leavingLauncher: true,
         route: null,  // Waypoints to the target
         routeIdx: 0,
         speed: 0,
@@ -373,10 +364,57 @@ function DamageRocket(r, amount, owner) {
 
 // Handle player damage below. The map handles effects and object destruction.
 Instance.OnModifyPlayerDamage(ev => {
-    const source = ev.inflictor || ev.attacker;
-    if (ClassName(source) === "env_explosion" && EntNameOf(source).startsWith(CFG.EXPLOSION) &&
-        TeamOf(ev.player) === TEAM_CT) return { abort: true };
+    if (TeamOf(ev.player) !== TEAM_CT) return;
+    for (const source of [ev.inflictor, ev.attacker]) {
+        if (ClassName(source) === "env_explosion" && EntNameOf(source).startsWith(CFG.EXPLOSION))
+            return { abort: true };
+    }
 });
+
+// A tracktrain can cross thin cover between thinks. Sweep even on a hit
+// delivered by another script before the next movement update.
+function advanceProjectile(rocket) {
+    const start = rocket.pos;
+    const end = Origin(rocket.train);
+    if (!end || !start) return false;
+    const distance = Dist(start, end);
+    if (distance < 0.001) return false;
+    const ignoreEntity = [rocket.model, rocket.train, rocket.phys].filter(EntValid);
+    try {
+        for (let i = 0; i < 5; i++) {
+            const tr = Instance.TraceLine({ start, end, ignoreEntity, ignorePlayers: true });
+            if (!tr) return true;
+            if (!tr.startedInSolid && !tr.didHit) {
+                rocket.leavingLauncher = false;
+                rocket.pos = end;
+                return false;
+            }
+            const hit = tr.hitEntity;
+            if (EntValid(hit) && /^(rl_rocket_|rl_model($|[_&])|fg_launcher_model|rocket_launcher_model)/.test(EntNameOf(hit))) {
+                ignoreEntity.push(hit);
+                continue;
+            }
+            // The template train pivot starts below the muzzle. Only allow
+            // leaving an initial overlap, never crossing a new surface.
+            if (tr.startedInSolid && rocket.leavingLauncher && rocket.t <= 0.2 && end.z > start.z) {
+                rocket.pos = end;
+                return false;
+            }
+            // Keep the blast on the incoming side of the surface.
+            if (ClassName(hit) === "func_breakable" && /^home_(base|floor|glass|roof)($|[_&])/.test(EntNameOf(hit))) {
+                rocket.block = hit;
+            }
+            const t = tr.startedInSolid ? 0 : Clamp((tr.fraction || 0) - 2 / distance, 0, 1);
+            rocket.pos = {
+                x: start.x + (end.x - start.x) * t,
+                y: start.y + (end.y - start.y) * t,
+                z: start.z + (end.z - start.z) * t,
+            };
+            return true;
+        }
+    } catch (err) { Log("flight trace: " + err); }
+    return true;
+}
 
 function exposed(rocket, p) {
     const o = Origin(p);
@@ -396,7 +434,13 @@ function exposed(rocket, p) {
 function ExplodeRocket(rocket, reason, player, byTurret = false) {
     if (!rocket || rocket.exploded) return;
     rocket.exploded = true;
-    rocket.pos = Origin(rocket.train) || rocket.pos;
+    // Keep the effect rig alive, but stop targeting this projectile immediately.
+    FireAtName(CFG.TURRET_SCRIPT, "RunScriptInput", "LauncherRocketSpent", rocket.model);
+    if (reason === "сбита") advanceProjectile(rocket);
+    FireAt(rocket.train, "Stop", "");
+    if (Dist(Origin(rocket.train), rocket.pos) > 0.001 && EntValid(rocket.train)) {
+        try { rocket.train.Teleport({ position: rocket.pos }); } catch (err) { Log("impact: " + err); }
+    }
 
     Log(" взрыв (" + reason + ")");
 
@@ -421,31 +465,30 @@ function ExplodeRocket(rocket, reason, player, byTurret = false) {
         try { explosion.Teleport({ position: rocket.pos }); } catch (errP2) { /* ignore */ }
     }
 
-    // The template relay starts all explosion effects.
-    FireAt(rocket.relay, "Trigger", "");
-
-    FireAt(rocket.train, "Stop", "");
-
     const center = rocket.pos;
+    // Resolve cover before the relay can break a roof or wall.
+    const victims = AllPlayers().filter(p => EntValid(p) && IsAlive(p) && TeamOf(p) === TEAM_CT &&
+        Dist(Origin(p), center) <= CFG.BLAST_RADIUS && exposed(rocket, p));
+    if (EntValid(rocket.block)) rocket.blockHp = HealthOf(rocket.block);
+    FireAt(rocket.relay, "Trigger", "");
 
     // Turret damage
     const turrets = TurretTargets();
     for (let i = 0; i < turrets.length; i++) {
         const t = turrets[i];
-        if (Dist(Origin(t), center) > CFG.BLAST_RADIUS) continue;
-
-        FireAtName(CFG.TURRET_SCRIPT, "RunScriptInput", "turret_hit_" + CFG.TURRET_DAMAGE, t);
+        const distance = Dist(Origin(t), center);
+        if (distance > CFG.BLAST_RADIUS) continue;
+        // A direct target takes full damage. Nearby guns take splash damage.
+        const factor = t === rocket.gun ? 1 : 1 - distance / CFG.BLAST_RADIUS;
+        const damage = Math.round(CFG.TURRET_DAMAGE[rocket.dmgIdx] * factor / 10) * 10;
+        if (damage > 0) FireAtName(CFG.TURRET_SCRIPT, "RunScriptInput", "turret_hit_" + damage, t);
     }
 
     // CT damage and kill rewards
     const dmg = CFG.BASE_DAMAGE * CFG.DMG_MULT[rocket.dmgIdx];
-    const players = AllPlayers();
-
-    for (let i = 0; i < players.length; i++) {
-        const p = players[i];
+    for (const p of victims) {
         if (!EntValid(p) || !IsAlive(p)) continue;
         if (TeamOf(p) !== TEAM_CT) continue;
-        if (Dist(Origin(p), center) > CFG.BLAST_RADIUS || !exposed(rocket, p)) continue;
 
         if (rocket.removed || !EntValid(rocket.model)) break;
         try { p.TakeDamage({ damage: dmg, damageTypes: 0, inflictor: rocket.model, attacker: rocket.model }); } catch (err) { /* ignore */ }
@@ -458,6 +501,7 @@ function ExplodeRocket(rocket, reason, player, byTurret = false) {
     if (rocket.removed) { CleanupEffects(rocket.effects); return; }
     const now = Instance.GetGameTime();
     rocket.removeAt = now + CFG.REMOVE_RIG;
+    rocket.checkBlockAt = now + 0.1;
 
     FX_QUEUE.push({ effects: rocket.effects, at: now + CFG.REMOVE_FX });
 }
@@ -531,13 +575,13 @@ function BuildRoute(rocket, targetPos) {
     }
 
     // Train speed needed to complete the route in time T
-    const speed = Math.max(CFG.MIN_SPEED, Math.round(len / T));
+    const speed = Clamp(Math.round(len / T), CFG.MIN_SPEED, CFG.MAX_TRAIN_SPEED[rocket.spdIdx]);
 
     rocket.route = route;
     rocket.routeIdx = 0;
     rocket.speed = speed;
     rocket.arrive = Math.max(CFG.ARRIVE_MIN, speed * CFG.TICK * CFG.ARRIVE_FACTOR);
-    rocket.deadline = T * CFG.DEADLINE_MULT + 1.0;
+    rocket.deadline = (len / speed) * CFG.DEADLINE_MULT + 1.0;
     rocket.target = { x: targetPos.x, y: targetPos.y, z: targetPos.z };
 
     FireAt(rocket.train, "SetSpeedReal", speed);
@@ -545,7 +589,7 @@ function BuildRoute(rocket, targetPos) {
     FireAt(rocket.train, "SetSpeed", speed);
 
     Log(" маршрут: " + nodes + " нод, длина " + Math.round(len) +
-        ", время " + T.toFixed(1) + "с, скорость " + speed +
+        ", время " + (len / speed).toFixed(1) + "с, скорость " + speed +
         ", порог " + Math.round(rocket.arrive));
 }
 
@@ -555,10 +599,10 @@ function BuildRoute(rocket, targetPos) {
 // along old links and lets the train position determine arrival.
 function TickRocket(rocket, now) {
     if (!rocket.route) {
-        const tgt = PickTarget(rocket.pos);
+        const tgt = PickTarget(rocket);
 
         if (tgt) {
-            BuildRoute(rocket, Origin(tgt) || rocket.pos);
+            BuildRoute(rocket, tgt);
         } else {
             const up = { x: rocket.pos.x, y: rocket.pos.y, z: rocket.pos.z + 2000 };
             BuildRoute(rocket, up);
@@ -566,10 +610,7 @@ function TickRocket(rocket, now) {
         }
     }
 
-    const trainPos = Origin(rocket.train) || rocket.pos;
-
-    // Keep the explosion centered on the current projectile position.
-    rocket.pos = { x: trainPos.x, y: trainPos.y, z: trainPos.z };
+    const trainPos = rocket.pos;
 
     if (rocket.deadline > 0 && rocket.t > rocket.deadline) {
         ExplodeRocket(rocket, "время");
@@ -613,6 +654,18 @@ function TickRockets(now) {
         }
 
         if (rocket.exploded) {
+            // The relay normally deals blast damage. Only compensate a missed
+            // direct impact if the same live block still has its original HP.
+            if (rocket.block && now >= rocket.checkBlockAt) {
+                const block = rocket.block;
+                rocket.block = null;
+                if (EntValid(block) && rocket.blockHp > 0 && HealthOf(block) === rocket.blockHp) {
+                    try {
+                        block.TakeDamage({ damage: CFG.BASE_DAMAGE * CFG.DMG_MULT[rocket.dmgIdx], damageTypes: 64,
+                            inflictor: rocket.model, attacker: rocket.model });
+                    } catch (err) { Log("block impact: " + err); }
+                }
+            }
             if (now >= rocket.removeAt) RemoveRocket(i);
             continue;
         }
@@ -621,6 +674,10 @@ function TickRockets(now) {
 
         readBulletDamage(rocket);
         if (rocket.exploded) continue;
+        if (advanceProjectile(rocket)) {
+            ExplodeRocket(rocket, "impact");
+            continue;
+        }
         TickRocket(rocket, now);
     }
 

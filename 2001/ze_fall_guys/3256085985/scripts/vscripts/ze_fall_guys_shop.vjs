@@ -77,6 +77,7 @@ const CFG = {
     PILOT_ROCKET_REWARD: 1,  // Per 10 HP removed by a turret.
     SQUID_CREATOR_PERCENT: 27,
     ROCKET_CREATOR_PERCENT: 32.5,
+    ROCKET_PILOT_PERCENT: 50,
     INFECT_REWARD: 100,
     LEVEL_WIN_REWARD: 1500,
 
@@ -1333,7 +1334,7 @@ function UpdateWalletAnimation(r, now) {
     if (r.coinGain && r.coinGain.hideAt !== null && now >= r.coinGain.hideAt + CFG.WALLET_GAIN_FADE) {
         r.coinGain = null;
     }
-    if (!r.coinGain && r.pendingCoins > 0) {
+    if (!r.coinGain && r.pendingCoins > 0 && !(now < r.pilotPreviewAt)) {
         const startsAt = now + CFG.WALLET_GAIN_PREVIEW;
         const stepInterval = r.pendingCoins <= 20 ? 0.15 : 0.10;
         const endsAt = now + CFG.WALLET_GAIN_MAX_TIME;
@@ -2295,6 +2296,7 @@ function SetBalance(pawn, amount) {
     const r = Rec(slot, NameOf(pawn));
     r.coins = Math.max(0, Math.round(amount));
     r.shareUnits = 0;
+    r.pilotPreviewAt = 0;
     RIDER_ACC.delete(slot);
     r.coinsShown = r.coins;
     r.pendingCoins = 0;
@@ -3337,7 +3339,7 @@ for (const [input, reward] of [["rl_shot_down", 60], ["rl_turret_down", 10]]) {
 
 Instance.OnScriptInput("rocket_kill", function (ev) {
     try {
-        if (IsCT(ev?.activator)) PayInterception(ev.activator, ev.caller, CFG.ROCKET_KILL_REWARD, "сбил ракету");
+        if (IsCT(ev?.activator)) PayInterception(ev.activator, ev.caller, CFG.ROCKET_KILL_REWARD, "сбил ракету", PILOT_SHARE);
     } catch (err) { Log("rocket_kill: " + err); }
 });
 
@@ -4363,7 +4365,8 @@ const DAMAGE_ACC = new Map();  // Accumulated zombie damage by player slot
 const SHARE_SCALE = 1000 * CFG.DAMAGE_PER_REWARD;
 const SQUID_SHARE = Math.round(SHARE_SCALE * CFG.SQUID_CREATOR_PERCENT / 100);
 const ROCKET_SHARE = Math.round(SHARE_SCALE * CFG.ROCKET_CREATOR_PERCENT / 100);
-function CreditCreator(controller, units) {
+const PILOT_SHARE = Math.round(SHARE_SCALE * CFG.ROCKET_PILOT_PERCENT / 100);
+function CreditCreator(controller, units, pilotHit = false) {
     if (!(units > 0) || !EntValid(controller) || controller.IsConnected?.() === false) return;
     const slot = controller.GetPlayerSlot?.();
     if (slot == null || slot < 0 || (hudConnections.has(slot) && hudConnections.get(slot) !== controller)) return;
@@ -4376,13 +4379,15 @@ function CreditCreator(controller, units) {
     if (!coins) return;
     wallet.shareUnits -= coins * SHARE_SCALE;
     // Already scaled by the CT's perks. Do not inflate late-join income or refresh per hit.
+    // Combine small hits into a single HUD preview without delaying spendable income.
+    if (pilotHit && !wallet.pendingCoins && !wallet.coinGain) wallet.pilotPreviewAt = GameNow() + 0.75;
     CreditCoins(wallet, coins);
     combatTopDirty = true;
 }
 
-function PayInterception(player, creator, reward, reason) {
+function PayInterception(player, creator, reward, reason, share = ROCKET_SHARE) {
     const paid = GiveCoins(player, reward, reason, "coins", true, true);
-    CreditCreator(creator, paid * ROCKET_SHARE);
+    CreditCreator(creator, paid * share);
 }
 
 // Keep the CT's original thresholds. Only the unfinished part of a batch needs
@@ -4408,17 +4413,18 @@ function EntityDamageIncome(ev, amount, pool, threshold, reward, reason) {
         return;
     }
     const paid = GiveCoins(player, steps * reward, reason, rider ? "rider" : "damage", true, true);
-    const units = paid * (pool === PILOT_ROCKET_ACC ? ROCKET_SHARE : SQUID_SHARE);
+    const pilotHit = pool === PILOT_ROCKET_ACC;
+    const units = paid * (pilotHit ? PILOT_SHARE : SQUID_SHARE);
     const consumed = steps * threshold;
     let previous = 0, assigned = 0;
     for (const [owner, weight] of batch.owners) {
         previous += weight;
         const cumulative = Math.round(units * previous / consumed);
-        CreditCreator(owner, cumulative - assigned);
+        CreditCreator(owner, cumulative - assigned, pilotHit);
         assigned = cumulative;
     }
     batch.owners.clear();
-    CreditCreator(creator, units - assigned);
+    CreditCreator(creator, units - assigned, pilotHit);
     if (creator && batch.pending) batch.owners.set(creator, batch.pending);
 }
 
@@ -4436,7 +4442,7 @@ function AddDamageIncome(attacker, amount, reason, pool = DAMAGE_ACC, threshold 
     if (steps > 0) GiveCoins(attacker, steps * reward, reason, "damage");
 }
 
-for (let damage = 1; damage <= 100; damage++) {
+for (let damage = 1; damage <= 108; damage++) {
     Instance.OnScriptInput("turret_pilot_damage_" + damage, ev => {
         EntityDamageIncome(ev, damage, PILOT_ROCKET_ACC, 10, CFG.PILOT_ROCKET_REWARD, "rocket interception");
     });

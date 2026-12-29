@@ -12,7 +12,8 @@ import { Instance, Entities } from "cs_script/point_script";
  *
  * Three upgrades per track, starting at the base value
  *   Launch interval    9 / 7 / 5 / 3 seconds
- *   Damage, speed, HP  1x / 1.25x / 1.5x / 2x each
+ *   Damage, speed     1x / 1.25x / 1.5x / 2x each
+ *   Projectile HP     20 / 30 / 45 / 60
  *
  * fg_shop receives llvl_<idx>_<track>_<lvl> (zero for an empty slot).
  * fg_rl receives rl_launch_<d><s><h> with the projectile upgrade levels.
@@ -47,7 +48,7 @@ const CFG = {
     SPAWN_TIME: [9, 7, 5, 3],
     DMG_MULT: [1, 1.25, 1.5, 2],
     SPD_MULT: [1, 1.25, 1.5, 2],
-    HP_MULT: [1, 1.25, 1.5, 2],
+    HP_MULT: [1, 1.5, 2.25, 3],
 
     // Terrorist income
     LAUNCH_REWARD: 5,
