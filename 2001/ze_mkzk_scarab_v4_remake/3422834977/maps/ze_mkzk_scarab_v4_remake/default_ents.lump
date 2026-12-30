@@ -7161,7 +7161,7 @@
         "output": "OnStartTouch",
         "target": "[PR#]modevotecounter",
         "input": "Add",
-        "param": "-3",
+        "param": "-2",
         "delay": 0.05000000074505806,
         "limit": -1
       }
@@ -31388,6 +31388,14 @@
         "target": "[PR#]servercommand1",
         "input": "Command",
         "param": "sv_disable_radar 1",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnMapSpawn",
+        "target": "[PR#]servercommand1",
+        "input": "Command",
+        "param": "ff_damage_reduction_other 1",
         "delay": 0,
         "limit": -1
       }

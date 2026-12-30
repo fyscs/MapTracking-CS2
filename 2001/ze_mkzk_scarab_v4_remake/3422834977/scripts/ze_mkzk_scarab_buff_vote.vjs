@@ -12,7 +12,7 @@ const BUFF_POOL = [
     { name: '黑暗之拥', description: '生成一个圣战', icon: '◈', relay: 'tnt_buff_shengzhan', weight: 0 },
     { name: '恶魔之焰', description: 'TNT 会伤害附近的玩家', icon: '✹', relay: 'tnt_buff_burn', weight: 100 },
     { name: '华丽收场', description: '最后一回合的 TNT 生成数量 +100%', icon: '★', relay: 'tnt_buff_final', weight: 100 },
-    { name: '末日降临', description: '启用所有词条', icon: '✷', relay: 'tnt_buff_end', weight: 50 },
+    { name: '末日降临', description: '启用所有词条\n所有玩家增加150血量', icon: '✷', relay: 'tnt_buff_end', weight: 50 },
     { name: '肾上腺素', description: '生成一个电锯', icon: '»', relay: 'tnt_buff_1', weight: 0 },
     { name: '死者苏生', description: '生成一个电锯', icon: '↻', relay: 'tnt_buff_2', weight: 0 },
     { name: '精神过载', description: '生成一个电锯', icon: '⚡', relay: 'tnt_buff_3', weight: 0 },
@@ -74,6 +74,21 @@ function closeBallots(vote) {
 
     vote.openSlots.clear();
     vote.visibleSlots.clear();
+}
+
+function healAllPlayers(amount) {
+    for (const player of Instance.GetAllPlayerControllers()) {
+        if (!player.IsValid() || !player.IsConnected()) continue;
+
+        const pawn = player.GetPlayerPawn();
+        if (!pawn?.IsValid() || !pawn.IsAlive()) continue;
+
+        const health = pawn.GetHealth() + amount;
+        if (pawn.GetMaxHealth() < health) {
+            pawn.SetMaxHealth(health);
+        }
+        pawn.SetHealth(health);
+    }
 }
 
 function clearVote() {
@@ -154,10 +169,15 @@ async function runVote(vote) {
         if (currentVote !== vote || !vote.hud.IsValid()) return;
     }
 
+    const doomsdaySelected = [...winners]
+        .some(index => vote.options[index].relay === 'tnt_buff_end');
+
     for (const index of winners) {
         const buff = vote.options[index];
         Instance.EntFireAtName({ name: buff.relay, input: 'FireUser1' });
     }
+
+    if (doomsdaySelected) healAllPlayers(150);
 
     vote.finished = true;
     await Instance.Delay(RESULT_SECONDS);

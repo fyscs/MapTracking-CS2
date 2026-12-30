@@ -132,8 +132,8 @@
       {
         "output": "OnStartTouch",
         "target": "[PR#]potatob_root\u00260000",
-        "input": "FollowEntity",
-        "param": "!activator",
+        "input": "FireUser1",
+        "param": "",
         "delay": 0,
         "limit": 1
       },
@@ -237,7 +237,25 @@
     "angles": "-0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "19322",
-    "_template_lump_ent_index": "4"
+    "_template_lump_ent_index": "4",
+    "connections": [
+      {
+        "output": "OnUser1",
+        "target": "[PR#]potatob_root\u00260000",
+        "input": "FollowEntity",
+        "param": "!activator",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnUser1",
+        "target": "[PR#]script",
+        "input": "RunScriptInput",
+        "param": "RegisterPotatoOwner",
+        "delay": 0,
+        "limit": -1
+      }
+    ]
   },
   {
     "InitialValue": "1",
@@ -325,8 +343,8 @@
       {
         "output": "OnTrue",
         "target": "[PR#]potatob_root\u00260000",
-        "input": "FollowEntity",
-        "param": "!activator",
+        "input": "FireUser1",
+        "param": "",
         "delay": 0,
         "limit": -1
       },

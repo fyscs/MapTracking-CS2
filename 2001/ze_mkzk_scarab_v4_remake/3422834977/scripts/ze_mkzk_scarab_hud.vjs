@@ -1030,6 +1030,17 @@ Instance.OnScriptInput('ReceiveChat', ({ activator }) => {
     pushChatMessage(text);
 });
 
+Instance.OnScriptInput('ReceiveHudMid', ({ activator }) => {
+    if (!activator?.IsValid()) return;
+
+    const name = activator.GetEntityName();
+    if (!name.startsWith('hud_mid_')) return;
+
+    const text = name.slice(8);
+
+    setText(text, { ...hint_mid });
+});
+
 const playerScores = new Map();
 
 function ensureScoreEntry(player) {
