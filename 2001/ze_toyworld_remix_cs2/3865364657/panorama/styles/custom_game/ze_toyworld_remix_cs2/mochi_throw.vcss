@@ -12,7 +12,7 @@
     margin-left: 8px;
     margin-top: 35%;
     width: 339px;
-    height: 324px;
+    height: 408px;
 }
 .TwzrMochiCard.TwzrHeld {
     visibility: visible;
@@ -247,7 +247,7 @@
 }
 .TwzrCombo {
     width: 339px;
-    height: 135px;
+    height: 152px;
     margin-top: 189px;
 }
 .TwzrNoSpin .TwzrCombo {
@@ -261,7 +261,7 @@
     background-image: url("s2r://panorama/images/custom_game/ze_toyworld_remix_cs2/throw/twzr_twister.vtex");
 }
 .TwzrSkill {
-    width: 111px;
+    width: 281px;
     height: 45px;
     margin-left: 54px;
 }
@@ -270,15 +270,20 @@
     font-size: 30px;
 }
 .TwzrHint {
-    width: 150px;
-    height: 45px;
-    margin-left: 162px;
+    width: 136px;
+    height: 42px;
+    margin-left: 201px;
+    margin-top: 86px;
+    visibility: collapse;
+}
+.TwzrShowHint .TwzrHint,.TwzrArmed .TwzrHint,.TwzrSpinning .TwzrHint,.TwzrRaising .TwzrHint {
+    visibility: visible;
 }
 .TwzrHint Label {
     horizontal-align: right;
     text-align: right;
     color: #f5eafa;
-    font-size: 26px;
+    font-size: 24px;
 }
 .TwzrKeys {
     margin-left: 10px;
@@ -321,13 +326,35 @@
     color: #ffdf83;
 }
 .TwzrSpinInfo {
-    width: 323px;
+    width: 187px;
     height: 42px;
     margin-left: 12px;
     margin-top: 86px;
 }
 .TwzrSpinInfo Label {
     font-size: 26px;
+}
+.TwzrTrack.TwzrVortexTrack {
+    margin-left: 12px;
+    margin-top: 130px;
+    width: 320px;
+    height: 9px;
+    flow-children: right;
+}
+.TwzrVortexTail {
+    width: 5%;
+    height: 100%;
+}
+.TwzrVortexTrack .TwzrFill {
+    border-radius: 0px;
+    transition-duration: 0s;
+    background-color: #85fff1;
+}
+.TwzrVortexCD .TwzrVortexTrack .TwzrFill {
+    background-color: #d2b5ff;
+}
+.TwzrVortexCD .TwzrHint Label {
+    color: #e1ccff;
 }
 .TwzrDoroTitle,.TwzrDoroGuide {
     visibility: collapse;
@@ -436,4 +463,61 @@
 }
 .TwzrDoroHealth .TwzrFill.TwzrP1,.TwzrDoroHealth .TwzrFill.TwzrP2,.TwzrDoroHealth .TwzrFill.TwzrP3,.TwzrDoroHealth .TwzrFill.TwzrP4 {
     background-color: #ff887d;
+}
+.TwzrDoroNotice .TwzrDoroName {
+    visibility: collapse;
+}
+.TwzrDoroNotice .TwzrDoroNumbers {
+    margin-left: 0px;
+    width: 290px;
+}
+.TwzrDoroNotice .TwzrDoroNumbers Label {
+    width: 100%;
+    text-align: center;
+    font-size: 28px;
+    color: #ffca85;
+}
+.TwzrBalrog {
+    visibility: collapse;
+    margin-top: 340px;
+    margin-left: 12px;
+    width: 320px;
+    height: 64px;
+}
+.TwzrHasBalrog .TwzrBalrog {
+    visibility: visible;
+}
+.TwzrDoro .TwzrBalrog {
+    margin-top: 304px;
+    width: 290px;
+}
+.TwzrBalrogName {
+    width: 163px;
+    height: 40px;
+}
+.TwzrBalrogName Label {
+    font-size: 26px;
+    color: #ff9a74;
+}
+.TwzrBalrogValue {
+    horizontal-align: right;
+    width: 126px;
+    height: 40px;
+}
+.TwzrBalrogValue Label {
+    horizontal-align: right;
+    font-size: 25px;
+    color: #ffe9d9;
+}
+.TwzrTrack.TwzrBalrogTrack {
+    width: 100%;
+    height: 9px;
+    margin-left: 0px;
+    margin-top: 44px;
+    flow-children: right;
+}
+.TwzrBalrogTrack .TwzrFill {
+    transition-duration: 0s;
+    border-radius: 0px;
+    background-color: #ff7058;
 }

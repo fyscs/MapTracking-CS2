@@ -5,8 +5,8 @@ import { Instance, BaseModelEntity } from "cs_script/point_script";
 
 const TARGET_NAME = "Leat_Item_leat_modle"; // 随机发光的目标实体名
 
-function randomColor() {
-    const channels = [255, 0, Math.floor(Math.random() * 256)];
+function randomColor(peak = 255) {
+    const channels = [peak, 0, Math.floor(Math.random() * (peak + 1))];
     for (let i = channels.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [channels[i], channels[j]] = [channels[j], channels[i]];
@@ -29,7 +29,7 @@ Instance.OnScriptInput("glow_on", () => {
     }
     for (const ent of entities) {
         if (ent instanceof BaseModelEntity) {
-            ent.Glow(randomColor());
+            ent.Glow(randomColor(128));
         }
     }
 });
