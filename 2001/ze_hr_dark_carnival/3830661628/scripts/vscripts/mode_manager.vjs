@@ -66,7 +66,7 @@ Instance.OnRoundStart(() => {
 });
 
 Instance.OnScriptInput("Activate", () => {
-    if (currentMode === Mode.TANK) {
+    if (currentMode === Mode.TANK || currentMode === Mode.SKILL) {
         const branchs = Entities.FindByName("*_tank_branch_cs2_ze");
         const branch = branchs[Math.floor(branchs.length * Math.random())];
         if (branch?.IsValid()) branch.FireInput({ input: "SetValue", value: 1 });

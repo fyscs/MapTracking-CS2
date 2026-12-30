@@ -145,14 +145,15 @@ function UpdateState(player) {
         const velocity = pounced.GetAbsVelocity();
         const jockeyKeyDirection = GetAbsKeyDirection(player);
         const pouncedKeyDirection = GetAbsKeyDirection(pounced);
-        const speedMultiplier = skillMode ? CONFIG.skillSpeedMultiplier : 1;
+        // 技能模式只提升 Jockey 自身的控制力度，被控者自身的移动加速度保持不变
+        const jockeyControlMultiplier = skillMode ? CONFIG.skillSpeedMultiplier : 1;
         const accelerate = VectorAdd(
-            VectorScale(jockeyKeyDirection, CONFIG.jockeyAccelerate * speedMultiplier),
-            VectorScale(pouncedKeyDirection, CONFIG.pouncedAccelerate * speedMultiplier)
+            VectorScale(jockeyKeyDirection, CONFIG.jockeyAccelerate * jockeyControlMultiplier),
+            VectorScale(pouncedKeyDirection, CONFIG.pouncedAccelerate)
         );
         const newVelocity = VectorAdd(VectorScale(velocity, 0.9), accelerate);
         newVelocity.z = velocity.z;
-        const limitedVelocity = LimitHorizontalMagnitude(newVelocity, CONFIG.maxRideSpeed * speedMultiplier);
+        const limitedVelocity = LimitHorizontalMagnitude(newVelocity, CONFIG.maxRideSpeed * jockeyControlMultiplier);
         pounced.Teleport({ velocity: limitedVelocity });
         player.Teleport({ position: pounced.GetAbsOrigin() });
 
