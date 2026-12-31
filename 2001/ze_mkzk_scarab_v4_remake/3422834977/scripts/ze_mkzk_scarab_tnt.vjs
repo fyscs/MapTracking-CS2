@@ -164,8 +164,10 @@ function setAllPlayersArmor(armor) {
     for (const player of Instance.GetAllPlayerControllers()) {
         if (!player.IsValid() || !player.IsConnected()) continue;
         const pawn = player.GetPlayerPawn();
-        if (!pawn?.IsValid()) continue;
-        pawn.SetArmor(armor);
+        if (pawn?.IsValid()) {
+            pawn.SetArmor(armor);
+        }
+        player.AddMoneySpendableNow(4000);
     }
 }
 

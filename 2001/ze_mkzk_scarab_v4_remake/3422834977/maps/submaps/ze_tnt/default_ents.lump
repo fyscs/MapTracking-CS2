@@ -150376,6 +150376,14 @@
         "param": "",
         "delay": 24,
         "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]mg6b2killtgb",
+        "input": "Enable",
+        "param": "",
+        "delay": 24,
+        "limit": -1
       }
     ]
   },
@@ -152051,6 +152059,14 @@
         "param": "max_health 300",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnStartTouch",
+        "target": "[PR#]servercommand1",
+        "input": "Command",
+        "param": "mp_friendlyfire 1",
+        "delay": 10,
+        "limit": 1
       }
     ]
   },
@@ -152352,13 +152368,13 @@
     "parentAttachmentName": "",
     "parentname": "",
     "vscripts": "",
-    "targetname": "[PR#]mg6b2killtg",
+    "targetname": "[PR#]mg6b2killtgb",
     "classname": "trigger_hurt",
     "origin": "10016.000000 -9088.000000 320.000000",
     "angles": "0.000000 0.000000 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "19648",
-    "model": "maps/submaps/ze_tnt/entities/mg6b2killtg_19648.vmdl",
+    "model": "maps/submaps/ze_tnt/entities/mg6b2killtgb_19648.vmdl",
     "connections": [
       {
         "output": "OnStartTouch",
