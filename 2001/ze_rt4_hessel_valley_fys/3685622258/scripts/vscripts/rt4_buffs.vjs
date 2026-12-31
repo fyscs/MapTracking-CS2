@@ -377,9 +377,13 @@ const hitSources = new Map([
     ["item_thunder_hurt", { team: RT4_CT, tag: "thunder_user", cast: "lightning" }],
     ["item_carl_skill_2_trigger", { team: RT4_CT, tag: "player_carl", cast: "carl" }],
     ["item_selfexplosion_hurt", { team: RT4_T, tag: "player_selfexplosion", cast: "bomb" }],
+    ["item_tparrow_hurt", { team: RT4_T, tag: "tp_user", cast: "tp" }],
+    ["laser_hurt", { team: RT4_T, tag: "laser_user", cast: "rail" }],
 ]);
+const blockedAttackers = new Set(["fly_user", "gt_user", "player_tp", "player_selfexplosion"]);
 const casts = new Map();
 let volumeOwners = new WeakMap();
+let lightningWeapons = new WeakMap();
 function onSide(pawn, team) {
     return pawn instanceof CSPlayerPawn && pawn.IsValid() && pawn.GetTeamNumber() === team;
 }
@@ -395,42 +399,46 @@ function parentCaster(hit, team) {
         if (onSide(owner, team)) return owner;
     }
 }
-// Each fly_template copy has its own UI, knife and hurt volume. The knife
-// can lack an owner when the delayed trigger fires. Never resolve by fly_user.
-let flySwings = new WeakMap();
-let flyPickups = new WeakMap();
-function rememberFlyPickup(knife, player) {
-    if (onSide(player, RT4_T)) flyPickups.set(knife, player);
+// The delayed hurt volume and its controller carry the same Hammer suffix.
+// Never use a shared player name to choose between two numbered skins.
+let skinSwings = new WeakMap();
+let skinPickups = new WeakMap();
+function rememberSkinPickup(knife, player) {
+    if (onSide(player, RT4_T)) skinPickups.set(knife, player);
 }
-function watchFlyAttacks() {
-    for (const ui of Entities.FindByName("fly_ui*")) {
+function watchSkinAttacks() {
+    watchSwings("fly_ui", "OnCase16", "fly_atk_hurt0");
+    watchSwings("gt_atk1_relay0", "OnTrigger", "gt_atk_hurt0");
+    watchSwings("gt_atk2_relay0", "OnTrigger", "gt_atk_hurt0");
+}
+function watchSwings(base, output, hurt) {
+    for (const ui of Entities.FindByName(base + "*")) {
         if (!ui.IsValid() || spawnHooks.has(ui)) continue;
-        const match = /^fly_ui([&_]\d+|)$/i.exec(ui.GetEntityName());
-        if (!match) continue;
-        const hit = entity("fly_atk_hurt0" + match[1]);
+        if (!matchesName(ui.GetEntityName(), base)) continue;
+        const hit = entity(hurt + ui.GetEntityName().slice(base.length));
         if (!hit || hit.GetClassName() !== "trigger_hurt") continue;
         const knife = hit.GetParent();
         if (knife?.IsValid() && !spawnHooks.has(knife)) {
             const pickup = Entities.ConnectOutput({ target: knife, output: "OnPlayerPickup",
-                callback: ({ activator }) => rememberFlyPickup(knife, activator) });
+                callback: ({ activator }) => rememberSkinPickup(knife, activator) });
             if (pickup !== undefined) spawnHooks.set(knife, pickup);
         }
-        const id = Entities.ConnectOutput({ target: ui, output: "OnCase16", callback: ({ activator }) => {
+        const id = Entities.ConnectOutput({ target: ui, output, callback: ({ activator }) => {
             if (!hit.IsValid()) return;
-            // Hammer enables damage at +0.1 and disables it at +0.4.
-            const owner = onSide(activator, RT4_T) ? activator : flyHolder(hit);
-            if (owner) flySwings.set(hit, { owner, until: Instance.GetGameTime() + 0.5 });
-            else flySwings.delete(hit);
+            // The last steel attack disables its brush at +0.5 s.
+            const owner = onSide(activator, RT4_T) ? activator : skinHolder(hit);
+            if (owner) skinSwings.set(hit, { owner, until: Instance.GetGameTime() + 0.55 });
+            else skinSwings.delete(hit);
         }});
         if (id !== undefined) spawnHooks.set(ui, id);
     }
 }
-function flyHolder(hit) {
+function skinHolder(hit) {
     const holder = parentCaster(hit, RT4_T);
     if (holder) return holder;
     const knife = hit.GetParent();
     if (!knife?.IsValid()) return;
-    const pickup = flyPickups.get(knife);
+    const pickup = skinPickups.get(knife);
     if (onSide(pickup, RT4_T) && pickup.IsAlive()) return pickup;
     // A pickup may precede registration of the output above.
     for (const controller of Instance.GetAllPlayerControllers()) {
@@ -439,46 +447,85 @@ function flyHolder(hit) {
     }
 }
 
+// The Thunder pickup can lose its targetname. Its button stays on the
+// revolver, even when the player switches to another weapon.
+function thunderGun(player) {
+    let found;
+    for (const button of Entities.FindByName("Item_Thunder_Button*")) {
+        if (!button.IsValid() || !matchesName(button.GetEntityName(), "Item_Thunder_Button")) continue;
+        const gun = button.GetParent();
+        if (!gun?.IsValid() || gun.GetData?.().GetName() !== "weapon_revolver") continue;
+        const holder = gun.GetOwner();
+        if (player) {
+            if (holder !== player && player.FindWeaponBySlot(CSGearSlot.PISTOL) !== gun) continue;
+        } else if (!onSide(holder, RT4_CT)) continue;
+        if (found && found !== gun) return;
+        found = gun;
+    }
+    return found;
+}
 function recordCast(key, team, tag, activator) {
-    const owner = onSide(activator, team) ? activator : taggedCaster(tag, team);
+    const player = onSide(activator, team) ? activator : undefined;
+    const gun = key === "lightning" ? thunderGun(player) : undefined;
+    const owner = player ?? gun?.GetOwner() ?? taggedCaster(tag, team);
     if (!owner) { casts.delete(key); return; }
-    // Carl skill 2 and lightning are removed after 4 s and 6 s respectively.
-    casts.set(key, { owner, until: Instance.GetGameTime() + (key === "carl" ? 4 : 6) });
+    // The bomb has up to 3.5 s of travel before the 11 s countdown.
+    const lifetime = { carl: 4, lightning: 6, rail: 3, tp: 4, bomb: 16 };
+    casts.set(key, { owner, gun, until: Instance.GetGameTime() + lifetime[key] });
 }
 function bindVolume(hit, spec) {
     // Numbered Hammer copies may share a player tag. Never guess by tag for skins.
-    if (spec.tag === "fly_user") {
-        const swing = flySwings.get(hit);
+    if (!spec.cast) {
+        const swing = skinSwings.get(hit);
         if (swing && swing.until >= Instance.GetGameTime() && onSide(swing.owner, RT4_T)) return swing.owner;
-        return flyHolder(hit);
+        return skinHolder(hit);
     }
-    if (!spec.cast) return parentCaster(hit, spec.team);
     if (volumeOwners.has(hit)) return volumeOwners.get(hit);
     const cast = casts.get(spec.cast);
-    const owner = parentCaster(hit, spec.team) ??
-        (cast && cast.until >= Instance.GetGameTime() ? cast.owner : taggedCaster(spec.tag, spec.team));
-    if (owner) volumeOwners.set(hit, owner);
+    const current = cast && cast.until >= Instance.GetGameTime() ? cast : undefined;
+    const gun = spec.cast === "lightning" ? (current ? current.gun : thunderGun()) : undefined;
+    const owner = current?.owner ?? gun?.GetOwner() ?? parentCaster(hit, spec.team) ?? taggedCaster(spec.tag, spec.team);
+    if (owner) {
+        volumeOwners.set(hit, owner);
+        if (gun?.IsValid()) lightningWeapons.set(hit, gun);
+    }
     return owner;
 }
 function watchCasts() {
-    const template = entity("fly_template");
-    if (template && !spawnHooks.has(template)) {
-        const id = Entities.ConnectOutput({ target: template, output: "OnEntitySpawned", callback: watchFlyAttacks });
+    // Capture the emitter before the first damage tick, even if the gun is
+    // then dropped or the caster's map tag changes over the next six seconds.
+    const thunder = entity("Item_thunder_temp");
+    if (thunder && !spawnHooks.has(thunder)) {
+        const id = Entities.ConnectOutput({ target: thunder, output: "OnEntitySpawned", callback: () => {
+            for (const hit of Entities.FindByName("Item_thunder_hurt*")) {
+                if (hit.IsValid() && matchesName(hit.GetEntityName(), "Item_thunder_hurt"))
+                    bindVolume(hit, hitSources.get("item_thunder_hurt"));
+            }
+        }});
+        if (id !== undefined) spawnHooks.set(thunder, id);
+    }
+    for (const name of ["fly_template", "gt_template"]) {
+        const template = entity(name);
+        if (!template || spawnHooks.has(template)) continue;
+        const id = Entities.ConnectOutput({ target: template, output: "OnEntitySpawned", callback: watchSkinAttacks });
         if (id !== undefined) spawnHooks.set(template, id);
     }
-    watchFlyAttacks();
+    watchSkinAttacks();
     for (const [name, output, key, team, tag] of [
         ["Item_Thunder_relay", "OnTrigger", "lightning", RT4_CT, "thunder_user"],
         ["item_carl_skill_case", "OnCase02", "carl", RT4_CT, "player_carl"],
+        ["item_selfexplosion_relay", "OnTrigger", "bomb", RT4_T, "selfexplosion_user"],
+        ["item_tp_guanbi_relay", "OnTrigger", "tp", RT4_T, "tp_user"],
+        ["laser_guanbi_relay", "OnTrigger", "rail", RT4_T, "laser_user"],
     ]) {
         for (const relay of Entities.FindByName(name)) {
             if (!relay.IsValid() || spawnHooks.has(relay)) continue;
             const id = Entities.ConnectOutput({ target: relay, output,
                 callback: ({ activator }) => recordCast(key, team, tag, activator) });
-            spawnHooks.set(relay, id);
+            if (id !== undefined) spawnHooks.set(relay, id);
         }
     }
-    for (const base of ["Item_thunder_hurt", "item_carl_skill_2_trigger", "item_selfexplosion_hurt"]) {
+    for (const base of ["Item_thunder_hurt", "item_carl_skill_2_trigger", "item_selfexplosion_hurt", "item_tpArrow_hurt", "laser_hurt"]) {
         for (const hit of Entities.FindByName(base + "*")) {
             if (hit.IsValid() && !volumeOwners.has(hit) && matchesName(hit.GetEntityName(), base))
                 bindVolume(hit, hitSources.get(base.toLowerCase()));
@@ -492,22 +539,23 @@ Instance.OnModifyPlayerDamage(event => {
     const hit = inflictor?.IsValid() && inflictor.GetClassName() === "trigger_hurt" ? inflictor : attacker;
     if (!hit?.IsValid() || hit.GetClassName() !== "trigger_hurt") return;
     const spec = hitSources.get(hit.GetEntityName().toLowerCase().replace(/[&_]\d+$/, ""));
-    if (attacker === player && spec?.tag !== "fly_user") return;
     if (!spec || !onSide(player, spec.team === RT4_T ? RT4_CT : RT4_T)) return;
     const owner = bindVolume(hit, spec);
     if (!onSide(owner, spec.team)) return;
     // Leave trigger timing, filters and OnHurtPlayer outputs to Hammer. The
     // replacement has a pawn attacker and cannot enter this branch again.
-    // zm_filter rejects ordinary attacks from fly_user, gt_user and
-    // player_selfexplosion. Mask only that tag during this synchronous hit.
+    // zm_filter rejects four player tags. Only mask them for this synchronous hit.
     const tag = owner.GetEntityName();
-    const mask = spec.team === RT4_T && tag.toLowerCase() === spec.tag;
+    const mask = spec.team === RT4_T && blockedAttackers.has(tag.toLowerCase());
     const before = player.GetHealth();
     try {
         if (mask) owner.SetEntityName("rt4_skill_hit");
-        // Like ps_blade, credit the samurai directly for both damage and death.
-        const source = spec.tag === "fly_user" ? owner : hit;
-        const applied = player.TakeDamage({ attacker: owner, inflictor: source, damage, damageTypes, damageFlags });
+        // Attribute CT lightning like its revolver. Never pass the active
+        // knife to ZR for a zombie skill. Hammer still runs OnHurtPlayer.
+        const gun = lightningWeapons.get(hit);
+        const source = spec.cast === "lightning"
+            ? { inflictor: owner, weapon: gun?.IsValid() ? gun : undefined } : { inflictor: hit };
+        const applied = player.TakeDamage({ attacker: owner, ...source, damage, damageTypes, damageFlags });
         if (applied > 0 || !player.IsValid() || player.GetHealth() !== before) return { abort: true };
         // No damage accepted: leave the original trigger hit intact.
     } finally {
@@ -574,7 +622,7 @@ function activateBoss(brush, knife, owner) {
 }
 
 function matchesName(name, base) {
-    return typeof name === "string" && heroTemplateSuffix(name, base) !== undefined;
+    return typeof name === "string" && name.replace(/[&_]\d+$/, "").toLowerCase() === base.toLowerCase();
 }
 
 function watchBossBrush(brush, index) {
@@ -606,10 +654,10 @@ function onBossWeaponPickup(weapon) {
     }
 }
 Instance.OnWeaponPickup(({ weapon }) => {
-    if (weapon.IsValid() && /^fly_knife(?:[&_]\d+)?$/i.test(weapon.GetEntityName())) rememberFlyPickup(weapon, weapon.GetOwner());
+    if (weapon.IsValid() && /^(fly|gt)_knife(?:[&_]\d+)?$/i.test(weapon.GetEntityName())) rememberSkinPickup(weapon, weapon.GetOwner());
     onBossWeaponPickup(weapon);
 });
-Instance.OnWeaponDrop(({ weapon }) => { flyPickups.delete(weapon); });
+Instance.OnWeaponDrop(({ weapon }) => { skinPickups.delete(weapon); });
 Instance.OnPlayerKill(({ player }) => {
     for (const [brush, { owner }] of activeBosses) if (owner === player) bossDied(brush);
 });
@@ -632,8 +680,16 @@ function syncBosses() {
     }
 }
 
+let nextSkillScan = 0;
 function syncBalls() {
     for (const ball of observedBalls.keys()) if (!ball.IsValid()) observedBalls.delete(ball);
+    // Keep HP responsive. The template outputs register new instances immediately.
+    const now = Instance.GetGameTime();
+    if (now < nextSkillScan) {
+        drawBalls();
+        return;
+    }
+    nextSkillScan = now + 0.5;
     for (const [template, id] of spawnHooks) {
         if (template.IsValid()) continue;
         if (id !== undefined) Entities.DisconnectOutput(id);
@@ -643,7 +699,7 @@ function syncBalls() {
         const template = entity(name);
         if (!template || spawnHooks.has(template)) continue;
         const id = Entities.ConnectOutput({ target: template, output: "OnEntitySpawned", callback: scaleNewBalls });
-        spawnHooks.set(template, id);
+        if (id !== undefined) spawnHooks.set(template, id);
     }
     scaleNewBalls();
     drawBalls();
@@ -674,11 +730,13 @@ function resetBossRound() {
     activeBosses.clear();
     spentBossBrushes.clear();
     observedBalls.clear();
+    nextSkillScan = 0;
     drawBalls(true);
     casts.clear();
     volumeOwners = new WeakMap();
-    flySwings = new WeakMap();
-    flyPickups = new WeakMap();
+    lightningWeapons = new WeakMap();
+    skinSwings = new WeakMap();
+    skinPickups = new WeakMap();
     for (const id of spawnHooks.values()) if (id !== undefined) Entities.DisconnectOutput(id);
     spawnHooks.clear();
     bossAmmoResumeAt = 0;
