@@ -98,50 +98,10 @@
     "connections": [
       {
         "output": "OnHurtPlayer",
-        "target": "[PR#]witch_push",
-        "input": "Disable",
+        "target": "[PR#]witch_hit",
+        "input": "Break",
         "param": "",
         "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnHurtPlayer",
-        "target": "[PR#]witch_par",
-        "input": "Stop",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd1",
-        "input": "PlaySound",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd2",
-        "input": "PlaySound",
-        "param": "",
-        "delay": 0.009999999776482582,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd1",
-        "input": "StopSound",
-        "param": "",
-        "delay": 7,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd2",
-        "input": "StopSound",
-        "param": "",
-        "delay": 7,
         "limit": -1
       }
     ]
@@ -178,82 +138,10 @@
     "connections": [
       {
         "output": "OnHurtPlayer",
-        "target": "[PR#]llk_hurt1",
-        "input": "Disable",
+        "target": "[PR#]llk_hit",
+        "input": "Break",
         "param": "",
         "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnHurtPlayer",
-        "target": "[PR#]llk_par2",
-        "input": "Stop",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]llk_par4",
-        "input": "Start",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnHurtPlayer",
-        "target": "[PR#]llk_freeze",
-        "input": "Disable",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnHurtPlayer",
-        "target": "[PR#]llk_par1",
-        "input": "Stop",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]llk_par4",
-        "input": "Stop",
-        "param": "",
-        "delay": 3,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]llkdd3",
-        "input": "PlaySound",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]llkdd2",
-        "input": "PlaySound",
-        "param": "",
-        "delay": 0.009999999776482582,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]llkdd2",
-        "input": "StopSound",
-        "param": "",
-        "delay": 5,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]llkdd3",
-        "input": "StopSound",
-        "param": "",
-        "delay": 5,
         "limit": -1
       }
     ]

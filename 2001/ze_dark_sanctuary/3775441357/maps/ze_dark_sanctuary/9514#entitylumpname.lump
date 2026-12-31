@@ -359,6 +359,22 @@
         "param": "atk2",
         "delay": 0,
         "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]witch_hit_mk",
+        "input": "ForceSpawn",
+        "param": "",
+        "delay": 0,
+        "limit": -1
+      },
+      {
+        "output": "OnTrigger",
+        "target": "[PR#]witch_hit",
+        "input": "Kill",
+        "param": "",
+        "delay": 7,
+        "limit": -1
       }
     ]
   },

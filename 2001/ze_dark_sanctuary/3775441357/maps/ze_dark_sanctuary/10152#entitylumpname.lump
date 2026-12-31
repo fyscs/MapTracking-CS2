@@ -288,7 +288,7 @@
     "damagecap": "1000",
     "damage": "400",
     "master": "",
-    "filtername": "[PR#]witch_filter",
+    "filtername": "[PR#]witch_int",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "1",
@@ -309,59 +309,11 @@
     "_template_lump_ent_index": "6",
     "connections": [
       {
-        "output": "OnHurtPlayer",
-        "target": "[PR#]witch_push",
-        "input": "Disable",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnHurtPlayer",
-        "target": "[PR#]witch_par",
-        "input": "Stop",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
         "output": "OnStartTouch",
-        "target": "[PR#]wsdd1",
-        "input": "PlaySound",
+        "target": "[PR#]witch_hit",
+        "input": "Break",
         "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd2",
-        "input": "PlaySound",
-        "param": "",
-        "delay": 0.009999999776482582,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd1",
-        "input": "StopSound",
-        "param": "",
-        "delay": 7,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd2",
-        "input": "StopSound",
-        "param": "",
-        "delay": 7,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "removecontext",
-        "param": "witch:1",
-        "delay": 0.009999999776482582,
+        "delay": 0.10000000149011612,
         "limit": -1
       }
     ]
@@ -376,7 +328,7 @@
     "damagecap": "1000",
     "damage": "400",
     "master": "",
-    "filtername": "[PR#]llk_filter",
+    "filtername": "[PR#]llk_int",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "1",
@@ -610,7 +562,7 @@
     "damagecap": "1000",
     "damage": "400",
     "master": "",
-    "filtername": "[PR#]witch_filter",
+    "filtername": "[PR#]witch_int",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "1",
@@ -631,59 +583,11 @@
     "_template_lump_ent_index": "11",
     "connections": [
       {
-        "output": "OnHurtPlayer",
-        "target": "[PR#]witch_push",
-        "input": "Disable",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnHurtPlayer",
-        "target": "[PR#]witch_par",
-        "input": "Stop",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
         "output": "OnStartTouch",
-        "target": "[PR#]wsdd1",
-        "input": "PlaySound",
+        "target": "[PR#]witch_hit",
+        "input": "Break",
         "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd2",
-        "input": "PlaySound",
-        "param": "",
-        "delay": 0.009999999776482582,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd1",
-        "input": "StopSound",
-        "param": "",
-        "delay": 7,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd2",
-        "input": "StopSound",
-        "param": "",
-        "delay": 7,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "!activator",
-        "input": "removecontext",
-        "param": "witch:1",
-        "delay": 0.009999999776482582,
+        "delay": 0.10000000149011612,
         "limit": -1
       }
     ]
@@ -698,7 +602,7 @@
     "damagecap": "1000",
     "damage": "400",
     "master": "",
-    "filtername": "[PR#]llk_filter",
+    "filtername": "[PR#]llk_int",
     "spawnflags": "4097",
     "globalname": "",
     "StartDisabled": "1",

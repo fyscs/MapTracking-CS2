@@ -82,50 +82,10 @@
     "connections": [
       {
         "output": "OnHurtPlayer",
-        "target": "[PR#]witch_push",
-        "input": "Disable",
+        "target": "[PR#]witch_hit",
+        "input": "Break",
         "param": "",
         "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnHurtPlayer",
-        "target": "[PR#]witch_par",
-        "input": "Stop",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd1",
-        "input": "PlaySound",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd2",
-        "input": "PlaySound",
-        "param": "",
-        "delay": 0.009999999776482582,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd1",
-        "input": "StopSound",
-        "param": "",
-        "delay": 7,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]wsdd2",
-        "input": "StopSound",
-        "param": "",
-        "delay": 7,
         "limit": -1
       }
     ]
@@ -162,82 +122,10 @@
     "connections": [
       {
         "output": "OnHurtPlayer",
-        "target": "[PR#]llk_hurt1",
-        "input": "Disable",
+        "target": "[PR#]llk_hit",
+        "input": "Break",
         "param": "",
         "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnHurtPlayer",
-        "target": "[PR#]llk_par2",
-        "input": "Stop",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]llk_par4",
-        "input": "Start",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnHurtPlayer",
-        "target": "[PR#]llk_freeze",
-        "input": "Disable",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnHurtPlayer",
-        "target": "[PR#]llk_par1",
-        "input": "Stop",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]llk_par4",
-        "input": "Stop",
-        "param": "",
-        "delay": 3,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]llkdd3",
-        "input": "PlaySound",
-        "param": "",
-        "delay": 0,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]llkdd2",
-        "input": "PlaySound",
-        "param": "",
-        "delay": 0.009999999776482582,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]llkdd2",
-        "input": "StopSound",
-        "param": "",
-        "delay": 5,
-        "limit": -1
-      },
-      {
-        "output": "OnStartTouch",
-        "target": "[PR#]llkdd3",
-        "input": "StopSound",
-        "param": "",
-        "delay": 5,
         "limit": -1
       }
     ]
@@ -331,7 +219,7 @@
     "parentname": "",
     "targetname": "[PR#]solder_par1",
     "vscripts": "",
-    "effect_name": "agents/models/zimo/jjxf/tx/mp2/j_p1.vpcf",
+    "effect_name": "particles/ze_ds/agent/jjxf/mp2/j_p1.vpcf",
     "classname": "info_particle_system",
     "origin": "3.000000 1.500000 -4.500000",
     "angles": "-0.000000 0.000000 0.000000",
@@ -419,7 +307,7 @@
     "snapshot_file": "",
     "no_save": "0",
     "start_active": "1",
-    "effect_name": "agents/models/zimo/jjxf/tx/mp2/j_p3.vpcf",
+    "effect_name": "particles/ze_ds/agent/jjxf/mp2/j_p3.vpcf",
     "clientSideEntity": "0",
     "local.scales": "0.000000 0.000000 0.000000",
     "local.angles": "0.000000 0.000000 0.000000",
@@ -516,7 +404,7 @@
     "snapshot_file": "",
     "no_save": "0",
     "start_active": "1",
-    "effect_name": "agents/models/zimo/jjxf/tx/mp2/j_p4.vpcf",
+    "effect_name": "particles/ze_ds/agent/jjxf/mp2/j_p4.vpcf",
     "clientSideEntity": "0",
     "local.scales": "0.000000 0.000000 0.000000",
     "local.angles": "0.000000 0.000000 0.000000",
