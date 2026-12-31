@@ -21,8 +21,8 @@ const SNAP_YAW = 5;                // 朝向偏差超過這個角度就重新對
 const RUN_ON = 40, RUN_OFF = 20;   // 水平速度高於 / 低於多少切換成移動 / 待機
 const SWITCH_MIN = 0.2;            // 待機／移動最快多久切換一次
 const HIDE_INTERVAL = 0.25;        // 每隔多久重新套用一次隱形
-const SHOW_DIST = 1000;            // 這個距離內有 CT 就顯形（單位）
-const HIDE_DIST = 1050;            // 所有 CT 都超過這個距離才消失，避免在邊緣一直閃
+const SHOW_DIST = 1500;            // 這個距離內有 CT 就顯形（單位）
+const HIDE_DIST = 1550;            // 所有 CT 都超過這個距離才消失，避免在邊緣一直閃
 const ZOMBIE_TEAM = 2, HUMAN_TEAM = 3;
 const TICK = 1 / 64, IDLE_TICK = 0.1;
 

@@ -11,7 +11,7 @@ const groups = {
     cp3: [],//
 };
 
-// 每个玩家每回合只能成功使用一次 @cptp。
+// 每个玩家每回合只能成功使用一次 #cptp。
 const usedThisRound = new Set();
 
 function getController(inputData) {
@@ -60,7 +60,7 @@ Instance.OnRoundStart(() => {
 });
 
 Instance.OnPlayerChat((event) => {
-    if (event.text.trim().toLowerCase() !== "@cptp") return;
+    if (event.text.trim().toLowerCase() !== "#cptp") return;
 
     const controller = event.player;
     if (!controller || !controller.IsValid() || !controller.IsConnected()) return;
