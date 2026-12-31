@@ -375,7 +375,7 @@ const POOL = [
     {
         id: "g_z_yujie", name: "雨姐", tag: "YUJIE",
         desc: "持有者变成隐身状态（只有身前的雨姐贴图、音效和攻击照常生效）；贴图覆盖在僵尸玩家正前方（与玩家差不多高，整体略上移，自动面向最近的人类，常态透明底图，踢击时切换踢击图）；按 E 踢击前方 150 单位内的人类：一脚 5 点伤害并击退（push speed 350，斜向上击飞），冷却 1.3 秒；无法感染人类；dadongbei 出场音乐音量低于 BGM，可按 Shift 关闭/重新打开，出场与踢击音效全程跟随角色",
-        w: 20, zombie: true, yujie: 1,
+        w: 2, zombie: true, yujie: 1,
     },
 ];
 
@@ -2404,7 +2404,7 @@ function YujiePawnPos(pawn, zOff) {
     }
 }
 
-function YujieMoveEnt(ent, pos, yawDeg) {
+function YujieMoveEnt(ent, pos, yawDeg, rollDeg) {
     if (!ent || !pos) {
         return;
     }
@@ -2412,7 +2412,7 @@ function YujieMoveEnt(ent, pos, yawDeg) {
         if (typeof ent.IsValid === "function" && !ent.IsValid()) {
             return;
         }
-        const pose = { position: pos, angles: { pitch: 0, yaw: yawDeg || 0, roll: 0 } };
+        const pose = { position: pos, angles: { pitch: 0, yaw: yawDeg || 0, roll: rollDeg || 0 } };
         // 纯视觉 prop_dynamic 优先 Move 更新位姿（与 TNT / 笑魇贴图一致）
         if (typeof ent.Move === "function") {
             ent.Move(pose);
@@ -2765,10 +2765,30 @@ function AttackerHasYujie(pawn) {
     return !!(eff && eff.yujie > 0);
 }
 
-function YujieNearestHumanYaw(pawn, origin) {
-    let bestD = 1e18;
-    let yawDeg = 0;
-    let found = false;
+// Nextbot 贴图朝向：平面法线局部 +Y，yaw 水平正对玩家，roll 抬头/低头让平面正对玩家眼睛
+function YujieBillboardAngles(origin, targetEye, yawOffset) {
+    const dx = targetEye.x - origin.x;
+    const dy = targetEye.y - origin.y;
+    const dz = targetEye.z - origin.z;
+    const flat2 = dx * dx + dy * dy;
+    const dist = Math.sqrt(flat2 + dz * dz);
+    let yaw = 0;
+    if (flat2 > 0.0001) {
+        yaw = Math.atan2(dy, dx) * 180 / Math.PI + (yawOffset || 0);
+    }
+    let roll = 0;
+    if (dist > 0.01) {
+        const up = Math.max(-1, Math.min(1, dz / dist));
+        roll = Math.asin(up) * 180 / Math.PI;
+    }
+    return { yaw: yaw, roll: roll };
+}
+
+// 雨姐 nextbot 朝向：每 tick 面向最近存活人类的眼睛（yaw + roll 正对眼睛，含高低差）。
+// 不做额外 TraceLine，避免 64 人压力测试时每个雨姐每 tick 扫全场的射线开销。
+function YujieNextbotFacing(pawn, origin) {
+    let nearestEye = null;
+    let nearestD = 1e18;
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid() || !c.IsConnected()) {
             continue;
@@ -2781,35 +2801,41 @@ function YujieNearestHumanYaw(pawn, origin) {
             continue;
         }
         let po = null;
+        let eye = null;
         try {
             po = p.GetAbsOrigin();
-        } catch (err) {
+            eye = typeof p.GetEyePosition === "function" ? p.GetEyePosition() : null;
+        } catch (errPos) {
             po = null;
+            eye = null;
         }
-        if (!po) {
+        if (!po && !eye) {
             continue;
         }
-        const dx = po.x - origin.x;
-        const dy = po.y - origin.y;
-        const dz = po.z - origin.z;
-        const d = dx * dx + dy * dy + dz * dz;
-        if (d < bestD) {
-            bestD = d;
-            yawDeg = Math.atan2(dy, dx) * 180 / Math.PI + YUJIE_SPRITE_YAW_OFFSET;
-            found = true;
+        if (!eye) {
+            eye = { x: po.x, y: po.y, z: po.z + 64 };
+        }
+        const dx = eye.x - origin.x;
+        const dy = eye.y - origin.y;
+        const dz = eye.z - origin.z;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < nearestD) {
+            nearestD = d2;
+            nearestEye = { x: eye.x, y: eye.y, z: eye.z };
         }
     }
-    if (!found) {
-        try {
-            const ang = typeof pawn.GetEyeAngles === "function" ? pawn.GetEyeAngles() : null;
-            if (ang) {
-                yawDeg = (ang.yaw || 0) + YUJIE_SPRITE_YAW_OFFSET;
-            }
-        } catch (err) {
-            yawDeg = 0;
-        }
+    if (nearestEye) {
+        return YujieBillboardAngles(origin, nearestEye, YUJIE_SPRITE_YAW_OFFSET);
     }
-    return yawDeg;
+    try {
+        const ang = typeof pawn.GetEyeAngles === "function" ? pawn.GetEyeAngles() : null;
+        if (ang) {
+            return { yaw: (ang.yaw || 0) + YUJIE_SPRITE_YAW_OFFSET, roll: 0 };
+        }
+    } catch (errAng) {
+        // 忽略
+    }
+    return { yaw: 0, roll: 0 };
 }
 
 function YujieFindKickVictims(pawn) {
@@ -2832,6 +2858,14 @@ function YujieFindKickVictims(pawn) {
     }
     const fx = Math.cos(yaw);
     const fy = Math.sin(yaw);
+    let attackerTeam = TEAM_ZOMBIE;
+    try {
+        if (typeof pawn.GetTeamNumber === "function") {
+            attackerTeam = pawn.GetTeamNumber();
+        }
+    } catch (errAtkTeam) {
+        attackerTeam = TEAM_ZOMBIE;
+    }
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid() || !c.IsConnected()) {
             continue;
@@ -2840,7 +2874,17 @@ function YujieFindKickVictims(pawn) {
         if (!p || !p.IsValid() || !p.IsAlive() || p === pawn) {
             continue;
         }
+        // 只允许踢人类：pawn / controller 都必须是人类阵营，且绝不能和雨姐持有者同阵营（僵尸）或属于僵尸阵营
         if (typeof p.GetTeamNumber !== "function" || p.GetTeamNumber() !== TEAM_HUMAN) {
+            continue;
+        }
+        if (p.GetTeamNumber() === attackerTeam) {
+            continue;
+        }
+        if (typeof c.GetTeamNumber === "function" && c.GetTeamNumber() === TEAM_ZOMBIE) {
+            continue;
+        }
+        if (typeof IsZombieSlot === "function" && IsZombieSlot(c.GetPlayerSlot())) {
             continue;
         }
         let po = null;
@@ -2898,6 +2942,10 @@ function TryYujieKick(slot, pawn, now) {
     if (!pawn || typeof pawn.IsAlive !== "function" || !pawn.IsAlive()) {
         return false;
     }
+    // E 主动技互斥：其它按 E 主动技（狂暴/暗影/荆棘，含对端脚本镜像）激活期间，E 不再触发雨姐踢击
+    if (typeof IsOtherEActive === "function" && IsOtherEActive(slot, now, "")) {
+        return false;
+    }
     if (now < (yujieKickReadyAt.get(slot) || 0)) {
         return false;
     }
@@ -2925,6 +2973,13 @@ function TryYujieKick(slot, pawn, now) {
     YujiePlayKickSound(st, slot, pawn, now);
     const victims = YujieFindKickVictims(pawn);
     for (const v of victims) {
+        // 伤害/击飞前再兜底校验一次：僵尸绝不生效
+        if (typeof v.pawn.GetTeamNumber === "function" && v.pawn.GetTeamNumber() !== TEAM_HUMAN) {
+            continue;
+        }
+        if (typeof IsZombieSlot === "function" && IsZombieSlot(v.slot)) {
+            continue;
+        }
         const nx = v.dx / v.dist;
         const ny = v.dy / v.dist;
         try {
@@ -2983,7 +3038,16 @@ function YujieEnsureSprites(st, slot, pawn, now) {
     }
 }
 
+let yujieScanNextAt = 0;
 function TickYujieAll(now) {
+    // 当前没人持有雨姐（元素模式/普通模式）时 64Hz 全量扫描没有意义：降到 2Hz 找新持有者，
+    // 一旦发现 yujieSprites 非空立刻恢复逐帧维护跟随/音效。
+    if (yujieSprites.size === 0) {
+        if (now < yujieScanNextAt) {
+            return;
+        }
+        yujieScanNextAt = now + 0.25;
+    }
     let activeSlots = null;
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid() || !c.IsConnected()) {
@@ -3077,15 +3141,17 @@ function TickYujieAll(now) {
             continue;
         }
         const center = { x: o.x, y: o.y, z: o.z + YUJIE_SPRITE_Z_OFFSET };
-        const yawDeg = YujieNearestHumanYaw(pawn, o);
+        const face = YujieNextbotFacing(pawn, center);
+        const yawDeg = face.yaw;
+        const rollDeg = face.roll;
         const kickOn = now < st.kickUntil;
         // 两张贴图都放在玩家所在位置，非当前显示的那张直接 TurnOff（不再丢到地图外导致网络 cell 越界刷日志）
         if (st.normalEnt) {
-            YujieMoveEnt(st.normalEnt, center, yawDeg);
+            YujieMoveEnt(st.normalEnt, center, yawDeg, rollDeg);
             YujieSetSpriteVisible(st, st.normalEnt, "normalVisible", !kickOn);
         }
         if (st.kickEnt) {
-            YujieMoveEnt(st.kickEnt, center, yawDeg);
+            YujieMoveEnt(st.kickEnt, center, yawDeg, rollDeg);
             YujieSetSpriteVisible(st, st.kickEnt, "kickVisible", kickOn);
         }
         // 出场音乐跟随角色，直到播完 / 死亡 / 失去词条
@@ -3743,6 +3809,26 @@ function BroadcastBlockGrant(input, suffix) {
 
 Instance.OnScriptInput("rb_block_creator", (input) => BroadcastBlockGrant(input, "获得了创造者！"));
 Instance.OnScriptInput("rb_block_tnt", (input) => BroadcastBlockGrant(input, "获得了TNT！"));
+
+// 元素对抗：三元素爆炸全服播报（rogue_element.js 通过 activator 传入触发者）
+Instance.OnScriptInput("rb_elem_explosion", (input) => {
+    let who = "某位玩家";
+    try {
+        const c = ControllerOf(input && input.activator);
+        if (c && typeof c.GetPlayerName === "function") {
+            const n = c.GetPlayerName();
+            if (n) {
+                who = n;
+            }
+        }
+    } catch (err) {
+        // 忽略
+    }
+    const text = who + " 触发了元素爆炸，目标承受 80% 血量上限湮灭伤害！";
+    broadcastQueue.push(text);
+    Console.Log("[rogue_gold] 公共播报入队：" + text);
+    PumpBroadcast();
+});
 
 // ------------------------------------------------------------------ 有权限者进房欢迎广播
 // 接线：地图里两个 filter_activator_attribute_int（tiaoguan_filter / tiaoguan_filter2，调关房用的那两个）
@@ -6023,6 +6109,13 @@ function KatanaFastTick(now) {
 // 僵尸主动技能按 E 立即触发：每个服务帧采样输入，不再等 20Hz 的 TickGold 重逻辑节拍。
 // WasInputJustPressed 只在按下那一引擎帧为真，20Hz 采样会整键漏掉轻点 E；这里叠加 IsInputPressed 上升沿兜底。
 function PollZombieSkillInput(now) {
+    // 没有任何金色词条时（元素模式 / 开局未抽词条）整帧直接跳过，不再每帧扫全部玩家
+    if (buffs.size === 0) {
+        if (goldSkillEKeyHeldPrev.size > 0) {
+            goldSkillEKeyHeldPrev.clear();
+        }
+        return;
+    }
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid() || !c.IsConnected()) {
             continue;
@@ -6064,7 +6157,8 @@ function PollZombieSkillInput(now) {
         if (IsUseInteract(pawn)) {
             continue;
         }
-        // 同一帧只触发优先级最高的一个，与 TickGold 里的展示顺序一致：狂暴 > 小鸡 > 暗影 > 荆棘
+        // 同一帧只触发优先级最高的一个，与 TickGold 里的展示顺序一致：狂暴 > 小鸡 > 暗影 > 荆棘 > 雨姐
+        // 注意：荆棘成功开启后必须 continue，否则同帧还会继续落到雨姐踢击，导致一次 E 同时触发两个主动技
         if (eff.frenzy > 0 && TryStartFrenzy(slot, pawn, now)) {
             continue;
         }
@@ -6074,8 +6168,8 @@ function PollZombieSkillInput(now) {
         if (eff.shadow > 0 && TryStartShadow(slot, pawn, now)) {
             continue;
         }
-        if (eff.thorns > 0) {
-            TryStartThorns(slot, pawn, now);
+        if (eff.thorns > 0 && TryStartThorns(slot, pawn, now)) {
+            continue;
         }
         if (eff.yujie > 0) {
             TryYujieKick(slot, pawn, now);
@@ -8701,13 +8795,16 @@ Instance.OnRoundEnd(() => {
                 yujieSlots.push(slot);
             }
         }
-        ClearAllYujie("回合结束");
+        // 先删词条并清 eff 缓存，再清贴图/音效：否则 ClearYujieOfSlot 里 SetPawnAlpha 仍会按旧 eff.yujie 刷回 alpha 0
         for (const slot of yujieSlots) {
             const rec = buffs.get(slot);
             if (rec) {
                 rec.delete("g_z_yujie");
             }
             ClearEffCache(slot);
+        }
+        ClearAllYujie("回合结束");
+        for (const slot of yujieSlots) {
             SyncGoldMirrorSignals(slot, "回合结束");
         }
         // 兜底：清掉所有残留的雨姐隐身镜像标记，能取到 pawn 就补发一次关闭信号
@@ -8732,7 +8829,6 @@ function ClearSlotBuffs(slot, why) {
     ClearShadowOfSlot(slot, why);
     ClearFrenzyOfSlot(slot, why);
     ClearThornsOfSlot(slot, why);
-    ClearYujieOfSlot(slot, why);
     immuneMirror.delete(slot);
     buffFrenzyMirror.delete(slot);
     buffFrenzyGuardUntil.delete(slot);
@@ -8743,6 +8839,8 @@ function ClearSlotBuffs(slot, why) {
     const had = buffs.has(slot) || pending.has(slot) || rolling.has(slot);
     buffs.delete(slot);
     ClearEffCache(slot);
+    // 词条已从 buffs/effCache 删除后再清雨姐：这样 SetPawnAlpha 能恢复本体可见，而不是被旧 eff.yujie 再刷回隐身
+    ClearYujieOfSlot(slot, why);
     SyncGoldMirrorSignals(slot, why);   // 金色地速 / 空中跳已失去：通知 buffscript 解除镜像
     lastTriggerSource.delete(slot);
     usedTriggerKeys.delete(slot);

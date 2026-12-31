@@ -241,6 +241,25 @@
 .RgmToast.RgmBlock {
     color: #8de88a;
 }
+.RgmBox.RgmElement .RgmDesc {
+    color: #ffd9a8c8;
+}
+.RgmBox.RgmElement .RgmMode {
+    color: #ffb86b;
+}
+.RgmBox.RgmElement .RgmCd {
+    color: #ffb86b;
+}
+.RgmBox.RgmElement .RgmLine {
+    background-color: #ff9a4d;
+    opacity: 0.5;
+}
+.RgmBox.RgmElement .RgmDot {
+    color: #ffb86b;
+}
+.RgmToast.RgmElement {
+    color: #ffb86b;
+}
 .RgmBox.Rolling .RgmTitle {
     animation-name: rgm_title_breath;
     animation-duration: .8s;
@@ -1063,7 +1082,7 @@
 .PhudStack {
     horizontal-align: center;
     vertical-align: top;
-    y: 752px;
+    y: 730px;
     width: 420px;
     flow-children: down;
     padding: 0px 16px 9px 16px;
@@ -1072,17 +1091,15 @@
     transition-property: opacity, transform;
     transition-duration: .34s;
     transition-timing-function: ease-out;
-    hittest: false;
 }
 .PhudStack.Show {
     opacity: 0.75;
     transform: translate3d( 0px, 0px, 0px );
 }
 .PhudMeta {
-    width: fit-children;
-    horizontal-align: center;
+    width: 100%;
     text-align: center;
-    padding-left: 3px;
+    padding-right: 3px;
     font-family: Stratum2, Noto Sans SC;
     font-size: 10px;
     font-weight: bold;
@@ -1232,7 +1249,6 @@
     transition-property: opacity, transform;
     transition-duration: .32s;
     transition-timing-function: ease-out;
-    hittest: false;
 }
 .PhudMusic.Show {
     opacity: 0.97;

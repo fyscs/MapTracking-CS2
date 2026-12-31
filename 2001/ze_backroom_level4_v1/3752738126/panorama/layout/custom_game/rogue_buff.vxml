@@ -29,10 +29,11 @@
                     <Label class="RbPickTopDot" text="◆" />
                     <Panel class="RbPickTopLine" hittest="false" />
                 </Panel>
-                <Label class="RbPickTitle" text="选择一项词条" />
-                <Label class="RbPickSub" text="点击卡牌自选 · 每台机子可刷新：普通 1 次 / 疯狂模式 2 次" />
+                <Label id="rb_pick_title" class="RbPickTitle" text="{s:Title}" />
+                <Label id="rb_pick_sub" class="RbPickSub" text="{s:Sub}" />
                 <Panel class="RbPickCards" hittest="false">
                     <Button id="rb_pick_1" class="RbPickCard P1">
+                        <Image class="RbPickElemIcon" src="s2r://panorama/images/custom_game/elements/elem_fire_png.vtex" hittest="false" />
                         <Panel class="RbPickBand" hittest="false" />
                         <Panel class="RbPickCrystal" hittest="false">
                             <Panel class="RbPickFx RbPickFxA" hittest="false" />
@@ -83,6 +84,7 @@
                         </Panel>
                     </Button>
                     <Button id="rb_pick_2" class="RbPickCard P2">
+                        <Image class="RbPickElemIcon" src="s2r://panorama/images/custom_game/elements/elem_ice_png.vtex" hittest="false" />
                         <Panel class="RbPickBand" hittest="false" />
                         <Panel class="RbPickCrystal" hittest="false">
                             <Panel class="RbPickFx RbPickFxA" hittest="false" />
@@ -133,6 +135,7 @@
                         </Panel>
                     </Button>
                     <Button id="rb_pick_3" class="RbPickCard P3">
+                        <Image class="RbPickElemIcon" src="s2r://panorama/images/custom_game/elements/elem_thunder_png.vtex" hittest="false" />
                         <Panel class="RbPickBand" hittest="false" />
                         <Panel class="RbPickCrystal" hittest="false">
                             <Panel class="RbPickFx RbPickFxA" hittest="false" />
@@ -229,11 +232,14 @@
         </Panel>
         <Panel id="rb_badge" class="RbBadge" hittest="false">
             <Panel class="RbBadgeFace RbBadgeTeam" hittest="false">
-                <Label class="RbBadgeText" text="可抽取" />
+                <Label class="RbBadgeText" text="{s:BadgeText}" />
             </Panel>
             <Panel class="RbBadgeFace RbBadgeMeg" hittest="false">
                 <Image class="RbBadgeMegImg" src="s2r://panorama/images/custom_game/neg_perks/meg_logo_light_png.vtex" hittest="false" />
             </Panel>
+            <Image class="RbBadgeElemIcon RbBadgeElemFire" src="s2r://panorama/images/custom_game/elements/elem_fire_png.vtex" hittest="false" />
+            <Image class="RbBadgeElemIcon RbBadgeElemIce" src="s2r://panorama/images/custom_game/elements/elem_ice_png.vtex" hittest="false" />
+            <Image class="RbBadgeElemIcon RbBadgeElemThunder" src="s2r://panorama/images/custom_game/elements/elem_thunder_png.vtex" hittest="false" />
             <Panel class="RbBadgeRing" hittest="false" />
         </Panel>
         <Image id="np_crimson" class="NpOverlay NpCrimson" src="s2r://panorama/images/custom_game/neg_perks/np_crimson_png.vtex" hittest="false" />

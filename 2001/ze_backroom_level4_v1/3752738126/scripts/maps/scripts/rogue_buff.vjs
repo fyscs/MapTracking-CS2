@@ -70,6 +70,8 @@ const TRIGGER_REARM_DIST = 64;            // 同一个触摸按钮触发后，�
 //   "all"   词条模式：普通池 / 金色池全部词条
 //   "speed" 急速模式：人类与僵尸都只出带地速加成的词条（b.speed > 1）
 //   "crazy" 疯狂模式：全开，但普通词条（人类/僵尸三选一 + 感染补偿）只出紫色（epic）词条
+//   "element" 元素对抗：已雪藏（2026-12-30），ELEMENT_MODE_ENABLED=false 时 rb_draw_element 会被降级为 off
+const ELEMENT_MODE_ENABLED = false;
 let drawMode = "off";
 // 当前模式的武器限制（由 rogue_mode.js 的 rb_wlimit_* 信号通知；后发优势补偿随机词条时用来避开受限武器的词条）：
 //   "none"    无武器限制
@@ -511,7 +513,7 @@ const GOLD = [
     { id: "g_z_chick", name: "自爆小鸡", desc: "按 E 一次放出 2 只自爆小鸡追向最近的人类（35% 概率额外多 1 只），接触或被击毙都会自爆（被击毙自爆伤害 -70%、范围缩小；伤害随距离衰减）；同时最多 3 只，可爬斜坡并跃上约 3 米高台", rarity: "gold", gold: true, zombie: true, w: 20, summonChicken: 1 },
     { id: "g_z_shadow", name: "暗影芭比", desc: "按 E 进入高透明隐身 10 秒（仍可被看见），冷却 30 秒；地速固定为 290，无视其它地速加成；自带 40% 词条免伤和 20% 基础免伤", rarity: "gold", gold: true, zombie: true, w: 30, shadow: 1, zPerkDr: 0.60, zBaseDr: 0.80 },
     { id: "g_z_thorns", name: "荆棘护甲", desc: "按 E 开启 5 秒：期间全身变黄并免疫 90% 词条伤害、50% 基础枪械伤害，命中你的子弹有 20% 概率反弹 1 点生命给开枪者（25% 概率翻倍为 2 点），冷却 30 秒", rarity: "gold", gold: true, zombie: true, w: 20, thorns: 1 },
-{ id: "g_z_yujie", name: "雨姐", desc: "持有者变成隐身状态（只有身前的雨姐贴图、音效和攻击照常生效）；贴图覆盖在僵尸玩家正前方（与玩家差不多高，整体略上移，自动面向最近的人类，常态透明底图，踢击时切换踢击图）；按 E 踢击前方 150 单位内的人类：一脚 5 点伤害并击退（push speed 350，斜向上击飞），冷却 1.3 秒；无法感染人类；dadongbei 出场音乐音量低于 BGM，可按 Shift 关闭/重新打开，出场与踢击音效全程跟随角色", rarity: "gold", gold: true, zombie: true, w: 20, yujie: 1 },
+{ id: "g_z_yujie", name: "雨姐", desc: "持有者变成隐身状态（只有身前的雨姐贴图、音效和攻击照常生效）；贴图覆盖在僵尸玩家正前方（与玩家差不多高，整体略上移，自动面向最近的人类，常态透明底图，踢击时切换踢击图）；按 E 踢击前方 150 单位内的人类：一脚 5 点伤害并击退（push speed 350，斜向上击飞），冷却 1.3 秒；无法感染人类；dadongbei 出场音乐音量低于 BGM，可按 Shift 关闭/重新打开，出场与踢击音效全程跟随角色", rarity: "gold", gold: true, zombie: true, w: 2, yujie: 1 },
 ];
 
 // 两池合并，供"合并效果"和"画列表"遍历。
@@ -537,6 +539,7 @@ const choosing = new Map();
 const deferredPick = new Map();
 const badgeTeamSync = new Map();    // slot -> 底部圆形图标当前阵营（true=T / false=CT）
 const badgePendingSync = new Map(); // slot -> 底部圆形图标当前是否显示「可抽取」
+const badgeSyncAt = new Map();      // slot -> 上次整套下发圆形图标状态的时间（每秒自愈重发，防重置/丢类后不生效）
 // slot -> Map(zone -> { normal: n, gold: n }) 本回合各区域已抽次数
 const zoneDraws = new Map();
 // slot -> Set(zone) 本回合已触发过抽取的按钮 key（同一按钮每回合无论结果如何只算触发 1 次）
@@ -582,6 +585,7 @@ const ZOMBIE_BASE_HP_MOTHER = 150000;
 const ZOMBIE_BASE_HP_NORMAL = 80000;
 const ZOMBIE_BASE_HP_CRAZY_MOTHER = 300000;
 const ZOMBIE_BASE_HP_CRAZY_NORMAL = 100000;
+const ZOMBIE_BOT_T_EXTRA_HP = 100000;   // 测试用：T 阵营 bot 在基础血量上额外 +10 万（仅 bot，人类玩家不受影响）
 const ZOMBIE_ROLE_ASSIGN_DELAY = 1.0;   // 回合开始后等待 1 秒再判定首个僵尸为母体（避开换边瞬间的旧 pawn）
 let zombieRoleRound = 0;                // 已判定过母体的回合号
 let zombieRoundMotherSlot = -1;         // 本回合母体玩家 slot
@@ -647,7 +651,8 @@ const blockGhostPool = [];          // 本脚本生成过的全部参考方块�
 const blockGhostBad = new Map();    // slot -> 连续判定 IsValid==false 的次数（连续多次才认定实体真没了）
 let blockGhostStaleAt = 0;           // 上次清理遗留 ghost 的时间
 const blockZombieMeleeAt = new Map(); // slot -> 上次近战方块判定的时间（去抖）
-const placedBlocks = [];            // [{ ent, hp, matIdx, pos, owner, placedAt }] 场上方块（matIdx = BLOCK_MODELS 索引，pos = 吸附后的中心点，placedAt = 放置时间）
+const placedBlocks = [];            // [{ ent, hp, matIdx, pos, owner, placedAt, name }] 场上方块（matIdx = BLOCK_MODELS 索引，pos = 吸附后的中心点，placedAt = 放置时间）
+let blockSeq = 0;                   // 方块唯一命名序号（删除后不回退，避免重名导致按名字兜底匹配错块）
 // 方块模式 · 僵尸金色「TNT」状态
 const tntOwner = new Map();         // slot -> true：本回合被随机授予金色「TNT」的僵尸
 const tntGhost = new Map();         // slot -> TNT 放置参考模型实体（半透明）
@@ -1438,10 +1443,32 @@ function ZombieBaseHpOf(slot) {
             + "（回合 " + lateAdvRoundNo + "，模式档位 " + drawMode + "）");
     }
     const crazy = drawMode === "crazy";
-    if (role === "mother") {
-        return crazy ? ZOMBIE_BASE_HP_CRAZY_MOTHER : ZOMBIE_BASE_HP_MOTHER;
+    const base = role === "mother"
+        ? (crazy ? ZOMBIE_BASE_HP_CRAZY_MOTHER : ZOMBIE_BASE_HP_MOTHER)
+        : (crazy ? ZOMBIE_BASE_HP_CRAZY_NORMAL : ZOMBIE_BASE_HP_NORMAL);
+    return IsBotSlot(slot) ? (base + ZOMBIE_BOT_T_EXTRA_HP) : base;
+}
+
+// 判断某个 slot 是否为 bot（vconsole 编译测试时给 T bot 加血用）
+function IsBotSlot(slot) {
+    try {
+        const c = Instance.GetPlayerController(slot);
+        if (!c || (typeof c.IsValid === "function" && !c.IsValid())) {
+            return false;
+        }
+        if (typeof c.IsBot === "function" && c.IsBot()) {
+            return true;
+        }
+        if (typeof c.GetOriginalPlayerController === "function") {
+            const oc = c.GetOriginalPlayerController();
+            if (oc && typeof oc.IsBot === "function" && oc.IsBot()) {
+                return true;
+            }
+        }
+    } catch (err) {
+        // 忽略
     }
-    return crazy ? ZOMBIE_BASE_HP_CRAZY_NORMAL : ZOMBIE_BASE_HP_NORMAL;
+    return false;
 }
 
 function SyncMaxHp(slot, healFull) {
@@ -1466,8 +1493,8 @@ function SyncMaxHp(slot, healFull) {
         return;                     // 死亡中不处理，复活后 tick 重新套
     }
     const curMax = pawn.GetMaxHealth();
-    if (!(curMax >= 1000)) {
-        return;                     // 复活瞬间可能先回到 100，等 EXG 把僵尸血量设置好再套
+    if (!(curMax >= 1000) && !(zombie && IsBotSlot(slot))) {
+        return;                     // 复活瞬间可能先回到 100，等 EXG 把僵尸血量设置好再套（T bot 不受此限制，直接套 bot 血量）
     }
     const now = Instance.GetGameTime();
     let st = maxHpState.get(slot);
@@ -3333,13 +3360,55 @@ function NormalizeSpeedBuffsForMode(why) {
 }
 
 function SetDrawMode(mode, why) {
+    if (!ELEMENT_MODE_ENABLED && mode === "element") {
+        Console.Log("[rogue_buff] 元素对抗模式已雪藏，忽略进入 element 档位并降级为 off（" + why + "）");
+        SetDrawMode("off", "元素对抗已雪藏");
+        return;
+    }
     if (drawMode === mode) {
         return;
     }
+    const prevDrawMode = drawMode;
     drawMode = mode;
     Console.Log("[rogue_buff] 抽签档位 → " + mode + "（" + why + "）");
     if (mode === "speed") {
         NormalizeSpeedBuffsForMode("急速模式地速档位整理");
+    }
+    if (mode === "element") {
+        // 元素对抗：清空上一种模式的普通/负面/方块/金色镜像状态，HUD 交给 rogue_element.js 接管
+        try {
+            const nowEl = Instance.GetGameTime();
+            NpCleanupRound(nowEl);
+            npActive = false;
+            npEffectsActive = false;
+            npEffectsAt = 0;
+            npPhase = "off";
+            npPicks = [];
+            npPickKeys = new Set();
+        } catch (errNpEl) {
+            Console.Log("[rogue_buff] 元素模式清理负面词条出错：" + errNpEl);
+        }
+        try { RestoreAllTankHp("元素模式接管"); } catch (err) {}
+        try { ClearAllShadow("元素模式接管"); } catch (err) {}
+        try { ClearAllFrenzy("元素模式接管"); } catch (err) {}
+        try { ClearAllThorns("元素模式接管"); } catch (err) {}
+        try { ClearAllYujie("元素模式接管"); } catch (err) {}
+        try { ClearAllImmunity("元素模式接管"); } catch (err) {}
+        try { ClearAllAuraLights(); } catch (err) {}
+        try { ClearAllJetpack("元素模式接管"); } catch (err) {}
+        try { ClearAllChickens("元素模式接管"); } catch (err) {}
+        try { ClearAllBlastFx("元素模式接管"); } catch (err) {}
+        try { BlockClearAll("元素模式接管"); } catch (err) {}
+        try { TntKillStaleEntities(); } catch (err) {}
+        try { BlockSweepGhostsNow(); } catch (err) {}
+        for (const c of Instance.GetAllPlayerControllers()) {
+            if (!c || !c.IsValid() || !c.IsConnected()) {
+                continue;
+            }
+            const slot = c.GetPlayerSlot();
+            try { ClearBuffsOfSlot(slot, "元素模式接管"); } catch (err) {}
+            try { ForceHideAll(slot); } catch (err) {}
+        }
     }
 }
 
@@ -3538,6 +3607,15 @@ function PaintPick(slot, options) {
     if (!layout) {
         return;
     }
+    // 元素对抗模式下标题/副标题由 rogue_element.js 写入，这里只做普通模式的默认值自愈
+    if (drawMode !== "element") {
+        try {
+            layout.SetDialogVariableStringForPlayer(slot, PICK_ID, "Title", "选择一项词条");
+            layout.SetDialogVariableStringForPlayer(slot, PICK_ID, "Sub", "点击卡牌自选 · 每台机子可刷新：普通 1 次 / 疯狂模式 2 次");
+        } catch (errTitle) {
+            // 忽略
+        }
+    }
     // 每次重写候选都先把上一次的退场态清掉（刷新 / 自愈重建时卡片要能正常显示）
     layout.SetHasClassForPlayer(slot, PICK_ID, "Picking", false);
     for (let i = 0; i < PICK_BUTTON_IDS.length; i++) {
@@ -3557,18 +3635,34 @@ function PaintPick(slot, options) {
 }
 
 // ------------------------------------------------------------------ 暂不抽取（待抽取）
-// 待抽取提示跟随玩家阵营 HUD 配色：CT 浅蓝（TeamCT）/ T 金黄（TeamT）
-function SyncBadgeTeam(slot, z) {
+// 底部中轴圆形图标：整套状态一次下发（Enable + 阵营 + Pending）。
+// 只有真正写成功才更新缓存；写失败（HUD 尚未就绪/实体重建）不落缓存，下一 tick 会重试。
+// Enable 每次整套下发都会重发，防止回合切换/引擎重置丢类后圆形图标整局折叠不显示。
+function SyncBadgeState(slot, z, pending) {
+    if (drawMode === "element") {
+        return true;                    // 元素对抗：底部圆形图标由 rogue_element.js 接管（元素圆球覆盖）
+    }
     const layout = GetLayout();
     if (!layout) {
-        return;
+        return false;
     }
     try {
+        layout.SetHasClassForPlayer(slot, "rb_badge", "Enable", true);
         layout.SetHasClassForPlayer(slot, "rb_badge", "TeamCT", !z);
         layout.SetHasClassForPlayer(slot, "rb_badge", "TeamT", !!z);
+        layout.SetHasClassForPlayer(slot, "rb_badge", "Pending", !!pending);
+        layout.SetDialogVariableStringForPlayer(slot, "rb_badge", "BadgeText", pending ? "可抽取" : "");
+        badgeTeamSync.set(slot, !!z);
+        badgePendingSync.set(slot, !!pending);
+        return true;
     } catch (err) {
-        // 忽略
+        return false;
     }
+}
+
+function SyncBadgeTeam(slot, z) {
+    const pending = badgePendingSync.has(slot) ? !!badgePendingSync.get(slot) : deferredPick.has(slot);
+    SyncBadgeState(slot, !!z, pending);
 }
 
 function SyncWaitTeamColor(slot) {
@@ -3583,17 +3677,17 @@ function SyncWaitTeamColor(slot) {
 
 // 底部中轴圆形图标：有暂存的三选一就挂 .Pending（显示阵营色整圆 +「可抽取」）
 function SyncWaitBadge(slot, on) {
-    const layout = GetLayout();
-    if (!layout) {
-        return;
+    let z = false;
+    if (badgeTeamSync.has(slot)) {
+        z = !!badgeTeamSync.get(slot);
+    } else {
+        try {
+            z = IsZombieSlot(slot);
+        } catch (err) {
+            z = false;
+        }
     }
-    try {
-        layout.SetHasClassForPlayer(slot, "rb_badge", "Pending", !!on);
-    } catch (err) {
-        // 忽略
-    }
-    badgePendingSync.set(slot, !!on);
-    SyncWaitTeamColor(slot);
+    SyncBadgeState(slot, z, !!on);
 }
 
 // 三选一面板点「暂不抽取」：收起面板并把这组选项存成待抽取（不消耗抽取次数、不重掷）
@@ -4158,6 +4252,9 @@ function ResyncPick(slot, why) {
 //   1) choosing 还在，但 Show 或光标捕获丢了 → 重新同步面板；
 //   2) 已不在三选一/手动等待，却还占着光标 → 立刻还给玩家（防止卡在鼠标模式）。
 function ReconcileHud(now) {
+    if (drawMode === "element") {
+        return;                         // 元素模式 HUD/光标由 rogue_element.js 负责，别把选卡光标释放掉
+    }
     if (now - lastHealAt < 0.25) {
         return;
     }
@@ -4408,6 +4505,9 @@ Instance.OnCustomHudClicked((event) => {
     if (!event || !event.player) {
         return;
     }
+    if (drawMode === "element") {
+        return;                         // 元素模式点击由 rogue_element.js 处理
+    }
     const slot = event.player.GetPlayerSlot();
     try {
         // 每次点击留一行日志：以后再出现"点了没反应"能直接看出是事件没到还是状态不对
@@ -4443,6 +4543,9 @@ Instance.OnCustomHudClicked((event) => {
 
 // ------------------------------------------------------------------ 效果 1：弹药 / 67连射炸膛
 Instance.OnGunFire((event) => {
+    if (drawMode === "element") {
+        return;                         // 元素模式：开火元素触发由 rogue_element.js 独立监听结算
+    }
     const w = event.weapon;
     if (!w || !w.IsValid()) {
         return;
@@ -4850,6 +4953,9 @@ function TickNukePending(now) {
 
 // ------------------------------------------------------------------ 效果 2：增伤 / 暴击 / 减伤（人类子弹 + 僵尸近战）
 Instance.OnModifyPlayerDamage((event) => {
+    if (drawMode === "element") {
+        return;                         // 元素模式：不套普通/负面词条增伤减伤，交 gold 按无词条直算
+    }
     // 终点 nuke_tg 伤害：本局所有负面词条立刻消失（不拦截这次 999999 伤害本身）
     if (NpDamageEventFromNukeTg(event)) {
         NegativePerksDismissByNuke("nuke_tg 伤害");
@@ -5213,6 +5319,9 @@ Instance.OnPlayerDamage((event) => {
 
 // ------------------------------------------------------------------ 效果 3：击杀回调（收尾）
 Instance.OnPlayerKill((event) => {
+    if (drawMode === "element") {
+        return;                         // 元素模式死亡/感染由 rogue_element.js 处理
+    }
     NegativePerksOnPlayerKill(event);
     // 死者：ZE 里死亡即变僵尸，人类 buff 必须当场清空（HUD 列表也一起隐藏）。
     // 不再只做"松开光标"——那是之前没清 buff，僵尸会继承人类词条。
@@ -5292,6 +5401,9 @@ Instance.OnPlayerReset((event) => {
     if (!pawn) {
         return;
     }
+    if (drawMode === "element") {
+        return;                         // 元素模式重置由 rogue_element.js 处理
+    }
     // 雨姐：复活/重置兜底 kill 旧贴图，复活后下一 tick 仍持有词条会重新生效
     try { ClearYujieOfPawn(pawn, "复活重置"); } catch (errYujieReset) {}
     const c = pawn.GetPlayerController();
@@ -5358,6 +5470,9 @@ function HasOnlyZombieBuffs(slot) {
 }
 
 Instance.OnPlayerTeamChanged((event) => {
+    if (drawMode === "element") {
+        return;                         // 元素模式换队由 rogue_element.js 处理
+    }
     const pawn = event.player;
     if (!pawn || typeof pawn.GetPlayerController !== "function") {
         return;
@@ -5863,6 +5978,41 @@ function TickActiveSkillSndFollow(slot, pawn, now) {
 // 拆成两层：外面这层保证"无论 TickLoop 里哪个 API 抛异常，think 都会重新排上"。
 // 之前只要判空/取速度任意一处抛一次，SetNextThink 就断在这里，
 // 结果就是 HUD 照常（事件驱动），但所有 tick 型效果（地速/回血/补雷）全静默失效。
+let lastElementPassiveAt = -99;
+
+// 元素对抗模式下，速度 / HUD / 技能已全部由 rogue_element.js 接管（SetDrawMode("element") 时也清过
+// 普通、负面、方块、金色镜像状态）。这里只保留注释约定的一件事：僵尸基础生命上限保底；
+// 其余 100Hz 全量逻辑全部跳过，避免 64 人时元素模式还背着词条脚本的每帧扫描。
+function TickElementModePassive(now) {
+    if (now - lastElementPassiveAt < 0.2) {
+        return;
+    }
+    lastElementPassiveAt = now;
+    for (const c of Instance.GetAllPlayerControllers()) {
+        if (!c || !c.IsValid() || !c.IsConnected()) {
+            continue;
+        }
+        const slot = c.GetPlayerSlot();
+        const pawn = c.GetPlayerPawn();
+        if (!pawn || !pawn.IsValid() || !pawn.IsAlive()) {
+            // 死亡/失联/无效：顺手回收可能残留的参考方块、TNT 幽灵与动态光
+            skillEKeyHeldPrev.delete(slot);
+            try { BlockRemoveGhost(slot); } catch (err) {}
+            try { TntRemoveGhost(slot); } catch (err) {}
+            if (auraLights.has(slot)) {
+                try { ClearAuraLight(slot); } catch (err) {}
+            }
+            continue;
+        }
+        skillEKeyHeldPrev.delete(slot);
+        if (IsZombieSlot(slot)) {
+            SyncMaxHp(slot, false);
+        } else if (zombieBaseRole.has(slot)) {
+            DropZombieBaseHpToHuman(slot, "元素模式：已不在僵尸阵营");
+        }
+    }
+}
+
 function Tick() {
     const now = Instance.GetGameTime();
     if (!tickStarted) {
@@ -5877,10 +6027,15 @@ function Tick() {
             Console.Log("[rogue_buff] tick 出错：" + err);
         }
     }
-    Instance.SetNextThink(now + TICK_INTERVAL);
+    // 元素模式 buff 脚本只做 5Hz 生命上限保底，think 降到 20Hz 即可；切回其它模式立即恢复 100Hz
+    Instance.SetNextThink(now + (drawMode === "element" ? 0.05 : TICK_INTERVAL));
 }
 
 function TickLoop(now) {
+    if (drawMode === "element") {
+        TickElementModePassive(now);
+        return;
+    }
     FlushNormalMirrors(now);
     try { TickYujieAll(now); } catch (errYujie) { /* 雨姐 tick 失败不阻塞主循环 */ }
     TickFrenzyRoot(now);
@@ -5899,19 +6054,15 @@ function TickLoop(now) {
         }
         const slot = c.GetPlayerSlot();
 
-        // 底部中轴圆形图标：仅在阵营 / 待抽取状态变化时下发一次（TeamCT 淡蓝 / TeamT 浅橙黄；Pending=可抽取 / 默认=灰底 M.E.G）
+        // 底部中轴圆形图标：状态变化立即整套下发；另外每 1 秒强制整套重发一次（Enable+阵营+Pending）自愈，
+        // 防 HUD 就绪晚、回合计时/实体重建丢类导致圆形图标整局不显示或阵营色/可抽取状态不生效。
         try {
             const badgeZ = typeof c.GetTeamNumber === "function" ? c.GetTeamNumber() === TEAM_ZOMBIE : false;
-            if (badgeTeamSync.get(slot) !== badgeZ) {
-                badgeTeamSync.set(slot, badgeZ);
-                SyncBadgeTeam(slot, badgeZ);
-            }
             const badgePending = deferredPick.has(slot);
-            if (badgePendingSync.get(slot) !== badgePending) {
-                badgePendingSync.set(slot, badgePending);
-                const badgeLayout = GetLayout();
-                if (badgeLayout) {
-                    badgeLayout.SetHasClassForPlayer(slot, "rb_badge", "Pending", badgePending);
+            const badgeDue = (now - (badgeSyncAt.get(slot) || -99)) >= 1.0;
+            if (badgeDue || badgeTeamSync.get(slot) !== badgeZ || badgePendingSync.get(slot) !== badgePending) {
+                if (SyncBadgeState(slot, badgeZ, badgePending)) {
+                    badgeSyncAt.set(slot, now);
                 }
             }
         } catch (err) {
@@ -5936,6 +6087,16 @@ function TickLoop(now) {
             if (auraLights.has(slot)) {
                 ClearAuraLight(slot);
             }
+            continue;
+        }
+        if (drawMode === "element") {
+            // 元素对抗模式：只保留僵尸基础生命上限保底；速度、HUD、技能全部由 rogue_element.js 接管
+            if (IsZombieSlot(slot)) {
+                SyncMaxHp(slot, false);
+            } else if (zombieBaseRole.has(slot)) {
+                DropZombieBaseHpToHuman(slot, "元素模式：已不在僵尸阵营");
+            }
+            skillEKeyHeldPrev.delete(slot);
             continue;
         }
         const skillEPressed = IsSkillEJustPressed(slot, pawn);
@@ -5971,7 +6132,7 @@ function TickLoop(now) {
         TickZombieBlockMelee(slot, pawn, now);
         // 方块模式：权限授予 / 参考方块 / 左键放置 / E 键消除
         // 必须在 buffs.has(slot) 的 continue 之前——方块模式禁抽签，玩家没有词条
-        TickBlock(slot, pawn, now, skillActionPressed);
+        TickBlock(slot, pawn, now, skillEPressed);
         // 金色主动技胸口动态点光源（增幅狂暴红 / 荆棘护甲黄），同样放在 buffs.has 之前，gold-only 僵尸也能挂光
         TickAuraLights(slot, pawn, now);
         TickActiveSkillSndFollow(slot, pawn, now);
@@ -7802,7 +7963,7 @@ function YujiePawnPos(pawn, zOff) {
     }
 }
 
-function YujieMoveEnt(ent, pos, yawDeg) {
+function YujieMoveEnt(ent, pos, yawDeg, rollDeg) {
     if (!ent || !pos) {
         return;
     }
@@ -7810,7 +7971,7 @@ function YujieMoveEnt(ent, pos, yawDeg) {
         if (typeof ent.IsValid === "function" && !ent.IsValid()) {
             return;
         }
-        const pose = { position: pos, angles: { pitch: 0, yaw: yawDeg || 0, roll: 0 } };
+        const pose = { position: pos, angles: { pitch: 0, yaw: yawDeg || 0, roll: rollDeg || 0 } };
         // 纯视觉 prop_dynamic 优先 Move 更新位姿（与 TNT / 笑魇贴图一致）
         if (typeof ent.Move === "function") {
             ent.Move(pose);
@@ -8161,10 +8322,31 @@ function AttackerHasYujie(pawn) {
     return !!(eff && eff.yujie > 0);
 }
 
-function YujieNearestHumanYaw(pawn, origin) {
-    let bestD = 1e18;
-    let yawDeg = 0;
-    let found = false;
+// Nextbot 贴图朝向：贴图平面法线是局部 +Y（模型顶点在 X-Z 平面，法线 +Y）。
+// yaw 让法线水平指向玩家，roll 绕模型本地 +X 轴抬头/低头，让平面法线也正对玩家眼睛（上下视角同样正对）。
+function NextbotBillboardAngles(origin, targetEye, yawOffset) {
+    const dx = targetEye.x - origin.x;
+    const dy = targetEye.y - origin.y;
+    const dz = targetEye.z - origin.z;
+    const flat2 = dx * dx + dy * dy;
+    const dist = Math.sqrt(flat2 + dz * dz);
+    let yaw = 0;
+    if (flat2 > 0.0001) {
+        yaw = Math.atan2(dy, dx) * 180 / Math.PI + (yawOffset || 0);
+    }
+    let roll = 0;
+    if (dist > 0.01) {
+        const up = Math.max(-1, Math.min(1, dz / dist));
+        roll = Math.asin(up) * 180 / Math.PI;
+    }
+    return { yaw: yaw, roll: roll };
+}
+
+// 雨姐 nextbot 朝向：每 tick 面向最近存活人类的眼睛（yaw + roll 正对眼睛，含高低差）。
+// 不做额外 TraceLine，避免 64 人压力测试时每个雨姐每 tick 扫全场的射线开销。
+function YujieNextbotFacing(pawn, origin) {
+    let nearestEye = null;
+    let nearestD = 1e18;
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid() || !c.IsConnected()) {
             continue;
@@ -8177,35 +8359,41 @@ function YujieNearestHumanYaw(pawn, origin) {
             continue;
         }
         let po = null;
+        let eye = null;
         try {
             po = p.GetAbsOrigin();
-        } catch (err) {
+            eye = typeof p.GetEyePosition === "function" ? p.GetEyePosition() : null;
+        } catch (errPos) {
             po = null;
+            eye = null;
         }
-        if (!po) {
+        if (!po && !eye) {
             continue;
         }
-        const dx = po.x - origin.x;
-        const dy = po.y - origin.y;
-        const dz = po.z - origin.z;
-        const d = dx * dx + dy * dy + dz * dz;
-        if (d < bestD) {
-            bestD = d;
-            yawDeg = Math.atan2(dy, dx) * 180 / Math.PI + YUJIE_SPRITE_YAW_OFFSET;
-            found = true;
+        if (!eye) {
+            eye = { x: po.x, y: po.y, z: po.z + 64 };
+        }
+        const dx = eye.x - origin.x;
+        const dy = eye.y - origin.y;
+        const dz = eye.z - origin.z;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < nearestD) {
+            nearestD = d2;
+            nearestEye = { x: eye.x, y: eye.y, z: eye.z };
         }
     }
-    if (!found) {
-        try {
-            const ang = typeof pawn.GetEyeAngles === "function" ? pawn.GetEyeAngles() : null;
-            if (ang) {
-                yawDeg = (ang.yaw || 0) + YUJIE_SPRITE_YAW_OFFSET;
-            }
-        } catch (err) {
-            yawDeg = 0;
-        }
+    if (nearestEye) {
+        return NextbotBillboardAngles(origin, nearestEye, YUJIE_SPRITE_YAW_OFFSET);
     }
-    return yawDeg;
+    try {
+        const ang = typeof pawn.GetEyeAngles === "function" ? pawn.GetEyeAngles() : null;
+        if (ang) {
+            return { yaw: (ang.yaw || 0) + YUJIE_SPRITE_YAW_OFFSET, roll: 0 };
+        }
+    } catch (errAng) {
+        // 忽略
+    }
+    return { yaw: 0, roll: 0 };
 }
 
 function YujieFindKickVictims(pawn) {
@@ -8228,6 +8416,14 @@ function YujieFindKickVictims(pawn) {
     }
     const fx = Math.cos(yaw);
     const fy = Math.sin(yaw);
+    let attackerTeam = TEAM_ZOMBIE;
+    try {
+        if (typeof pawn.GetTeamNumber === "function") {
+            attackerTeam = pawn.GetTeamNumber();
+        }
+    } catch (errAtkTeam) {
+        attackerTeam = TEAM_ZOMBIE;
+    }
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid() || !c.IsConnected()) {
             continue;
@@ -8236,7 +8432,17 @@ function YujieFindKickVictims(pawn) {
         if (!p || !p.IsValid() || !p.IsAlive() || p === pawn) {
             continue;
         }
+        // 只允许踢人类：pawn / controller 都必须是人类阵营，且绝不能和雨姐持有者同阵营（僵尸）或属于僵尸阵营
         if (typeof p.GetTeamNumber !== "function" || p.GetTeamNumber() !== TEAM_HUMAN) {
+            continue;
+        }
+        if (p.GetTeamNumber() === attackerTeam) {
+            continue;
+        }
+        if (typeof c.GetTeamNumber === "function" && c.GetTeamNumber() === TEAM_ZOMBIE) {
+            continue;
+        }
+        if (typeof IsZombieSlot === "function" && IsZombieSlot(c.GetPlayerSlot())) {
             continue;
         }
         let po = null;
@@ -8294,6 +8500,10 @@ function TryYujieKick(slot, pawn, now) {
     if (!pawn || typeof pawn.IsAlive !== "function" || !pawn.IsAlive()) {
         return false;
     }
+    // E 主动技互斥：其它按 E 主动技（狂暴/暗影/荆棘，含对端脚本镜像）激活期间，E 不再触发雨姐踢击
+    if (typeof IsOtherEActive === "function" && IsOtherEActive(slot, now, "")) {
+        return false;
+    }
     if (now < (yujieKickReadyAt.get(slot) || 0)) {
         return false;
     }
@@ -8321,6 +8531,13 @@ function TryYujieKick(slot, pawn, now) {
     YujiePlayKickSound(st, slot, pawn, now);
     const victims = YujieFindKickVictims(pawn);
     for (const v of victims) {
+        // 伤害/击飞前再兜底校验一次：僵尸绝不生效
+        if (typeof v.pawn.GetTeamNumber === "function" && v.pawn.GetTeamNumber() !== TEAM_HUMAN) {
+            continue;
+        }
+        if (typeof IsZombieSlot === "function" && IsZombieSlot(v.slot)) {
+            continue;
+        }
         const nx = v.dx / v.dist;
         const ny = v.dy / v.dist;
         try {
@@ -8471,15 +8688,17 @@ function TickYujieAll(now) {
             continue;
         }
         const center = { x: o.x, y: o.y, z: o.z + YUJIE_SPRITE_Z_OFFSET };
-        const yawDeg = YujieNearestHumanYaw(pawn, o);
+        const face = YujieNextbotFacing(pawn, center);
+        const yawDeg = face.yaw;
+        const rollDeg = face.roll;
         const kickOn = now < st.kickUntil;
         // 两张贴图都放在玩家所在位置，非当前显示的那张直接 TurnOff（不再丢到地图外导致网络 cell 越界刷日志）
         if (st.normalEnt) {
-            YujieMoveEnt(st.normalEnt, center, yawDeg);
+            YujieMoveEnt(st.normalEnt, center, yawDeg, rollDeg);
             YujieSetSpriteVisible(st, st.normalEnt, "normalVisible", !kickOn);
         }
         if (st.kickEnt) {
-            YujieMoveEnt(st.kickEnt, center, yawDeg);
+            YujieMoveEnt(st.kickEnt, center, yawDeg, rollDeg);
             YujieSetSpriteVisible(st, st.kickEnt, "kickVisible", kickOn);
         }
         // 出场音乐跟随角色，直到播完 / 死亡 / 失去词条
@@ -8808,12 +9027,80 @@ function BlockFullName(idx) {
 }
 
 function BlockIndexOf(ent) {
+    if (!ent) {
+        return -1;
+    }
     for (let i = 0; i < placedBlocks.length; i++) {
-        if (placedBlocks[i].ent === ent) {
+        if (placedBlocks[i] && placedBlocks[i].ent === ent) {
+            return i;
+        }
+    }
+    // 兜底：TraceLine 返回的实体句柄偶尔和 Spawn 时的句柄不是同一个 JS 对象，按实体名/索引重新匹配
+    let nm = "";
+    let ei = -1;
+    try { if (typeof ent.GetEntityName === "function") { nm = String(ent.GetEntityName() || ""); } } catch (errNm) { nm = ""; }
+    try { if (typeof ent.GetIndex === "function") { ei = ent.GetIndex(); } } catch (errEi) { ei = -1; }
+    for (let i = 0; i < placedBlocks.length; i++) {
+        const rec = placedBlocks[i];
+        if (!rec) {
+            continue;
+        }
+        if (nm && rec.name && rec.name === nm) {
+            return i;
+        }
+        if (ei >= 0 && typeof rec.entIndex === "number" && rec.entIndex === ei) {
             return i;
         }
     }
     return -1;
+}
+
+// 准心射线与已放方块 AABB（36³ 轴对齐盒）求最近交点，返回 placedBlocks 索引；E 消除兜底用，不依赖 TraceLine 的 hitEntity 句柄
+function BlockRayHitIndex(origin, dir, maxDist) {
+    if (!origin || !dir || !(maxDist > 0)) {
+        return -1;
+    }
+    const half = BLOCK_SIZE / 2;
+    let bestIdx = -1;
+    let bestT = maxDist;
+    for (let i = 0; i < placedBlocks.length; i++) {
+        const rec = placedBlocks[i];
+        if (!rec || !rec.pos) {
+            continue;
+        }
+        const c = rec.pos;
+        let tmin = 0;
+        let tmax = bestT;
+        let miss = false;
+        const oa = [origin.x, origin.y, origin.z];
+        const da = [dir.x, dir.y, dir.z];
+        const ca = [c.x, c.y, c.z];
+        for (let a = 0; a < 3; a++) {
+            if (Math.abs(da[a]) < 1e-6) {
+                if (oa[a] < ca[a] - half || oa[a] > ca[a] + half) {
+                    miss = true;
+                    break;
+                }
+                continue;
+            }
+            let t1 = (ca[a] - half - oa[a]) / da[a];
+            let t2 = (ca[a] + half - oa[a]) / da[a];
+            if (t1 > t2) {
+                const tt = t1; t1 = t2; t2 = tt;
+            }
+            if (t1 > tmin) { tmin = t1; }
+            if (t2 < tmax) { tmax = t2; }
+            if (tmin > tmax) {
+                miss = true;
+                break;
+            }
+        }
+        if (!miss && tmin <= bestT) {
+            bestT = tmin;
+            bestIdx = i;
+        }
+    }
+    return bestIdx;
 }
 
 // 下一个方块/参考方块的群系材质索引（还没选就随机选一个）
@@ -9470,9 +9757,12 @@ function BlockOnAttack(slot, pawn) {
             else ent.FireInput({ input: "SetModelScale", value: String(BLOCK_MODEL_SCALE) });
         } catch (e) {}
         try { ent.FireInput({ input: "EnableCollision" }); } catch (e) {}
-        try { ent.SetEntityName(BlockFullName(placedBlocks.length)); } catch (e) {}
+        const blockName = BlockFullName(blockSeq++);
+        try { ent.SetEntityName(blockName); } catch (e) {}
+        let entIndex = -1;
+        try { if (typeof ent.GetIndex === "function") { entIndex = ent.GetIndex(); } } catch (eIdx) { entIndex = -1; }
         const mi = BlockCurrentMatIdx(slot);
-        placedBlocks.push({ ent: ent, hp: BLOCK_HP, zombieHits: 0, matIdx: mi, pos: pos, owner: slot, placedAt: now });
+        placedBlocks.push({ ent: ent, hp: BLOCK_HP, zombieHits: 0, matIdx: mi, pos: pos, owner: slot, placedAt: now, name: blockName, entIndex: entIndex });
         // 放置成功：进入冷却，收起参考方块并刷新右下角列表倒计时
         blockReadyAt.set(slot, now + BLOCK_PLACE_CD);
         // 下一个方块（以及冷却结束后的参考方块）换一套随机群系材质
@@ -9501,15 +9791,28 @@ function BlockOnRemove(slot, pawn) {
         const cp = Math.cos(pitch);
         // 参考方块是无碰撞的，不会被射线命中；射线优先命中实心方块
         // 与放置同一触及距离 BLOCK_REACH（MC 4.5 格）：超出够不着，不能消除
-        const tr = Instance.TraceLine({
-            start: eye,
-            end: { x: eye.x + Math.cos(yaw) * cp * BLOCK_REACH, y: eye.y + Math.sin(yaw) * cp * BLOCK_REACH, z: eye.z - Math.sin(pitch) * BLOCK_REACH },
-            ignoreEntity: pawn,
-        });
-        if (!tr || !tr.didHit || !tr.hitEntity) {
-            return;
+        const dir = { x: Math.cos(yaw) * cp, y: Math.sin(yaw) * cp, z: -Math.sin(pitch) };
+        const end = { x: eye.x + dir.x * BLOCK_REACH, y: eye.y + dir.y * BLOCK_REACH, z: eye.z + dir.z * BLOCK_REACH };
+        let tr = null;
+        try {
+            tr = Instance.TraceLine({
+                start: eye,
+                end: end,
+                ignoreEntity: pawn,
+                ignorePlayers: true,
+            });
+        } catch (errTr) {
+            tr = null;
         }
-        const idx = BlockIndexOf(tr.hitEntity);
+        let idx = (tr && tr.didHit && tr.hitEntity) ? BlockIndexOf(tr.hitEntity) : -1;
+        if (idx < 0) {
+            // 兜底：TraceLine 可能被玩家/其它实体挡住或返回的句柄对不上，按准心射线与方块 AABB 做几何求交
+            let maxD = BLOCK_REACH;
+            if (tr && tr.didHit && typeof tr.fraction === "number") {
+                maxD = Math.min(BLOCK_REACH, tr.fraction * BLOCK_REACH + 1.0);
+            }
+            idx = BlockRayHitIndex(eye, dir, maxD);
+        }
         if (idx >= 0) {
             BlockDestroy(idx, "手动消除");
         }
@@ -10611,6 +10914,9 @@ function TickBlock(slot, pawn, now, skillEPressed) {
 
 // 子弹命中方块：僵尸扣耐久，人类不计。event.weapon 的 owner 决定阵营。
 Instance.OnBulletImpact((event) => {
+    if (drawMode === "element") {
+        return;                         // 元素模式命中结算由 rogue_element.js 独立监听
+    }
     NegativePerksOnBulletImpact(event);
     if (!blockModeOn || !event || !event.hitEntity) {
         return;
@@ -10670,6 +10976,7 @@ function BlockZombieMelee(pawn) {
                     z: eye.z - Math.sin(pitch) * BLOCK_MELEE_REACH,
                 },
                 ignoreEntity: pawn,
+                ignorePlayers: true,
             });
         } catch (err) {
             tr = null;
@@ -12252,6 +12559,24 @@ function OpenSelfFromInput(input, kind) {
         return;
     }
     const slot = c.GetPlayerSlot();
+    // 元素对抗模式：普通词条机触发转发给独立脚本 rogue_element.js（由它按元素流派发牌/变色）
+    if (drawMode === "element") {
+        if (kind !== "normal") {
+            Console.Log("[rogue_buff] 元素对抗模式暂时禁用金色词条机，忽略 kind=" + kind);
+            return;
+        }
+        try {
+            Entities.FireInput({
+                name: "rb_element_script",
+                input: "RunScriptInput",
+                value: "rb_elem_open_self",
+                activator: c,
+            });
+        } catch (errEl) {
+            Console.Log("[rogue_buff] 元素模式转发词条机失败：" + errEl);
+        }
+        return;
+    }
     if (DenyLateDraw(slot, "抽奖机")) {
         return;
     }
@@ -12297,6 +12622,13 @@ Instance.OnScriptInput("rb_draw_off", () => SetDrawMode("off", "模式关闭（�
 Instance.OnScriptInput("rb_draw_all", () => SetDrawMode("all", "词条模式"));
 Instance.OnScriptInput("rb_draw_speed", () => SetDrawMode("speed", "急速模式（只出地速词条）"));
 Instance.OnScriptInput("rb_draw_crazy", () => SetDrawMode("crazy", "疯狂模式（普通词条只出紫色，金色必中，金色槽位 2 个，每台机子可刷新 2 次）"));
+Instance.OnScriptInput("rb_draw_element", () => {
+    if (!ELEMENT_MODE_ENABLED) {
+        SetDrawMode("off", "元素对抗模式已雪藏（忽略旧模式脚本的 rb_draw_element）");
+        return;
+    }
+    SetDrawMode("element", "元素对抗模式（火焰/冰冻/雷电流派，词条机与列表由 rogue_element.js 接管）");
+});
 // 当前模式的武器限制（rogue_mode.js 每 3 秒重发自愈）：后发优势补偿随机词条时避开被禁武器的专精词条
 Instance.OnScriptInput("rb_wlimit_none", () => SetWeaponLimitMode("none"));
 Instance.OnScriptInput("rb_wlimit_grenade", () => SetWeaponLimitMode("grenade"));
@@ -12800,6 +13132,8 @@ Instance.OnScriptInput("rb_gold_remove_yujie", (input) => {
                 order.splice(idx, 1);
             }
         }
+        // 必须同时清掉 gold 侧隐身镜像标记，否则 RefreshPawnColor 仍会把本体保持在 alpha 0
+        goldYujieMirror.delete(slot);
         ClearEffCache(slot);
         ClearYujieOfSlot(slot, "其他金色词条顶掉雨姐");
         RefreshPawnColorOfSlot(slot);
@@ -13163,7 +13497,7 @@ const NP_SMILER_SCALE = 0.6;
 const NP_SMILER_HP = 3500;              // breakable：血厚耐打，需集中火力打碎
 const NP_SMILER_SPEED = 200;
 const NP_SMILER_TOUCH_DMG = 10;
-const NP_SMILER_ATTACK_INTERVAL = 0.7; // 接触扣血间隔 0.7 秒
+const NP_SMILER_ATTACK_INTERVAL = 0.5; // 接触扣血间隔 0.5 秒
 const NP_SMILER_MAX_ALIVE = 6;
 const NP_SMILER_SIGHT = 2600;
 const NP_SMILER_TOUCH_RANGE = 82;
@@ -13754,6 +14088,17 @@ function NpCountAliveByTeam() {
 }
 
 function NegativePerksOnRoundStart() {
+    if (drawMode === "element") {
+        // 元素对抗模式负面词条暂不生效：清掉任何残留，不抽取
+        try { NpCleanupRound(Instance.GetGameTime()); } catch (errNpEl2) {}
+        npActive = false;
+        npEffectsActive = false;
+        npEffectsAt = 0;
+        npPicks = [];
+        npPickKeys = new Set();
+        Console.Log("[negperks] 元素对抗模式：负面词条暂不生效");
+        return;
+    }
     const now = Instance.GetGameTime();
     let warmup = false;
     try {
@@ -13965,16 +14310,35 @@ function NpTakeGrenadeFromHuman(h) {
         }
         if (reserve > 0 && typeof pick.weapon.SetReserveAmmo === "function") {
             pick.weapon.SetReserveAmmo(reserve - 1);
-            removed = true;
-            detail = "备弹 " + reserve + "→" + (reserve - 1);
-        } else if (typeof h.pawn.DestroyWeapon === "function") {
-            h.pawn.DestroyWeapon(pick.weapon);
-            removed = true;
-            detail = "移除该投掷物";
-        } else if (typeof pick.weapon.Remove === "function") {
+            let after = reserve;
+            try {
+                if (typeof pick.weapon.GetReserveAmmo === "function") {
+                    after = pick.weapon.GetReserveAmmo();
+                }
+            } catch (errAfter) {
+                after = reserve;
+            }
+            // EXG 无限备弹下 SetReserveAmmo 可能被服务器补回/不生效：只有实际减少才算拿走
+            if (after < reserve) {
+                removed = true;
+                detail = "备弹 " + reserve + "→" + after;
+            } else {
+                detail = "备弹无限（" + reserve + "→" + after + "），改为直接移除";
+            }
+        }
+        if (!removed && typeof h.pawn.DestroyWeapon === "function") {
+            try {
+                h.pawn.DestroyWeapon(pick.weapon);
+                removed = true;
+                detail = (detail ? detail + "；" : "") + "移除该投掷物";
+            } catch (errDestroy) {
+                // 尝试 Remove
+            }
+        }
+        if (!removed && typeof pick.weapon.Remove === "function") {
             pick.weapon.Remove();
             removed = true;
-            detail = "移除该投掷物";
+            detail = (detail ? detail + "；" : "") + "移除该投掷物";
         }
     } catch (err) {
         detail = "出错：" + err;
@@ -14029,8 +14393,9 @@ function NpIsBulletGunData(data) {
     }
 }
 
-// 扣掉指定枪械的 1 发子弹：clipFirst=true 优先当前弹匣，否则优先备弹。
-// 返回 1=扣了弹匣，2=扣了备弹，0=没扣成
+// 扣掉指定枪械的 1 发子弹。EXG 默认无限备弹：扣备弹（SetReserveAmmo）会被服务器补回/不生效，
+// 所以只扣当前弹匣（clipFirst 参数保留兼容旧调用，不再走备弹路径）。
+// 返回 1=扣了弹匣，0=没扣成
 function NpRemoveOneBulletFromWeapon(owner, w, clipFirst) {
     if (!w || (typeof w.IsValid === "function" && !w.IsValid())) {
         return 0;
@@ -14044,7 +14409,7 @@ function NpRemoveOneBulletFromWeapon(owner, w, clipFirst) {
     if (!NpIsBulletGunData(data)) {
         return 0;
     }
-    let clip = -1, reserve = -1;
+    let clip = -1;
     try {
         if (typeof w.GetClipAmmo === "function") {
             clip = w.GetClipAmmo();
@@ -14052,36 +14417,29 @@ function NpRemoveOneBulletFromWeapon(owner, w, clipFirst) {
     } catch (err) {
         clip = -1;
     }
-    try {
-        if (typeof w.GetReserveAmmo === "function") {
-            reserve = w.GetReserveAmmo();
-        }
-    } catch (err) {
-        reserve = -1;
-    }
-    const order = clipFirst ? ["clip", "reserve"] : ["reserve", "clip"];
-    for (const src of order) {
-        if (src === "clip" && clip > 0 && typeof w.SetClipAmmo === "function") {
+    if (clip > 0 && typeof w.SetClipAmmo === "function") {
+        try {
+            w.SetClipAmmo(clip - 1);
+            let after = clip - 1;
             try {
-                w.SetClipAmmo(clip - 1);
+                if (typeof w.GetClipAmmo === "function") {
+                    after = w.GetClipAmmo();
+                }
+            } catch (errAfter) {
+                after = clip - 1;
+            }
+            // 确认弹匣确实减少（防服务器/其它脚本把无限弹匣立刻补满）
+            if (after < clip) {
                 return 1;
-            } catch (err) {
-                // 尝试下一个
             }
-        }
-        if (src === "reserve" && reserve > 0 && typeof w.SetReserveAmmo === "function") {
-            try {
-                w.SetReserveAmmo(reserve - 1);
-                return 2;
-            } catch (err) {
-                // 尝试下一个
-            }
+        } catch (err) {
+            // 扣弹失败
         }
     }
     return 0;
 }
 
-// 物资霉变：每 3 秒每名存活人类各损失 1 发子弹（优先扣备弹，其次当前弹匣）
+// 物资霉变：每 3 秒每名存活人类各损失 1 发子弹（直接扣当前弹匣；EXG 无限备弹下扣备弹无效）
 function NpRotBulletTick(now) {
     const humans = NpAliveHumans();
     let affected = 0;
@@ -14093,10 +14451,10 @@ function NpRotBulletTick(now) {
         } catch (err) {
             aw = null;
         }
-        if (NpRemoveOneBulletFromWeapon(h.pawn, aw, false)) {
+        if (NpRemoveOneBulletFromWeapon(h.pawn, aw, true)) {
             affected++;
         } else {
-            fallback.push(h);   // 手上拿刀/投掷物时，也要从背包里的枪扣 1 发
+            fallback.push(h);   // 手上拿刀/投掷物/空弹匣时，也要从背包里的枪扣 1 发
         }
     }
     if (fallback.length) {
@@ -14128,7 +14486,7 @@ function NpRotBulletTick(now) {
                     owner = null;
                 }
                 if (owner && need.has(owner)) {
-                    if (NpRemoveOneBulletFromWeapon(owner, w, false)) {
+                    if (NpRemoveOneBulletFromWeapon(owner, w, true)) {
                         affected++;
                         need.delete(owner);
                     }
@@ -14512,11 +14870,12 @@ function NpSmilerTeleportNearHuman(rec, now, why, allowBlockedPath) {
     rec.glitchStart = now;
     rec.glitchUntil = now + NP_SMILER_GLITCH_TIME;
     rec.glitchScaleRef = null;
-    const yaw = Math.atan2(bestO.y - rec.y, bestO.x - rec.x) * 180 / Math.PI + NP_SMILER_SPRITE_YAW_OFFSET;
-    rec.yaw = yaw;
+    const tpAim = NpSmilerAimAngles(rec, best, bestO);
+    rec.yaw = tpAim.yaw;
+    rec.roll = tpAim.roll;
     rec.lastMoveAt = now;
     rec.targetSlot = -1;
-    NpSetSmilerPose(rec, yaw, now);
+    NpSetSmilerPose(rec, rec.yaw, now, rec.roll);
     NpSmilerTriggerTvGlitch(now, "传送");
     Console.Log("[negperks] 笑魇" + (why || "离最近人类超过10米")
         + "，传送到玩家附近无遮挡落点：(" + Math.round(rec.x) + ","
@@ -15166,13 +15525,42 @@ function NpSmilerGlitchFrame(rec, now) {
     return NP_SMILER_GLITCH_FRAMES[idx];
 }
 
+// 笑魇 nextbot 朝向：贴图平面正对目标玩家眼睛（yaw + roll，含上下高低差）
+function NpSmilerAimAngles(rec, h, fallbackO) {
+    if (!rec) {
+        return { yaw: 0, roll: 0 };
+    }
+    let eye = null;
+    try {
+        if (h && h.pawn && typeof h.pawn.GetEyePosition === "function") {
+            eye = h.pawn.GetEyePosition();
+        }
+    } catch (errEye) {
+        eye = null;
+    }
+    if (!eye && fallbackO) {
+        eye = { x: fallbackO.x, y: fallbackO.y, z: fallbackO.z + 64 };
+    }
+    if (!eye) {
+        return {
+            yaw: typeof rec.yaw === "number" ? rec.yaw : 0,
+            roll: typeof rec.roll === "number" ? rec.roll : 0,
+        };
+    }
+    return NextbotBillboardAngles(
+        { x: rec.x, y: rec.y, z: rec.z + NP_SMILER_Z_OFFSET },
+        { x: eye.x, y: eye.y, z: eye.z },
+        NP_SMILER_SPRITE_YAW_OFFSET
+    );
+}
+
 // 同步笑魇贴图位置与朝向（z 用地面高度 + 模型中心高度；传送后 0.2 秒内叠加抽帧扭曲抖动）
-function NpSetSmilerPose(rec, yawDeg, now) {
+function NpSetSmilerPose(rec, yawDeg, now, rollDeg) {
     if (!rec || !rec.ent) {
         return;
     }
     let px = rec.x, py = rec.y, pz = rec.z + NP_SMILER_Z_OFFSET;
-    let yaw = yawDeg, pitch = 0, roll = 0;
+    let yaw = yawDeg, pitch = 0, roll = typeof rollDeg === "number" ? rollDeg : 0;
     const gf = NpSmilerGlitchFrame(rec, now);
     if (gf) {
         px += gf.dx;
@@ -15196,6 +15584,69 @@ function NpSetSmilerPose(rec, yawDeg, now) {
         rec.ent.Teleport(pose);
     } catch (err2) {
         // 忽略
+    }
+}
+
+// 笑魇接触伤害：无视护甲直接扣生命值；致命时走无视护甲/免伤修正的击杀，保留击杀归属
+function NpSmilerApplyDirectDamage(pawn, rec, dmg) {
+    if (!pawn || !rec || !(dmg > 0)) {
+        return 0;
+    }
+    let hp = 100;
+    try {
+        hp = pawn.GetHealth();
+    } catch (errHp) {
+        hp = 100;
+    }
+    if (hp <= 0) {
+        return 0;
+    }
+    const next = hp - dmg;
+    if (next > 0) {
+        try {
+            pawn.SetHealth(next);
+            return dmg;
+        } catch (errSet) {
+            // SetHealth 失败才退回 TakeDamage
+        }
+    } else {
+        try {
+            pawn.SetHealth(1);
+        } catch (errSet1) {
+            // 忽略，直接走致命伤害
+        }
+        try {
+            pawn.TakeDamage({
+                damage: 9999,
+                damageTypes: CSDamageTypes.GENERIC,
+                damageFlags: CSDamageFlags.IGNORE_ARMOR | CSDamageFlags.SUPPRESS_DAMAGE_MODIFICATION | CSDamageFlags.SUPPRESS_EFFECTS,
+                attacker: rec.ent,
+                inflictor: rec.ent,
+            });
+        } catch (errLethal) {
+            // 忽略
+        }
+        try {
+            if ((typeof pawn.IsAlive !== "function" || pawn.IsAlive())
+                && typeof pawn.Kill === "function") {
+                pawn.Kill();
+            }
+        } catch (errKill) {
+            // 忽略
+        }
+        return Math.min(hp, dmg);
+    }
+    try {
+        pawn.TakeDamage({
+            damage: dmg,
+            damageTypes: CSDamageTypes.GENERIC,
+            damageFlags: CSDamageFlags.IGNORE_ARMOR | CSDamageFlags.SUPPRESS_DAMAGE_MODIFICATION | CSDamageFlags.SUPPRESS_EFFECTS,
+            attacker: rec.ent,
+            inflictor: rec.ent,
+        });
+        return dmg;
+    } catch (errDmg) {
+        return 0;
     }
 }
 
@@ -15657,12 +16108,10 @@ function NpTickSmilers(now) {
                 }
                 if (fo) {
                     const fdx = fo.x - rec.x, fdy = fo.y - rec.y, fdz = fo.z - rec.z;
-                    const fdist2d = Math.sqrt(fdx * fdx + fdy * fdy);
                     const fdist3d = Math.sqrt(fdx * fdx + fdy * fdy + fdz * fdz);
-                    if (fdist2d > 0.01) {
-                        const fyaw = Math.atan2(fdy, fdx) * 180 / Math.PI + NP_SMILER_SPRITE_YAW_OFFSET;
-                        rec.yaw = fyaw;
-                    }
+                    const fAim = NpSmilerAimAngles(rec, faceH, fo);
+                    rec.yaw = fAim.yaw;
+                    rec.roll = fAim.roll;
                     if (fdist3d > 40 && dt > 0) {
                         const fstep = Math.min(fdist3d - 40, NP_SMILER_SPEED * dt);
                         const fMoveRes = NpSmilerChaseStep(rec, (fdx / fdist3d) * fstep, (fdy / fdist3d) * fstep, (fdz / fdist3d) * fstep);
@@ -15671,7 +16120,8 @@ function NpTickSmilers(now) {
                         rec.blockedSince = 0;
                     }
                     NpSmilerTryStuckTeleport(rec, now);
-                    NpSetSmilerPose(rec, typeof rec.yaw === "number" ? rec.yaw : 0, now);
+                    NpSetSmilerPose(rec, typeof rec.yaw === "number" ? rec.yaw : 0, now,
+                        typeof rec.roll === "number" ? rec.roll : 0);
                 } else {
                     rec.blockedSince = 0;
                 }
@@ -15686,11 +16136,10 @@ function NpTickSmilers(now) {
         const dz = ho.z - rec.z;
         const dist2d = Math.sqrt(dx * dx + dy * dy);
         const dist3d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        // 贴图平面法线是局部 +Y，yaw 减 90° 让笑脸正面看向玩家
-        if (dist2d > 0.01) {
-            const yaw = Math.atan2(dy, dx) * 180 / Math.PI + NP_SMILER_SPRITE_YAW_OFFSET;
-            rec.yaw = yaw;
-        }
+        // 贴图平面法线是局部 +Y：每 tick 用 yaw + roll 让笑脸平面正对可见目标玩家的眼睛
+        const aim = NpSmilerAimAngles(rec, bestH, ho);
+        rec.yaw = aim.yaw;
+        rec.roll = aim.roll;
         rec.targetSlot = bestH.slot;
         // 看到人类 → 以 200 速度在三维空间追击（含空中/高处目标），全程碰撞检测，不穿墙/天花板/地板
         if (dist3d > 40 && dt > 0) {
@@ -15703,25 +16152,21 @@ function NpTickSmilers(now) {
         // 被障碍物阻拦超过 5 秒 → 强制传送到玩家附近（带 0.2 秒抽帧扭曲）
         const didStuckTp = NpSmilerTryStuckTeleport(rec, now);
         // 位置/朝向同步（NpSetSmilerPose 会把模型抬到模型中心高度，并叠加传送后的抽帧扭曲）
-        NpSetSmilerPose(rec, typeof rec.yaw === "number" ? rec.yaw : 0, now);
+        NpSetSmilerPose(rec, typeof rec.yaw === "number" ? rec.yaw : 0, now,
+            typeof rec.roll === "number" ? rec.roll : 0);
         // 接触伤害：每次扣 10 血（每 0.7 秒最多一次）；SUPPRESS_EFFECTS 关闭默认受击音效/特效，只保留自定义喷血与碰撞音效
         if (!didStuckTp && dist2d <= NP_SMILER_TOUCH_RANGE && Math.abs(ho.z - rec.z) < 120
             && now - rec.lastAttackAt >= NP_SMILER_ATTACK_INTERVAL) {
             rec.lastAttackAt = now;
             try {
-                bestH.pawn.TakeDamage({
-                    damage: NP_SMILER_TOUCH_DMG,
-                    damageFlags: CSDamageFlags.IGNORE_ARMOR | CSDamageFlags.SUPPRESS_EFFECTS,
-                    attacker: rec.ent,
-                    inflictor: rec.ent,
-                });
+                NpSmilerApplyDirectDamage(bestH.pawn, rec, NP_SMILER_TOUCH_DMG);
             } catch (err) {
                 // 忽略
             }
             NpSmilerBloodBurst(bestH.pawn, rec);
             NpSmilerHitSound(bestH.pawn, rec);
             rec.attackCount = (rec.attackCount || 0) + 1;
-            Console.Log("[negperks] 笑魇第 " + rec.attackCount + " 次攻击命中玩家：扣 " + NP_SMILER_TOUCH_DMG + " 血，喷血 + 碰撞音效");
+            Console.Log("[negperks] 笑魇第 " + rec.attackCount + " 次攻击命中玩家：直接扣 " + NP_SMILER_TOUCH_DMG + " 血（无视护甲，间隔 " + NP_SMILER_ATTACK_INTERVAL + "s），喷血 + 碰撞音效");
         }
     }
 }
@@ -15815,7 +16260,7 @@ function NegativePerksOnPlayerKill(event) {
 
 // 物资霉变：
 //   · 治疗针剂 50% 概率直接失效（销毁 healthshot，返回 true 表示已处理）
-//   · 每次射击 50% 概率额外损失 1 发子弹（优先扣当前弹匣，其次备弹）
+//   · 每次射击 50% 概率额外损失 1 发子弹（只扣当前弹匣；EXG 无限备弹下备弹扣了也没用）
 function NegativePerksOnGunFire(owner, w) {
     if (!NpHasPerk("rot") || !owner || !w) {
         return false;
@@ -15857,7 +16302,7 @@ function NegativePerksOnGunFire(owner, w) {
                 if (now - (npRotShotLogAt.get(slot) || -99) >= 2.0) {
                     npRotShotLogAt.set(slot, now);
                     Console.Log("[negperks] 物资霉变：射击 50% 额外损失 1 发（" + name
-                        + "，" + (where === 1 ? "弹匣" : "备弹") + "，slot " + slot + "）");
+                        + "，弹匣，slot " + slot + "）");
                 }
             }
         }
@@ -16108,6 +16553,9 @@ function NpTickCrimson(now) {
 }
 
 function NegativePerksTick(now) {
+    if (drawMode === "element") {
+        return;
+    }
     if (!npActive) {
         return;
     }
@@ -16405,6 +16853,44 @@ Instance.OnRoundStart(() => {
     ResetZombieBaseHpRoles();   // 新回合重新判定母体/普通僵尸基础血量
     speedApplied.clear();       // 地速缓存：玩家循环里已逐个复位后，再清掉残余条目
     RefreshAllPawnColors("回合开始");
+});
+
+// 新进/重连：清掉该 slot 的 HUD 启用/圆形图标缓存并强制整套重推，延迟补推兜住客户端 HUD 未就绪。
+Instance.OnPlayerActivate((event) => {
+    if (drawMode === "element") {
+        return;                         // 元素模式新进玩家 HUD 由 rogue_element.js 重推
+    }
+    const c = event && event.player;
+    if (!c || typeof c.GetPlayerSlot !== "function") {
+        return;
+    }
+    const slot = c.GetPlayerSlot();
+    const g = BuffGroupIndex(slot);
+    try {
+        if (buffEnableSeen[g]) {
+            buffEnableSeen[g].delete(slot);
+        }
+        badgeTeamSync.delete(slot);
+        badgePendingSync.delete(slot);
+        badgeSyncAt.delete(slot);
+        ForceHideAll(slot);
+        const resync = () => {
+            try {
+                let z = false;
+                try { z = IsZombieSlot(slot); } catch (errZ) { z = false; }
+                if (SyncBadgeState(slot, z, deferredPick.has(slot))) {
+                    badgeSyncAt.set(slot, Instance.GetGameTime());
+                }
+            } catch (errSync) {
+                // 忽略
+            }
+        };
+        resync();
+        Instance.Delay(0.8).then(resync);
+        Instance.Delay(2.5).then(resync);
+    } catch (err) {
+        // 忽略
+    }
 });
 
 Instance.OnPlayerDisconnect(({ playerSlot }) => {

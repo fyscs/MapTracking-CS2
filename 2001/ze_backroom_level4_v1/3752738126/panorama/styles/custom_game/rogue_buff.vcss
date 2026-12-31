@@ -721,9 +721,14 @@
 }
 .RbPickSpark {
     background-color: gradient( linear, 0% 0%, 100% 0%, from( #ffffff00 ), color-stop( 0.5, #ffffffff ), to( #ffffff00 ) );
+}
+.RbPickCard:hover .RbPickSpark {
     animation-duration: 2.6s;
     animation-timing-function: linear;
     animation-iteration-count: infinite;
+}
+.RbPick.Picking .RbPickCard:hover .RbPickSpark {
+    animation-duration: 0s;
 }
 .S_T,.S_B {
     width: 84px;
@@ -971,6 +976,13 @@
     padding: 0px 22px 0px 22px;
     text-shadow: 1px 1px 4px #000000e0;
 }
+.RbPickCard:hover .RbPickDesc {
+    color: #ffffff;
+    text-shadow: 0px 0px 8px #000000f5, 1px 1px 4px #000000;
+}
+.RbPickCard:hover .RbPickKind {
+    color: #ffffff;
+}
 .RbPickCard.common .RbPickBand {
     background-color: #ffffff;
 }
@@ -1203,7 +1215,6 @@
     horizontal-align: center;
     vertical-align: bottom;
     margin-bottom: 17px;
-    hittest: false;
 }
 .RbBadge.Enable {
     visibility: visible;
@@ -2704,4 +2715,473 @@
 }
 .NpLayer.Left .NpDesc {
     opacity: 0;
+}
+.RbRefreshBtn.ElemHide,.RbCloseBtn.ElemHide {
+    visibility: collapse;
+}
+.RbPick.ElemFire .RbPickTitle {
+    color: #ffb07a;
+    text-shadow: 0px 0px 14px #ff5a2acc, 1px 1px 10px #000000f5;
+}
+.RbPick.ElemFire .RbPickTopDot {
+    color: #ff7a45;
+}
+.RbPick.ElemFire .RbPickTopLine {
+    background-color: #ff7a45;
+    opacity: 0.7;
+}
+.RbPick.ElemFire .RbPickSub {
+    border-color: #ff5a2a66;
+    color: #ffd2bdd8;
+    background-color: #2a0d0648;
+}
+.RbPick.ElemIce .RbPickTitle {
+    color: #9fe3ff;
+    text-shadow: 0px 0px 14px #38a9ffcc, 1px 1px 10px #000000f5;
+}
+.RbPick.ElemIce .RbPickTopDot {
+    color: #54c8ff;
+}
+.RbPick.ElemIce .RbPickTopLine {
+    background-color: #54c8ff;
+    opacity: 0.7;
+}
+.RbPick.ElemIce .RbPickSub {
+    border-color: #38a9ff66;
+    color: #cdeeffd8;
+    background-color: #06202e48;
+}
+.RbPick.ElemThunder .RbPickTitle {
+    color: #ffe98a;
+    text-shadow: 0px 0px 14px #ffd52ecc, 1px 1px 10px #000000f5;
+}
+.RbPick.ElemThunder .RbPickTopDot {
+    color: #ffe14a;
+}
+.RbPick.ElemThunder .RbPickTopLine {
+    background-color: #ffe14a;
+    opacity: 0.7;
+}
+.RbPick.ElemThunder .RbPickSub {
+    border-color: #ffd52e66;
+    color: #fff3c2d8;
+    background-color: #2a220648;
+}
+.RbPickCard.ElemFire {
+    background-color: gradient( linear, 0% 0%, 0% 100%, from( #ff5a2a26 ), color-stop( 0.55, #1a070388 ), to( #000000a8 ) );
+    border: 1px solid #ff5a2aaa;
+}
+.RbPickCard.ElemFire .RbPickBand {
+    background-color: #ff5a2a;
+}
+.RbPickCard.ElemFire .RbPickName {
+    color: #ff8a55;
+    text-shadow: 0px 0px 12px #ff3c00aa, 1px 1px 7px #000000f2;
+}
+.RbPickCard.ElemFire .RbPickKind {
+    color: #ffb894d8;
+}
+.RbPickCard.ElemFire .RbPickCornerBar {
+    background-color: #ff5a2a;
+    opacity: 0.6;
+}
+.RbPickCard.ElemFire .RbPickNo {
+    color: #ff8a55;
+}
+.RbPickCard.ElemFire .RbPickGlyph {
+    color: #ff5a2a;
+}
+.RbPickCard.ElemFire .RbPickPip {
+    color: #ff8a55;
+}
+.RbPickCard.ElemFire .RbPickHint {
+    color: #ffb894cc;
+}
+.RbPickCard.ElemFire .RbPickOrnDot {
+    color: #ff8a55;
+}
+.RbPickCard.ElemFire .RbPickOrnLine {
+    background-color: #ff5a2a;
+    opacity: 0.55;
+}
+.RbPickCard.ElemFire .RbPickDesc {
+    color: #ffe0d2;
+}
+.RbPickCard.ElemFire .RbPickGlowEdge {
+    background-color: #ff6a35;
+}
+.RbPickCard.ElemFire:hover {
+    background-color: #260b05b8;
+    border-color: #ff8a55ee;
+}
+.RbPickCard.ElemIce {
+    background-color: gradient( linear, 0% 0%, 0% 100%, from( #38a9ff26 ), color-stop( 0.55, #04141f88 ), to( #000000a8 ) );
+    border: 1px solid #38a9ffaa;
+}
+.RbPickCard.ElemIce .RbPickBand {
+    background-color: #38a9ff;
+}
+.RbPickCard.ElemIce .RbPickName {
+    color: #7fd4ff;
+    text-shadow: 0px 0px 12px #1c8cffaa, 1px 1px 7px #000000f2;
+}
+.RbPickCard.ElemIce .RbPickKind {
+    color: #b7e6ffd8;
+}
+.RbPickCard.ElemIce .RbPickCornerBar {
+    background-color: #38a9ff;
+    opacity: 0.6;
+}
+.RbPickCard.ElemIce .RbPickNo {
+    color: #7fd4ff;
+}
+.RbPickCard.ElemIce .RbPickGlyph {
+    color: #38a9ff;
+}
+.RbPickCard.ElemIce .RbPickPip {
+    color: #7fd4ff;
+}
+.RbPickCard.ElemIce .RbPickHint {
+    color: #b7e6ffcc;
+}
+.RbPickCard.ElemIce .RbPickOrnDot {
+    color: #7fd4ff;
+}
+.RbPickCard.ElemIce .RbPickOrnLine {
+    background-color: #38a9ff;
+    opacity: 0.55;
+}
+.RbPickCard.ElemIce .RbPickDesc {
+    color: #d8f2ff;
+}
+.RbPickCard.ElemIce .RbPickGlowEdge {
+    background-color: #54c8ff;
+}
+.RbPickCard.ElemIce:hover {
+    background-color: #041824b8;
+    border-color: #7fd4ffee;
+}
+.RbPickCard.ElemThunder {
+    background-color: gradient( linear, 0% 0%, 0% 100%, from( #ffd52e26 ), color-stop( 0.55, #1f190388 ), to( #000000a8 ) );
+    border: 1px solid #ffd52eaa;
+}
+.RbPickCard.ElemThunder .RbPickBand {
+    background-color: #ffe14a;
+}
+.RbPickCard.ElemThunder .RbPickName {
+    color: #ffe36b;
+    text-shadow: 0px 0px 12px #ffb800aa, 1px 1px 7px #000000f2;
+}
+.RbPickCard.ElemThunder .RbPickKind {
+    color: #fff0b0d8;
+}
+.RbPickCard.ElemThunder .RbPickCornerBar {
+    background-color: #ffe14a;
+    opacity: 0.6;
+}
+.RbPickCard.ElemThunder .RbPickNo {
+    color: #ffe36b;
+}
+.RbPickCard.ElemThunder .RbPickGlyph {
+    color: #ffe14a;
+}
+.RbPickCard.ElemThunder .RbPickPip {
+    color: #ffe36b;
+}
+.RbPickCard.ElemThunder .RbPickHint {
+    color: #fff0b0cc;
+}
+.RbPickCard.ElemThunder .RbPickOrnDot {
+    color: #ffe36b;
+}
+.RbPickCard.ElemThunder .RbPickOrnLine {
+    background-color: #ffe14a;
+    opacity: 0.55;
+}
+.RbPickCard.ElemThunder .RbPickDesc {
+    color: #fff6d8;
+}
+.RbPickCard.ElemThunder .RbPickGlowEdge {
+    background-color: #ffe14a;
+}
+.RbPickCard.ElemThunder:hover {
+    background-color: #211a04b8;
+    border-color: #ffe36bee;
+}
+.RbList.ElemFire .RbRowName,.RbRow.ElemFire .RbRowName {
+    color: #ff8a55;
+    text-shadow: 0px 0px 8px #ff3c0077, 1px 1px 4px #000000f0;
+}
+.RbList.ElemFire .RbRowCount,.RbRow.ElemFire .RbRowCount {
+    color: #ffb894c8;
+}
+.RbList.ElemIce .RbRowName,.RbRow.ElemIce .RbRowName {
+    color: #7fd4ff;
+    text-shadow: 0px 0px 8px #1c8cff77, 1px 1px 4px #000000f0;
+}
+.RbList.ElemIce .RbRowCount,.RbRow.ElemIce .RbRowCount {
+    color: #b7e6ffc8;
+}
+.RbList.ElemThunder .RbRowName,.RbRow.ElemThunder .RbRowName {
+    color: #ffe36b;
+    text-shadow: 0px 0px 8px #ffb80077, 1px 1px 4px #000000f0;
+}
+.RbList.ElemThunder .RbRowCount,.RbRow.ElemThunder .RbRowCount {
+    color: #fff0b0c8;
+}
+.RbPick.ElemSelect .RbPickDim {
+    background-color: #000000b4;
+}
+.RbPick.ElemSelect .RbPickTitle,.RbPick.ElemSelect .RbPickSub {
+    text-shadow: 0px 0px 0px #00000000;
+}
+.RbPick.ElemSelect .RbPickCards {
+    width: 560px;
+    height: 340px;
+    flow-children: right;
+    horizontal-align: center;
+    padding-top: 0px;
+    padding-bottom: 0px;
+    padding-left: 0px;
+    padding-right: 0px;
+    margin-top: 8px;
+    margin-bottom: 0px;
+    margin-left: 0px;
+    margin-right: 0px;
+}
+.RbPick.ElemSelect .RbPickActions {
+    visibility: collapse;
+}
+.RbPick.ElemSelect .RbPickCard {
+    width: 156px;
+    height: 156px;
+    horizontal-align: left;
+    vertical-align: top;
+    x: 0px;
+    y: 0px;
+    margin-left: 13px;
+    margin-right: 13px;
+    margin-top: 170px;
+    margin-bottom: 0px;
+    padding-top: 0px;
+    padding-bottom: 0px;
+    padding-left: 0px;
+    padding-right: 0px;
+    border-radius: 50%;
+    border: 3px solid #ffffffcc;
+    background-color: #121212f2;
+    flow-children: none;
+}
+.RbPick.ElemSelect .RbPickCard.P2 {
+    margin-top: 0px;
+}
+.RbPick.ElemSelect .RbPickCard:hover {
+    transform: scale3d( 1.04, 1.04, 1 );
+}
+.RbPick.ElemSelect .RbPickCard .RbPickBand,.RbPick.ElemSelect .RbPickCard .RbPickCrystal,.RbPick.ElemSelect .RbPickCard .RbPickRar,.RbPick.ElemSelect .RbPickCard .RbPickNo,.RbPick.ElemSelect .RbPickCard .RbPickGlyph,.RbPick.ElemSelect .RbPickCard .RbPickOrn,.RbPick.ElemSelect .RbPickCard .RbPickKind,.RbPick.ElemSelect .RbPickCard .RbPickDesc,.RbPick.ElemSelect .RbPickCard .RbPickHint,.RbPick.ElemSelect .RbPickCard .RbPickGlow,.RbPick.ElemSelect .RbPickCard .RbPickShards {
+    visibility: collapse;
+}
+.RbPickCard .RbPickElemIcon {
+    visibility: collapse;
+}
+.RbPick.ElemSelect .RbPickCard .RbPickElemIcon {
+    visibility: visible;
+    width: 78px;
+    height: 78px;
+    horizontal-align: center;
+    vertical-align: center;
+    x: 0px;
+    y: 0px;
+    margin-top: 0px;
+    margin-bottom: 0px;
+    margin-left: 0px;
+    margin-right: 0px;
+    padding-top: 0px;
+    padding-bottom: 0px;
+    padding-left: 0px;
+    padding-right: 0px;
+}
+.RbPick.ElemSelect .RbPickCard .RbPickBody {
+    width: 100%;
+    height: 100%;
+    flow-children: none;
+}
+.RbPick.ElemSelect .RbPickCard .RbPickName {
+    horizontal-align: center;
+    vertical-align: bottom;
+    x: 0px;
+    y: 0px;
+    margin-top: 0px;
+    margin-bottom: 12px;
+    margin-left: 0px;
+    margin-right: 0px;
+    padding-top: 0px;
+    padding-bottom: 0px;
+    padding-left: 0px;
+    padding-right: 0px;
+    font-size: 20px;
+    letter-spacing: 3px;
+    text-align: center;
+    color: #ffffff;
+    text-shadow: 0px 0px 0px #00000000;
+}
+.RbPick.ElemSelect .RbPickCard .RbPickKind {
+    horizontal-align: center;
+    vertical-align: bottom;
+    margin-top: 0px;
+    margin-bottom: 16px;
+    margin-left: 0px;
+    margin-right: 0px;
+    padding-top: 0px;
+    padding-bottom: 0px;
+    padding-left: 0px;
+    padding-right: 0px;
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-align: center;
+    text-shadow: 0px 0px 0px #00000000;
+}
+.RbPick.ElemSelect.Show .RbPickCard {
+    animation-name: rb_elem_orb_in;
+    animation-duration: .42s;
+    animation-delay: 0s;
+    animation-timing-function: ease-out;
+    animation-iteration-count: 1;
+}
+.RbPick.ElemSelect.Show .RbPickCard.P2,.RbPick.ElemSelect.Show .RbPickCard.P3 {
+    animation-delay: 0s;
+}
+@keyframes 'rb_elem_orb_in' {
+    0% {
+        transform: scale3d( 0.82, 0.82, 1 );
+    }
+65% {
+        transform: scale3d( 1.05, 1.05, 1 );
+    }
+100% {
+        transform: scale3d( 1, 1, 1 );
+    }
+}
+.RbPick.ElemSelect .RbPickCard.ElemFire {
+    background-color: #181210f2;
+    border: 3px solid #ff7a3d;
+}
+.RbPick.ElemSelect .RbPickCard.ElemFire .RbPickName {
+    color: #ffe4d4;
+}
+.RbPick.ElemSelect .RbPickCard.ElemFire .RbPickKind {
+    color: #ffb089;
+}
+.RbPick.ElemSelect .RbPickCard.ElemFire:hover {
+    background-color: #241711f2;
+    border-color: #ff9a66;
+}
+.RbPick.ElemSelect .RbPickCard.ElemIce {
+    background-color: #101820f2;
+    border: 3px solid #5bc8ff;
+}
+.RbPick.ElemSelect .RbPickCard.ElemIce .RbPickName {
+    color: #dcf3ff;
+}
+.RbPick.ElemSelect .RbPickCard.ElemIce .RbPickKind {
+    color: #93d9ff;
+}
+.RbPick.ElemSelect .RbPickCard.ElemIce:hover {
+    background-color: #12222ef2;
+    border-color: #83d6ff;
+}
+.RbPick.ElemSelect .RbPickCard.ElemThunder {
+    background-color: #19170ff2;
+    border: 3px solid #ffd83a;
+}
+.RbPick.ElemSelect .RbPickCard.ElemThunder .RbPickName {
+    color: #fff2c2;
+}
+.RbPick.ElemSelect .RbPickCard.ElemThunder .RbPickKind {
+    color: #ffe27a;
+}
+.RbPick.ElemSelect .RbPickCard.ElemThunder:hover {
+    background-color: #242010f2;
+    border-color: #ffe36b;
+}
+.RbBadgeElemIcon {
+    visibility: collapse;
+    width: 36px;
+    height: 36px;
+    horizontal-align: center;
+    vertical-align: center;
+    x: 0px;
+    y: 4px;
+    margin-top: 0px;
+    margin-bottom: 0px;
+    margin-left: 0px;
+    margin-right: 0px;
+    padding-top: 0px;
+    padding-bottom: 0px;
+    padding-left: 0px;
+    padding-right: 0px;
+}
+.RbBadge.ElemPicked .RbBadgeMeg {
+    visibility: collapse;
+}
+.RbBadge.ElemPicked .RbBadgeTeam {
+    visibility: visible;
+    background-color: #161616f5;
+    animation-name: rb_badge_elem_pop;
+    animation-duration: .34s;
+    animation-timing-function: ease-out;
+    animation-iteration-count: 1;
+}
+.RbBadge.ElemPicked .RbBadgeElemIcon {
+    animation-name: rb_badge_elem_pop;
+    animation-duration: .34s;
+    animation-timing-function: ease-out;
+    animation-iteration-count: 1;
+}
+.RbBadge.ElemPicked .RbBadgeText {
+    visibility: collapse;
+}
+.RbBadge.ElemPicked.ElemFire {
+    border-color: #ff7a3d;
+}
+.RbBadge.ElemPicked.ElemFire .RbBadgeTeam {
+    background-color: #1d110cf5;
+}
+.RbBadge.ElemPicked.ElemFire .RbBadgeElemFire {
+    visibility: visible;
+}
+.RbBadge.ElemPicked.ElemIce {
+    border-color: #5bc8ff;
+}
+.RbBadge.ElemPicked.ElemIce .RbBadgeTeam {
+    background-color: #0c1a24f5;
+}
+.RbBadge.ElemPicked.ElemIce .RbBadgeElemIce {
+    visibility: visible;
+}
+.RbBadge.ElemPicked.ElemThunder {
+    border-color: #ffd83a;
+}
+.RbBadge.ElemPicked.ElemThunder .RbBadgeTeam {
+    background-color: #1c190bf5;
+}
+.RbBadge.ElemPicked.ElemThunder .RbBadgeElemThunder {
+    visibility: visible;
+}
+@keyframes 'rb_badge_elem_pop' {
+    0% {
+        opacity: 0.00;
+        transform: scale3d( 0.55, 0.55, 1 );
+    }
+70% {
+        opacity: 1.00;
+        transform: scale3d( 1.08, 1.08, 1 );
+    }
+100% {
+        opacity: 1.00;
+        transform: scale3d( 1, 1, 1 );
+    }
+}
+.RbPickCard.NoRarity .RbPickRar {
+    visibility: collapse;
 }

@@ -2,6 +2,8 @@
 // https://github.com/Kxnrl
 
 // rogue_mode.js — 肉鸽模式总控（词条 / 急速 / 手雷 / 疯狂 / 小鸡VS血牛 / 刀锋对决 / 方块）+ 顶部模式 HUD
+// 【2026-12-30 雪藏】元素对抗模式已移出随机池/调关房/强制指令，独立脚本归档为 rogue_element.js.bak_20261230_shelved，
+// 当前有效脚本为 rogue_element.js 空壳；恢复时把 ELEMENT_MODE_ENABLED 改回 true 并同步恢复元素脚本与接线。
 // for ze_backroom_level4_v1 · cs_script (point_script)
 //
 // ============================================================
@@ -76,6 +78,9 @@ const CHICKEN_COOLDOWN_MODE = 50.0;     // 小鸡VS血牛模式下自爆小鸡�
 const SHINJUKU_GRANT_RESEND = 1.0;      // 刀锋对决：每秒补发一次绑定词条（缺了就补）
 const BLOCK_GRANT_DELAY = 30.0;         // 方块模式：开局后多少秒授予方块权限（与 rogue_buff.js 的 BLOCK_MODE_DELAY 一致）
 const BLOCK_ANNOUNCE_SECONDS = 8.0;     // 方块权限播报停留时间（秒）
+// 元素对抗模式雪藏开关（2026-12-30）：脚本已归档为 rogue_element.js.bak_20261230_shelved，
+// 这里保留开关与全部旧代码，后续要恢复时先还原元素脚本/接线并把此开关改回 true。
+const ELEMENT_MODE_ENABLED = false;
 
 // 模式名称与 HUD 配色类
 const MODE_WARMUP = "warmup";
@@ -86,6 +91,7 @@ const MODE_CRAZY = "crazy";
 const MODE_CHICKEN = "chicken";
 const MODE_SHINJUKU = "shinjuku";
 const MODE_BLOCK = "block";
+const MODE_ELEMENT = "element";
 
 const MODE_LABEL = {
     warmup: "热身",
@@ -96,6 +102,7 @@ const MODE_LABEL = {
     chicken: "小鸡VS血牛",
     shinjuku: "刀锋对决",
     block: "方块模式",
+    element: "元素对抗",
 };
 // 每个模式的一句话玩梗介绍（≤10 字，显示在模式名下方；滚动时隐藏，落定后只显示 5 秒后清空）
 const MODE_DESC = {
@@ -107,6 +114,7 @@ const MODE_DESC = {
     chicken: "鸡你太美，牛刀小试",
     shinjuku: "人均嘉豪，刀刀见血",
     block: "我的世界，方块为王",
+    element: "冰火雷法，克者为王",
 };
 const MODE_CLASS = {
     warmup: "RgmWarmup",
@@ -117,6 +125,7 @@ const MODE_CLASS = {
     chicken: "RgmChicken",
     shinjuku: "RgmShinjuku",
     block: "RgmBlock",
+    element: "RgmElement",
 };
 // 左下角金钱右侧提示：只有限制购买武器的模式显示，写清该模式仅限什么武器
 //   手雷模式：只能用手枪/刀/投掷物，其它武器购买/拾取会被拦截清除（R8 也禁）
@@ -133,11 +142,13 @@ const DENY_TEXT = {
     chicken: "小鸡VS血牛模式无法抽取词条",
     shinjuku: "刀锋对决模式无法抽取词条",
     block: "方块模式无法抽取词条",
+    element: "元素对抗模式请到普通词条机抽取",
 };
-const HUD_MODE_CLASSES = ["RgmWarmup", "RgmBuffs", "RgmSpeed", "RgmGrenade", "RgmCrazy", "RgmChicken", "RgmShinjuku", "RgmBlock"];
+const HUD_MODE_CLASSES = ["RgmWarmup", "RgmBuffs", "RgmSpeed", "RgmGrenade", "RgmCrazy", "RgmChicken", "RgmShinjuku", "RgmBlock", "RgmElement"];
+// 元素对抗模式已雪藏，不参与滚动候选
 const ROLL_LABELS = ["词条模式", "急速模式", "手雷模式", "疯狂模式", "小鸡VS血牛", "刀锋对决"];
 
-// 正式回合的模式权重（首回合起全部参与随机）
+// 正式回合的模式权重（首回合起全部参与随机；元素对抗已雪藏，不再进入权重池）
 const MODE_WEIGHTS = [
     { mode: MODE_BUFFS, weight: 70 },
     { mode: MODE_SPEED, weight: 7 },
@@ -158,6 +169,7 @@ const DRAW_SIGNAL = {
     chicken: "rb_draw_off",
     shinjuku: "rb_draw_off",
     block: "rb_draw_off",
+    element: "rb_draw_element",
 };
 
 // ------------------------------------------------------------------ !Intro：模式与词条说明面板
@@ -534,7 +546,7 @@ const MODE_ROOT_ID = "rgm_root";
 const INTRO_LAYOUT_NAME = "rb_mode_intro";
 const modeGroupEnts = new Array(MODE_GROUP_COUNT).fill(null);
 const modeIntroGroupEnts = new Array(MODE_GROUP_COUNT).fill(null);
-const modeEnableSeen = new Array(MODE_GROUP_COUNT).fill(null);
+const modeEnableAt = new Map();     // slot -> 上次实际下发 rgm_root.On 的时间（1 秒内不重复写，超时无条件重发自愈）
 let modeBootstrapDone = false;
 
 function ModeHudEntAlive(ent) {
@@ -618,23 +630,22 @@ function IsIntroPanelId(panelId) {
     return typeof panelId === "string" && panelId.indexOf("rgi_") === 0;
 }
 
-function ModeEnsureSlotEnabled(groupIdx, ent, slot) {
+function ModeEnsureSlotEnabled(groupIdx, ent, slot, force) {
     if (!ent) {
         return;
     }
-    let seen = modeEnableSeen[groupIdx];
-    if (!seen) {
-        seen = new Set();
-        modeEnableSeen[groupIdx] = seen;
-    }
-    if (seen.has(slot)) {
+    const now = Instance.GetGameTime();
+    const last = modeEnableAt.get(slot);
+    // 新进/重连玩家：客户端 HUD 可能还没实例化，第一次写 .On 会静默丢失；
+    // 因此不再永久缓存“已启用”，而是最多每秒重发一次 .On 自愈。
+    if (!force && typeof last === "number" && now >= last && now - last < 1.0) {
         return;
     }
-    seen.add(slot);
     try {
         ent.SetHasClassForPlayer(slot, MODE_ROOT_ID, "On", true);
+        modeEnableAt.set(slot, now);
     } catch (err) {
-        seen.delete(slot);
+        modeEnableAt.delete(slot);
     }
 }
 
@@ -781,13 +792,34 @@ function SetModeDesc(text, now) {
 }
 
 // ------------------------------------------------------------------ 抽签档位信号
+// 元素对抗模式开关：发给独立脚本 rogue_element.js（每 3 秒重发自愈）
+function FireElementParam(on) {
+    if (!ELEMENT_MODE_ENABLED) {
+        return;
+    }
+    try {
+        Entities.FireInput({
+            name: "rb_element_script",
+            input: "RunScriptInput",
+            value: on ? "rb_elem_on" : "rb_elem_off",
+        });
+    } catch (err) {
+        // 忽略，重发即可
+    }
+}
+
 function FireDrawSignal(token) {
     for (const target of [BUFF_SCRIPT, GOLD_SCRIPT]) {
+        // 元素对抗：buff 侧切到 element 档位接管清理与词条机转发；金色词条机保持关闭
+        let sendToken = token;
+        if (token === "rb_draw_element" && target === GOLD_SCRIPT) {
+            sendToken = "rb_draw_off";
+        }
         try {
             Entities.FireInput({
                 name: target,
                 input: "RunScriptInput",
-                value: token,
+                value: sendToken,
             });
         } catch (err) {
             const now = Instance.GetGameTime();
@@ -860,7 +892,7 @@ function OnDrawDenied(input) {
         return;
     }
     let key = currentMode;
-    if (key !== MODE_GRENADE && key !== MODE_WARMUP && key !== MODE_CHICKEN && key !== MODE_SHINJUKU && key !== MODE_BLOCK) {
+    if (key !== MODE_GRENADE && key !== MODE_WARMUP && key !== MODE_CHICKEN && key !== MODE_SHINJUKU && key !== MODE_BLOCK && key !== MODE_ELEMENT) {
         key = MODE_WARMUP;
     }
     ShowDenyToast(c, DENY_TEXT[key], key, now, "[rogue_mode] 提示无法抽取：");
@@ -1293,6 +1325,10 @@ function GrantShinjukuBuffs(now, force) {
 }
 
 function EnterMode(mode, withRoll, now) {
+    if (!ELEMENT_MODE_ENABLED && mode === MODE_ELEMENT) {
+        Console.Log("[rogue_mode] 元素对抗模式已雪藏，忽略进入请求并改走词条模式");
+        mode = MODE_BUFFS;
+    }
     if (currentMode === MODE_GRENADE && mode !== MODE_GRENADE) {
         LeaveGrenadeMode();
     }
@@ -1339,6 +1375,12 @@ function EnterMode(mode, withRoll, now) {
         }
         hudDirty = true;
     }
+    // 元素对抗模式：进入时通知独立脚本开启，切走时关闭
+    if (mode === MODE_ELEMENT) {
+        FireElementParam(true);
+    } else if (currentMode === MODE_ELEMENT) {
+        FireElementParam(false);
+    }
     // 上一回合是手雷模式、本回合是新的一轮时，每回合的临时状态一律重置
     currentMode = mode;
     buyLimitUntil = now + BUY_LIMIT_SHOW_SECONDS;   // 左下「模式限制购买」只显示开局 15 秒
@@ -1367,6 +1409,12 @@ function OnRoundBegan() {
     warmupEndedAt = -1;
     ClearPerRoundState();
     PhudReset("新回合开始");
+    if (!ELEMENT_MODE_ENABLED && lockedMode === MODE_ELEMENT) {
+        Console.Log("[rogue_mode] 选关目标为已雪藏的元素对抗模式，已清除选关并恢复按权重随机");
+        lockedMode = null;
+        lockRoundActive = false;
+        lockStartedAt = -1;
+    }
     // 调关房选关（配合 test_room.js 的平局）：按按钮时只登记 lockedMode、不切模式，当前回合正常平局结束。
     // 平局后的第一次 OnRoundStart（下一局）消费选关 → 进入选定模式；2 秒内的重复触发视为同一回合；
     // 选定模式玩完、再下一次 OnRoundStart（下下局）清掉选关，走下面的正常随机流程。
@@ -2302,6 +2350,9 @@ function TickMain(now) {
         if (currentMode === MODE_BLOCK) {
             FireBlockParam(true);              // 方块模式重载后补回开关
         }
+        if (currentMode === MODE_ELEMENT) {
+            FireElementParam(true);            // 元素对抗重载后补回开关
+        }
     }
 
     // 模式介绍：落定 / 直入模式后只展示 5 秒，最后 0.45s 挂 .DescOut 渐出，到点清空文本
@@ -2493,6 +2544,9 @@ if (typeof Instance.OnWeaponPickup === "function") {
 }
 
 Instance.OnPlayerDisconnect(({ playerSlot }) => {
+    modeEnableAt.delete(playerSlot);
+    phudPlayerSig.delete(playerSlot);
+    denyShown.delete(playerSlot);
     moneyGranted.delete(playerSlot);
     nextGiftAt.delete(playerSlot);
     nextStripAt.delete(playerSlot);
@@ -2522,6 +2576,66 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     }
     introSeq.delete(playerSlot);
     introAutoShown.delete(playerSlot);
+});
+
+// 新进/重连/换边：清掉该 slot 的 HUD 缓存并强制整套重推（rgm_root.On + 模式文本 + 触发提示 + 拒绝提示），
+// 再延迟补推两次，兜住客户端 HUD 实体/面板尚未就绪导致第一次下发静默丢失。
+function ModeForceRepushSlot(slot, why) {
+    if (typeof slot !== "number" || slot < 0) {
+        return;
+    }
+    modeEnableAt.delete(slot);
+    phudPlayerSig.delete(slot);
+    denyShown.delete(slot);
+    hudDirty = true;
+    lastHudPushAt = -99;
+    phudLastPushAt = -99;
+    const g = ModeGroupIndex(slot);
+    const ent = FindModeGroupEnt(g);
+    if (ent) {
+        ModeEnsureSlotEnabled(g, ent, slot, true);
+    }
+    try {
+        const introEnt = FindModeIntroGroupEnt(g);
+        if (introEnt) {
+            introEnt.SetHasClassForPlayer(slot, INTRO_ID, "Show", false);
+            introEnt.SetHasClassForPlayer(slot, INTRO_ID, "Closing", false);
+            if (typeof introEnt.SetInputCaptureEnabled === "function") {
+                introEnt.SetInputCaptureEnabled(slot, false);
+            }
+        }
+    } catch (errIntro) {
+        // 忽略
+    }
+    introSeq.delete(slot);
+    introAutoShown.delete(slot);
+    try {
+        const now = Instance.GetGameTime();
+        PushHud(true, now);
+        PhudPush(now, true);
+        PushDenyHud(now);
+    } catch (errPush) {
+        // 忽略，后续每秒兜底自愈
+    }
+}
+
+Instance.OnPlayerActivate((event) => {
+    const c = event && event.player;
+    if (!c || typeof c.GetPlayerSlot !== "function") {
+        return;
+    }
+    try {
+        const slot = c.GetPlayerSlot();
+        ModeForceRepushSlot(slot, "OnPlayerActivate");
+        Instance.Delay(0.8).then(() => {
+            try { ModeForceRepushSlot(slot, "进场补推 0.8s"); } catch (err1) {}
+        });
+        Instance.Delay(2.5).then(() => {
+            try { ModeForceRepushSlot(slot, "进场补推 2.5s"); } catch (err2) {}
+        });
+    } catch (err) {
+        // 忽略
+    }
 });
 
 // 调试：强制某一方赢得当前回合（TerminateRound + AddTeamScore，用于测试第二局起的模式抽取）
@@ -2578,7 +2692,11 @@ for (const [inputName, forcedMode] of [
     ["rgm_force_chicken", MODE_CHICKEN],
     ["rgm_force_shinjuku", MODE_SHINJUKU],
     ["rgm_force_block", MODE_BLOCK],
+    ["rgm_force_element", MODE_ELEMENT],
 ]) {
+    if (!ELEMENT_MODE_ENABLED && forcedMode === MODE_ELEMENT) {
+        continue;   // 元素对抗已雪藏：不注册强制切换入口
+    }
     Instance.OnScriptInput(inputName, () => {
         ClearPerRoundState();
         EnterMode(forcedMode, false, Instance.GetGameTime());
@@ -2600,7 +2718,11 @@ for (const [inputName, locked] of [
     ["rgm_lock_chicken", MODE_CHICKEN],
     ["rgm_lock_shinjuku", MODE_SHINJUKU],
     ["rgm_lock_block", MODE_BLOCK],
+    ["rgm_lock_element", MODE_ELEMENT],
 ]) {
+    if (!ELEMENT_MODE_ENABLED && locked === MODE_ELEMENT) {
+        continue;   // 元素对抗已雪藏：不注册调关房选关入口
+    }
     Instance.OnScriptInput(inputName, () => {
         // 只登记，不立刻 EnterMode：当前回合保持原模式，由 test_room.js 触发平局正常结束。
         // 选定模式在平局后的下一局 OnRoundBegan 里才生效。
@@ -2682,6 +2804,9 @@ Instance.OnActivate(() => {
     // 开局先把安全的关档信号发出去（避免热重载后 buff/gold 还留着旧档位）
     if (currentMode !== null) {
         FireDrawSignal(DRAW_SIGNAL[currentMode] || DRAW_SIGNAL.warmup);
+        if (currentMode === MODE_ELEMENT) {
+            FireElementParam(true);
+        }
     }
     Instance.SetNextThink(Instance.GetGameTime() + TICK_INTERVAL);
 });
