@@ -70,7 +70,7 @@ const TRIGGER_REARM_DIST = 64;            // 同一个触摸按钮触发后，�
 //   "all"   词条模式：普通池 / 金色池全部词条
 //   "speed" 急速模式：人类与僵尸都只出带地速加成的词条（b.speed > 1）
 //   "crazy" 疯狂模式：全开，但普通词条（人类/僵尸三选一 + 感染补偿）只出紫色（epic）词条
-//   "element" 元素对抗：已雪藏（2026-12-30），ELEMENT_MODE_ENABLED=false 时 rb_draw_element 会被降级为 off
+//   "element" 元素对抗：已雪藏（2026-12-30），ELEMENT_MODE_ENABLED=false 时 rb_draw_element 仅忽略、不改动当前抽签档位
 const ELEMENT_MODE_ENABLED = false;
 let drawMode = "off";
 // 当前模式的武器限制（由 rogue_mode.js 的 rb_wlimit_* 信号通知；后发优势补偿随机词条时用来避开受限武器的词条）：
@@ -81,8 +81,9 @@ let weaponLimitMode = "none";
 const MODE_LOCKED_LOG_INTERVAL = 5.0;     // "当前模式不开放抽取"日志每 slot 限流（秒）
 
 // 普通池的当前词条总槽位上限：每人最多同时持有 3 条普通词条。
-// 满槽后再获得新词条时，自动挤掉品质最差的那一条（同品质则挤掉最早获得的）。
-// 金色词条单独占 1 个槽位：同时只能持有 1 条金色词条，新金色会替换旧金色，不占普通槽位。
+// 满槽后再获得新词条时，不再自动挤掉旧词条：弹出「选择要替换的词条」面板，由玩家点了哪条旧词条就替换哪条。
+// 未主动选择（关闭/超时/自动补偿补发等）一律默认收起到待替换（底部徽章，按 E 重开同一张新词条继续选），绝不自动弹面板。
+// 金色词条单独占 1 个槽位：同时只能持有 1 条金色词条，新金色怎么替换旧金色也由玩家自选（见 rogue_gold.js）。
 const MAX_SLOTS = 3;
 const MAX_GOLD_SLOTS = 1;
 
@@ -336,7 +337,7 @@ const TANK_BLOCK_CLASSES = [
 ];
 const KNOCKBACK_SPEED = 95;       // 震荡冲击基础击退初速度（80 → 95）（水平，叠到僵尸速度上；EXG 自带击退（如 Nova 击退比例 0.600），这里只做少量追加）
 const GLASS_PELLET_WINDOW = 0.15; // 玻璃大炮：EXG 的 AWP 一发 15 颗弹丸，同一枪只让 1 颗生效的合并窗口（秒）
-const R8_PELLET_WINDOW = 0.10;   // 67连射：EXG 的 R8 同样一枪多颗弹丸，同一枪只限 2 颗吃 16767 的合并窗口（秒）
+const R8_PELLET_WINDOW = 0.10;   // 67连射：EXG 的 R8 同样一枪多颗弹丸，同一枪只限 2 颗吃 6767 的合并窗口（秒）
 const FIXED_HIT_DOUBLE_CHANCE = 0.25; // 玻璃大炮 / 67连射：固定伤害有 25% 概率 x2 翻倍
 // 玻璃大炮：每发随机掉血后的最低保留生命。掉到 1 点会出现「不会死但打不出伤害」，所以保底留 2 点
 const GLASS_MIN_HP = 2;
@@ -355,10 +356,10 @@ const FRENZY_DR_BASE = 0.50;
 // rogue_gold.js 金色「不灭尸王」的 zPerkDr / zBaseDr（两份脚本必须一致：buff 脚本靠它把两边合并封顶）
 const GOLD_KING_PERK_DR = 0.25;
 const GOLD_KING_BASE_DR = 0.65;
-// 核弹手雷（金色 g_nuke）：抽到后获得 3 枚核弹高爆手雷，伤害按离爆心距离重算（中心 80000 → 最外围 8000），
-// 疯狂模式伤害翻倍（160000 → 16000）；三枚全部掷出后词条消失。爆炸范围不改（沿用高爆手雷原本半径），
+// 核弹手雷（金色 g_nuke）：抽到后获得 2 枚核弹高爆手雷，伤害按离爆心距离重算（中心 80000 → 最外围 8000），
+// 疯狂模式伤害翻倍（160000 → 16000）；两枚全部掷出后词条消失。爆炸范围不改（沿用高爆手雷原本半径），
 // 这里只做距离插值：爆心 32 单位内吃满，350 单位处 8000。
-const NUKE_GRENADE_COUNT = 3;    // 抽到词条时发放并可投掷的核弹高爆手雷枚数
+const NUKE_GRENADE_COUNT = 2;    // 抽到词条时发放并可投掷的核弹高爆手雷枚数
 const NUKE_CENTER_DAMAGE = 80000;
 const NUKE_EDGE_DAMAGE = 8000;
 const NUKE_CRAZY_MULT = 2.0;     // 疯狂模式核弹伤害翻倍
@@ -393,18 +394,18 @@ WTYPE_KEY[CSWeaponType.MACHINEGUN] = "mg";
 const LATE_ADV_DESC = "选择后清空全部词条并锁定本局，无法再抽/获得词条；下回合开局：词条/急速/疯狂模式补 1 金 + 1 紫并恢复抽卡，其他模式补满 3 条紫色词条；补偿后本回合变母体/非感染尸变再补 2 条紫色僵尸词条";
 
 const NORMAL = [
-    { id: "ammo1", name: "子弹恢复1级", desc: "射击 15% 概率不扣弹并 +1 发", rarity: "common", group: "ammo", w: 20, ammoChance: 0.15 },
-    { id: "ammo2", name: "子弹恢复2级", desc: "射击 28% 概率不扣弹并 +1 发", rarity: "rare", group: "ammo", w: 10, ammoChance: 0.28 },
-    { id: "ammo3", name: "子弹恢复3级", desc: "射击 45% 概率不扣弹并 +1 发", rarity: "epic", group: "ammo", w: 7, ammoChance: 0.45 },
+    { id: "ammo1", name: "子弹恢复1级", desc: "射击 13% 概率不扣弹并 +1 发", rarity: "common", group: "ammo", w: 20, ammoChance: 0.13 },
+    { id: "ammo2", name: "子弹恢复2级", desc: "射击 24% 概率不扣弹并 +1 发", rarity: "rare", group: "ammo", w: 10, ammoChance: 0.24 },
+    { id: "ammo3", name: "子弹恢复3级", desc: "射击 38% 概率不扣弹并 +1 发", rarity: "epic", group: "ammo", w: 7, ammoChance: 0.38 },
     // 地速三档：白 1.06 / 蓝 1.12 / 紫 1.24（人类；金色「疾风」1.40）
     { id: "spd1", name: "疾行1级", desc: "地速 x1.06", rarity: "common", group: "speed", w: 14, speed: 1.06 },
     { id: "spd2", name: "疾行2级", desc: "地速 x1.12", rarity: "rare", group: "speed", w: 11, speed: 1.12 },
     { id: "spd3", name: "疾行3级", desc: "地速 x1.24", rarity: "epic", group: "speed", w: 8, speed: 1.24 },
-    { id: "dmg1", name: "枪械增伤2级", desc: "所有枪械子弹伤害 x1.28（击退更狠、赏金更多）", rarity: "rare", group: "dps", w: 14, dmg: 1.28 },
-    { id: "crit", name: "暴击强化1级", desc: "每发 25% 概率 x2.44 伤害", rarity: "common", group: "dps", w: 10, critChance: 0.25, critMult: 2.44 },
-    { id: "crit2", name: "暴击强化2级", desc: "每发 35% 概率 x2.6 伤害", rarity: "rare", group: "dps", w: 10, critChance: 0.35, critMult: 2.6 },
-    { id: "crit3", name: "暴击强化3级", desc: "每发 55% 概率 x3.4 伤害", rarity: "epic", group: "dps", w: 8, critChance: 0.55, critMult: 3.4 },
-    { id: "headshot", name: "爆头强化", desc: "爆头伤害 x1.64", rarity: "rare", group: "dps", w: 10, headshotMult: 1.64 },
+    { id: "dmg1", name: "枪械增伤2级", desc: "所有枪械子弹伤害 x1.24（击退更狠、赏金更多）", rarity: "rare", group: "dps", w: 14, dmg: 1.24 },
+    { id: "crit", name: "暴击强化1级", desc: "每发 25% 概率 x2.22 伤害", rarity: "common", group: "dps", w: 10, critChance: 0.25, critMult: 2.22 },
+    { id: "crit2", name: "暴击强化2级", desc: "每发 35% 概率 x2.36 伤害", rarity: "rare", group: "dps", w: 10, critChance: 0.35, critMult: 2.36 },
+    { id: "crit3", name: "暴击强化3级", desc: "每发 55% 概率 x3.04 伤害", rarity: "epic", group: "dps", w: 8, critChance: 0.55, critMult: 3.04 },
+    { id: "headshot", name: "爆头强化", desc: "爆头伤害 x1.54", rarity: "rare", group: "dps", w: 10, headshotMult: 1.54 },
     { id: "dr", name: "伤害减免1级", desc: "受到伤害 -25%（僵尸抓伤也算）", rarity: "common", group: null, w: 14, drTaken: 0.75 },
     { id: "dr2", name: "伤害减免2级", desc: "受到伤害 -38%（僵尸抓伤也算）", rarity: "rare", group: null, w: 9, drTaken: 0.62 },
     { id: "regen", name: "生命恢复1级", desc: "每 3 秒回复 3 点生命", rarity: "common", group: null, w: 13, regenHp: 3, regenEvery: 3, regenTier: 1 },
@@ -415,40 +416,40 @@ const NORMAL = [
     // 电圈雷（EXG 社区特制诱饵弹）补给：诱饵弹就是电圈雷，可叠加存雷。
     { id: "decoy", name: "电圈雷补给", desc: "每 10 秒补 1 颗诱饵弹（EXG 电圈雷，可叠加存雷）", rarity: "rare", group: null, w: 10, decoyEvery: 10 },
     // 投掷物增伤：只放大投掷物（高爆手雷 / 燃烧瓶等）造成的伤害，与枪械增伤分开计算；可叠加不封顶
-    { id: "nadedmg1", name: "投掷物增伤1级", desc: "投掷物伤害 x2.2（高爆手雷 / 燃烧瓶等，可叠加）", rarity: "common", group: "nadedmg", w: 12, nadeDmg: 2.2 },
-    { id: "nadedmg2", name: "投掷物增伤2级", desc: "投掷物伤害 x3.8（高爆手雷 / 燃烧瓶等，可叠加）", rarity: "rare", group: "nadedmg", w: 9, nadeDmg: 3.8 },
-    { id: "nadedmg3", name: "投掷物增伤3级", desc: "投掷物伤害 x7（高爆手雷 / 燃烧瓶等，可叠加）", rarity: "epic", group: "nadedmg", w: 7, nadeDmg: 7.0 },
+    { id: "nadedmg1", name: "投掷物增伤1级", desc: "投掷物伤害 x2.02（高爆手雷 / 燃烧瓶等，可叠加）", rarity: "common", group: "nadedmg", w: 12, nadeDmg: 2.02 },
+    { id: "nadedmg2", name: "投掷物增伤2级", desc: "投掷物伤害 x3.38（高爆手雷 / 燃烧瓶等，可叠加）", rarity: "rare", group: "nadedmg", w: 9, nadeDmg: 3.38 },
+    { id: "nadedmg3", name: "投掷物增伤3级", desc: "投掷物伤害 x6.1（高爆手雷 / 燃烧瓶等，可叠加）", rarity: "epic", group: "nadedmg", w: 7, nadeDmg: 6.1 },
     // 备弹在 ZE 社区（EXG）里本来就是无限的，原来「备弹回流」没有意义 → 换成普通档通用增伤
-    { id: "dmg0", name: "枪械增伤1级", desc: "所有枪械子弹伤害 x1.12", rarity: "common", group: "dps", w: 12, dmg: 1.12 },
+    { id: "dmg0", name: "枪械增伤1级", desc: "所有枪械子弹伤害 x1.10", rarity: "common", group: "dps", w: 12, dmg: 1.10 },
     // ---------------- 武器类型增伤专精 ----------------
     // 按「武器类型」（CSWeaponType）生效，不再按具体武器名：当前手持武器属于该类型即增伤，
     // 换枪/捡枪后自动按当前手持武器类型结算。
-    // 品质由增伤比例决定：白 +16% / 蓝 +36% / 紫 +48%（全部人类普通伤害增益已统一削减 20% 增益量）。
+    // 品质由增伤比例决定：白 +14% / 蓝 +31% / 紫 +41%（在本轮 15% 削弱前为 +16% / +36% / +48%，再往前是 +20% / +45% / +60%）。
     // 同一武器类型只保留最高一档（互补叠加：高替低，不叠层也不叠乘）；不同类型可各持一条。
     // 步枪：AK-47 / M4A4 / M4A1-S / 法玛斯 / 加利尔 AR / AUG / SG 553
-    { id: "wt_rifle1", name: "步枪专精1级", desc: "步枪类武器伤害 +16%（AK-47 / M4 / 法玛斯 / 加利尔 / AUG / SG553）", rarity: "common", group: "weapon", w: 9, weaponType: "rifle", weaponTypeMult: 1.16 },
-    { id: "wt_rifle2", name: "步枪专精2级", desc: "步枪类武器伤害 +36%（AK-47 / M4 / 法玛斯 / 加利尔 / AUG / SG553）", rarity: "rare", group: "weapon", w: 9, weaponType: "rifle", weaponTypeMult: 1.36 },
-    { id: "wt_rifle3", name: "步枪专精3级", desc: "步枪类武器伤害 +48%（AK-47 / M4 / 法玛斯 / 加利尔 / AUG / SG553）", rarity: "epic", group: "weapon", w: 9, weaponType: "rifle", weaponTypeMult: 1.48 },
+    { id: "wt_rifle1", name: "步枪专精1级", desc: "步枪类武器伤害 +14%（AK-47 / M4 / 法玛斯 / 加利尔 / AUG / SG553）", rarity: "common", group: "weapon", w: 9, weaponType: "rifle", weaponTypeMult: 1.14 },
+    { id: "wt_rifle2", name: "步枪专精2级", desc: "步枪类武器伤害 +31%（AK-47 / M4 / 法玛斯 / 加利尔 / AUG / SG553）", rarity: "rare", group: "weapon", w: 9, weaponType: "rifle", weaponTypeMult: 1.31 },
+    { id: "wt_rifle3", name: "步枪专精3级", desc: "步枪类武器伤害 +41%（AK-47 / M4 / 法玛斯 / 加利尔 / AUG / SG553）", rarity: "epic", group: "weapon", w: 9, weaponType: "rifle", weaponTypeMult: 1.41 },
     // 狙击枪：AWP / SSG 08 / SCAR-20 / G3SG1
-    { id: "wt_sniper1", name: "狙击专精1级", desc: "狙击枪类武器伤害 +16%（AWP / SSG 08 / SCAR-20 / G3SG1）", rarity: "common", group: "weapon", w: 9, weaponType: "sniper", weaponTypeMult: 1.16 },
-    { id: "wt_sniper2", name: "狙击专精2级", desc: "狙击枪类武器伤害 +36%（AWP / SSG 08 / SCAR-20 / G3SG1）", rarity: "rare", group: "weapon", w: 9, weaponType: "sniper", weaponTypeMult: 1.36 },
-    { id: "wt_sniper3", name: "狙击专精3级", desc: "狙击枪类武器伤害 +48%（AWP / SSG 08 / SCAR-20 / G3SG1）", rarity: "epic", group: "weapon", w: 9, weaponType: "sniper", weaponTypeMult: 1.48 },
+    { id: "wt_sniper1", name: "狙击专精1级", desc: "狙击枪类武器伤害 +14%（AWP / SSG 08 / SCAR-20 / G3SG1）", rarity: "common", group: "weapon", w: 9, weaponType: "sniper", weaponTypeMult: 1.14 },
+    { id: "wt_sniper2", name: "狙击专精2级", desc: "狙击枪类武器伤害 +31%（AWP / SSG 08 / SCAR-20 / G3SG1）", rarity: "rare", group: "weapon", w: 9, weaponType: "sniper", weaponTypeMult: 1.31 },
+    { id: "wt_sniper3", name: "狙击专精3级", desc: "狙击枪类武器伤害 +41%（AWP / SSG 08 / SCAR-20 / G3SG1）", rarity: "epic", group: "weapon", w: 9, weaponType: "sniper", weaponTypeMult: 1.41 },
     // 冲锋枪：MP9 / MAC-10 / MP7 / UMP-45 / P90 / PP-野牛 / MP5-SD
-    { id: "wt_smg1", name: "冲锋枪专精1级", desc: "冲锋枪类武器伤害 +16%（MP9 / MAC-10 / MP7 / UMP-45 / P90 等）", rarity: "common", group: "weapon", w: 9, weaponType: "smg", weaponTypeMult: 1.16 },
-    { id: "wt_smg2", name: "冲锋枪专精2级", desc: "冲锋枪类武器伤害 +36%（MP9 / MAC-10 / MP7 / UMP-45 / P90 等）", rarity: "rare", group: "weapon", w: 9, weaponType: "smg", weaponTypeMult: 1.36 },
-    { id: "wt_smg3", name: "冲锋枪专精3级", desc: "冲锋枪类武器伤害 +48%（MP9 / MAC-10 / MP7 / UMP-45 / P90 等）", rarity: "epic", group: "weapon", w: 9, weaponType: "smg", weaponTypeMult: 1.48 },
+    { id: "wt_smg1", name: "冲锋枪专精1级", desc: "冲锋枪类武器伤害 +14%（MP9 / MAC-10 / MP7 / UMP-45 / P90 等）", rarity: "common", group: "weapon", w: 9, weaponType: "smg", weaponTypeMult: 1.14 },
+    { id: "wt_smg2", name: "冲锋枪专精2级", desc: "冲锋枪类武器伤害 +31%（MP9 / MAC-10 / MP7 / UMP-45 / P90 等）", rarity: "rare", group: "weapon", w: 9, weaponType: "smg", weaponTypeMult: 1.31 },
+    { id: "wt_smg3", name: "冲锋枪专精3级", desc: "冲锋枪类武器伤害 +41%（MP9 / MAC-10 / MP7 / UMP-45 / P90 等）", rarity: "epic", group: "weapon", w: 9, weaponType: "smg", weaponTypeMult: 1.41 },
     // 霰弹枪：新星 / XM1014 / MAG-7 / 截短霰弹枪
-    { id: "wt_shotgun1", name: "霰弹专精1级", desc: "霰弹枪类武器伤害 +16%（新星 / XM1014 / MAG-7 / 截短霰弹枪）", rarity: "common", group: "weapon", w: 9, weaponType: "shotgun", weaponTypeMult: 1.16 },
-    { id: "wt_shotgun2", name: "霰弹专精2级", desc: "霰弹枪类武器伤害 +36%（新星 / XM1014 / MAG-7 / 截短霰弹枪）", rarity: "rare", group: "weapon", w: 9, weaponType: "shotgun", weaponTypeMult: 1.36 },
-    { id: "wt_shotgun3", name: "霰弹专精3级", desc: "霰弹枪类武器伤害 +48%（新星 / XM1014 / MAG-7 / 截短霰弹枪）", rarity: "epic", group: "weapon", w: 9, weaponType: "shotgun", weaponTypeMult: 1.48 },
+    { id: "wt_shotgun1", name: "霰弹专精1级", desc: "霰弹枪类武器伤害 +14%（新星 / XM1014 / MAG-7 / 截短霰弹枪）", rarity: "common", group: "weapon", w: 9, weaponType: "shotgun", weaponTypeMult: 1.14 },
+    { id: "wt_shotgun2", name: "霰弹专精2级", desc: "霰弹枪类武器伤害 +31%（新星 / XM1014 / MAG-7 / 截短霰弹枪）", rarity: "rare", group: "weapon", w: 9, weaponType: "shotgun", weaponTypeMult: 1.31 },
+    { id: "wt_shotgun3", name: "霰弹专精3级", desc: "霰弹枪类武器伤害 +41%（新星 / XM1014 / MAG-7 / 截短霰弹枪）", rarity: "epic", group: "weapon", w: 9, weaponType: "shotgun", weaponTypeMult: 1.41 },
     // 手枪：格洛克 / USP / P2000 / P250 / 沙鹰 / R8 / 双持贝瑞塔 / 五七 / tec-9 / CZ75（不含电击枪，电击枪属 TASER）
-    { id: "wt_pistol1", name: "手枪专精1级", desc: "手枪类武器伤害 +16%（格洛克 / USP / 沙鹰 / R8 等）", rarity: "common", group: "weapon", w: 9, weaponType: "pistol", weaponTypeMult: 1.16 },
-    { id: "wt_pistol2", name: "手枪专精2级", desc: "手枪类武器伤害 +36%（格洛克 / USP / 沙鹰 / R8 等）", rarity: "rare", group: "weapon", w: 9, weaponType: "pistol", weaponTypeMult: 1.36 },
-    { id: "wt_pistol3", name: "手枪专精3级", desc: "手枪类武器伤害 +48%（格洛克 / USP / 沙鹰 / R8 等）", rarity: "epic", group: "weapon", w: 9, weaponType: "pistol", weaponTypeMult: 1.48 },
+    { id: "wt_pistol1", name: "手枪专精1级", desc: "手枪类武器伤害 +14%（格洛克 / USP / 沙鹰 / R8 等）", rarity: "common", group: "weapon", w: 9, weaponType: "pistol", weaponTypeMult: 1.14 },
+    { id: "wt_pistol2", name: "手枪专精2级", desc: "手枪类武器伤害 +31%（格洛克 / USP / 沙鹰 / R8 等）", rarity: "rare", group: "weapon", w: 9, weaponType: "pistol", weaponTypeMult: 1.31 },
+    { id: "wt_pistol3", name: "手枪专精3级", desc: "手枪类武器伤害 +41%（格洛克 / USP / 沙鹰 / R8 等）", rarity: "epic", group: "weapon", w: 9, weaponType: "pistol", weaponTypeMult: 1.41 },
     // 机枪：M249 / 内格夫
-    { id: "wt_mg1", name: "机枪专精1级", desc: "机枪类武器伤害 +16%（M249 / 内格夫）", rarity: "common", group: "weapon", w: 9, weaponType: "mg", weaponTypeMult: 1.16 },
-    { id: "wt_mg2", name: "机枪专精2级", desc: "机枪类武器伤害 +36%（M249 / 内格夫）", rarity: "rare", group: "weapon", w: 9, weaponType: "mg", weaponTypeMult: 1.36 },
-    { id: "wt_mg3", name: "机枪专精3级", desc: "机枪类武器伤害 +48%（M249 / 内格夫）", rarity: "epic", group: "weapon", w: 9, weaponType: "mg", weaponTypeMult: 1.48 },
+    { id: "wt_mg1", name: "机枪专精1级", desc: "机枪类武器伤害 +14%（M249 / 内格夫）", rarity: "common", group: "weapon", w: 9, weaponType: "mg", weaponTypeMult: 1.14 },
+    { id: "wt_mg2", name: "机枪专精2级", desc: "机枪类武器伤害 +31%（M249 / 内格夫）", rarity: "rare", group: "weapon", w: 9, weaponType: "mg", weaponTypeMult: 1.31 },
+    { id: "wt_mg3", name: "机枪专精3级", desc: "机枪类武器伤害 +41%（M249 / 内格夫）", rarity: "epic", group: "weapon", w: 9, weaponType: "mg", weaponTypeMult: 1.41 },
     // 主动位移（紫色）：按静步键向前喷气飞跃一段距离，15 秒冷却；离开地面时触发效果更强（隐藏效果）
     { id: "jetpack", name: "喷气背包", desc: "按静步键（默认 Shift）向前喷气飞跃一段距离（冷却 15 秒；跳跃/腾空时使用效果更强）；与赛博武士刀组合：使用后 5 秒内用赛博武士刀击杀僵尸可重置喷气冷却", rarity: "epic", group: null, w: 8, jetpack: 1 },
     { id: "late_adv", name: "后发优势", desc: LATE_ADV_DESC, rarity: "epic", group: null, w: 8, lateAdv: 1 },
@@ -494,15 +495,15 @@ const NORMAL = [
 // 金色总槽位只有 1 个：新抽到的金色会替换掉旧金色（不同时持有两条金）。
 const GOLD = [
     { id: "g_ammo", name: "无限子弹", desc: "弹匣永远满，无需换弹；子弹伤害 +30%", rarity: "gold", gold: true, group: "ammo", w: 20, ammoFull: true, dmg: 1.30 },
-    { id: "g_crit", name: "完美暴击", desc: "80% 概率打出 x6 伤害", rarity: "gold", gold: true, group: "dps", w: 8, critChance: 0.80, critMult: 6.0 },
+    { id: "g_crit", name: "完美暴击", desc: "80% 概率打出 x5.25 伤害", rarity: "gold", gold: true, group: "dps", w: 8, critChance: 0.80, critMult: 5.25 },
     { id: "g_nade", name: "手雷补给2级", desc: "每 2 秒补一颗高爆手雷（可叠加：每层独立生效，叠加缩短补给间隔/提高产雷速度）", rarity: "gold", gold: true, group: null, w: 20, nadeEvery: 2 },
     { id: "g_speed", name: "疾风", desc: "地速 x1.40（不与其他加速叠加）", rarity: "gold", gold: true, group: "speed", w: 20, speed: 1.40 },
-    // 武器金色：玻璃大炮——AWP 每枪 25000 伤害（一发 15 颗弹丸只让 1 颗生效，25% 概率 x2 翻倍），每射一发随机扣 2~9 血（最低保留 2 点）
-    { id: "g_awp", name: "玻璃大炮", desc: "使用 AWP 射击时每枪有 1 颗弹丸必定造成 25000 伤害（25% 概率翻倍为 50000；其余弹丸保留原本伤害），但每射一发随机扣除 2~9 点生命（最低保留 2 点）", rarity: "gold", gold: true, group: "weapon", w: 10, glassWeapon: "weapon_awp", glassDamage: 25000, selfShotHpMin: 2, selfShotHpMax: 9 },
-    // 武器金色：R8 每发固定 16767 伤害（25% 概率 x2 翻倍），但每发 3% 概率炸膛受到 85 点伤害（可致死）
-    { id: "g_r8", name: "67连射", desc: "使用 R8 左轮射击时每枪有 2 颗弹丸必定造成 16767 伤害（25% 概率翻倍为 33534），但每发有 3% 概率炸膛，扣除 85 点生命（可能致死）", rarity: "gold", gold: true, group: "weapon", w: 10, flatWeapon: "weapon_revolver", flatDamage: 16767, flatPelletLimit: 2, misfireChance: 0.03 },
-    // 投掷物金色：抽到后获得 3 枚核弹高爆手雷（中心 80000 → 最外围 8000，疯狂模式翻倍，范围不变），三枚全部掷出后词条消失
-    { id: "g_nuke", name: "核弹手雷", desc: "抽到后获得 3 枚核弹高爆手雷：中心伤害 80000，爆炸范围不变，伤害随距离衰减，最外围 8000 伤害；疯狂模式伤害翻倍（中心 160000 / 最外围 16000）；三枚全部掷出后词条消失（可叠加：每层追加 3 枚）", rarity: "gold", gold: true, group: null, w: 10, nukeNade: 1 },
+    // 武器金色：玻璃大炮——AWP 每枪 8888 伤害（一发 15 颗弹丸只让 1 颗生效，25% 概率 x2 翻倍），每射一发随机扣 2~9 血（最低保留 2 点）
+    { id: "g_awp", name: "玻璃大炮", desc: "使用 AWP 射击时每枪有 1 颗弹丸必定造成 8888 伤害（25% 概率翻倍为 17776；其余弹丸保留原本伤害），但每射一发随机扣除 2~9 点生命（最低保留 2 点）", rarity: "gold", gold: true, group: "weapon", w: 10, glassWeapon: "weapon_awp", glassDamage: 8888, selfShotHpMin: 2, selfShotHpMax: 9 },
+    // 武器金色：R8 每发固定 6767 伤害（25% 概率 x2 翻倍），但每发 3% 概率炸膛受到 85 点伤害（可致死）
+    { id: "g_r8", name: "67连射", desc: "使用 R8 左轮射击时每枪有 2 颗弹丸必定造成 6767 伤害（25% 概率翻倍为 13534），但每发有 3% 概率炸膛，扣除 85 点生命（可能致死）", rarity: "gold", gold: true, group: "weapon", w: 10, flatWeapon: "weapon_revolver", flatDamage: 6767, flatPelletLimit: 2, misfireChance: 0.03 },
+    // 投掷物金色：抽到后获得 2 枚核弹高爆手雷（中心 80000 → 最外围 8000，疯狂模式翻倍，范围不变），两枚全部掷出后词条消失
+    { id: "g_nuke", name: "核弹手雷", desc: "抽到后获得 2 枚核弹高爆手雷：中心伤害 80000，爆炸范围不变，伤害随距离衰减，最外围 8000 伤害；疯狂模式伤害翻倍（中心 160000 / 最外围 16000）；两枚全部掷出后词条消失（可叠加：每层追加 2 枚）", rarity: "gold", gold: true, group: null, w: 10, nukeNade: 1 },
     { id: "g_tank", name: "超级血牛", desc: "最大生命固定为 1100 点（不叠加），但无法购买手枪/冲锋枪/霰弹枪/手雷以外的武器", rarity: "gold", gold: true, group: null, w: 12, tankHp: 1100 },
 
     // 僵尸金色（仅 T 阵营）：权重只在僵尸子池内计算
@@ -537,8 +538,13 @@ const choosing = new Map();
 // slot -> { zone, options, refreshed }，三选一被玩家主动关闭后暂存为「待抽取」
 // （在本回合内一直保留，底部中轴圆形图标显示「可抽取」，按 E 重新呼出同一组选项；回合结束/死亡清空时重置）
 const deferredPick = new Map();
+// slot -> { b, zone, comp, compKind, auto }，满槽获得新词条但还没决定替换哪条旧词条。
+// 三选一/补偿选卡后立刻打开「选择要替换的词条」面板；关闭/超时/自动补发（auto=true）都只收在这里（默认收起，底部徽章按 E 重开）。
+const replacePending = new Map();
+const goldPendingMirror = new Set(); // slot -> rogue_gold.js 有一张收起/超时保留的金色单卡（由 gold 侧 rb_gold_pending_on/off 镜像）
 const badgeTeamSync = new Map();    // slot -> 底部圆形图标当前阵营（true=T / false=CT）
 const badgePendingSync = new Map(); // slot -> 底部圆形图标当前是否显示「可抽取」
+const badgeCountSync = new Map();   // slot -> 底部圆形图标当前显示的待选次数（用于文案同步：1=可抽取，>1=×N）
 const badgeSyncAt = new Map();      // slot -> 上次整套下发圆形图标状态的时间（每秒自愈重发，防重置/丢类后不生效）
 // slot -> Map(zone -> { normal: n, gold: n }) 本回合各区域已抽次数
 const zoneDraws = new Map();
@@ -608,9 +614,9 @@ const airJumpLogAt = new Map();
 const knockbackAt = new Map();     // "攻slot:受slot" -> 上次击退时间（同发多弹丸去重）
 const knockbackLogAt = new Map();  // slot -> 上次击退日志时间（限流）
 const glassShotAt = new Map();      // slot -> 玻璃大炮上一颗生效弹丸的时间（同枪多弹丸只算一次）
-const r8ShotState = new Map();      // slot -> { at, count }：67连射本枪已给 16767 的弹丸数（上限 flatPelletLimit）
+const r8ShotState = new Map();      // slot -> { at, count }：67连射本枪已给 6767 的弹丸数（上限 flatPelletLimit）
 const nukePending = new Map();      // slot -> [{ projectile, at, center, expireScheduled }]：已掷出、等待爆炸的核弹手雷（可连续多枚在飞）
-const nukeThrowsLeft = new Map();   // slot -> 核弹手雷词条剩余可投掷枚数（3 枚掷完移除词条）
+const nukeThrowsLeft = new Map();   // slot -> 核弹手雷词条剩余可投掷枚数（2 枚掷完移除词条）
 const nukeAmmoLogAt = new Map();    // slot -> 补雷被上限钳制 / 出错日志限流
 const tankHpState = new Map();      // slot -> { pawn, base }：超级血牛的原生命上限
 const tankNextSweep = new Map();    // slot -> 上次扫背包时间
@@ -671,8 +677,13 @@ let tntSndWarned = false;
 
 const AIR_JUMP_SPEED = 300;        // 空中跳给的回弹向上速度
 const zombieHitMark = new Map();    // slot -> 最近一次被僵尸打伤的时间（区分感染换边与自杀换边）
-const zombieCompChance = new Set(); // 被感染成僵尸后的补偿机会：按 E 弹蓝/紫僵尸词条三选一，选完清空
+const zombieCompChance = new Map(); // slot -> 剩余次数：被感染（1 次）/ 中途进场僵尸错过抽奖机（2 次）的蓝紫僵尸词条选择机会；选一次扣 1 次
 const reviveCompChance = new Set(); // 复活币（僵尸抓人变回人类）后的补偿机会：按 E 弹蓝/紫人类词条三选一，选完清空
+// 中途进场僵尸补偿：回合开始时记录在场 slot；回合中途才激活的玩家不在 roundStartSlots 里，
+// 若其以僵尸阵营进场且当前模式开放抽取，则补 2 发蓝/紫僵尸词条选择机会（不主动弹面板，只清点成底部收起徽章）
+const roundStartSlots = new Set();      // 本回合 OnRoundStart 时已在场的 slot
+const midJoinPending = new Map();       // slot -> { round: 回合号, at: 时间 }：回合中途新激活、待判定阵营的玩家
+const midJoinCompDone = new Map();      // slot -> 回合号：本回合已处理过中途进场补偿（防重复激活重复发）
 // 后发优势：lateAdvLocked 本局锁定（整局有效，死亡/换队不清，回合开始清）；lateAdvNext 预约下回合开局的补偿
 const lateAdvLocked = new Set();
 const lateAdvNext = new Map();      // slot -> 目标回合序号（选择时 lateAdvRoundNo + 1，下回合开局结算）
@@ -2606,7 +2617,7 @@ function GrantGold(slot, b) {
     if (order.indexOf(b.id) < 0) {
         order.push(b.id);
     }
-    // 核弹手雷：抽到后直接发放 3 枚高爆手雷，三枚掷完才移除词条
+    // 核弹手雷：抽到后直接发放 2 枚高爆手雷，两枚掷完才移除词条
     if (b.id === "g_nuke") {
         nukeThrowsLeft.set(slot, NUKE_GRENADE_COUNT);
         const pawn = PawnOfSlot(slot);
@@ -2704,9 +2715,91 @@ function Grant(slot, b) {
     SyncMaxHp(slot, !!(b.maxHpFlat || b.maxHpPct || (b.hpMult && b.hpMult > 1)));
 }
 
-// 普通池自选后的发放：总槽位上限 MAX_SLOTS，满槽自动挤掉品质最差的一条。
-// 返回 { evicted: 被挤掉名字串, count: 当前层数 }。
-function GrantChoice(slot, b) {
+// 满槽自选替换候选：返回当前普通槽里可以被玩家点选替换的旧词条 id 列表（按列表展示顺序）。
+// 返回空数组表示不需要/不能走替换选择：同词条叠层、未满槽、互斥体系升级会自动带走旧词条（不占新增槽）、或被互斥直接拒绝。
+function NormalReplaceCandidatesFor(slot, b) {
+    if (!b || b.gold || IsLateAdvBuff(b)) {
+        return [];
+    }
+    if (lateAdvLocked.has(slot)) {
+        return [];
+    }
+    const rec = buffs.get(slot);
+    if (!rec || rec.size === 0 || rec.has(b.id)) {
+        return [];
+    }
+    const normalIds = Array.from(rec.keys()).filter((id) => {
+        const old = BuffById(id);
+        return !old || !old.gold;
+    });
+    if (normalIds.length < MAX_SLOTS) {
+        return [];
+    }
+    const autoRemove = new Set();
+    if (b.speed) {
+        const held = HeldSpeedOf(rec);
+        if (goldSpeedMirror.has(slot) || held >= b.speed - 0.001) {
+            return [];
+        }
+        for (const id of normalIds) {
+            const old = BuffById(id);
+            if (old && old.speed) {
+                autoRemove.add(id);
+            }
+        }
+    }
+    if (b.airJumps) {
+        if (goldAirJumpMirror.has(slot) || HasAirJumpBuff(slot)) {
+            return [];
+        }
+    }
+    if (b.weaponType) {
+        const heldWt = HeldWeaponTypeMult(rec, b.weaponType);
+        const newWt = b.weaponTypeMult || 1;
+        if (heldWt >= newWt - 0.001) {
+            return [];
+        }
+        for (const id of normalIds) {
+            const old = BuffById(id);
+            if (old && old.weaponType === b.weaponType && (old.weaponTypeMult || 1) < newWt - 0.001) {
+                autoRemove.add(id);
+            }
+        }
+    }
+    if (b.zDrTier) {
+        const heldDr = HeldZombieDrTier(rec);
+        if (heldDr >= b.zDrTier) {
+            return [];
+        }
+        for (const id of normalIds) {
+            const old = BuffById(id);
+            if (old && old.zDrTier && old.zDrTier < b.zDrTier) {
+                autoRemove.add(id);
+            }
+        }
+    }
+    const ordered = [];
+    const order = rowOrder.get(slot) || [];
+    for (const id of order) {
+        if (normalIds.indexOf(id) >= 0 && !autoRemove.has(id) && ordered.indexOf(id) < 0) {
+            ordered.push(id);
+        }
+    }
+    for (const id of normalIds) {
+        if (!autoRemove.has(id) && ordered.indexOf(id) < 0) {
+            ordered.push(id);
+        }
+    }
+    if (ordered.length + 1 <= MAX_SLOTS) {
+        return [];
+    }
+    return ordered;
+}
+
+// 普通池自选后的发放：总槽位上限 MAX_SLOTS。
+// 满槽时不再自动挤掉品质最差的一条：玩家指定 replaceId 才替换那一条；没指定（自动补偿/模式补发等）则默认收起到待替换。
+// 返回 { evicted: 被替换掉名字串, count: 当前层数, needReplace?, deferredReplace? }。
+function GrantChoice(slot, b, replaceId) {
     if (IsLateAdvBuff(b)) {
         if (lateAdvLocked.has(slot)) {
             return { evicted: "", count: 1 };
@@ -2781,36 +2874,43 @@ function GrantChoice(slot, b) {
         return { evicted: "", count: rec.get(b.id) };
     }
 
-    // 满槽：只统计普通词条（金色单独占 1 槽，不参与普通词条挤占）
-    // 找品质最差的那一条（同品质则挤最早获得的）
+    // 满槽：只统计普通词条（金色单独占 1 槽，不参与普通词条替换）
+    // 不再自动挤掉品质最差的一条：只移除玩家自选的那一条；自动流程未指定目标时默认收起为待替换（按 E 自选）
     const normalIds = Array.from(rec.keys()).filter((id) => {
         const old = BuffById(id);
         return !old || !old.gold;
     });
     if (normalIds.length >= MAX_SLOTS) {
-        let worstId = null;
-        let worstRank = 999;
-        let worstOrd = 9999;
-        for (const id of normalIds) {
-            const old = BuffById(id);
-            const rank = old ? (RARITY_RANK[old.rarity] ?? 0) : 0;
-            const idx = order.indexOf(id);
-            const ord = idx >= 0 ? idx : 9998;
-            if (rank < worstRank || (rank === worstRank && ord < worstOrd)) {
-                worstRank = rank;
-                worstOrd = ord;
-                worstId = id;
+        const wantId = (typeof replaceId === "string" && replaceId) ? replaceId : null;
+        let chosenId = null;
+        if (wantId && wantId !== b.id && rec.has(wantId)) {
+            const wantOld = BuffById(wantId);
+            if (!wantOld || !wantOld.gold) {
+                chosenId = wantId;
             }
         }
-        if (worstId !== null) {
-            const old = BuffById(worstId);
-            rec.delete(worstId);
-            const idx = order.indexOf(worstId);
-            if (idx >= 0) {
-                order.splice(idx, 1);
+        if (!chosenId) {
+            if (!replacePending.has(slot)) {
+                replacePending.set(slot, {
+                    b, zone: "_", comp: false, compKind: null, auto: true,
+                });
+                RefreshPendingBadge(slot);
+                Console.Log("[rogue_buff] 槽位已满：「" + b.name + "」已默认收起为待替换（按 E 选择要替换的词条，slot " + slot + "）");
+            } else {
+                const pend0 = replacePending.get(slot);
+                Console.Log("[rogue_buff] 已有待替换词条「" + (pend0 && pend0.b ? pend0.b.name : "?")
+                    + "」，忽略自动补发「" + b.name + "」（slot " + slot + "）");
             }
-            evicted.push(old ? old.name : worstId);
+            return { evicted: "", count: 0, needReplace: true, deferredReplace: true };
         }
+        const old = BuffById(chosenId);
+        rec.delete(chosenId);
+        const idx = order.indexOf(chosenId);
+        if (idx >= 0) {
+            order.splice(idx, 1);
+        }
+        evicted.push(old ? old.name : chosenId);
+        Console.Log("[rogue_buff] 玩家自选替换词条：" + (old ? old.name : chosenId) + " -> " + b.name + "（slot " + slot + "）");
     }
 
     rec.set(b.id, 1);
@@ -3468,8 +3568,9 @@ function StartFor(slot, kind, zone) {
             + TotalDrawsOf(slot, kind) + "/" + MAX_DRAWS[kind] + "，区域 " + area + "，跳过）");
         return false;
     }
-    if (pending.has(slot) || rolling.has(slot) || choosing.has(slot) || deferredPick.has(slot)) {
-        return false;               // 弹窗开着 / 抽取过渡 / 三选一 / 有待抽取未领：都不会多抽
+    if (pending.has(slot) || rolling.has(slot) || choosing.has(slot) || deferredPick.has(slot)
+        || replacePending.has(slot)) {
+        return false;               // 弹窗开着 / 抽取过渡 / 三选一 / 待抽取/待替换未领：都不会多抽
     }
     const layout = GetLayout();
     if (!layout) {
@@ -3523,7 +3624,7 @@ function RollAndGrant(slot, kind, zone) {
 // 中途的呼吸/脉冲全在 CSS 里连续播，不依赖脚本节拍，也不会因延迟抖动卡顿。
 // 真正抽签延迟到过渡结束才执行，所以不存在"闪了名字结果却是另一个"的穿帮。
 function BeginRoll(slot, kind, zone) {
-    if (rolling.has(slot) || choosing.has(slot)) {
+    if (rolling.has(slot) || choosing.has(slot) || replacePending.has(slot)) {
         return;
     }
     const pool = PoolFor(slot, kind);
@@ -3602,7 +3703,7 @@ function FinishRoll(slot, kind, seq) {
 // 每次普通词条触发：蓄力 1 秒 → 弹出 3 张候选卡 → 玩家点卡片选择 1 条。
 // 面板内提供 1 次「刷新」机会（仅一次）：重抽 3 个候选并重播卡片入场动画。
 // 玩家点击选择后才真正发放词条、占用区域抽取次数；超时/死亡/回合重置不消耗次数。
-function PaintPick(slot, options) {
+function PaintPick(slot, options, titleOverride, subOverride) {
     const layout = GetLayout();
     if (!layout) {
         return;
@@ -3610,8 +3711,9 @@ function PaintPick(slot, options) {
     // 元素对抗模式下标题/副标题由 rogue_element.js 写入，这里只做普通模式的默认值自愈
     if (drawMode !== "element") {
         try {
-            layout.SetDialogVariableStringForPlayer(slot, PICK_ID, "Title", "选择一项词条");
-            layout.SetDialogVariableStringForPlayer(slot, PICK_ID, "Sub", "点击卡牌自选 · 每台机子可刷新：普通 1 次 / 疯狂模式 2 次");
+            layout.SetDialogVariableStringForPlayer(slot, PICK_ID, "Title", titleOverride || "选择一项词条");
+            layout.SetDialogVariableStringForPlayer(slot, PICK_ID, "Sub",
+                subOverride || "点击卡牌自选 · 每台机子可刷新：普通 1 次 / 疯狂模式 2 次");
         } catch (errTitle) {
             // 忽略
         }
@@ -3638,7 +3740,30 @@ function PaintPick(slot, options) {
 // 底部中轴圆形图标：整套状态一次下发（Enable + 阵营 + Pending）。
 // 只有真正写成功才更新缓存；写失败（HUD 尚未就绪/实体重建）不落缓存，下一 tick 会重试。
 // Enable 每次整套下发都会重发，防止回合切换/引擎重置丢类后圆形图标整局折叠不显示。
-function SyncBadgeState(slot, z, pending) {
+function PendingBadgeInfo(slot) {
+    let count = 0;
+    const dp = deferredPick.get(slot);
+    // 普通待抽取占 1 次；补偿面板收起进 deferredPick 时机会仍记在 zombieCompChance/reviveCompChance 里，不重复计
+    if (dp && !dp.comp) {
+        count += 1;
+    }
+    // 满槽待替换：普通抽取/自动补发占 1 次；补偿选卡转成待替换时机会仍记在补偿次数里，不重复计
+    const rp = replacePending.get(slot);
+    if (rp && !rp.comp) {
+        count += 1;
+    }
+    count += Math.max(0, zombieCompChance.get(slot) || 0);
+    if (reviveCompChance.has(slot)) {
+        count += 1;
+    }
+    if (goldPendingMirror.has(slot)) {
+        count += 1;
+    }
+    const panelOpen = choosing.has(slot) || pending.has(slot) || rolling.has(slot);
+    return { pending: count > 0 && !panelOpen, count };
+}
+
+function SyncBadgeState(slot, z, pending, count) {
     if (drawMode === "element") {
         return true;                    // 元素对抗：底部圆形图标由 rogue_element.js 接管（元素圆球覆盖）
     }
@@ -3647,13 +3772,16 @@ function SyncBadgeState(slot, z, pending) {
         return false;
     }
     try {
+        const n = Math.max(1, Math.floor(Number(count) || 1));
+        const label = pending ? (n > 1 ? ("×" + n) : "可抽取") : "";
         layout.SetHasClassForPlayer(slot, "rb_badge", "Enable", true);
         layout.SetHasClassForPlayer(slot, "rb_badge", "TeamCT", !z);
         layout.SetHasClassForPlayer(slot, "rb_badge", "TeamT", !!z);
         layout.SetHasClassForPlayer(slot, "rb_badge", "Pending", !!pending);
-        layout.SetDialogVariableStringForPlayer(slot, "rb_badge", "BadgeText", pending ? "可抽取" : "");
+        layout.SetDialogVariableStringForPlayer(slot, "rb_badge", "BadgeText", label);
         badgeTeamSync.set(slot, !!z);
         badgePendingSync.set(slot, !!pending);
+        badgeCountSync.set(slot, pending ? n : 0);
         return true;
     } catch (err) {
         return false;
@@ -3661,8 +3789,8 @@ function SyncBadgeState(slot, z, pending) {
 }
 
 function SyncBadgeTeam(slot, z) {
-    const pending = badgePendingSync.has(slot) ? !!badgePendingSync.get(slot) : deferredPick.has(slot);
-    SyncBadgeState(slot, !!z, pending);
+    const info = PendingBadgeInfo(slot);
+    SyncBadgeState(slot, !!z, info.pending, info.count);
 }
 
 function SyncWaitTeamColor(slot) {
@@ -3675,8 +3803,9 @@ function SyncWaitTeamColor(slot) {
     SyncBadgeTeam(slot, z);
 }
 
-// 底部中轴圆形图标：有暂存的三选一就挂 .Pending（显示阵营色整圆 +「可抽取」）
-function SyncWaitBadge(slot, on) {
+// 底部中轴圆形图标：按当前全部待选来源（普通待抽取 / 僵尸补偿次数 / 复活补偿 / 收起保留的金色单卡）统一重算。
+// 面板展开时暂时隐藏，收起/超时/多连抽剩余次数仍 >0 时继续挂 .Pending（数量>1 显示 ×N）
+function RefreshPendingBadge(slot) {
     let z = false;
     if (badgeTeamSync.has(slot)) {
         z = !!badgeTeamSync.get(slot);
@@ -3687,13 +3816,93 @@ function SyncWaitBadge(slot, on) {
             z = false;
         }
     }
-    SyncBadgeState(slot, z, !!on);
+    const info = PendingBadgeInfo(slot);
+    return SyncBadgeState(slot, z, info.pending, info.count);
+}
+
+// 兼容旧调用名：收起/重开/超时后重算待选徽章
+function SyncWaitBadge(slot, on) {
+    return RefreshPendingBadge(slot);
+}
+
+// 僵尸蓝/紫补偿机会计数（Map：slot -> 剩余次数）：感染补 1 次；中途进场错过抽奖机补 2 次
+function AddZombieCompChance(slot, n) {
+    const cur = Math.max(0, zombieCompChance.get(slot) || 0);
+    const add = Math.max(1, Math.floor(Number(n) || 1));
+    const next = cur + add;
+    zombieCompChance.set(slot, next);
+    return next;
+}
+
+function ConsumeZombieCompChance(slot) {
+    const cur = Math.max(0, zombieCompChance.get(slot) || 0);
+    if (cur <= 1) {
+        zombieCompChance.delete(slot);
+        return 0;
+    }
+    const left = cur - 1;
+    zombieCompChance.set(slot, left);
+    return left;
+}
+
+// gold 脚本通知：该玩家有一张已收起/超时保留的金色单卡（复用底部中轴圆形徽章提示，按 E 重开）
+Instance.OnScriptInput("rb_gold_pending_on", (input) => {
+    const c = ControllerOf(input && input.activator);
+    if (!c || typeof c.GetPlayerSlot !== "function") {
+        return;
+    }
+    const slot = c.GetPlayerSlot();
+    goldPendingMirror.add(slot);
+    RefreshPendingBadge(slot);
+});
+Instance.OnScriptInput("rb_gold_pending_off", (input) => {
+    const c = ControllerOf(input && input.activator);
+    if (!c || typeof c.GetPlayerSlot !== "function") {
+        return;
+    }
+    const slot = c.GetPlayerSlot();
+    goldPendingMirror.delete(slot);
+    RefreshPendingBadge(slot);
+});
+Instance.OnScriptInput("rb_gold_pending_clear", () => {
+    goldPendingMirror.clear();
+    for (const c of Instance.GetAllPlayerControllers()) {
+        if (c && c.IsValid() && c.IsConnected()) {
+            RefreshPendingBadge(c.GetPlayerSlot());
+        }
+    }
+});
+
+// 将 E 键重开金色收起卡片的请求转发给 rogue_gold.js（这样 E 的优先级统一由本脚本控制）
+function RequestGoldReopen(controller) {
+    if (!controller) {
+        return false;
+    }
+    try {
+        Entities.FireInput({
+            name: "rb_gold_script",
+            input: "RunScriptInput",
+            value: "rb_gold_reopen_self",
+            activator: controller,
+        });
+        return true;
+    } catch (err) {
+        return false;
+    }
 }
 
 // 三选一面板点「暂不抽取」：收起面板并把这组选项存成待抽取（不消耗抽取次数、不重掷）
 function ClosePickDeferred(slot) {
     const choice = choosing.get(slot);
     if (!choice) {
+        return;
+    }
+    if (choice.mode === "replace") {
+        const rp = choice.replaceFor;
+        HidePick(slot);
+        RefreshPendingBadge(slot);
+        Console.Log("[rogue_buff] 已收起替换选择（新词条「" + (rp && rp.b ? rp.b.name : "?")
+            + "」保留，按 E 重新选择要替换的词条，slot " + slot + "）");
         return;
     }
     const label = choice.compKind === "revive" ? "复活补偿"
@@ -3725,7 +3934,6 @@ function ReopenDeferredPick(slot) {
         return false;
     }
     deferredPick.delete(slot);
-    SyncWaitBadge(slot, false);
     const choice = {
         kind: "normal",
         zone: rec.zone || "_",
@@ -3736,6 +3944,7 @@ function ReopenDeferredPick(slot) {
         compKind: rec.compKind || "zombie",
     };
     choosing.set(slot, choice);
+    RefreshPendingBadge(slot);
     pickShown.delete(slot);
     pickAt.set(slot, Instance.GetGameTime());
 
@@ -3784,6 +3993,12 @@ function ClearDeferredPick(slot) {
     if (deferredPick.has(slot)) {
         deferredPick.delete(slot);
         Console.Log("[rogue_buff] 待抽取已清除（slot " + slot + "）");
+    }
+    if (replacePending.has(slot)) {
+        const rp0 = replacePending.get(slot);
+        replacePending.delete(slot);
+        Console.Log("[rogue_buff] 待替换已清除（slot " + slot + "，新词条「"
+            + (rp0 && rp0.b ? rp0.b.name : "?") + "」）");
     }
     SyncWaitBadge(slot, false);
 }
@@ -3954,11 +4169,14 @@ function OpenCompPick(slot, compKind) {
         LogDrawClosed(slot, label);
         return;
     }
-    if (choosing.has(slot) || pending.has(slot) || rolling.has(slot)) {
+    if (choosing.has(slot) || pending.has(slot) || rolling.has(slot) || replacePending.has(slot)) {
         return;
     }
-    const chanceSet = isRevive ? reviveCompChance : zombieCompChance;
-    if (!chanceSet.has(slot)) {
+    if (isRevive) {
+        if (!reviveCompChance.has(slot)) {
+            return;
+        }
+    } else if ((zombieCompChance.get(slot) || 0) <= 0) {
         return;
     }
     // 有待抽取：沿用同一组，不再重掷
@@ -3974,14 +4192,13 @@ function OpenCompPick(slot, compKind) {
     }
     if (rec) {
         deferredPick.delete(slot);
-        SyncWaitBadge(slot, false);
     }
     const layout = GetLayout();
     if (!layout) {
         if (rec) {
             deferredPick.set(slot, rec);
-            SyncWaitBadge(slot, true);
         }
+        RefreshPendingBadge(slot);
         return;
     }
     const choice = {
@@ -3989,6 +4206,7 @@ function OpenCompPick(slot, compKind) {
         comp: true, compKind, deferredOrigin: !!rec,
     };
     choosing.set(slot, choice);
+    RefreshPendingBadge(slot);
     pickShown.delete(slot);
     pickAt.set(slot, Instance.GetGameTime());
 
@@ -4024,7 +4242,7 @@ function OpenCompPick(slot, compKind) {
             comp: true, compKind,
         });
         HidePick(slot);
-        SyncWaitBadge(slot, true);
+        RefreshPendingBadge(slot);
         Console.Log("[rogue_buff] " + label + "超时未选，已暂存为待抽取（同一组，按 E 可再次呼出，slot " + slot + "）");
     });
 }
@@ -4107,10 +4325,254 @@ function HidePick(slot) {
     layout.SetInputCaptureEnabled(slot, false);
 }
 
+// ------------------------------------------------------------------ 满槽自选替换
+function ReplacePickTitle() {
+    return "选择要替换的词条";
+}
+
+function ReplacePickSub(rp) {
+    const name = (rp && rp.b) ? rp.b.name : "新词条";
+    return "点击一张已有的词条卡，用「" + name + "」替换它（收起后按 E 可再选）";
+}
+
+// 打开「选择要替换的词条」三卡面板：卡片就是玩家当前已有的 3 条普通词条，点哪张就替换哪张。
+// showDelay=true 用于按 E 重开时重新播入场；false 用于选卡后原地切换（Show 已打开）。
+function OpenReplacePick(slot, rp, ids, showDelay) {
+    if (!rp || !rp.b) {
+        return false;
+    }
+    const layout = GetLayout();
+    if (!layout) {
+        return false;
+    }
+    const options = [];
+    const usedIds = [];
+    for (const id of (ids || [])) {
+        if (usedIds.indexOf(id) >= 0) {
+            continue;
+        }
+        const ob = BuffById(id);
+        if (ob && !ob.gold) {
+            usedIds.push(id);
+            options.push(ob);
+        }
+    }
+    if (options.length === 0) {
+        return false;
+    }
+    rp.oldIds = usedIds;
+    const choice = {
+        kind: "normal", mode: "replace",
+        zone: rp.zone || "_",
+        comp: !!rp.comp, compKind: rp.compKind || "zombie",
+        options,
+        replaceFor: rp,
+        refreshed: 0,
+        replaceReadyAt: Instance.GetGameTime() + 0.25,
+    };
+    choosing.set(slot, choice);
+    pickShown.delete(slot);
+    pickAt.set(slot, Instance.GetGameTime());
+    pickOut.delete(slot);
+    RefreshPendingBadge(slot);      // choosing 存在时徽章会自动隐藏
+
+    PaintPick(slot, options, ReplacePickTitle(), ReplacePickSub(rp));
+    layout.SetDialogVariableStringForPlayer(slot, REFRESH_BUTTON_ID, "RefreshLabel", "点卡选择替换");
+    layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", true);
+    layout.SetHasClassForPlayer(slot, PICK_ID, "Refresh", false);
+
+    if (showDelay) {
+        layout.SetHasClassForPlayer(slot, PICK_ID, "Show", false);
+        Instance.Delay(POPUP_IN_DELAY).then(() => {
+            if (choosing.get(slot) !== choice) {
+                return;
+            }
+            const l2 = GetLayout();
+            if (l2) {
+                l2.SetHasClassForPlayer(slot, PICK_ID, "Show", true);
+                l2.SetInputCaptureEnabled(slot, true);
+                pickShown.add(slot);
+                pickAt.set(slot, Instance.GetGameTime());
+                Console.Log("[rogue_buff] 待替换面板已按 E 呼出（slot " + slot + "，新词条「" + rp.b.name + "」）");
+            }
+        });
+    } else {
+        layout.SetHasClassForPlayer(slot, PICK_ID, "Show", true);
+        layout.SetInputCaptureEnabled(slot, true);
+        pickShown.add(slot);
+        Instance.Delay(0.02).then(() => {
+            if (choosing.get(slot) !== choice) {
+                return;
+            }
+            const l2 = GetLayout();
+            if (l2) {
+                l2.SetHasClassForPlayer(slot, PICK_ID, "Show", true);
+                l2.SetHasClassForPlayer(slot, PICK_ID, "Refresh", true);
+            }
+        });
+        Instance.Delay(0.55).then(() => {
+            if (choosing.get(slot) !== choice) {
+                return;
+            }
+            const l2 = GetLayout();
+            if (l2) {
+                l2.SetHasClassForPlayer(slot, PICK_ID, "Refresh", false);
+            }
+        });
+    }
+
+    Instance.Delay(PICK_TIMEOUT).then(() => {
+        if (choosing.get(slot) !== choice) {
+            return;
+        }
+        HidePick(slot);
+        RefreshPendingBadge(slot);
+        Console.Log("[rogue_buff] 替换选择超时未选，已默认收起（新词条「" + rp.b.name
+            + "」保留，按 E 重新选择要替换的词条，slot " + slot + "）");
+    });
+
+    Console.Log("[rogue_buff] 请选择要替换的词条（slot " + slot + "，新词条「" + rp.b.name + "」，候选："
+        + options.map((x) => x.name).join("、") + "，关闭/超时默认收起）");
+    return true;
+}
+
+function ConsumeReplaceOrigin(slot, rp) {
+    if (!rp) {
+        return;
+    }
+    if (rp.comp) {
+        if (rp.compKind === "revive") {
+            reviveCompChance.delete(slot);
+        } else {
+            ConsumeZombieCompChance(slot);
+        }
+    } else if (!rp.auto) {
+        DrawsOf(slot, rp.zone || "_").normal += 1;
+    }
+}
+
+// 提交替换：只有点中旧词条并在这里才真正发放新词条、消耗抽次/补偿机会
+function CommitReplaceGrant(slot, rp, oldId) {
+    const res = GrantChoice(slot, rp.b, oldId);
+    if (res && res.deferredReplace) {
+        return res;
+    }
+    if (replacePending.get(slot) === rp) {
+        replacePending.delete(slot);
+    }
+    ConsumeReplaceOrigin(slot, rp);
+    RefreshPendingBadge(slot);
+    PaintList(slot);
+    return res;
+}
+
+// 按 E 重开默认收起的待替换：沿用同一张新词条，重新列出玩家当前可替换的普通词条
+function ReopenReplacePending(slot) {
+    const rp = replacePending.get(slot);
+    if (!rp || !rp.b) {
+        return false;
+    }
+    if (pending.has(slot) || rolling.has(slot) || choosing.has(slot)) {
+        return false;
+    }
+    if (!GetLayout()) {
+        return false;
+    }
+    const ids = NormalReplaceCandidatesFor(slot, rp.b);
+    if (ids.length > 0) {
+        return OpenReplacePick(slot, rp, ids, true);
+    }
+    // 等待期间状态已变化（不再满槽/同词条叠层等）：直接结算这张新词条，不再要求替换
+    const res = CommitReplaceGrant(slot, rp, null);
+    if (!res || res.deferredReplace) {
+        return true;
+    }
+    if (res.count > 0) {
+        const seq = ShowPopup(slot, "normal", rp.b, res.count, res.evicted);
+        Instance.Delay(RESULT_SECONDS).then(() => {
+            if (openSeq.get(slot) === seq) {
+                HidePopup(slot);
+            }
+        });
+    }
+    Console.Log("[rogue_buff] 待替换状态已变化，直接发放新词条「" + rp.b.name + "」（slot " + slot + "）");
+    return true;
+}
+
+// 在替换面板里点了第 idx 张已有词条卡：只替换这一条，再播退场动画并结算
+function ChooseReplaceTarget(slot, idx) {
+    const choice = choosing.get(slot);
+    if (!choice || choice.mode !== "replace") {
+        return;
+    }
+    const rp = choice.replaceFor;
+    const oldB = choice.options[idx];
+    if (!rp || !rp.b || !oldB) {
+        return;
+    }
+    if (replacePending.get(slot) !== rp) {
+        HidePick(slot);
+        RefreshPendingBadge(slot);
+        return;
+    }
+    // 刚切到替换面板时挡住连点：避免点三选一卡片的第二下瞬间落到第一张旧词条卡上直接替换
+    if (choice.replaceReadyAt && Instance.GetGameTime() < choice.replaceReadyAt) {
+        return;
+    }
+    const rec0 = buffs.get(slot);
+    const targetStill = !!(rec0 && rec0.has(oldB.id) && oldB.id !== rp.b.id);
+    if (!targetStill) {
+        const ids = NormalReplaceCandidatesFor(slot, rp.b);
+        if (ids.length > 0) {
+            OpenReplacePick(slot, rp, ids, false);
+            return;
+        }
+    }
+    choosing.delete(slot);
+    pickShown.delete(slot);
+    pickAt.delete(slot);
+    const outToken = (pickOut.get(slot) || 0) + 1;
+    pickOut.set(slot, outToken);
+    const layout = GetLayout();
+    if (layout) {
+        for (let i = 0; i < PICK_BUTTON_IDS.length; i++) {
+            const id = PICK_BUTTON_IDS[i];
+            layout.SetHasClassForPlayer(slot, id, "Picked", i === idx);
+            layout.SetHasClassForPlayer(slot, id, "Discard", i !== idx && i < choice.options.length);
+        }
+        layout.SetHasClassForPlayer(slot, PICK_ID, "Picking", true);
+        layout.SetInputCaptureEnabled(slot, false);
+    }
+    const res = CommitReplaceGrant(slot, rp, targetStill ? oldB.id : null);
+    if (res && res.deferredReplace) {
+        HidePick(slot);
+        RefreshPendingBadge(slot);
+        return;
+    }
+    Console.Log("[rogue_buff] 自选替换词条：用「" + rp.b.name + "」替换「" + oldB.name + "」（slot " + slot + "）"
+        + (res.evicted ? "，已移除 " + res.evicted : "")
+        + (rp.auto ? "（自动补发词条，默认收起后按 E 完成替换）" : ""));
+    Instance.Delay(PICK_OUT_SECONDS).then(() => {
+        if (pickOut.get(slot) !== outToken) {
+            return;
+        }
+        pickOut.delete(slot);
+        HidePick(slot);
+        if (res.count > 0) {
+            const seq = ShowPopup(slot, "normal", rp.b, res.count, res.evicted);
+            Instance.Delay(RESULT_SECONDS).then(() => {
+                if (openSeq.get(slot) === seq) {
+                    HidePopup(slot);
+                }
+            });
+        }
+    });
+}
+
 // 刷新候选：每台词条机每回合可刷新 1 次；疯狂模式 2 次（普通/金色通用）
 function RefreshPick(slot) {
     const choice = choosing.get(slot);
-    if (!choice || (choice.refreshed || 0) >= RefreshLimitNow()) {
+    if (!choice || choice.mode === "replace" || (choice.refreshed || 0) >= RefreshLimitNow()) {
         return;
     }
     const avoid = choice.options.map((b) => b.id);
@@ -4174,6 +4636,21 @@ function ChooseFor(slot, idx) {
         deferredPick.delete(slot);
         SyncWaitBadge(slot, false);
     }
+    // 满槽：不立即发放，先把新词条存成待替换，再切到「选择要替换的词条」面板（卡片=已有的普通词条）
+    // 补偿选卡同样先切替换面板；若关闭/超时则默认收起到待替换（按 E 重开），补偿机会不丢
+    const replaceIds = NormalReplaceCandidatesFor(slot, b);
+    if (replaceIds.length > 0) {
+        const rp = {
+            b, zone: choice.zone || "_",
+            comp: !!choice.comp, compKind: choice.compKind || "zombie",
+            auto: false,
+        };
+        replacePending.set(slot, rp);
+        if (!OpenReplacePick(slot, rp, replaceIds, false)) {
+            RefreshPendingBadge(slot);
+        }
+        return;
+    }
     const outToken = (pickOut.get(slot) || 0) + 1;
     pickOut.set(slot, outToken);
 
@@ -4195,10 +4672,12 @@ function ChooseFor(slot, idx) {
         if (choice.compKind === "revive") {
             reviveCompChance.delete(slot);  // 选完清空这次复活补偿机会
         } else {
-            zombieCompChance.delete(slot);  // 选完清空这次感染补偿机会
+            ConsumeZombieCompChance(slot);  // 选一次扣 1 次（中途进场僵尸补 2 次时还剩 1 次）
         }
+        RefreshPendingBadge(slot);          // 还有剩余次数（或其它待选）时继续显示底部收起徽章
     } else {
         DrawsOf(slot, choice.zone).normal += 1;
+        RefreshPendingBadge(slot);
     }
     PaintList(slot);
     Console.Log("[rogue_buff] 选择 " + b.name + "（" + b.id + "，区域 " + choice.zone + "）"
@@ -4232,10 +4711,16 @@ function ResyncPick(slot, why) {
     if (!layout) {
         return;
     }
-    PaintPick(slot, choice.options);
-    layout.SetDialogVariableStringForPlayer(slot, REFRESH_BUTTON_ID, "RefreshLabel",
-        RefreshLabelOf(choice.refreshed));
-    layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", RefreshUsedOf(choice.refreshed));
+    if (choice.mode === "replace" && choice.replaceFor) {
+        PaintPick(slot, choice.options, ReplacePickTitle(), ReplacePickSub(choice.replaceFor));
+        layout.SetDialogVariableStringForPlayer(slot, REFRESH_BUTTON_ID, "RefreshLabel", "点卡选择替换");
+        layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", true);
+    } else {
+        PaintPick(slot, choice.options);
+        layout.SetDialogVariableStringForPlayer(slot, REFRESH_BUTTON_ID, "RefreshLabel",
+            RefreshLabelOf(choice.refreshed));
+        layout.SetHasClassForPlayer(slot, REFRESH_BUTTON_ID, "Used", RefreshUsedOf(choice.refreshed));
+    }
     layout.SetHasClassForPlayer(slot, PICK_ID, "Refresh", false);
     layout.SetHasClassForPlayer(slot, PICK_ID, "Show", true);
     layout.SetInputCaptureEnabled(slot, true);
@@ -4268,9 +4753,12 @@ function ReconcileHud(now) {
             continue;
         }
         const slot = c.GetPlayerSlot();
-        // 底部中轴圆形图标：待抽取状态丢失/重载/换边后自动补回或收起
-        const wantBadgePending = deferredPick.has(slot);
-        if (badgePendingSync.get(slot) !== wantBadgePending) {
+        // 底部中轴圆形图标：待选状态/次数丢失、重载、换边后自动补回或收起
+        const badgeInfo = PendingBadgeInfo(slot);
+        const wantBadgePending = badgeInfo.pending;
+        const wantBadgeCount = wantBadgePending ? badgeInfo.count : 0;
+        if (badgePendingSync.get(slot) !== wantBadgePending
+            || (badgeCountSync.get(slot) || 0) !== wantBadgeCount) {
             SyncWaitBadge(slot, wantBadgePending);
         }
         if (choosing.has(slot)) {
@@ -4435,6 +4923,7 @@ function HandleReviveToHuman(slot, why) {
     } else {
         Console.Log("[rogue_buff] slot " + slot + " 复活变回人类：已清空僵尸词条（当前模式不开放抽取，本次不给复活补偿）");
     }
+    RefreshPendingBadge(slot);
 }
 
 // 逐 tick 兜底：EXG 复活币（僵尸→人类）时 OnPlayerTeamChanged 可能拿不到 controller 或读到旧阵营，
@@ -4498,6 +4987,42 @@ function ReconcileTeamBuffs(slot, pawn, now) {
     } catch (err) {
         Console.Log("[rogue_buff] 队伍词条校验出错：" + err);
     }
+}
+
+// 中途进场僵尸补偿判定：回合开始已在场的玩家记录在 roundStartSlots；
+// 回合进行中才激活且不在名单内的玩家进入 midJoinPending，等拿到存活 pawn 后按阵营一次性处理：
+//   僵尸 + 当前模式开放抽取 + 未被后发优势锁定 → 补 2 发蓝/紫僵尸词条选择机会（只亮底部收起徽章，不主动弹面板）
+//   人类 → 不补（后续被感染仍走正常 1 次感染补偿），标记本回合已处理防止重复激活重发
+function SettleMidJoinZombieComp(slot, pawn, now) {
+    const rec = midJoinPending.get(slot);
+    if (!rec || rec.round !== lateAdvRoundNo) {
+        return;
+    }
+    if (!pawn || typeof pawn.IsValid !== "function" || !pawn.IsValid()
+        || (typeof pawn.IsAlive === "function" && !pawn.IsAlive())) {
+        return;
+    }
+    const team = typeof pawn.GetTeamNumber === "function" ? pawn.GetTeamNumber() : 0;
+    if (team === TEAM_HUMAN) {
+        midJoinPending.delete(slot);
+        midJoinCompDone.set(slot, lateAdvRoundNo);
+        return;
+    }
+    if (team !== TEAM_ZOMBIE) {
+        return;
+    }
+    if (drawMode === "off") {
+        return;                     // 等模式落定；不开放抽取的模式本回合不给（回合重置清空）
+    }
+    midJoinPending.delete(slot);
+    midJoinCompDone.set(slot, lateAdvRoundNo);
+    if (lateAdvLocked.has(slot)) {
+        return;
+    }
+    const left = AddZombieCompChance(slot, 2);
+    RefreshPendingBadge(slot);
+    Console.Log("[rogue_buff] 中途进场僵尸 slot " + slot + " 错过抽奖机：已补 2 发蓝/紫僵尸词条选择机会"
+        + "（当前剩余 " + left + " 次；默认收起不主动弹出，按 E 使用）");
 }
 
 // ------------------------------------------------------------------ 输入事件：点按钮抽取 / 三选一 / 刷新
@@ -4590,7 +5115,7 @@ Instance.OnGunFire((event) => {
             ? owner.GetPlayerController() : null;
         Console.Log("[rogue_buff] 67连射炸膛（slot "
             + (c ? c.GetPlayerSlot() : -1) + "，武器 " + wname + "，-" + MISFIRE_DAMAGE + " 血）");
-        // 延迟一小会儿再结算，保证这一发已经打出去的 16767 伤害能正常结算
+        // 延迟一小会儿再结算，保证这一发已经打出去的 6767 伤害能正常结算
         Instance.Delay(0.05).then(() => {
             if (!owner || !owner.IsValid() || !owner.IsAlive()) {
                 return;
@@ -4621,8 +5146,8 @@ Instance.OnGunFire((event) => {
 });
 
 // ------------------------------------------------------------------ 效果 1b：核弹手雷 / 投掷物伤害判定
-// 核弹手雷词条抽到时发 3 枚高爆手雷，每掷出一枚记一条 nukePending（可多枚同时在飞），
-// 三枚全部掷出后词条才消失；爆炸时认出对应投射物 → 按离爆心距离重算（中心 80000 → 最外围 8000，疯狂模式翻倍）。
+// 核弹手雷词条抽到时发 2 枚高爆手雷，每掷出一枚记一条 nukePending（可多枚同时在飞），
+// 两枚全部掷出后词条才消失；爆炸时认出对应投射物 → 按离爆心距离重算（中心 80000 → 最外围 8000，疯狂模式翻倍）。
 function RemoveNukeBuff(slot, why) {
     const rec = buffs.get(slot);
     if (!rec || !rec.has("g_nuke")) {
@@ -4713,7 +5238,7 @@ Instance.OnGrenadeThrow((event) => {
         if (CountOf(slot, "g_nuke") <= 0) {
             return;
         }
-        // 获得词条时已发 3 枚核弹手雷：每掷出一枚扣 1 次，3 枚全部掷出才移除词条
+        // 获得词条时已发 2 枚核弹手雷：每掷出一枚扣 1 次，2 枚全部掷出才移除词条
         let left = nukeThrowsLeft.get(slot);
         if (typeof left !== "number") {
             left = NUKE_GRENADE_COUNT;
@@ -5067,7 +5592,7 @@ Instance.OnModifyPlayerDamage((event) => {
         }
 
         // 武器类型专精：按当前手持武器的 CSWeaponType 查表增伤
-        // （白 +20% / 蓝 +45% / 紫 +60%；同类型互斥，换枪后按当前武器类型自动结算）
+        // （白 +14% / 蓝 +31% / 紫 +41%（本轮 15% 削弱前为 +16% / +36% / +48%）；同类型互斥，换枪后按当前武器类型自动结算）
         if (wtype !== -1) {
             const wtKey = WTYPE_KEY[wtype];
             const wtMult = wtKey ? atk.weaponTypeDmg[wtKey] : 0;
@@ -5082,8 +5607,8 @@ Instance.OnModifyPlayerDamage((event) => {
             dmg = atk.executeDamage;
             changed = true;
         }
-        // 玻璃大炮：AWP 一发 15 颗弹丸，同枪只有第一颗按 25000 结算，
-        // 其余弹丸保留 AWP 原本伤害（不再每颗都变成 25000）；该固定伤害 25% 概率翻倍
+        // 玻璃大炮：AWP 一发 15 颗弹丸，同枪只有第一颗按 8888 结算，
+        // 其余弹丸保留 AWP 原本伤害（不再每颗都变成 8888）；该固定伤害 25% 概率翻倍
         if (atk.glassDamage > 0 && wname === atk.glassWeapon) {
             const now = Instance.GetGameTime();
             const ac = event.attacker && typeof event.attacker.GetPlayerController === "function"
@@ -5099,8 +5624,8 @@ Instance.OnModifyPlayerDamage((event) => {
                 }
             }
         }
-        // 金色固定伤害：67连射——R8 一枪多颗弹丸，同一枪只让前 2 颗结算 16767，
-        // 其余弹丸保持原本伤害（不再每颗都变 16767）；每颗固定伤害各自 25% 概率翻倍
+        // 金色固定伤害：67连射——R8 一枪多颗弹丸，同一枪只让前 2 颗结算 6767，
+        // 其余弹丸保持原本伤害（不再每颗都变 6767）；每颗固定伤害各自 25% 概率翻倍
         if (atk.flatDamage > 0 && atk.flatWeapon && wname === atk.flatWeapon) {
             const now = Instance.GetGameTime();
             const ac = event.attacker && typeof event.attacker.GetPlayerController === "function"
@@ -5341,7 +5866,7 @@ Instance.OnPlayerKill((event) => {
             zombieHitMark.set(kslot, Instance.GetGameTime());
             // 被僵尸击杀 = 即将感染变僵尸：当场预授感染补偿（不依赖 OnPlayerKill / OnPlayerTeamChanged 的先后顺序）
             if (drawMode !== "off" && !lateAdvLocked.has(kslot) && !zombieCompChance.has(kslot)) {
-                zombieCompChance.add(kslot);
+                zombieCompChance.set(kslot, 1);
                 Console.Log("[rogue_buff] slot " + kslot + " 被僵尸击杀（感染）：已预授一次感染补偿（按 E 使用）");
             }
         }
@@ -5520,9 +6045,10 @@ Instance.OnPlayerTeamChanged((event) => {
         }
         if (wasInfected && drawMode !== "off" && !lateAdvLocked.has(slot)) {
             if (!zombieCompChance.has(slot)) {
+                zombieCompChance.set(slot, 1);
+                RefreshPendingBadge(slot);
                 Console.Log("[rogue_buff] slot " + slot + " 被感染成僵尸：已清空人类词条，补偿一次蓝/紫僵尸词条选择机会（按 E 使用）");
             }
-            zombieCompChance.add(slot);
         } else if (wasInfected) {
             Console.Log("[rogue_buff] slot " + slot + " 被感染成僵尸：当前模式不开放抽取，本次不给感染补偿");
         }
@@ -6058,10 +6584,14 @@ function TickLoop(now) {
         // 防 HUD 就绪晚、回合计时/实体重建丢类导致圆形图标整局不显示或阵营色/可抽取状态不生效。
         try {
             const badgeZ = typeof c.GetTeamNumber === "function" ? c.GetTeamNumber() === TEAM_ZOMBIE : false;
-            const badgePending = deferredPick.has(slot);
+            const badgeInfo = PendingBadgeInfo(slot);
+            const badgePending = badgeInfo.pending;
+            const badgeCount = badgePending ? badgeInfo.count : 0;
             const badgeDue = (now - (badgeSyncAt.get(slot) || -99)) >= 1.0;
-            if (badgeDue || badgeTeamSync.get(slot) !== badgeZ || badgePendingSync.get(slot) !== badgePending) {
-                if (SyncBadgeState(slot, badgeZ, badgePending)) {
+            if (badgeDue || badgeTeamSync.get(slot) !== badgeZ
+                || badgePendingSync.get(slot) !== badgePending
+                || (badgeCountSync.get(slot) || 0) !== badgeCount) {
+                if (SyncBadgeState(slot, badgeZ, badgePending, badgeCount)) {
                     badgeSyncAt.set(slot, now);
                 }
             }
@@ -6104,14 +6634,26 @@ function TickLoop(now) {
         const skillActionPressed = skillEPressed && !IsUseInteract(pawn);
         // 待抽取词条：按 E 呼出之前关闭的三选一面板（优先占用这次 E，避免同时喷气/召唤）
         let skillKeyUsed = false;
-        if (deferredPick.has(slot) && skillActionPressed) {
+        // 满槽待替换已默认收起：按 E 重开「选择要替换的词条」面板（沿用同一张新词条，不重掷、不消耗次数）
+        // 放在待抽取前面：自动补发产生的待替换不会因为后续打开过三选一而被覆盖
+        if (replacePending.has(slot) && skillActionPressed) {
+            if (ReopenReplacePending(slot)) {
+                skillKeyUsed = true;
+            }
+        }
+        if (!skillKeyUsed && deferredPick.has(slot) && skillActionPressed) {
             if (ReopenDeferredPick(slot)) {
                 skillKeyUsed = true;
             }
         }
-        // 感染补偿：CT 被僵尸感染换到 T 后的一次性机会，按 E 弹出蓝/紫僵尸词条三选一
-        // （不走 E 键交互避让：被感染的玩家此时没有词条，按 E 不会误触任何技能）
-        if (!skillKeyUsed && zombieCompChance.has(slot) && skillActionPressed) {
+        // 金色单卡已收起/超时保留：按 E 重开同一张金卡（与普通待抽取共用底部徽章，不重掷、不耗次数）
+        if (!skillKeyUsed && goldPendingMirror.has(slot) && skillActionPressed) {
+            if (RequestGoldReopen(c)) {
+                skillKeyUsed = true;
+            }
+        }
+        // 僵尸补偿：被感染（1 次）/ 中途进场错过抽奖机（2 次），按 E 打开蓝/紫僵尸词条三选一；选一次扣 1 次
+        if (!skillKeyUsed && (zombieCompChance.get(slot) || 0) > 0 && skillActionPressed) {
             OpenZombieCompPick(slot);
             skillKeyUsed = true;
         }
@@ -6122,6 +6664,8 @@ function TickLoop(now) {
         }
         // 阵营兜底：复活币（僵尸→人类）/ 换队事件漏接时，按当前队伍校验清空错阵营词条与方块权限
         ReconcileTeamBuffs(slot, pawn, now);
+        // 中途进场玩家判定：若以僵尸阵营进场且开放抽取，补 2 发蓝/紫僵尸词条选择机会（默认收起，不主动弹面板）
+        SettleMidJoinZombieComp(slot, pawn, now);
         // 僵尸基础生命上限（母体 15 万 / 普通 8 万；疯狂 30 万 / 10 万）对所有僵尸持续保底，无词条也要套
         if (IsZombieSlot(slot)) {
             SyncMaxHp(slot, false);
@@ -11073,7 +11617,7 @@ if (typeof Instance.OnWeaponPickup === "function") {
 }
 
 // ------------------------------------------------------------------ 僵尸金色：自爆小鸡（按 E 召唤）
-// 僵尸抽到 g_z_chick 后按 E 一次同时放出 2 只小鸡（35% 概率额外多 1 只，冷却 80 秒，同一僵尸同时最多 3 只），
+// 僵尸抽到 g_z_chick 后按 E 一次同时放出 2 只小鸡（35% 概率额外多 1 只，冷却 80 秒 / 小鸡VS血牛模式 70 秒，同一僵尸同时最多 3 只），
 // 召唤时从存活 CT 里随机抽取最多 3 个目标分给 3 只小鸡（只有 1 个人类时 3 只都追他）。
 // 小鸡以 190 地速追向各自目标，贴到目标身边后不会立刻炸：先原地定身 + 浮空 0.5 秒
 // （黄光警示，给人类反应时间），倒计时结束才自爆；被击毙 / 超时或实体消失也会自爆。
@@ -11087,8 +11631,8 @@ const CHICKEN_SUMMON_COUNT = 2;       // 一次按 E 同时放出 2 只
 const CHICKEN_BONUS_CHANCE = 0.35;    // 每次释放 35% 概率额外多放出 1 只
 const CHICKEN_MAX_ACTIVE = 3;         // 同一僵尸同时最多存在 3 只（正常 2 只，触发额外时 3 只）
 const CHICKEN_TOTAL_MAX = 12;         // 全场同时上限，防多僵尸叠太多实体
-const CHICKEN_TOTAL_MAX_MODE = 30;    // 小鸡VS血牛模式：全场同时上限提到 30 只
-const CHICKEN_COOLDOWN_MODE = 50.0;   // 小鸡VS血牛模式：自爆小鸡冷却 50 秒
+const CHICKEN_TOTAL_MAX_MODE = 28;    // 小鸡VS血牛模式：全场同时上限 28 只
+const CHICKEN_COOLDOWN_MODE = 70.0;   // 小鸡VS血牛模式：自爆小鸡冷却 70 秒
 let chickenModeParam = false;         // 由 rogue_mode.js 的 rb_chicken_mode_on/off 切换
 function ChickenTotalMaxNow() {
     return chickenModeParam ? CHICKEN_TOTAL_MAX_MODE : CHICKEN_TOTAL_MAX;
@@ -11119,7 +11663,7 @@ function ChickenSetInvincible(ent) {
     }
 }
 const CHICKEN_SPEED = 190;            // 小鸡地速（水平速度）
-const CHICKEN_SPEED_MODE = 250;       // 小鸡VS血牛模式：与人类基础地速 250 一致（实际位移由移动封顶保证不超过 250）
+const CHICKEN_SPEED_MODE = 212.5;     // 小鸡VS血牛模式：在 250 地速基础上削弱 15%（250 × 0.85，实际位移由移动封顶保证不超过 212.5）
 const CHICKEN_TRIGGER_DIST = 32;      // 距人类多近时锁定（水平；72 → 32）
 const CHICKEN_HUG_DIST = 0;            // 锁定瞬间直接贴到目标脚下（0 = 与目标重合，无视人物碰撞；中间有障碍则不贴）
 const CHICKEN_TRIGGER_DZ = 110;       // 引爆的垂直容差
@@ -12624,7 +13168,7 @@ Instance.OnScriptInput("rb_draw_speed", () => SetDrawMode("speed", "急速模式
 Instance.OnScriptInput("rb_draw_crazy", () => SetDrawMode("crazy", "疯狂模式（普通词条只出紫色，金色必中，金色槽位 2 个，每台机子可刷新 2 次）"));
 Instance.OnScriptInput("rb_draw_element", () => {
     if (!ELEMENT_MODE_ENABLED) {
-        SetDrawMode("off", "元素对抗模式已雪藏（忽略旧模式脚本的 rb_draw_element）");
+        Console.Log("[rogue_buff] 元素对抗模式已雪藏，忽略 rb_draw_element（保持当前抽签档位 " + drawMode + "）");
         return;
     }
     SetDrawMode("element", "元素对抗模式（火焰/冰冻/雷电流派，词条机与列表由 rogue_element.js 接管）");
@@ -12729,6 +13273,7 @@ Instance.OnScriptInput("rb_reset", () => {
     rolling.clear();
     choosing.clear();
     deferredPick.clear();
+    replacePending.clear();
     pickShown.clear();
     pickAt.clear();
     pickOut.clear();
@@ -12760,6 +13305,10 @@ Instance.OnScriptInput("rb_reset", () => {
     zombieCompChance.clear();
     zombieHitMark.clear();
     reviveCompChance.clear();
+    goldPendingMirror.clear();
+    roundStartSlots.clear();
+    midJoinPending.clear();
+    midJoinCompDone.clear();
     for (const c of Instance.GetAllPlayerControllers()) {
         if (!c || !c.IsValid()) {
             continue;
@@ -13627,6 +14176,7 @@ let npFogOn = false;
 let npFogEnt = null;
 let npFleshSpeedUntil = 0;
 let npFleshHpUntil = 0;
+const npFleshMeleeAt = new Map();   // slot -> 最近一次真正的僵尸近战命中时间（0.5 秒 50% 直接致死与击杀增益只认它）
 const npCrimsonState = { slot: -1, until: 0, dirX: 0, dirY: 0, nextRetargetAt: 0 };
 const npSmilers = [];
 const npSmilerBreaks = [];          // 正在播放碎裂反馈（弹大后移除）的笑魇实体
@@ -13963,6 +14513,7 @@ function NpCleanupRound(now) {
     npFogNextAt = 0;
     npFleshSpeedUntil = 0;
     npFleshHpUntil = 0;
+    npFleshMeleeAt.clear();
     npRotNextAt = 0;
     npRotBulletNextAt = 0;
     npRotShotLogAt.clear();
@@ -16198,9 +16749,56 @@ function NegativePerksZombieHpBonus(slot) {
     return 0;
 }
 
-// 血肉渴望：僵尸感染（伤害）人类时有 50% 概率直接杀死
+// 血肉渴望只认「僵尸近战抓伤/感染」：爆炸、燃烧、电击、子弹、投掷物、自爆小鸡、
+// 雨姐踢击/E 技能直伤（带 SUPPRESS_DAMAGE_MODIFICATION）等都不是感染，绝不能触发 50% 直接致死或击杀增益。
+function NpFleshMeleeAllowed(event) {
+    if (!event) {
+        return false;
+    }
+    const dt = typeof event.damageTypes === "number" ? event.damageTypes : 0;
+    if ((dt & (CSDamageTypes.BLAST | CSDamageTypes.BURN | CSDamageTypes.SHOCK
+        | CSDamageTypes.BULLET | CSDamageTypes.BUCKSHOT)) !== 0) {
+        return false;
+    }
+    if (((event.damageFlags || 0) & CSDamageFlags.SUPPRESS_DAMAGE_MODIFICATION) !== 0) {
+        return false;
+    }
+    const inf = event.inflictor;
+    if (inf && typeof inf.GetClassName === "function") {
+        try {
+            const cls = String(inf.GetClassName() || "").toLowerCase();
+            if (cls.indexOf("chicken") >= 0 || cls.indexOf("grenade") >= 0
+                || cls.indexOf("inferno") >= 0 || cls.indexOf("molotov") >= 0
+                || cls.indexOf("explosion") >= 0 || cls.indexOf("tnt") >= 0) {
+                return false;
+            }
+        } catch (err) {
+            // 类名读不到时继续按伤害类型判断
+        }
+    }
+    return true;
+}
+
+function NpFleshMarkMelee(victim) {
+    if (!victim || typeof victim.GetPlayerController !== "function") {
+        return;
+    }
+    try {
+        const vc = victim.GetPlayerController();
+        if (vc && typeof vc.GetPlayerSlot === "function") {
+            npFleshMeleeAt.set(vc.GetPlayerSlot(), Instance.GetGameTime());
+        }
+    } catch (err) {
+        // 忽略
+    }
+}
+
+// 血肉渴望：僵尸近战感染（伤害）人类时有 50% 概率直接杀死
 function NegativePerksModifyDamage(event) {
     if (!NpHasPerk("flesh") || !event) {
+        return null;
+    }
+    if (!NpFleshMeleeAllowed(event)) {
         return null;
     }
     const victim = event.player;
@@ -16218,6 +16816,9 @@ function NegativePerksModifyDamage(event) {
     if (victimTeam !== TEAM_HUMAN || attackerTeam !== TEAM_ZOMBIE) {
         return null;
     }
+    // 记下最近一次真正的僵尸近战命中：击杀增益（+15% 移速 / +30000万 血量）也只对近战击杀生效，
+    // 避免自爆小鸡/投掷物击杀人类也触发血肉渴望的团队增益
+    NpFleshMarkMelee(victim);
     if (Math.random() >= 0.5) {
         return null;
     }
@@ -16228,11 +16829,11 @@ function NegativePerksModifyDamage(event) {
         hp = 100;
     }
     const lethal = Math.max(1, Number(event.damage) || 0) + hp + 100;
-    Console.Log("[negperks] 血肉渴望：感染直接杀死触发（victim hp=" + hp + " → 致命 " + lethal + "）");
+    Console.Log("[negperks] 血肉渴望：近战感染直接杀死触发（victim hp=" + hp + " → 致命 " + lethal + "）");
     return { damage: lethal, damageFlags: (event.damageFlags || 0) | CSDamageFlags.IGNORE_ARMOR };
 }
 
-// 血肉渴望：僵尸每杀死一个人类，僵尸方 10 秒 +15% 移速、血量 +30000万
+// 血肉渴望：僵尸近战杀死一个人类，僵尸方 10 秒 +15% 移速、血量 +30000万
 function NegativePerksOnPlayerKill(event) {
     if (!NpHasPerk("flesh") || !event) {
         return;
@@ -16253,9 +16854,26 @@ function NegativePerksOnPlayerKill(event) {
         return;
     }
     const now = Instance.GetGameTime();
+    let meleeAt = -99;
+    try {
+        const vc = typeof victim.GetPlayerController === "function" ? victim.GetPlayerController() : null;
+        if (vc && typeof vc.GetPlayerSlot === "function") {
+            const vslot = vc.GetPlayerSlot();
+            const marked = npFleshMeleeAt.get(vslot);
+            npFleshMeleeAt.delete(vslot);
+            if (typeof marked === "number") {
+                meleeAt = marked;
+            }
+        }
+    } catch (err) {
+        meleeAt = -99;
+    }
+    if (now - meleeAt > 1.5) {
+        return;                     // 非近战击杀（自爆小鸡 / 投掷物 / E 技能等）不触发血肉渴望团队增益
+    }
     npFleshSpeedUntil = Math.max(npFleshSpeedUntil, now + NP_FLESH_DURATION);
     npFleshHpUntil = Math.max(npFleshHpUntil, now + NP_FLESH_DURATION);
-    Console.Log("[negperks] 血肉渴望：僵尸击杀人类 → 僵尸方 10 秒 +15% 移速、血量 +30000万");
+    Console.Log("[negperks] 血肉渴望：僵尸近战击杀人类 → 僵尸方 10 秒 +15% 移速、血量 +30000万");
 }
 
 // 物资霉变：
@@ -16767,6 +17385,17 @@ Instance.OnRoundStart(() => {
     NegativePerksOnRoundStart();
     lateAdvRoundNo += 1;
     lateAdvRoundAt = Instance.GetGameTime();   // 新回合：等下回合结算延时用（0.6s 后等模式档位/固定词条落位）
+    // 记录本回合开局已在场的玩家（用于识别回合中途才进场的玩家；中途进场僵尸若错过抽奖机补 2 次选择机会）
+    roundStartSlots.clear();
+    for (const rc of Instance.GetAllPlayerControllers()) {
+        if (rc && rc.IsValid() && typeof rc.IsConnected === "function" && rc.IsConnected()
+            && typeof rc.GetPlayerSlot === "function") {
+            roundStartSlots.add(rc.GetPlayerSlot());
+        }
+    }
+    midJoinPending.clear();
+    midJoinCompDone.clear();
+    goldPendingMirror.clear();
     lateAdvLocked.clear();          // 新回合解除上一局的后发优势锁定
     lateAdvRewardedRound.clear();   // 清掉上一回合的“已领后发优势补偿”尸变追踪标记
     lateAdvDenyLogAt.clear();
@@ -16804,6 +17433,7 @@ Instance.OnRoundStart(() => {
     rolling.clear();
     choosing.clear();
     deferredPick.clear();
+    replacePending.clear();
     pickShown.clear();
     pickAt.clear();
     pickOut.clear();
@@ -16867,18 +17497,23 @@ Instance.OnPlayerActivate((event) => {
     const slot = c.GetPlayerSlot();
     const g = BuffGroupIndex(slot);
     try {
+        // 回合中途新激活（不在本回合开局在场名单）：记为中途进场，等存活 pawn 后判定是否补僵尸词条机会
+        if (lateAdvRoundNo > 0 && lateAdvRoundAt >= 0
+            && !roundStartSlots.has(slot) && midJoinCompDone.get(slot) !== lateAdvRoundNo) {
+            midJoinPending.set(slot, { round: lateAdvRoundNo, at: Instance.GetGameTime() });
+            Console.Log("[rogue_buff] slot " + slot + " 回合中途进场（不在开局在场名单），等待阵营判定是否补僵尸词条选择机会");
+        }
         if (buffEnableSeen[g]) {
             buffEnableSeen[g].delete(slot);
         }
         badgeTeamSync.delete(slot);
         badgePendingSync.delete(slot);
+        badgeCountSync.delete(slot);
         badgeSyncAt.delete(slot);
         ForceHideAll(slot);
         const resync = () => {
             try {
-                let z = false;
-                try { z = IsZombieSlot(slot); } catch (errZ) { z = false; }
-                if (SyncBadgeState(slot, z, deferredPick.has(slot))) {
+                if (RefreshPendingBadge(slot)) {
                     badgeSyncAt.set(slot, Instance.GetGameTime());
                 }
             } catch (errSync) {
@@ -16919,8 +17554,14 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
     rolling.delete(playerSlot);
     choosing.delete(playerSlot);
     deferredPick.delete(playerSlot);
+    replacePending.delete(playerSlot);
+    goldPendingMirror.delete(playerSlot);
+    roundStartSlots.delete(playerSlot);
+    midJoinPending.delete(playerSlot);
+    midJoinCompDone.delete(playerSlot);
     badgeTeamSync.delete(playerSlot);
     badgePendingSync.delete(playerSlot);
+    badgeCountSync.delete(playerSlot);
     pickShown.delete(playerSlot);
     pickAt.delete(playerSlot);
     rollZone.delete(playerSlot);
@@ -17016,6 +17657,19 @@ Instance.OnScriptReload({
         zombieCompChance.clear();
         zombieHitMark.clear();
         reviveCompChance.clear();
+        replacePending.clear();
+        goldPendingMirror.clear();
+        midJoinPending.clear();
+        midJoinCompDone.clear();
+        roundStartSlots.clear();
+        try {
+            for (const c of Instance.GetAllPlayerControllers()) {
+                if (c && c.IsValid() && typeof c.IsConnected === "function" && c.IsConnected()
+                    && typeof c.GetPlayerSlot === "function") {
+                    roundStartSlots.add(c.GetPlayerSlot());
+                }
+            }
+        } catch (errRS) { /* 忽略 */ }
         lateAdvLocked.clear();
         lateAdvNext.clear();
         lateAdvRewardedRound.clear();

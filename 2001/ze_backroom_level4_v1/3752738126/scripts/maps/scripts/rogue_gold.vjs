@@ -36,6 +36,9 @@ import { Instance, Entities, Console, CSDamageTypes, CSDamageFlags, CSInputs, CS
 
 // 负面词条·致命迷雾：黑雾（fog1）存在期间由 rogue_buff.js 镜像过来；雾消失同时置 false
 let npFogImmunityOn = false;
+// 元素对抗模式已雪藏（与 rogue_mode.js / rogue_buff.js 的 ELEMENT_MODE_ENABLED 同步）：
+// 残留的 rb_elem_* 输入一律忽略，不产生播报/状态，避免影响正常模式；恢复元素模式时改回 true 并还原元素脚本。
+const ELEMENT_MODE_ENABLED = false;
 
 // 主动技能触发键：监听 usercmd 的 USE（默认 E 键）按下，用 WasInputJustPressed 判定；
 // 不需要也不做客户端 bind（不改玩家按键配置）。注意与地图 trigger 的 +use 共用 E 键。
@@ -193,7 +196,7 @@ const KNOCKBACK_SPEED = 95;     // 震荡冲击基础击退初速度（80 → 95
 const KNOCKBACK_SHOTGUN_MULT = 2.0; // 霰弹枪命中击退倍率
 const KNOCKBACK_DEDUPE = 0.08;   // 同一攻击者→同一僵尸的合并窗口（秒）：霰弹枪多弹丸同发只算一次
 const GLASS_PELLET_WINDOW = 0.15; // 玻璃大炮：EXG 的 AWP 一发 15 颗弹丸，同一枪只让 1 颗生效的合并窗口（秒）
-const R8_PELLET_WINDOW = 0.10;   // 67连射：EXG 的 R8 同样一枪多颗弹丸，同一枪只限 2 颗吃 16767 的合并窗口（秒）
+const R8_PELLET_WINDOW = 0.10;   // 67连射：EXG 的 R8 同样一枪多颗弹丸，同一枪只限 2 颗吃 6767 的合并窗口（秒）
 const FIXED_HIT_DOUBLE_CHANCE = 0.25; // 玻璃大炮 / 67连射：固定伤害有 25% 概率 x2 翻倍
 // 玻璃大炮：每发随机掉血后的最低保留生命。掉到 1 点会出现「不会死但打不出伤害」，所以保底留 2 点
 const GLASS_MIN_HP = 2;
@@ -215,10 +218,10 @@ const GOLD_KING_BASE_DR = 0.65;
 const GOLD_KING_ARMOR_CAP_PCT = 0.20;    // 不灭尸王：护甲上限提升至最大生命的 20%
 const GOLD_KING_ARMOR_REGEN_PCT = 0.20;  // 不灭尸王：每 2 秒回复最大生命 20% 的护甲
 const GOLD_KING_LOWHP_FULL_PCT = 0.20;   // 不灭尸王：生命低于最大生命 20% 时立刻回满
-// 核弹手雷（g_nuke）：抽到后获得 3 枚核弹高爆手雷，伤害按离爆心距离重算（中心 80000 → 最外围 8000），
-// 疯狂模式伤害翻倍（160000 → 16000）；三枚全部掷出后词条消失。爆炸范围不改（沿用高爆手雷原本半径），
+// 核弹手雷（g_nuke）：抽到后获得 2 枚核弹高爆手雷，伤害按离爆心距离重算（中心 80000 → 最外围 8000），
+// 疯狂模式伤害翻倍（160000 → 16000）；两枚全部掷出后词条消失。爆炸范围不改（沿用高爆手雷原本半径），
 // 这里只做距离插值：爆心 32 单位内吃满，350 单位处 8000。
-const NUKE_GRENADE_COUNT = 3;    // 抽到词条时发放并可投掷的核弹高爆手雷枚数
+const NUKE_GRENADE_COUNT = 2;    // 抽到词条时发放并可投掷的核弹高爆手雷枚数
 const NUKE_CENTER_DAMAGE = 80000;
 const NUKE_EDGE_DAMAGE = 8000;
 const NUKE_CRAZY_MULT = 2.0;     // 疯狂模式核弹伤害翻倍
@@ -291,8 +294,8 @@ const POOL = [
     },
     {
         id: "g_crit", name: "完美暴击", tag: "CRIT",
-        desc: "80% 概率打出 x6 伤害",
-        w: 8, critChance: 0.80, critMult: 6.0,
+        desc: "80% 概率打出 x5.25 伤害",
+        w: 8, critChance: 0.80, critMult: 5.25,
     },
     {
         id: "g_nade", name: "手雷补给2级", tag: "NADE",
@@ -306,17 +309,17 @@ const POOL = [
     },
     {
         id: "g_awp", name: "玻璃大炮", tag: "AWP",
-        desc: "使用 AWP 射击时每枪有 1 颗弹丸必定造成 25000 伤害（25% 概率翻倍为 50000；其余弹丸保留原本伤害），但每射一发随机扣除 2~9 点生命（最低保留 2 点）",
-        w: 10, glassWeapon: "weapon_awp", glassDamage: 25000, selfShotHpMin: 2, selfShotHpMax: 9,
+        desc: "使用 AWP 射击时每枪有 1 颗弹丸必定造成 8888 伤害（25% 概率翻倍为 17776；其余弹丸保留原本伤害），但每射一发随机扣除 2~9 点生命（最低保留 2 点）",
+        w: 10, glassWeapon: "weapon_awp", glassDamage: 8888, selfShotHpMin: 2, selfShotHpMax: 9,
     },
     {
         id: "g_r8", name: "67连射", tag: "R8",
-        desc: "使用 R8 左轮射击时每枪有 2 颗弹丸必定造成 16767 伤害（25% 概率翻倍为 33534），但每发有 3% 概率炸膛，扣除 85 点生命（可能致死）",
-        w: 10, flatWeapon: "weapon_revolver", flatDamage: 16767, flatPelletLimit: 2, misfireChance: 0.03,
+        desc: "使用 R8 左轮射击时每枪有 2 颗弹丸必定造成 6767 伤害（25% 概率翻倍为 13534），但每发有 3% 概率炸膛，扣除 85 点生命（可能致死）",
+        w: 10, flatWeapon: "weapon_revolver", flatDamage: 6767, flatPelletLimit: 2, misfireChance: 0.03,
     },
     {
         id: "g_nuke", name: "核弹手雷", tag: "NUKE",
-        desc: "抽到后获得 3 枚核弹高爆手雷：中心伤害 80000，爆炸范围不变，伤害随距离衰减，最外围 8000 伤害；疯狂模式伤害翻倍（中心 160000 / 最外围 16000）；三枚全部掷出后词条消失（可叠加：每层追加 3 枚）",
+        desc: "抽到后获得 2 枚核弹高爆手雷：中心伤害 80000，爆炸范围不变，伤害随距离衰减，最外围 8000 伤害；疯狂模式伤害翻倍（中心 160000 / 最外围 16000）；两枚全部掷出后词条消失（可叠加：每层追加 2 枚）",
         w: 10, nukeNade: 1,
     },
     {
@@ -388,6 +391,42 @@ function GoldSlotCapNow() {
 
 const BY_ID = new Map(POOL.map((b) => [b.id, b]));
 
+// 玩家抽金卡时若金色槽位已满：返回可以被玩家自选替换掉的旧金色 id（按当前持有顺序）。
+// 返回空数组表示不用/不能走自选替换：槽位没满、同一条金卡叠层、已被锁定，或没有任何一个旧金被替换后能避免双按 E 主动技冲突。
+function GoldReplaceCandidatesFor(slot, b) {
+    if (!b || lateLocked.has(slot)) {
+        return [];
+    }
+    const rec = buffs.get(slot);
+    if (!rec || rec.has(b.id)) {
+        return [];
+    }
+    const cap = GoldSlotCapNow();
+    if (rec.size < cap) {
+        return [];
+    }
+    const all = [];
+    for (const id of rec.keys()) {
+        if (id !== b.id) {
+            all.push(id);
+        }
+    }
+    if (all.length === 0) {
+        return [];
+    }
+    if (!IsZombieEActiveGold(b)) {
+        return all;
+    }
+    // 新金色是按 E 主动技：逐个旧金试算“替换掉它之后是否还留有另一条按 E 主动技”，只保留合法目标
+    const ids = [];
+    for (const cand of all) {
+        if (!WouldKeepOtherEActiveGold(slot, b, cand)) {
+            ids.push(cand);
+        }
+    }
+    return ids;
+}
+
 // 需要按交互键才能主动生效的金色词条 → 名称后的按键标注（列表 / 展示面板统一走这里）
 // E = 赛博武士刀挥砍 / 增幅狂暴 / 自爆小鸡 / 暗影芭比（SKILL_KEY = CSInputs.USE）
 function GoldKeyTagOf(b) {
@@ -425,13 +464,14 @@ function SlotHasOtherEActiveGold(slot, keepId) {
     }
     return false;
 }
-// 模拟「获得 b 后最终还会保留的其他金色」：cap<=1 时旧金必被顶掉，不存在并存冲突；
-// cap>1（疯狂模式双金槽）时按 Grant 的顶最早规则，只保留最近获得的 cap-1 条旧金色。
+// 模拟「获得 b 后最终还会保留的其他金色」：
+// - 未指定 replaceId 的旧路径（自动顶最早）：cap<=1 旧金必被顶掉无冲突；cap>1 只保留最近获得的 cap-1 条旧金色。
+// - 指定 replaceId（玩家自选替换）：该旧金会被移除，只检查移除后剩下的旧金里是否还有按 E 主动技。
 // 带血量增益的金色词条（超级血牛 / 不朽尸躯 / 增幅狂暴）：允许重复抽到并叠层
 function IsGoldHpGain(b) {
     return !!(b && (b.maxHpPct || (b.hpMult && b.hpMult > 1.001) || b.tankHp));
 }
-function WouldKeepOtherEActiveGold(slot, b) {
+function WouldKeepOtherEActiveGold(slot, b, replaceId) {
     if (!IsZombieEActiveGold(b)) {
         return false;
     }
@@ -446,10 +486,15 @@ function WouldKeepOtherEActiveGold(slot, b) {
     if (!rec || rec.size === 0) {
         return false;
     }
-    const ids = Array.from(rec.keys()).filter((id) => id !== b.id);
-    const keepOthers = cap - 1;
-    for (let i = Math.max(0, ids.length - keepOthers); i < ids.length; i++) {
-        if (IsZombieEActiveGold(BY_ID.get(ids[i]))) {
+    const replacing = (typeof replaceId === "string" && replaceId) ? replaceId : null;
+    let ids = Array.from(rec.keys()).filter((id) => id !== b.id);
+    if (replacing && ids.indexOf(replacing) >= 0) {
+        ids = ids.filter((id) => id !== replacing);
+    } else {
+        ids = ids.slice(Math.max(0, ids.length - (cap - 1)));
+    }
+    for (const id of ids) {
+        if (IsZombieEActiveGold(BY_ID.get(id))) {
             return true;
         }
     }
@@ -490,6 +535,8 @@ const draws = new Map();          // slot -> 已抽次数
 const lastTriggerSource = new Map(); // slot -> { key, pos } 上一次生效的按钮触发（同按钮需走开再踩）
 const usedTriggerKeys = new Map(); // slot -> Set(key) 本回合金色触发点已用过的 key（同一按钮每回合只算 1 次；点卡片领取时才记）
 const goldPick = new Map();       // slot -> { cand, key, byButton, refreshUsed }：金色单卡面板正在等玩家点击
+const goldDeferred = new Map();   // slot -> { cand, key, byButton, refreshUsed }：收起/超时后保留的同一张金卡（不消失、不重掷，按 E 或金色按钮重开）
+const chickenBoundBuffs = new Map(); // slot -> "g_tank" / "g_z_chick"：小鸡VS血牛模式绑定发放的金色（离开模式时按记录回收，普通人类回到 100 血）
 const goldZoneRefreshed = new Map(); // slot -> Map(key -> 次数)：本回合每台金色机子已用掉的刷新次数（疯狂模式每台 2 次）
 const drawModeLogAt = new Map();   // slot -> 上次写"未开放抽取"日志的时间（限流）
 const pending = new Map();        // slot -> true（手动模式下等点击）
@@ -507,9 +554,9 @@ const airJumpLogAt = new Map();
 const knockbackAt = new Map();     // "攻slot:受slot" -> 上次击退时间（同一发多弹丸去重）
 const knockbackLogAt = new Map();  // slot -> 上次击退日志时间（限流）
 const glassShotAt = new Map();    // slot -> 玻璃大炮上一颗生效弹丸的时间（同枪多弹丸只算一次）
-const r8ShotState = new Map();    // slot -> { at, count }：67连射本枪已给 16767 的弹丸数（上限 flatPelletLimit）
-const nukePending = new Map();    // slot -> [{ projectile, at, center }]：已掷出、等待爆炸的核弹手雷（3 枚可同时在飞）
-const nukeThrowsLeft = new Map(); // slot -> 核弹手雷词条剩余可投掷枚数（3 枚掷完移除词条）
+const r8ShotState = new Map();    // slot -> { at, count }：67连射本枪已给 6767 的弹丸数（上限 flatPelletLimit）
+const nukePending = new Map();    // slot -> [{ projectile, at, center }]：已掷出、等待爆炸的核弹手雷（2 枚可同时在飞）
+const nukeThrowsLeft = new Map(); // slot -> 核弹手雷词条剩余可投掷枚数（2 枚掷完移除词条）
 const nukeAmmoLogAt = new Map();  // slot -> 上次「高爆手雷已达上限」日志时间（限流）
 const goldSpeedMirrorSent = new Set();   // slot -> 已通知 buffscript rb_gold_speed_on（金色地速压制普通地速）
 const goldAirJumpMirrorSent = new Set(); // slot -> 已通知 buffscript rb_gold_airjump_on（金色三段跳压制普通二段跳）
@@ -827,33 +874,33 @@ function ClearEffCache(slot) {
 // 人类 → 僵尸伤害统一在本脚本的 OnModifyPlayerDamage 最后结算（buff 脚本回调对这类伤害直接放行），
 // 这里保存 buff 脚本镜像来的普通词条层数，用来补齐普通池增伤/暴击/爆头/武器专精/投掷物增伤与普通僵尸减伤。
 const BUFF_MIRROR_DEFS = {
-    dmg0: { dmg: 1.12 },
-    dmg1: { dmg: 1.28 },
-    crit: { critChance: 0.25, critMult: 2.44 },
-    crit2: { critChance: 0.35, critMult: 2.6 },
-    crit3: { critChance: 0.55, critMult: 3.4 },
-    headshot: { headshotMult: 1.64 },
-    nadedmg1: { nadeDmg: 2.2 },
-    nadedmg2: { nadeDmg: 3.8 },
-    nadedmg3: { nadeDmg: 7.0 },
-    wt_rifle1: { weaponType: "rifle", weaponTypeMult: 1.16 },
-    wt_rifle2: { weaponType: "rifle", weaponTypeMult: 1.36 },
-    wt_rifle3: { weaponType: "rifle", weaponTypeMult: 1.48 },
-    wt_sniper1: { weaponType: "sniper", weaponTypeMult: 1.16 },
-    wt_sniper2: { weaponType: "sniper", weaponTypeMult: 1.36 },
-    wt_sniper3: { weaponType: "sniper", weaponTypeMult: 1.48 },
-    wt_smg1: { weaponType: "smg", weaponTypeMult: 1.16 },
-    wt_smg2: { weaponType: "smg", weaponTypeMult: 1.36 },
-    wt_smg3: { weaponType: "smg", weaponTypeMult: 1.48 },
-    wt_shotgun1: { weaponType: "shotgun", weaponTypeMult: 1.16 },
-    wt_shotgun2: { weaponType: "shotgun", weaponTypeMult: 1.36 },
-    wt_shotgun3: { weaponType: "shotgun", weaponTypeMult: 1.48 },
-    wt_pistol1: { weaponType: "pistol", weaponTypeMult: 1.16 },
-    wt_pistol2: { weaponType: "pistol", weaponTypeMult: 1.36 },
-    wt_pistol3: { weaponType: "pistol", weaponTypeMult: 1.48 },
-    wt_mg1: { weaponType: "mg", weaponTypeMult: 1.16 },
-    wt_mg2: { weaponType: "mg", weaponTypeMult: 1.36 },
-    wt_mg3: { weaponType: "mg", weaponTypeMult: 1.48 },
+    dmg0: { dmg: 1.10 },
+    dmg1: { dmg: 1.24 },
+    crit: { critChance: 0.25, critMult: 2.22 },
+    crit2: { critChance: 0.35, critMult: 2.36 },
+    crit3: { critChance: 0.55, critMult: 3.04 },
+    headshot: { headshotMult: 1.54 },
+    nadedmg1: { nadeDmg: 2.02 },
+    nadedmg2: { nadeDmg: 3.38 },
+    nadedmg3: { nadeDmg: 6.1 },
+    wt_rifle1: { weaponType: "rifle", weaponTypeMult: 1.14 },
+    wt_rifle2: { weaponType: "rifle", weaponTypeMult: 1.31 },
+    wt_rifle3: { weaponType: "rifle", weaponTypeMult: 1.41 },
+    wt_sniper1: { weaponType: "sniper", weaponTypeMult: 1.14 },
+    wt_sniper2: { weaponType: "sniper", weaponTypeMult: 1.31 },
+    wt_sniper3: { weaponType: "sniper", weaponTypeMult: 1.41 },
+    wt_smg1: { weaponType: "smg", weaponTypeMult: 1.14 },
+    wt_smg2: { weaponType: "smg", weaponTypeMult: 1.31 },
+    wt_smg3: { weaponType: "smg", weaponTypeMult: 1.41 },
+    wt_shotgun1: { weaponType: "shotgun", weaponTypeMult: 1.14 },
+    wt_shotgun2: { weaponType: "shotgun", weaponTypeMult: 1.31 },
+    wt_shotgun3: { weaponType: "shotgun", weaponTypeMult: 1.41 },
+    wt_pistol1: { weaponType: "pistol", weaponTypeMult: 1.14 },
+    wt_pistol2: { weaponType: "pistol", weaponTypeMult: 1.31 },
+    wt_pistol3: { weaponType: "pistol", weaponTypeMult: 1.41 },
+    wt_mg1: { weaponType: "mg", weaponTypeMult: 1.14 },
+    wt_mg2: { weaponType: "mg", weaponTypeMult: 1.31 },
+    wt_mg3: { weaponType: "mg", weaponTypeMult: 1.41 },
     z_dr1: { zPerkDr: 0.75, zBaseDr: 0.90 },
     z_tough: { zPerkDr: 0.55, zBaseDr: 0.80 },
     z_iron: { zPerkDr: 0.40, zBaseDr: 0.70 },
@@ -1161,8 +1208,9 @@ function WeightedPick(slot, avoidId) {
         if (!ALLOW_DUPLICATE && !IsGoldHpGain(b) && rec && rec.get(b.id)) {
             return false;
         }
-        // 僵尸金色主动技限制：仅疯狂双金槽下避免第二条并存；词条模式单槽可正常刷出并顶掉旧金
-        if (WouldKeepOtherEActiveGold(slot, b)) {
+        // 僵尸金色主动技限制：仅疯狂双金槽下避免第二条并存；若满槽且存在可替换的冲突旧金（自选替换），允许出卡
+        if (WouldKeepOtherEActiveGold(slot, b)
+            && GoldReplaceCandidatesFor(slot, b).length === 0) {
             return false;
         }
         return true;
@@ -1228,13 +1276,13 @@ function ClearRemovedGoldTimers(slot) {
     nukeAmmoLogAt.delete(slot);
 }
 
-function Grant(slot, b) {
+function Grant(slot, b, replaceId) {
     if (lateLocked.has(slot)) {
         Console.Log("[rogue_gold] 后发优势：本局锁定，忽略金色词条「" + (b ? b.name : "?") + "」（slot " + slot + "）");
         return;
     }
-    // 僵尸金色主动技限制：仅疯狂双金槽下避免第二条并存；词条模式单槽由下方槽位已满逻辑顶掉当前金色
-    if (WouldKeepOtherEActiveGold(slot, b)) {
+    // 僵尸金色主动技限制：仅疯狂双金槽下避免第二条并存；玩家自选替换时按替换后的实际剩余旧金判定
+    if (WouldKeepOtherEActiveGold(slot, b, replaceId)) {
         Console.Log("[rogue_gold] 僵尸已持有按 E 主动金色词条，无法再获得「" + b.name + "」（slot " + slot + "）");
         return false;
     }
@@ -1244,10 +1292,27 @@ function Grant(slot, b) {
         buffs.set(slot, rec);
     }
     // 金色槽位：普通 / 急速 / 词条模式 1 个；疯狂模式 2 个（可同时持有两条不同金色）。
-    // 已满时顶掉最早持有的那条（Map 保持插入顺序），被顶掉的金色只清它自己的运行态。
+    // 玩家主动抽卡时由 replaceId 指定要替换的旧金色（自选替换，不自动顶替）；
+    // 未传 replaceId 的旧路径（模式发放 / 后发优势补偿 / 调试）保持“顶掉最早持有”的兜底，不弹任何面板。
     const cap = GoldSlotCapNow();
     const evicted = [];
     let evictedYujie = false;
+    const chosenReplace = (typeof replaceId === "string" && replaceId) ? replaceId : null;
+    if (chosenReplace && chosenReplace !== b.id) {
+        if (rec.has(chosenReplace)) {
+            const old = BY_ID.get(chosenReplace);
+            rec.delete(chosenReplace);
+            if (chosenReplace === "g_z_yujie") {
+                evictedYujie = true;
+            }
+            evicted.push(old ? old.name : chosenReplace);
+            ClearGoldRuntimeOfId(slot, chosenReplace, "玩家自选替换金色词条");
+            Console.Log("[rogue_gold] 玩家自选替换金色词条：" + (old ? old.name : chosenReplace) + " -> " + b.name + "（slot " + slot + "）");
+        } else if (rec.size >= cap) {
+            Console.Log("[rogue_gold] 自选替换失败：目标旧金色「" + chosenReplace + "」不在身上（slot " + slot + "）");
+            return false;
+        }
+    }
     // 顶掉最早持有的那条（Map 保持插入顺序），被顶掉的金色只清它自己的运行态
     const evictOldest = (keepId) => {
         for (const oldId of Array.from(rec.keys())) {
@@ -1296,7 +1361,7 @@ function Grant(slot, b) {
     }
     rec.set(b.id, 1);
     ClearEffCache(slot);
-    // 核弹手雷：抽到后直接发放 3 枚高爆手雷（可堆叠存雷），三枚全部掷出才移除词条
+    // 核弹手雷：抽到后直接发放 2 枚高爆手雷（可堆叠存雷），两枚全部掷出才移除词条
     if (b.id === "g_nuke") {
         nukeThrowsLeft.set(slot, NUKE_GRENADE_COUNT);
         const pawn = PawnOfSlot(slot);
@@ -3714,7 +3779,8 @@ function CanDraw(slot) {
 }
 
 // 发放一条金色并消耗 1 次抽取机会：bOverride 为单卡面板里玩家点选的那张卡（不传则现场随机）
-function GrantOne(slot, bOverride) {
+// replaceId：玩家自选要替换的旧金色 id（不传时沿用旧的自动兜底，兼容模式发放/补偿/调试）
+function GrantOne(slot, bOverride, replaceId) {
     if (lateLocked.has(slot)) {
         return null;
     }
@@ -3722,7 +3788,10 @@ function GrantOne(slot, bOverride) {
     if (!b) {
         return null;
     }
-    Grant(slot, b);
+    const ok = Grant(slot, b, replaceId);
+    if (ok === false) {
+        return null;
+    }
     draws.set(slot, (draws.get(slot) || 0) + 1);
     PaintList(slot);
     FlashRow(slot, b.id);
@@ -3812,6 +3881,9 @@ Instance.OnScriptInput("rb_block_tnt", (input) => BroadcastBlockGrant(input, "�
 
 // 元素对抗：三元素爆炸全服播报（rogue_element.js 通过 activator 传入触发者）
 Instance.OnScriptInput("rb_elem_explosion", (input) => {
+    if (!ELEMENT_MODE_ENABLED) {
+        return;                 // 元素对抗已雪藏：忽略残留/误发的元素爆炸播报，不影响正常模式
+    }
     let who = "某位玩家";
     try {
         const c = ControllerOf(input && input.activator);
@@ -3953,6 +4025,17 @@ Instance.OnPlayerActivate((event) => {
     } catch (err) {
         Console.Log("[rogue_gold] 欢迎广播：进场处理出错：" + err);
     }
+});
+
+Instance.OnPlayerDisconnect((ev) => {
+    const slot = ev && ev.playerSlot;
+    if (typeof slot !== "number" || slot < 0) {
+        return;
+    }
+    goldPick.delete(slot);
+    goldDeferred.delete(slot);
+    chickenBoundBuffs.delete(slot);
+    goldSkillEKeyHeldPrev.delete(slot);
 });
 
 // 过滤器 OnPass 统一入口：进房欢迎（每连接一次）+ 记下权限者（TAB 词条面板用）
@@ -4266,8 +4349,101 @@ function PaintGoldPickButtons(slot, used) {
     layout.SetHasClassForPlayer(slot, GOLD_PICK_REFRESH_ID, "Hide", lim <= 0);   // 无可刷新机会：收起刷新按钮
 }
 
-function HideGoldPick(slot) {
-    goldPick.delete(slot);
+// 已满槽进入自选替换时，刷新按钮临时复用为「替换目标」按钮：
+// 1 个旧金时直接显示要替换谁（点击无操作）；疯狂模式 2 个旧金时点它可以切换替换目标。
+function GoldReplaceTargetName(choice) {
+    const ids = choice && choice.replaceOldIds ? choice.replaceOldIds : [];
+    const idx = Math.max(0, Math.min(choice ? (choice.replaceIdx || 0) : 0, Math.max(0, ids.length - 1)));
+    const ob = ids.length ? BY_ID.get(ids[idx]) : null;
+    return ob ? ob.name : "?";
+}
+
+function PaintGoldReplaceButtons(slot, choice) {
+    const layout = GetLayout();
+    if (!layout) {
+        return;
+    }
+    const ids = choice && choice.replaceOldIds ? choice.replaceOldIds : [];
+    const n = ids.length;
+    const idx = Math.max(0, Math.min(choice ? (choice.replaceIdx || 0) : 0, Math.max(0, n - 1)));
+    const name = GoldReplaceTargetName(choice);
+    const label = "换:" + name + (n > 1 ? (" " + (idx + 1) + "/" + n) : "");
+    layout.SetDialogVariableStringForPlayer(slot, GOLD_PICK_REFRESH_ID, "RefreshLabel", label);
+    layout.SetHasClassForPlayer(slot, GOLD_PICK_REFRESH_ID, "Used", n <= 1);
+    layout.SetHasClassForPlayer(slot, GOLD_PICK_REFRESH_ID, "Hide", false);
+}
+
+function ScheduleGoldPickTimeout(slot, choice) {
+    Instance.Delay(GOLD_PICK_TIMEOUT).then(() => {
+        if (goldPick.get(slot) !== choice) {
+            return;
+        }
+        DeferGoldPick(slot, "超时收起");
+    });
+}
+
+// 打开「金色自选替换」面板：卡牌仍是新抽到的金卡；点刷新按钮在旧金之间切换替换目标，点卡牌确认替换。
+// 不消耗抽次/不标记按钮已用；关闭/超时进 goldDeferred（保留同一张新金和已选目标），按 E 或金色按钮可重开。
+function OpenGoldPickReplace(slot, b, key, byButton, refreshUsed, oldIds, oldIdx, keepShown) {
+    const layout = GetLayout();
+    if (!layout) {
+        HideReveal(slot);
+        return false;
+    }
+    const ids = [];
+    for (const id of (oldIds || [])) {
+        if (id !== b.id && ids.indexOf(id) < 0) {
+            ids.push(id);
+        }
+    }
+    if (ids.length === 0) {
+        return OpenGoldPick(slot, b, key, byButton, refreshUsed);
+    }
+    const used = (typeof refreshUsed === "number" && refreshUsed >= 0)
+        ? refreshUsed : GoldZoneRefreshCount(slot, key);
+    const idx = Math.max(0, Math.min((typeof oldIdx === "number" ? oldIdx : 0), ids.length - 1));
+    const choice = {
+        cand: b, key: key || "_", byButton: !!byButton, refreshUsed: used,
+        replaceMode: true, replaceOldIds: ids, replaceIdx: idx,
+        replaceReadyAt: Instance.GetGameTime() + 0.25,
+    };
+    goldDeferred.delete(slot);
+    NotifyBuffGoldPending(slot, false);
+    goldPick.set(slot, choice);
+    HideReveal(slot);
+    PaintGoldPick(slot, b);
+    PaintGoldReplaceButtons(slot, choice);
+
+    const logOpen = () => {
+        Console.Log("[rogue_gold] 金色自选替换面板已打开（slot " + slot + "，新金色「" + b.name + "」，当前目标「"
+            + GoldReplaceTargetName(choice) + "」"
+            + (ids.length > 1 ? "，点刷新按钮可切换 " + ids.length + " 个旧金目标" : "") + "）");
+    };
+    if (keepShown) {
+        // 从普通单卡面板点卡后原地切换：保持面板 Show 不变，避免闪一下
+        layout.SetHasClassForPlayer(slot, GOLD_PICK_ID, "Show", true);
+        layout.SetInputCaptureEnabled(slot, true);
+        logOpen();
+    } else {
+        layout.SetHasClassForPlayer(slot, GOLD_PICK_ID, "Show", false);
+        Instance.Delay(GOLD_PICK_IN_DELAY).then(() => {
+            if (goldPick.get(slot) !== choice) {
+                return;
+            }
+            const l2 = GetLayout();
+            if (!l2) {
+                return;
+            }
+            l2.SetHasClassForPlayer(slot, GOLD_PICK_ID, "Show", true);
+            l2.SetInputCaptureEnabled(slot, true);
+            logOpen();
+        });
+    }
+    ScheduleGoldPickTimeout(slot, choice);
+    return true;
+}
+
+function HideGoldPickPanel(slot) {
     const layout = GetLayout();
     if (!layout) {
         return;
@@ -4280,14 +4456,57 @@ function HideGoldPick(slot) {
     layout.SetInputCaptureEnabled(slot, false);
 }
 
-function OpenGoldPick(slot, b, key, byButton) {
+function HideGoldPick(slot) {
+    goldPick.delete(slot);
+    HideGoldPickPanel(slot);
+}
+
+// 通知 buffscript 镜像「该玩家有一张已收起/超时保留的金色单卡」：复用底部中轴圆形「可抽取」徽章，
+// 按 E 可由 buffscript 统一优先级转发 rb_gold_reopen_self 重开（面板收起不等于消失）。
+function NotifyBuffGoldPending(slot, on) {
+    try {
+        const c = Instance.GetPlayerController(slot);
+        if (!c || typeof c.IsValid === "function" && !c.IsValid()) {
+            return;
+        }
+        Entities.FireInput({
+            name: "buffscript",
+            input: "RunScriptInput",
+            value: on ? "rb_gold_pending_on" : "rb_gold_pending_off",
+            activator: c,
+        });
+    } catch (err) {
+        Console.Log("[rogue_gold] 通知 buffscript 金色待选状态失败：" + err);
+    }
+}
+
+// 收起 / 超时：把当前这张候选原样存进 goldDeferred（不重掷、不消耗抽取次数、不记按钮已用）
+function DeferGoldPick(slot, why) {
+    const choice = goldPick.get(slot);
+    if (!choice) {
+        return false;
+    }
+    goldPick.delete(slot);
+    goldDeferred.set(slot, choice);
+    HideGoldPickPanel(slot);
+    NotifyBuffGoldPending(slot, true);
+    Console.Log("[rogue_gold] 金色面板已" + (why || "收起") + "并保留同一张候选"
+        + (choice.replaceMode ? "及替换目标「" + GoldReplaceTargetName(choice) + "」" : "")
+        + "（不消耗抽取次数，按 E 或金色按钮可重开，slot " + slot + "）");
+    return true;
+}
+
+function OpenGoldPick(slot, b, key, byButton, refreshUsed) {
     const layout = GetLayout();
     if (!layout) {
         HideReveal(slot);
         return;
     }
-    const used = GoldZoneRefreshCount(slot, key);
+    const used = (typeof refreshUsed === "number" && refreshUsed >= 0)
+        ? refreshUsed : GoldZoneRefreshCount(slot, key);
     const choice = { cand: b, key: key || "_", byButton: !!byButton, refreshUsed: used };
+    goldDeferred.delete(slot);
+    NotifyBuffGoldPending(slot, false);
     goldPick.set(slot, choice);
     HideReveal(slot);               // 收起"正在凝取"过渡面板
     PaintGoldPick(slot, b);
@@ -4309,19 +4528,103 @@ function OpenGoldPick(slot, b, key, byButton) {
             + (lim > 0 ? "，可刷新 " + Math.max(0, lim - used) + "/" + lim + " 次" : "，无可刷新机会") + "）");
     });
 
-    // 超时未选：收起面板，不消耗抽取次数 / 不记按钮已用
+    // 超时未选：转入收起保留（同一张候选不消失，按 E 或金色按钮可重开），不消耗抽取次数 / 不记按钮已用
     Instance.Delay(GOLD_PICK_TIMEOUT).then(() => {
         if (goldPick.get(slot) !== choice) {
             return;
         }
-        HideGoldPick(slot);
-        Console.Log("[rogue_gold] 金色单卡面板超时未选，已收起（不消耗抽取次数，slot " + slot + "）");
+        DeferGoldPick(slot, "超时收起");
     });
+}
+
+// 按 E / 再按金色按钮：重开收起或超时保留的同一张金色单卡（不重掷、不消耗次数）
+function ReopenGoldDeferred(slot) {
+    const choice = goldDeferred.get(slot);
+    if (!choice || !choice.cand) {
+        return false;
+    }
+    if (drawMode === "off" || lateLocked.has(slot)) {
+        return false;
+    }
+    if (pending.has(slot) || rolling.has(slot) || goldPick.has(slot)) {
+        return false;
+    }
+    if (!GetLayout()) {
+        return false;
+    }
+    if (choice.replaceMode) {
+        const ids = GoldReplaceCandidatesFor(slot, choice.cand);
+        if (ids.length > 0) {
+            let idx = 0;
+            const prevIds = choice.replaceOldIds || [];
+            const prevId = prevIds[choice.replaceIdx || 0];
+            const found = prevId ? ids.indexOf(prevId) : -1;
+            if (found >= 0) {
+                idx = found;
+            }
+            const ok = OpenGoldPickReplace(slot, choice.cand, choice.key, choice.byButton,
+                choice.refreshUsed || 0, ids, idx);
+            if (ok) {
+                Console.Log("[rogue_gold] 重新打开已收起的金色替换选择（slot " + slot + "，新金色「"
+                    + choice.cand.name + "」，保留目标「" + GoldReplaceTargetName({ replaceOldIds: ids, replaceIdx: idx }) + "」）");
+            }
+            return ok;
+        }
+        // 状态已变化，不再需要替换：按普通单卡重开同一张候选
+        goldDeferred.delete(slot);
+        NotifyBuffGoldPending(slot, false);
+        OpenGoldPick(slot, choice.cand, choice.key, choice.byButton, choice.refreshUsed || 0);
+        Console.Log("[rogue_gold] 重新打开已收起的金色单卡（slot " + slot + "，候选「" + choice.cand.name + "」，不重掷）");
+        return true;
+    }
+    goldDeferred.delete(slot);
+    NotifyBuffGoldPending(slot, false);
+    OpenGoldPick(slot, choice.cand, choice.key, choice.byButton, choice.refreshUsed || 0);
+    Console.Log("[rogue_gold] 重新打开已收起的金色单卡（slot " + slot + "，候选「" + choice.cand.name + "」，不重掷）");
+    return true;
 }
 
 function RefreshGoldPick(slot) {
     const choice = goldPick.get(slot);
     if (!choice) {
+        return;
+    }
+    // 满槽自选替换模式：刷新按钮复用为「切换要替换的旧金目标」，不重掷候选、不消耗刷新次数
+    if (choice.replaceMode) {
+        const rec = buffs.get(slot);
+        const ids = (choice.replaceOldIds || []).filter((id) => rec && rec.has(id));
+        if (ids.length <= 1) {
+            return;
+        }
+        choice.replaceOldIds = ids;
+        choice.replaceIdx = ((choice.replaceIdx || 0) + 1) % ids.length;
+        const layout = GetLayout();
+        if (!layout) {
+            return;
+        }
+        PaintGoldReplaceButtons(slot, choice);
+        layout.SetHasClassForPlayer(slot, GOLD_PICK_ID, "Refresh", false);
+        Instance.Delay(0.02).then(() => {
+            if (goldPick.get(slot) !== choice) {
+                return;
+            }
+            const l2 = GetLayout();
+            if (l2) {
+                l2.SetHasClassForPlayer(slot, GOLD_PICK_ID, "Show", true);
+                l2.SetHasClassForPlayer(slot, GOLD_PICK_ID, "Refresh", true);
+            }
+        });
+        Instance.Delay(0.55).then(() => {
+            if (goldPick.get(slot) !== choice) {
+                return;
+            }
+            const l2 = GetLayout();
+            if (l2) {
+                l2.SetHasClassForPlayer(slot, GOLD_PICK_ID, "Refresh", false);
+            }
+        });
+        Console.Log("[rogue_gold] 切换要替换的旧金色：「" + GoldReplaceTargetName(choice) + "」（第 "
+            + ((choice.replaceIdx || 0) + 1) + "/" + ids.length + " 个，slot " + slot + "）");
         return;
     }
     const lim = GoldRefreshLimitNow();
@@ -4365,7 +4668,8 @@ function RefreshGoldPick(slot) {
         + "）：新候选「" + b.name + "」");
 }
 
-// 点金色卡片领取：此刻才真正发放、消耗 1 次抽取机会、把按钮记为本回合已用
+// 点金色卡片领取/确认：第一次点在满槽时只切换为自选替换模式（不扣次数、不标记已领取）；
+// 选定替换目标后再次点卡才真正发放、消耗 1 次抽取机会、把按钮记为本回合已用
 function ChooseGoldPickCard(slot) {
     const choice = goldPick.get(slot);
     if (!choice) {
@@ -4373,7 +4677,44 @@ function ChooseGoldPickCard(slot) {
         return;
     }
     const b = choice.cand;
+    if (!b) {
+        HideGoldPick(slot);
+        return;
+    }
+    // 金色槽位已满：首次点卡先切到「选要替换哪条旧金」模式，等玩家点刷新按钮切换目标后再点卡确认
+    if (!choice.replaceMode) {
+        const oldIds = GoldReplaceCandidatesFor(slot, b);
+        if (oldIds.length > 0) {
+            const ok = OpenGoldPickReplace(slot, b, choice.key, choice.byButton,
+                choice.refreshUsed || 0, oldIds, 0, true);
+            if (ok) {
+                Console.Log("[rogue_gold] 金色槽位已满（上限 " + GoldSlotCapNow()
+                    + "）：请点刷新按钮切换要替换的旧金色，再点卡牌确认（slot " + slot + "）");
+            }
+            return;
+        }
+    }
+    // 刚切到替换模式时挡住连点：避免点普通金卡的第二下瞬间替掉默认第一目标
+    if (choice.replaceMode && choice.replaceReadyAt && Instance.GetGameTime() < choice.replaceReadyAt) {
+        Console.Log("[rogue_gold] 金色自选替换刚打开，忽略过快确认（slot " + slot + "）");
+        return;
+    }
+    let replaceId = null;
+    if (choice.replaceMode) {
+        const ids = choice.replaceOldIds || [];
+        const idx = Math.max(0, Math.min(choice.replaceIdx || 0, Math.max(0, ids.length - 1)));
+        let wantId = ids[idx] || null;
+        const still = GoldReplaceCandidatesFor(slot, b);
+        if (still.length > 0) {
+            if (!wantId || still.indexOf(wantId) < 0) {
+                wantId = still[0];
+            }
+            replaceId = wantId;
+        }
+    }
     goldPick.delete(slot);          // 立刻锁死：连点第二下 / 超时 / 刷新都不会再生效
+    goldDeferred.delete(slot);
+    NotifyBuffGoldPending(slot, false);
     const startSeq = openSeq.get(slot) || 0;
     const layout = GetLayout();
     if (layout) {
@@ -4390,13 +4731,15 @@ function ChooseGoldPickCard(slot) {
         }
         used.add(choice.key);
     }
-    const got = GrantOne(slot, b);
+    const got = GrantOne(slot, b, replaceId);
     if (!got) {
         HideGoldPick(slot);
         return;
     }
-    Console.Log("[rogue_gold] 点卡领取 " + got.name + "（" + got.id + "，slot " + slot + "，本回合金色第 "
-        + (draws.get(slot) || 0) + "/" + MAX_DRAWS + " 次）");
+    const replacedName = replaceId ? (BY_ID.get(replaceId) ? BY_ID.get(replaceId).name : replaceId) : "";
+    Console.Log("[rogue_gold] " + (choice.replaceMode ? "点卡确认自选替换 " : "点卡领取 ") + got.name + "（" + got.id + "，slot " + slot
+        + (replaceId ? "，替换掉「" + replacedName + "」" : "")
+        + "，本回合金色第 " + (draws.get(slot) || 0) + "/" + MAX_DRAWS + " 次）");
 
     // 退场动画播完再收面板，然后弹「获得」展示 + 公共播报（错开全屏遮罩）
     Instance.Delay(GOLD_PICK_OUT_SECONDS).then(() => {
@@ -4432,8 +4775,15 @@ function StartFor(slot, key, byButton) {
         Console.Log("[rogue_gold] 本回合抽取次数已用完，跳过（slot " + slot + "）");
         return false;               // 本回合次数已用完
     }
-    if (pending.has(slot) || rolling.has(slot) || goldPick.has(slot)) {
-        return false;               // 面板已经开着 / 正在播抽取过渡 / 单卡面板还开着
+    if (goldPick.has(slot)) {
+        return false;               // 单卡面板已经开着
+    }
+    if (pending.has(slot) || rolling.has(slot)) {
+        return false;               // 正在播抽取过渡
+    }
+    // 已有收起/超时保留的同一张金卡：直接重开，不重掷、不另扣次数
+    if (goldDeferred.has(slot)) {
+        return ReopenGoldDeferred(slot);
     }
     const layout = GetLayout();
     if (!layout) {
@@ -4489,8 +4839,7 @@ Instance.OnCustomHudClicked((event) => {
     }
     if (bid === GOLD_PICK_CLOSE_ID) {
         if (goldPick.has(slot)) {
-            HideGoldPick(slot);
-            Console.Log("[rogue_gold] 金色单卡面板已收起（不消耗抽取次数，slot " + slot + "）");
+            DeferGoldPick(slot, "手动收起");
         }
         return;
     }
@@ -4542,7 +4891,7 @@ Instance.OnGunFire((event) => {
             ? owner.GetPlayerController() : null;
         Console.Log("[rogue_gold] 67连射炸膛（slot "
             + (c ? c.GetPlayerSlot() : -1) + "，武器 " + wname + "，-" + MISFIRE_DAMAGE + " 血）");
-        // 延迟一小会儿再结算，保证这一发已经打出去的 16767 伤害能正常结算
+        // 延迟一小会儿再结算，保证这一发已经打出去的 6767 伤害能正常结算
         Instance.Delay(0.05).then(() => {
             if (!owner || !owner.IsValid() || !owner.IsAlive()) {
                 return;
@@ -4570,8 +4919,8 @@ Instance.OnGunFire((event) => {
 });
 
 // ------------------------------------------------------------------ 效果 1b：核弹手雷投掷与距离伤害
-// 抽到词条时直接发 3 枚核弹高爆手雷；每掷出一枚记一条 pending（3 枚可同时在飞），
-// 3 枚全部掷出后词条才消失。伤害要等手雷落地爆炸才结算，所以不能靠当前 buffs 判定，
+// 抽到词条时直接发 2 枚核弹高爆手雷；每掷出一枚记一条 pending（2 枚可同时在飞），
+// 2 枚全部掷出后词条才消失。伤害要等手雷落地爆炸才结算，所以不能靠当前 buffs 判定，
 // 改用 nukePending 数组记住每枚投射物：爆炸时认出它 → 按离爆心距离重算伤害（中心 80000 → 最外围 8000，疯狂模式翻倍），爆炸范围不动。
 function RemoveBuffById(slot, id, why) {
     const rec = buffs.get(slot);
@@ -4662,7 +5011,7 @@ Instance.OnGrenadeThrow((event) => {
         if (CountOf(slot, "g_nuke") <= 0) {
             return;
         }
-        // 获得词条时已发 3 枚核弹手雷：每掷出一枚扣 1 次，3 枚全部掷出才移除词条
+        // 获得词条时已发 2 枚核弹手雷：每掷出一枚扣 1 次，2 枚全部掷出才移除词条
         let left = nukeThrowsLeft.get(slot);
         if (typeof left !== "number") {
             left = NUKE_GRENADE_COUNT;
@@ -4925,7 +5274,7 @@ Instance.OnModifyPlayerDamage((event) => {
     // 这里拿到的 event.damage 始终是引擎原始伤害，按来源严格分段：
     //   基础枪械 / 手雷基础伤害          → 僵尸「基础枪械/手雷伤害」减免
     //   人类词条带来的增伤 / 固定词条伤害 → 僵尸「人类词条增伤」减免
-    //   （玻璃大炮 25000/50000、核弹手雷、67连射 16767/33534、赛博武士刀 2500、
+    //   （玻璃大炮 8888/17776、核弹手雷、67连射 6767/13534、赛博武士刀 2500、
     //     以及普通池增伤/暴击/爆头/武器专精/投掷物增伤产生的增量，全部归入词条伤害）
     // ------------------------------------------------------------------
     const victimIsZombie = !!(event.player && typeof event.player.GetTeamNumber === "function"
@@ -4982,7 +5331,7 @@ Instance.OnModifyPlayerDamage((event) => {
         let nuked = false;
         let fixedReplaced = false;
 
-        // 核弹手雷：词条在 3 枚全部掷出后才移除，这里靠 nukePending 认出那枚雷并重算伤害
+        // 核弹手雷：词条在 2 枚全部掷出后才移除，这里靠 nukePending 认出那枚雷并重算伤害
         const nuke = NukeDamageOf(event);
         if (nuke) {
             dmg = nuke.damage;
@@ -5054,7 +5403,7 @@ Instance.OnModifyPlayerDamage((event) => {
                     fixedReplaced = true;
                     changed = true;
                 }
-                // 玻璃大炮：AWP 一发 15 颗弹丸，同枪只有第一颗按 25000 结算，
+                // 玻璃大炮：AWP 一发 15 颗弹丸，同枪只有第一颗按 8888 结算，
                 // 其余弹丸保留 AWP 原本伤害；该固定伤害 25% 概率翻倍（整段都是词条伤害）
                 if (atk.glassDamage > 0 && wname === atk.glassWeapon) {
                     const ac = event.attacker && typeof event.attacker.GetPlayerController === "function"
@@ -5179,7 +5528,7 @@ Instance.OnModifyPlayerDamage((event) => {
     let changed = false;
     let nuked = false;
 
-    // 核弹手雷：词条在 3 枚全部掷出后才移除，这里靠 nukePending 认出那枚雷并重算伤害
+    // 核弹手雷：词条在 2 枚全部掷出后才移除，这里靠 nukePending 认出那枚雷并重算伤害
     const nuke = NukeDamageOf(event);
     if (nuke) {
         dmg = nuke.damage;
@@ -5217,8 +5566,8 @@ Instance.OnModifyPlayerDamage((event) => {
                 dmg = atk.executeDamage;
                 changed = true;
             }
-            // 玻璃大炮：AWP 一发 15 颗弹丸，同枪只有第一颗按 25000 结算，
-            // 其余弹丸保留 AWP 原本伤害（不再每颗都变成 25000）；该固定伤害 25% 概率翻倍
+            // 玻璃大炮：AWP 一发 15 颗弹丸，同枪只有第一颗按 8888 结算，
+            // 其余弹丸保留 AWP 原本伤害（不再每颗都变成 8888）；该固定伤害 25% 概率翻倍
             if (atk.glassDamage > 0 && wname === atk.glassWeapon) {
                 const now = Instance.GetGameTime();
                 const ac = event.attacker && typeof event.attacker.GetPlayerController === "function"
@@ -5234,8 +5583,8 @@ Instance.OnModifyPlayerDamage((event) => {
                     }
                 }
             }
-            // 67连射：R8 一枪多颗弹丸，同一枪只让前 2 颗（flatPelletLimit）必定结算 16767，
-            // 其余弹丸保持 R8 原本伤害（不再每颗都变成 16767）；每颗固定伤害各自 25% 概率翻倍
+            // 67连射：R8 一枪多颗弹丸，同一枪只让前 2 颗（flatPelletLimit）必定结算 6767，
+            // 其余弹丸保持 R8 原本伤害（不再每颗都变成 6767）；每颗固定伤害各自 25% 概率翻倍
             if (atk.flatDamage > 0 && atk.flatWeapon && wname === atk.flatWeapon) {
                 const now = Instance.GetGameTime();
                 const ac = event.attacker && typeof event.attacker.GetPlayerController === "function"
@@ -6150,6 +6499,11 @@ function PollZombieSkillInput(now) {
         }
         const wasHeld = goldSkillEKeyHeldPrev.get(slot) || false;
         goldSkillEKeyHeldPrev.set(slot, held);
+        // 金色单卡面板打开中 / 已收起待重开：E 键归金色面板（收起时由 buffscript 转发 rb_gold_reopen_self 重开），
+        // 不在这同一帧误触发自爆小鸡/狂暴等主动技
+        if (goldPick.has(slot) || goldDeferred.has(slot)) {
+            continue;
+        }
         if (!(just || (held && !wasHeld))) {
             continue;
         }
@@ -7257,7 +7611,7 @@ function ClearAllKatana(why) {
 }
 
 // ------------------------------------------------------------------ 僵尸金色：自爆小鸡（按 E 召唤）
-// 僵尸抽到 g_z_chick 后按 E 一次同时放出 2 只小鸡（35% 概率额外多 1 只，冷却 80 秒，同一僵尸同时最多 3 只），
+// 僵尸抽到 g_z_chick 后按 E 一次同时放出 2 只小鸡（35% 概率额外多 1 只，冷却 80 秒 / 小鸡VS血牛模式 70 秒，同一僵尸同时最多 3 只），
 // 召唤时从存活 CT 里随机抽取最多 3 个目标分给 3 只小鸡（只有 1 个人类时 3 只都追他）。
 // 小鸡以 190 地速追向各自目标，贴到目标身边后不会立刻炸：先原地定身 + 浮空 0.5 秒
 // （黄光警示，给人类反应时间），倒计时结束才自爆；被击毙 / 超时或实体消失也会自爆。
@@ -7271,8 +7625,8 @@ const CHICKEN_SUMMON_COUNT = 2;       // 一次按 E 同时放出 2 只
 const CHICKEN_BONUS_CHANCE = 0.35;    // 每次释放 35% 概率额外多放出 1 只
 const CHICKEN_MAX_ACTIVE = 3;         // 同一僵尸同时最多存在 3 只（正常 2 只，触发额外时 3 只）
 const CHICKEN_TOTAL_MAX = 12;         // 全场同时上限，防多僵尸叠太多实体
-const CHICKEN_TOTAL_MAX_MODE = 30;    // 小鸡VS血牛模式：全场同时上限提到 30 只
-const CHICKEN_COOLDOWN_MODE = 50.0;   // 小鸡VS血牛模式：自爆小鸡冷却 50 秒
+const CHICKEN_TOTAL_MAX_MODE = 28;    // 小鸡VS血牛模式：全场同时上限 28 只
+const CHICKEN_COOLDOWN_MODE = 70.0;   // 小鸡VS血牛模式：自爆小鸡冷却 70 秒
 // chickenModeParam 已在文件顶部常量区声明（伤害统一结算回调也会用到）
 function ChickenTotalMaxNow() {
     return chickenModeParam ? CHICKEN_TOTAL_MAX_MODE : CHICKEN_TOTAL_MAX;
@@ -7303,7 +7657,7 @@ function ChickenSetInvincible(ent) {
     }
 }
 const CHICKEN_SPEED = 190;            // 小鸡地速（水平速度）
-const CHICKEN_SPEED_MODE = 250;       // 小鸡VS血牛模式：与人类基础地速 250 一致（实际位移由移动封顶保证不超过 250）
+const CHICKEN_SPEED_MODE = 212.5;     // 小鸡VS血牛模式：在 250 地速基础上削弱 15%（250 × 0.85，实际位移由移动封顶保证不超过 212.5）
 const CHICKEN_TRIGGER_DIST = 32;      // 距人类多近时锁定（水平；72 → 32）
 const CHICKEN_HUG_DIST = 0;            // 锁定瞬间直接贴到目标脚下（0 = 与目标重合，无视人物碰撞；中间有障碍则不贴）
 const CHICKEN_TRIGGER_DZ = 110;       // 引爆的垂直容差
@@ -8724,6 +9078,8 @@ function ResetAll() {
     lastTriggerSource.clear();
     usedTriggerKeys.clear();
     goldPick.clear();
+    goldDeferred.clear();
+    chickenBoundBuffs.clear();
     goldZoneRefreshed.clear();
     drawModeLogAt.clear();
     pending.clear();
@@ -8836,7 +9192,8 @@ function ClearSlotBuffs(slot, why) {
     buffShadowMirror.delete(slot);
     katanaHitAt.delete(slot);
     jetUsedAt.delete(slot);
-    const had = buffs.has(slot) || pending.has(slot) || rolling.has(slot);
+    const had = buffs.has(slot) || pending.has(slot) || rolling.has(slot)
+        || goldPick.has(slot) || goldDeferred.has(slot);
     buffs.delete(slot);
     ClearEffCache(slot);
     // 词条已从 buffs/effCache 删除后再清雨姐：这样 SetPawnAlpha 能恢复本体可见，而不是被旧 eff.yujie 再刷回隐身
@@ -8845,6 +9202,9 @@ function ClearSlotBuffs(slot, why) {
     lastTriggerSource.delete(slot);
     usedTriggerKeys.delete(slot);
     HideGoldPick(slot);
+    goldDeferred.delete(slot);
+    NotifyBuffGoldPending(slot, false);
+    chickenBoundBuffs.delete(slot);
     goldZoneRefreshed.delete(slot);
     nextNade.delete(slot);
     nextRegen.delete(slot);
@@ -8952,6 +9312,9 @@ Instance.OnPlayerKill((event) => {
                 if (pending.has(slot)) {
                     pending.delete(slot);
                     HideReveal(slot);       // 僵尸死亡保留 buff，只别卡在光标模式
+                }
+                if (goldPick.has(slot)) {
+                    DeferGoldPick(slot, "死亡收起"); // 保留同一张金卡并释放光标，复活后按 E/金色按钮重开
                 }
             } else {
                 ClearSlotBuffs(slot, "死亡");
@@ -9368,6 +9731,15 @@ for (const name of ["rb_gold_open_self", "rb_open_gold_self", "rb_open_self", "r
 for (const name of ["rb_gold_open_all", "rb_open_gold_all", "rb_open"]) {
     Instance.OnScriptInput(name, OnGoldOpenAll);
 }
+// buffscript 的 E 键处理统一转发：重开收起/超时保留的同一张金色单卡
+Instance.OnScriptInput("rb_gold_reopen_self", (input) => {
+    const c = ControllerOf(input && input.activator);
+    if (!c || (typeof c.IsValid === "function" && !c.IsValid())
+        || (typeof c.IsConnected === "function" && !c.IsConnected())) {
+        return;
+    }
+    ReopenGoldDeferred(c.GetPlayerSlot());
+});
 
 // 后发优势：buff 脚本（rouge_buff.js）选择该词条后通知：清空全部金色词条并锁定本局
 Instance.OnScriptInput("rb_late_lock", (input) => {
@@ -9532,6 +9904,26 @@ Instance.OnScriptInput("rb_chicken_mode_on", () => {
         + "s / 地速 " + CHICKEN_SPEED_MODE + " / 伤害 " + CHICKEN_BLAST_DAMAGE_MODE + " / 血量 " + CHICKEN_HP_MODE + "）");
 });
 Instance.OnScriptInput("rb_chicken_mode_off", () => {
+    // 离开小鸡VS血牛：把该模式绑定发放的「超级血牛 / 自爆小鸡」按记录回收，
+    // 普通模式人类默认回到 CS2 的 100 血（自己从金色机抽到的词条不在本记录里，不会被误删）
+    if (chickenBoundBuffs.size > 0) {
+        for (const [slot, id] of Array.from(chickenBoundBuffs.entries())) {
+            const rec = buffs.get(slot);
+            if (!rec || !rec.get(id)) {
+                continue;
+            }
+            rec.delete(id);
+            ClearGoldRuntimeOfId(slot, id, "离开小鸡VS血牛");
+            ClearEffCache(slot);
+            if (rec.size === 0) {
+                buffs.delete(slot);
+            }
+            PaintList(slot);
+            SyncGoldMirrorSignals(slot, "离开小鸡VS血牛回收绑定词条");
+            Console.Log("[rogue_gold] 离开小鸡VS血牛：已回收模式绑定词条 " + id + "（slot " + slot + "）");
+        }
+        chickenBoundBuffs.clear();
+    }
     if (!chickenModeParam) {
         return;
     }
@@ -9579,6 +9971,7 @@ Instance.OnScriptInput("rb_gold_mode_grant", (input) => {
         return;                     // 已经持有：不重复发（死亡/复活/换边补发由 mode 脚本每秒轮询兜底）
     }
     Grant(slot, target);
+    chickenBoundBuffs.set(slot, id);
     if (id === "g_tank") {
         tankHpState.delete(slot);
         tankNextSweep.delete(slot);
@@ -9665,7 +10058,7 @@ Instance.OnScriptInput("rb_gold_test_chick", (input) => {
 });
 
 // 调试：把触发者（没有 activator 时就全服已连接玩家）当前金色词条整个替换成「核弹手雷」，
-// 并直接发放 3 枚核弹高爆手雷方便立刻测试。
+// 并直接发放 2 枚核弹高爆手雷方便立刻测试。
 // 控制台：ent_fire rb_gold_script RunScriptInput rb_gold_test_nuke
 Instance.OnScriptInput("rb_gold_test_nuke", (input) => {
     const c0 = input ? ControllerOf(input.activator) : null;
@@ -9685,7 +10078,7 @@ Instance.OnScriptInput("rb_gold_test_nuke", (input) => {
         return;
     }
     for (const slot of slots) {
-        Grant(slot, b);             // Grant 内已自动发放 3 枚核弹高爆手雷并重置投掷计数
+        Grant(slot, b);             // Grant 内已自动发放 2 枚核弹高爆手雷并重置投掷计数
         nukePending.delete(slot);
         nukeThrowsLeft.set(slot, NUKE_GRENADE_COUNT);
         PaintList(slot);
@@ -9902,6 +10295,10 @@ Instance.OnScriptReload({
     buffThornsMirror.clear();
     buffShadowMirror.clear();
         lateLocked.clear();
+        chickenBoundBuffs.clear();
+        try {
+            Entities.FireInput({ name: "buffscript", input: "RunScriptInput", value: "rb_gold_pending_clear" });
+        } catch (errClr) { /* 忽略 */ }
         katanaHitAt.clear();
         jetUsedAt.clear();
         ClearAllChickens("脚本重载");
@@ -9928,6 +10325,7 @@ Instance.OnScriptReload({
                     layout.SetHasClassForPlayer(slot, GOLD_PICK_REFRESH_ID, "Used", false);
                     layout.SetHasClassForPlayer(slot, GOLD_PICK_REFRESH_ID, "Hide", false);
                     goldPick.clear();
+                    goldDeferred.clear();
                     layout.SetHasClassForPlayer(slot, BROADCAST_ID, "Show", false);
                     layout.SetHasClassForPlayer(slot, BROADCAST_ID, "Out", false);
                     layout.SetHasClassForPlayer(slot, PANEL_ID, "Show", false);
