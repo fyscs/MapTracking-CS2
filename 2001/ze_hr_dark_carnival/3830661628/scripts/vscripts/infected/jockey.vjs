@@ -85,9 +85,10 @@ Instance.OnRoundStart(() => {
 
 Instance.OnPlayerKill((event) => {
     if (event.player === jockey) {
-        CancelAttack(pounced, jockey);
+        const victim = pounced;
+        CancelAttack(victim, jockey);
         // @ts-ignore
-        if (pounced?.IsValid() && event.attacker?.IsValid() && event.attacker.GetClassName() === "player") SaveHuman(pounced, event.attacker);
+        if (victim?.IsValid() && event.attacker?.IsValid() && event.attacker.GetClassName() === "player") SaveHuman(victim, event.attacker);
         Entities.FireInput({ name: "jockey_kill_relay_" + suffix, input: "Trigger" });
     }
 });
@@ -212,10 +213,10 @@ function UpdateState(player) {
 
 /**
  * 取消攻击
- * @param {CSPlayerPawn|undefined} pounced 
+ * @param {CSPlayerPawn|undefined} victim
  * @param {CSPlayerPawn} jockey 
  */
-function CancelAttack(pounced, jockey) {
+function CancelAttack(victim, jockey) {
     state.isAttacking = false;
     state.attackDuration = 0;
     state.pounceCD = CONFIG.pounceCD;
@@ -224,10 +225,16 @@ function CancelAttack(pounced, jockey) {
     Entities.FireInput({ name: "jockey_model_" + suffix, input: "SetAnimationLooping", value: "a_RunN_fix" });
     Entities.FireInput({ name: "jockey_attack_sound_" + suffix, input: "StopSound" });
     Entities.FireInput({ name: "thirdperson_script", input: "RunScriptInput", value: "FirstPerson", activator: jockey });
-    if (pounced && pounced.IsValid()) {
-        pounced.FireInput({ input: "RemoveContext", value: "player_controlled" });
-        Entities.FireInput({ name: "thirdperson_script", input: "RunScriptInput", value: "FirstPerson", activator: pounced, delay: 0.1 });
+    if (victim && victim.IsValid()) {
+        // 解除控制时收回骑乘产生的额外水平速度，避免技能模式的加速效果残留
+        if (victim.IsAlive()) {
+            const velocity = victim.GetAbsVelocity();
+            victim.Teleport({ velocity: LimitHorizontalMagnitude(velocity, CONFIG.maxRideSpeed) });
+        }
+        victim.FireInput({ input: "RemoveContext", value: "player_controlled" });
+        Entities.FireInput({ name: "thirdperson_script", input: "RunScriptInput", value: "FirstPerson", activator: victim, delay: 0.1 });
     }
+    // 清空全局被控者引用，解除控制后不再保留旧目标
     pounced = undefined;
 }
 

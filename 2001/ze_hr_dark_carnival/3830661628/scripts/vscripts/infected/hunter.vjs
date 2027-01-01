@@ -136,9 +136,10 @@ Instance.OnRoundStart(() => {
 
 Instance.OnPlayerKill((event) => {
     if (event.player === hunter) {
-        CancelAttack(pounced, hunter);
+        const victim = pounced;
+        CancelAttack(victim, hunter);
         // @ts-ignore
-        if (pounced?.IsValid() && event.attacker?.IsValid() && event.attacker.GetClassName() === "player") SaveHuman(pounced, event.attacker);
+        if (victim?.IsValid() && event.attacker?.IsValid() && event.attacker.GetClassName() === "player") SaveHuman(victim, event.attacker);
         Entities.FireInput({ name: "hunter_kill_relay_" + suffix, input: "Trigger" });
     }
 });
@@ -386,10 +387,10 @@ function ShowHudHint(player) {
 
 /**
  * 取消攻击状态
- * @param {CSPlayerPawn|undefined} pounced 
+ * @param {CSPlayerPawn|undefined} victim
  * @param {CSPlayerPawn} hunter 
  */
-function CancelAttack(pounced, hunter) {
+function CancelAttack(victim, hunter) {
     state.isAttacking = false;
     state.attackDuration = 0;
     UpdateHunterAlpha();
@@ -400,11 +401,12 @@ function CancelAttack(pounced, hunter) {
     Entities.FireInput({ name: "hunter_attack_sound_timer_" + suffix, input: "Disable" });
     hunter.FireInput({ input: "KeyValue", value: "movetype 2" });
     Entities.FireInput({ name: "thirdperson_script", input: "RunScriptInput", value: "FirstPerson", activator: hunter });
-    if (pounced && pounced.IsValid()) {
-        pounced.FireInput({ input: "RemoveContext", value: "player_controlled" });
-        pounced.FireInput({ input: "KeyValue", value: "movetype 2" });
-        Entities.FireInput({ name: "thirdperson_script", input: "RunScriptInput", value: "FirstPerson", activator: pounced, delay: 0.1 });
+    if (victim && victim.IsValid()) {
+        victim.FireInput({ input: "RemoveContext", value: "player_controlled" });
+        victim.FireInput({ input: "KeyValue", value: "movetype 2" });
+        Entities.FireInput({ name: "thirdperson_script", input: "RunScriptInput", value: "FirstPerson", activator: victim, delay: 0.1 });
     }
+    // 清空全局被扑倒者引用，避免解除后残留旧目标
     pounced = undefined;
 }
 

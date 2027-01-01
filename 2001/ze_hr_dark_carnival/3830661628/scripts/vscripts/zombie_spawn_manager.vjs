@@ -58,8 +58,8 @@ Instance.OnScriptInput("TankDefendOff", () => {
                 player.Teleport({ position: { x: 0, y: 0, z: -3568 } });
             } else if (player.GetTeamNumber() === 3) {
                 player.Reset();
-                Delay(0.5, () => {
-                    if (!player.IsValid() || !player.IsAlive() || player.GetTeamNumber() !== 3) return;
+                Delay(0.1, () => {
+                    if (!player.IsValid() || !player.IsAlive()) return;
                     player.Kill();
                 });
             }
