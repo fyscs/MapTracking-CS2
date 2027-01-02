@@ -11,7 +11,7 @@ import { Instance, Entities } from "cs_script/point_script";
  * A placed launcher fires automatically when a target is available.
  *
  * Three upgrades per track, starting at the base value
- *   Launch interval    9 / 7 / 5 / 3 seconds
+ *   Launch interval    9 / 7 / 5 / 3.5 seconds
  *   Damage, speed     1x / 1.25x / 1.5x / 2x each
  *   Projectile HP     20 / 30 / 45 / 60
  *
@@ -45,7 +45,7 @@ const CFG = {
     MAX_ALIVE: 30,  // Wait for active units to expire at the per-spawner limit.
 
     // Base value at index zero followed by three upgrades
-    SPAWN_TIME: [9, 7, 5, 3],
+    SPAWN_TIME: [9, 7, 5, 3.5],
     DMG_MULT: [1, 1.25, 1.5, 2],
     SPD_MULT: [1, 1.25, 1.5, 2],
     HP_MULT: [1, 1.5, 2.25, 3],
