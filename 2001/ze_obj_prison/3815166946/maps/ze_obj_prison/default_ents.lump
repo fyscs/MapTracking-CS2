@@ -41187,7 +41187,7 @@
         "target": "[PR#]ztp_26",
         "input": "Enable",
         "param": "",
-        "delay": 45,
+        "delay": 43,
         "limit": 1
       },
       {
@@ -42967,6 +42967,22 @@
         "input": "RunScriptInput",
         "param": "start_ourown",
         "delay": 0,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]bctp_1",
+        "input": "Enable",
+        "param": "",
+        "delay": 45,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]bctp_2",
+        "input": "Enable",
+        "param": "",
+        "delay": 88,
         "limit": 1
       }
     ]
@@ -157596,8 +157612,8 @@
     "targetname": "",
     "vscripts": "",
     "classname": "prop_ragdoll",
-    "origin": "-1002.680847 -4886.145996 439.828369",
-    "angles": "-3.415948 339.852386 -5.006534",
+    "origin": "-1002.683838 -4886.152832 439.834106",
+    "angles": "-3.392625 339.933441 -5.011861",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "21007"
   },
@@ -157766,8 +157782,8 @@
     "parentAttachmentName": "",
     "parentname": "",
     "classname": "prop_physics",
-    "origin": "-997.948669 -4896.205078 438.396332",
-    "angles": "-0.602939 285.227448 0.070265",
+    "origin": "-997.949036 -4896.205566 438.397156",
+    "angles": "-0.585593 285.228027 0.067284",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "21009"
   },
@@ -178093,6 +178109,22 @@
         "input": "RunScriptInput",
         "param": "start_novocaine",
         "delay": 148,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]bctp_1",
+        "input": "Enable",
+        "param": "",
+        "delay": 92,
+        "limit": 1
+      },
+      {
+        "output": "OnPressed",
+        "target": "[PR#]bctp_2",
+        "input": "Enable",
+        "param": "",
+        "delay": 112,
         "limit": 1
       }
     ]
@@ -200252,7 +200284,7 @@
         "target": "[PR#]bc_louchuan_tp_1",
         "input": "Enable",
         "param": "",
-        "delay": 0,
+        "delay": 6,
         "limit": 1
       }
     ]
@@ -200279,7 +200311,7 @@
     "nodamageforces": "0",
     "explosion": "0",
     "material": "0",
-    "health": "1",
+    "health": "0",
     "propdata": "0",
     "NoInterpolate": "0",
     "PerformanceMode": "PM_NORMAL",
@@ -202568,5 +202600,95 @@
     "angles": "89.999947 59.999950 0.000000",
     "scales": "1.000000 1.000000 1.000000",
     "hammerUniqueId": "30460"
+  },
+  {
+    "check_if_dest_clear_for_player": "0",
+    "mirror_player": "0",
+    "use_landmark_angles": "0",
+    "landmark": "",
+    "target": "[PR#]tp15",
+    "filtername": "",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "vscripts": "",
+    "targetname": "[PR#]tp_15",
+    "classname": "trigger_teleport",
+    "origin": "-4162.000000 -1430.000000 783.000000",
+    "angles": "0.000000 330.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "30563",
+    "model": "maps/ze_obj_prison/entities/tp_15_30563.vmdl"
+  },
+  {
+    "check_if_dest_clear_for_player": "0",
+    "mirror_player": "0",
+    "use_landmark_angles": "0",
+    "landmark": "",
+    "target": "[PR#]bctp1",
+    "filtername": "",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "targetname": "[PR#]bctp_1",
+    "vscripts": "",
+    "classname": "trigger_teleport",
+    "origin": "3042.501221 -4617.954590 -258.367126",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "30566",
+    "model": "maps/ze_obj_prison/entities/bctp_1_30566.vmdl"
+  },
+  {
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "targetname": "[PR#]bctp1",
+    "vscripts": "",
+    "classname": "info_teleport_destination",
+    "origin": "2426.000000 -527.000000 -494.000031",
+    "angles": "0.000000 179.999969 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "30567"
+  },
+  {
+    "check_if_dest_clear_for_player": "0",
+    "mirror_player": "0",
+    "use_landmark_angles": "0",
+    "landmark": "",
+    "target": "[PR#]tp32",
+    "filtername": "",
+    "spawnflags": "4097",
+    "globalname": "",
+    "StartDisabled": "1",
+    "local.scales": "1.000000 1.000000 1.000000",
+    "local.angles": "0.000000 0.000000 0.000000",
+    "local.origin": "0.000000 0.000000 0.000000",
+    "useLocalOffset": "0",
+    "parentAttachmentName": "",
+    "parentname": "",
+    "targetname": "[PR#]bctp_2",
+    "vscripts": "",
+    "classname": "trigger_teleport",
+    "origin": "2694.979248 -1539.000000 -266.497284",
+    "angles": "0.000000 0.000000 0.000000",
+    "scales": "1.000000 1.000000 1.000000",
+    "hammerUniqueId": "30569",
+    "model": "maps/ze_obj_prison/entities/bctp_2_30569.vmdl"
   }
 ]
